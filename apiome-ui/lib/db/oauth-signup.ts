@@ -1,5 +1,5 @@
 import { sealTokenOrNull, unsealToken } from '../auth/linked-account-token-crypto';
-import { insertFreeTierEntitlements as insertSharedFreeTierEntitlements } from './plan-entitlements';
+import { isUuid } from '../comment-discussion';
 
 const crypto = require('crypto');
 const connectionPool = require('./db');
@@ -79,7 +79,15 @@ export async function upsertOauthSignupPending(
   return { id: result.rows[0].id };
 }
 
+/**
+ * Read a live pending sign-up.
+ *
+ * @param id The id from the sign-up link. Untrusted: anything that is no UUID is no sign-up, rather
+ *   than an error from the `uuid` column (#7828).
+ * @returns The pending sign-up with its tokens unsealed, or `null` when unknown or expired.
+ */
 export async function getOauthSignupPendingById(id: string): Promise<OauthSignupPendingRow | null> {
+  if (!isUuid(id)) return null;
   const result = await connectionPool.query(
     `SELECT id, provider, provider_account_id, email, account_json, profile_json, expires_at
      FROM apiome.oauth_signup_pending WHERE id = $1`,
@@ -99,10 +107,6 @@ export async function getOauthSignupPendingById(id: string): Promise<OauthSignup
   };
 }
 
-export async function deleteOauthSignupPendingById(id: string): Promise<void> {
-  await connectionPool.query(`DELETE FROM apiome.oauth_signup_pending WHERE id = $1`, [id]);
-}
-
 export async function insertAuthOneTimeCode(userId: string, tenantId: string | null): Promise<string> {
   const id = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + ONE_TIME_TTL_MS);
@@ -115,7 +119,14 @@ export async function insertAuthOneTimeCode(userId: string, tenantId: string | n
 
 export type ConsumedOneTimeCode = { userId: string; tenantId: string | null };
 
+/**
+ * Use up a one-time sign-in code.
+ *
+ * @param code The code. Untrusted: anything that is no UUID is no code (#7828).
+ * @returns Whom the code signs in, or `null` when it is unknown, used or expired.
+ */
 export async function consumeAuthOneTimeCode(code: string): Promise<ConsumedOneTimeCode | null> {
+  if (!isUuid(code)) return null;
   const result = await connectionPool.query(
     `DELETE FROM apiome.auth_one_time_codes
      WHERE id = $1 AND expires_at > CURRENT_TIMESTAMP
@@ -124,14 +135,4 @@ export async function consumeAuthOneTimeCode(code: string): Promise<ConsumedOneT
   );
   if (result.rowCount === 0) return null;
   return { userId: result.rows[0].user_id, tenantId: result.rows[0].tenant_id };
-}
-
-/**
- * Give a self-signed-up account the Free plan; see `insertFreeTierEntitlements` in
- * `plan-entitlements.ts`, which the admin console's `createUser` shares.
- *
- * @param userId The new account's id.
- */
-export async function insertFreeTierEntitlements(userId: string): Promise<void> {
-  await insertSharedFreeTierEntitlements(userId);
 }

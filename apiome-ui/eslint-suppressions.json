@@ -39,7 +39,7 @@
   },
   "lib/db/admin-helper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 53
+      "count": 52
     },
     "@typescript-eslint/no-require-imports": {
       "count": 2

@@ -1,6 +1,9 @@
 /**
  * Database calls for email sign-up verification (SGN-1.1, #5650; table V313).
  *
+ * A sign-up for a new address is only a row of `email_verification_token` until its link is opened
+ * (#7828, V515): no `users` row exists, so nobody can hold an address they do not read the mail of.
+ *
  * Deliberately **not** a `'use server'` module: these functions take user ids and token hashes
  * the caller has already authorised, so they must never become client-callable server actions.
  * They are reached only through `lib/auth/email-signup-actions.ts`, which validates its input.
@@ -12,7 +15,8 @@ import {
   classifyVerificationToken,
   type VerificationTokenState,
 } from '../auth/email-signup';
-import { rollbackWith, withTransaction } from './with-transaction';
+import { insertFreeTierEntitlements } from './plan-entitlements';
+import { rollbackWith, withTransaction, type TransactionClient } from './with-transaction';
 
 // `lib/db/db` is a CommonJS module (`module.exports = pool`), like every other lib/db consumer.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -35,6 +39,24 @@ export interface PendingSignup {
   passwordHash: string;
   /** The submitted display name. */
   name: string;
+}
+
+/**
+ * Whose sign-up a link confirms: an unverified account that exists already, or — for a new address —
+ * the canonical (trimmed, lowercased) address the account will be created with.
+ */
+export type SignupOwner = { userId: string } | { email: string };
+
+/**
+ * The SQL condition that selects an owner's links, with the owner as `$1`.
+ *
+ * @param owner Whose links.
+ * @returns The condition and the value of `$1`.
+ */
+function ownedBy(owner: SignupOwner): { condition: string; value: string } {
+  return 'userId' in owner
+    ? { condition: 'user_id = $1', value: owner.userId }
+    : { condition: 'user_id IS NULL AND pending_email = $1', value: owner.email };
 }
 
 /** The facts about an existing account the sign-up flow needs. */
@@ -74,51 +96,60 @@ export async function findSignupAccount(canonicalEmail: string): Promise<SignupA
 }
 
 /**
- * Store a new verification token for a user, retiring their unused ones.
+ * Store a new verification token for a sign-up, retiring its owner's unused ones.
  *
- * One transaction, so a user never has two live links: the newest email is the one that works.
+ * One transaction, so an owner never has two live links: the newest email is the one that works.
  *
- * @param userId The unverified user.
+ * @param owner The unverified account, or the address of a sign-up that has none yet.
  * @param tokenHash From `generateVerificationToken`.
  * @param expiresAt When the link stops working.
- * @param pending The password and name submitted with this sign-up; omitted only for a link issued
- *   without one (it then falls back to the stored password when redeemed).
+ * @param pending The password and name submitted with this sign-up; omitted only for a link to an
+ *   existing account issued without one (it then falls back to the stored password when redeemed).
  */
 export async function issueVerificationToken(
-  userId: string,
+  owner: SignupOwner,
   tokenHash: string,
   expiresAt: Date,
   pending: PendingSignup | null = null
 ): Promise<void> {
+  const { condition, value } = ownedBy(owner);
   await withTransaction(async (client) => {
     await client.query(
-      `DELETE FROM apiome.email_verification_token WHERE user_id = $1 AND used_at IS NULL`,
-      [userId]
+      `DELETE FROM apiome.email_verification_token WHERE ${condition} AND used_at IS NULL`,
+      [value]
     );
     await client.query(
       `INSERT INTO apiome.email_verification_token
-         (user_id, token_hash, expires_at, pending_password_hash, pending_name)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [userId, tokenHash, expiresAt, pending?.passwordHash ?? null, pending?.name ?? null]
+         (user_id, pending_email, token_hash, expires_at, pending_password_hash, pending_name)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        'userId' in owner ? owner.userId : null,
+        'email' in owner ? owner.email : null,
+        tokenHash,
+        expiresAt,
+        pending?.passwordHash ?? null,
+        pending?.name ?? null,
+      ]
     );
   });
 }
 
 /**
- * The pending sign-up of a user's newest link, if any — what a resend carries forward, since the
+ * The pending sign-up of an owner's newest link, if any — what a resend carries forward, since the
  * resend form never sees the password.
  *
- * @param userId The unverified user.
+ * @param owner The unverified account, or the address of a sign-up that has none yet.
  * @returns The newest link's pending password and name, or `null` when no link carries one.
  */
-export async function findPendingSignup(userId: string): Promise<PendingSignup | null> {
+export async function findPendingSignup(owner: SignupOwner): Promise<PendingSignup | null> {
+  const { condition, value } = ownedBy(owner);
   const result = await connectionPool.query(
     `SELECT pending_password_hash, pending_name
        FROM apiome.email_verification_token
-      WHERE user_id = $1 AND pending_password_hash IS NOT NULL
+      WHERE ${condition} AND pending_password_hash IS NOT NULL
       ORDER BY created_at DESC
       LIMIT 1`,
-    [userId]
+    [value]
   );
   if (!result.rowCount) return null;
   const row = result.rows[0];
@@ -127,18 +158,61 @@ export async function findPendingSignup(userId: string): Promise<PendingSignup |
 
 /** What redeeming a link did. */
 export interface RedeemResult {
-  /** The link's state, or `password-mismatch` when the password is not the one this sign-up set. */
-  state: VerificationTokenState | 'password-mismatch';
+  /**
+   * The link's state; `password-mismatch` when the password is not the one this sign-up set, and
+   * `signup-closed` when the sign-up policy no longer admits the address.
+   */
+  state: VerificationTokenState | 'password-mismatch' | 'signup-closed';
   /** The verified user, only when `state` is `valid`. */
   userId: string | null;
 }
 
 /**
- * Redeem a verification link: check the password, then verify the account, atomically.
+ * Find or create the account of a sign-up that had none when its link was sent.
+ *
+ * The address may have got an account since, for example through a provider sign-in. A confirmed or
+ * disabled one is left alone; an unverified one is confirmed by this link.
+ *
+ * @param client The redemption's transaction.
+ * @param email The sign-up's canonical address.
+ * @param pending The sign-up's password hash and name.
+ * @param admits Whether the sign-up policy lets this address have a new account.
+ * @returns The account to confirm, or the state to refuse the link with.
+ */
+async function accountForPendingSignup(
+  client: TransactionClient,
+  email: string,
+  pending: PendingSignup,
+  admits: (email: string) => boolean
+): Promise<{ userId: string } | { refused: RedeemResult['state'] }> {
+  const existing = await client.query(
+    `SELECT id, verified, enabled FROM apiome.users WHERE lower(email) = $1 AND deleted_at IS NULL LIMIT 1`,
+    [email]
+  );
+  if (existing.rowCount) {
+    const account = existing.rows[0];
+    if (!account.enabled) return { refused: 'invalid' };
+    return account.verified ? { refused: 'used' } : { userId: account.id };
+  }
+  if (!admits(email)) return { refused: 'signup-closed' };
+  const created = await client.query(
+    `INSERT INTO apiome.users (name, email, password, verified, enabled)
+     VALUES ($1, $2, $3, TRUE, TRUE)
+     RETURNING id`,
+    [pending.name, email, pending.passwordHash]
+  );
+  const userId: string = created.rows[0].id;
+  await insertFreeTierEntitlements(userId, client);
+  return { userId };
+}
+
+/**
+ * Redeem a verification link: check the password, then create or verify the account, atomically.
  *
  * The link proves the person reads the address's mail; the password proves they made *this*
  * sign-up. On a match, in one transaction:
  *
+ * - the account is created when the sign-up has none yet (#7828);
  * - the link is marked used and the account verified;
  * - the link's password hash becomes the account's only credential — `users.password` **and** the
  *   Better Auth `account` row — and its name the account's name, replacing whatever an earlier,
@@ -152,21 +226,25 @@ export interface RedeemResult {
  *
  * @param tokenHash Hash of the token from the link.
  * @param password The password the person entered.
+ * @param admits Whether the sign-up policy lets an address have a new account. Asked only when this
+ *   link would create one.
  * @param now Current time; injectable for tests.
  * @returns The link's state and, when valid, the user it verified.
  */
 export async function redeemVerificationToken(
   tokenHash: string,
   password: string,
+  admits: (email: string) => boolean,
   now: Date = new Date()
 ): Promise<RedeemResult> {
   return withTransaction<RedeemResult>(async (client) => {
     const found = await client.query(
       `SELECT t.id, t.user_id, t.expires_at, t.used_at, t.pending_password_hash, t.pending_name,
-              u.password AS stored_password
+              t.pending_email, u.password AS stored_password
          FROM apiome.email_verification_token t
-         JOIN apiome.users u ON u.id = t.user_id
-        WHERE t.token_hash = $1 AND u.deleted_at IS NULL AND u.enabled
+         LEFT JOIN apiome.users u ON u.id = t.user_id
+        WHERE t.token_hash = $1
+          AND (t.user_id IS NULL OR (u.deleted_at IS NULL AND u.enabled))
         FOR UPDATE OF t`,
       [tokenHash]
     );
@@ -181,16 +259,27 @@ export async function redeemVerificationToken(
       return rollbackWith<RedeemResult>({ state, userId: null });
     }
     const link = found.rows[0];
-    const userId: string = link.user_id;
     const passwordHash: string | null = link.pending_password_hash ?? link.stored_password ?? null;
     const matches =
       typeof passwordHash === 'string' && passwordHash.length > 0 && (await bcrypt.compare(password, passwordHash));
     if (!matches) {
       return rollbackWith<RedeemResult>({ state: 'password-mismatch', userId: null });
     }
+    const account = link.user_id
+      ? { userId: link.user_id as string }
+      : await accountForPendingSignup(
+          client,
+          link.pending_email,
+          { passwordHash, name: link.pending_name ?? '' },
+          admits
+        );
+    if ('refused' in account) {
+      return rollbackWith<RedeemResult>({ state: account.refused, userId: null });
+    }
+    const { userId } = account;
     await client.query(
-      `UPDATE apiome.email_verification_token SET used_at = $2 WHERE id = $1`,
-      [link.id, now]
+      `UPDATE apiome.email_verification_token SET used_at = $2, user_id = $3 WHERE id = $1`,
+      [link.id, now, userId]
     );
     await client.query(
       `UPDATE apiome.users
@@ -212,10 +301,46 @@ export async function redeemVerificationToken(
       [crypto.randomUUID(), userId, userId, CREDENTIAL_PROVIDER_ID, passwordHash]
     );
     await client.query(
-      `DELETE FROM apiome.email_verification_token WHERE user_id = $1 AND used_at IS NULL`,
-      [userId]
+      `DELETE FROM apiome.email_verification_token
+        WHERE (user_id = $1 OR pending_email = $2) AND used_at IS NULL`,
+      [userId, link.pending_email ?? null]
     );
     await client.query(`DELETE FROM apiome.session WHERE "userId" = $1`, [userId]);
     return { state, userId };
+  });
+}
+
+/**
+ * Hand an unverified account to the person who proved its address through a provider (#7828).
+ *
+ * Whoever created the account never confirmed the address, so nothing they left may survive: in one
+ * transaction the account is marked verified, its password and Better Auth credential row are
+ * removed, and its sessions and sign-up links are deleted. The person signs in with the provider, and
+ * can set a password of their own later.
+ *
+ * Only an account nobody ever signed in to is adopted. One that was in use and that an administrator
+ * then marked unverified stays closed until they verify it again.
+ *
+ * @param userId The unverified account.
+ * @returns True when adopted; false, with nothing changed, when the account is verified by now, was
+ *   signed in to before, or is disabled or deleted.
+ */
+export async function adoptUnverifiedAccount(userId: string): Promise<boolean> {
+  return withTransaction<boolean>(async (client) => {
+    const adopted = await client.query(
+      `UPDATE apiome.users
+          SET verified = TRUE, password = '', updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND verified IS NOT TRUE AND last_login_at IS NULL
+          AND enabled AND deleted_at IS NULL`,
+      [userId]
+    );
+    if (!adopted.rowCount) return rollbackWith(false);
+    await client.query(`DELETE FROM apiome.account WHERE "userId" = $1 AND "providerId" = $2`, [
+      userId,
+      CREDENTIAL_PROVIDER_ID,
+    ]);
+    await client.query(`DELETE FROM apiome.session WHERE "userId" = $1`, [userId]);
+    await client.query(`DELETE FROM apiome.email_verification_token WHERE user_id = $1`, [userId]);
+    return true;
   });
 }

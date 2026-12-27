@@ -247,7 +247,7 @@ describe('staged OAuth sign-up (oauth_signup_pending)', () => {
       rowCount: 1,
       rows: [{ id: 'pending-1', account_json: stored, profile_json: {}, expires_at: new Date(Date.now() + 60_000) }],
     });
-    const pending = await getOauthSignupPendingById('pending-1');
+    const pending = await getOauthSignupPendingById('0c6f3a52-5d0e-4a4b-9a52-6c1f8e0a0020');
     expect(pending?.account_json).toEqual(account);
   });
 

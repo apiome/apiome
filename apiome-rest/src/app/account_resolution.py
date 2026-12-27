@@ -10,7 +10,9 @@ provisioning path (OLO-4.3) can never drift apart:
   a. A known ``(provider, provider_user_id)`` identity signs in the user it is bound to.
   b. Else a **verified** provider email matching an existing user auto-links the identity to that
      user and signs in (the Auth.js ``allowDangerousEmailAccountLinking`` guidance, implemented
-     explicitly so the policy is provider-gated and auditable).
+     explicitly so the policy is provider-gated and auditable). An account nobody has confirmed
+     yet is **adopted** instead (#7828): the provider proved whose address it is, so the account
+     becomes theirs and the password somebody else may have set on it is removed.
   c. Else a verified email with no matching user creates the account (routed via onboarding).
   d. An unverified email is rejected with the stable ``unverified-email`` code — auto-linking or
      account creation on an unverified address is an account-takeover vector (nOAuth advisory).
@@ -24,7 +26,7 @@ matrix.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, FrozenSet, Mapping, Optional
 
 from .database import normalize_email
@@ -106,6 +108,8 @@ ACTION_LINK_TO_SESSION = "link-to-session"
 ACTION_SIGN_IN = "sign-in"
 #: Link this identity to the verified-email-matching user, then sign in (policy step b).
 ACTION_AUTO_LINK = "auto-link"
+#: Take over the unverified account holding the verified email, without its password, then link it (#7828).
+ACTION_ADOPT = "adopt"
 #: No account exists for this verified email — create user + identity via onboarding (step c).
 ACTION_SIGNUP = "signup"
 #: Refuse the sign-in with the stable error code in ``code`` (policy step d and account gates).
@@ -378,10 +382,13 @@ def resolve_account_decision(facts: ResolutionInput) -> ResolutionDecision:
     if facts.email_user is not None:
         # (b) Verified email matches an existing account → auto-link this identity and sign in.
         #     This is the invariant's teeth: a second account can never be created for this email.
-        rejection = _rejection_for_user(facts.email_user)
+        #     The provider's proof also settles an account whose own address was never confirmed, so
+        #     that gate alone does not refuse: the account is adopted (#7828).
+        rejection = _rejection_for_user(replace(facts.email_user, verified=True))
         if rejection:
             return ResolutionDecision(action=ACTION_REJECT, code=rejection)
-        return ResolutionDecision(action=ACTION_AUTO_LINK, user_id=facts.email_user.id)
+        action = ACTION_AUTO_LINK if facts.email_user.verified else ACTION_ADOPT
+        return ResolutionDecision(action=action, user_id=facts.email_user.id)
 
     # (c) Verified email, no account → create user + identity (routed via onboarding/signup),
     #     unless the installation sign-up policy refuses it (SGN-1.4).

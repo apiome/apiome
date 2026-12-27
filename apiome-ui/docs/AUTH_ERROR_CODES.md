@@ -35,7 +35,7 @@ auth failure.
 | `signup-disabled` | Self-signup is disabled on this deployment — the sign-up policy is `closed` (SGN-1.4), or no policy is stored and `AUTH_SIGNUP_DISABLED=true|1`. A new address is refused instead of routed to onboarding. | Sign-up policy gate: resolution engine step (c), OAuth sign-up completion, email sign-up |
 | `signup-invite-only` | The sign-up policy is `invite_only` (SGN-1.4) and the address has no account. Invitations go to existing accounts, so an invited person signs in normally and never sees this. | Sign-up policy gate (same emitters as `signup-disabled`) |
 | `signup-domain-not-allowed` | The sign-up policy is `open` with an allowed-email-domain list (SGN-1.4) and the address's domain is not on it. | Sign-up policy gate (same emitters as `signup-disabled`) |
-| `account-not-verified` | The resolved account exists but has not completed its own email verification (`users.verified = false`). | Resolution engine, credentials sign-in |
+| `account-not-verified` | The resolved account exists but has not completed its own email verification (`users.verified = false`). Not raised when a trusted provider proves the address of an account nobody ever signed in to: that account is adopted, without its password (#7828). | Resolution engine, credentials sign-in |
 | `provider-already-linked` | The user already has a different identity linked for this provider (link flow). | `linkExternalAccount` (`lib/db/helper.ts`) |
 | `last-sign-in-method` | Unlink refused: the identity is the user's last remaining sign-in method — no other linked identity and no usable password (`users.password` empty) — so removing it would lock them out (OLO-2.4). | `unlinkExternalAccount` (`lib/db/helper.ts`) |
 | `sign-in-failed` | Generic sign-in failure with no user-actionable detail; the `signIn` callback's defensive fallback when a provider yields no resolvable user. Kept generic so the redirect leaks no account existence signal (OLO-7.3). Renders the generic banner. | NextAuth `signIn` callback (`src/app/api/auth/[...nextauth]/route.ts`) |
@@ -78,7 +78,7 @@ Not part of the resolution contract, but they arrive on the same query param:
 | `AccessDenied`, `CredentialsSignin` | NextAuth built-ins |
 | `TwoFactorInvalid` | TOTP second-step failure (OLO-9.13 #5014) |
 | `OAuthAccountExists` | Signup flow (`lib/auth/oauth-signup-actions.ts`) |
-| `SignupSessionExpired` | OAuth signup completion page (`src/app/signup/oauth/page.tsx`) |
+| `SignupSessionExpired` | OAuth signup completion page (`src/app/signup/oauth/page.tsx`): the token is malformed, unknown or expired, or another browser started the sign-up |
 
 Unknown codes fall back to a **safe generic banner** (`GENERIC_AUTH_ERROR` in
 `auth-error-copy.ts`) — the page never breaks on a new code, and because the `?error=` value is

@@ -5,14 +5,16 @@
  *
  * Three actions, each safe to call from the browser with untrusted input:
  *
- * - {@link startEmailSignup} — the sign-up form. Creates an unverified account and emails a
- *   one-time link. An address that already has an account gets an email saying so instead (or that
- *   the account is disabled); the form answers the same way in both cases, so it never reveals whether an address is registered.
+ * - {@link startEmailSignup} — the sign-up form. Stores the sign-up with a one-time link and emails
+ *   the link; no account exists until it is opened (#7828), so nobody can hold somebody else's
+ *   address. An address that already has an account gets an email saying so instead (or that the
+ *   account is disabled); the form answers the same way in both cases, so it never reveals whether
+ *   an address is registered.
  * - {@link resendSignupVerification} — "Resend email", from the check-your-email screen and from an
  *   expired or used link. Answers the same way whether or not anything was sent.
- * - {@link verifyEmailSignup} — the link, plus the password the person chose. Marks the account
- *   verified and returns a one-time code the page exchanges for a session
- *   (`signIn('credentials', { payload: { oneTimeCode } })`, the path OAuth sign-up already uses).
+ * - {@link verifyEmailSignup} — the link, plus the password the person chose. Creates the account
+ *   (or marks an existing unverified one verified) and returns a one-time code the page exchanges
+ *   for a session (`signIn('credentials', { payload: { oneTimeCode } })`, the path OAuth sign-up already uses).
  *   With no workspace yet, the person then meets the first-tenant onboarding wizard
  *   (`FirstTenantOnboardingGuard`).
  *
@@ -26,8 +28,7 @@
  * Safeguards: the SGN-1.4 sign-up policy is checked before the address is looked up, so a refusal
  * never depends on whether an account exists; per-IP and per-address budgets bound the email a
  * stranger can trigger; links carry 256 random bits, are stored hashed, expire after 24 hours and
- * work once. Neither sign-in engine admits an unverified account (`users.verified`), so a created
- * but unconfirmed account cannot be used.
+ * work once.
  *
  * Abuse guards (SGN-1.5, #5654), on the sign-up form only unless noted: the per-IP and per-address
  * budgets (sign-up and resend), the disposable-email blocklist (`disposable-email-domains.ts`) and,
@@ -38,7 +39,6 @@
 
 import { headers } from 'next/headers';
 
-import { createUser } from '../db/admin-helper';
 import { describeSignupError } from './signup-error-log';
 import {
   findPendingSignup,
@@ -47,6 +47,7 @@ import {
   redeemVerificationToken,
   type PendingSignup,
   type SignupAccount,
+  type SignupOwner,
 } from '../db/email-verification';
 import { insertAuthOneTimeCode } from '../db/oauth-signup';
 import { resolveEmailSignupDecision } from './account-resolution';
@@ -102,6 +103,8 @@ export type EmailSignupResult =
 export type VerifyEmailSignupResult =
   | { state: 'valid'; oneTimeCode: string }
   | { state: Exclude<VerificationTokenState, 'valid'> }
+  /** The sign-up policy no longer admits the address, so no account was created. */
+  | { state: 'signup-closed' }
   /** The password is not the one chosen with the sign-up this link belongs to; the link still works. */
   | { state: 'password-mismatch' };
 
@@ -175,29 +178,42 @@ async function passesCaptcha(token: unknown): Promise<boolean> {
 }
 
 /**
- * Issue a fresh link for an unverified account and email it.
+ * Issue a fresh link for a sign-up and email it.
  *
- * @param account The account (its stored email is used).
+ * @param account The unverified account the link confirms, or `null` when the address has none yet.
+ * @param email The canonical address, used when there is no account to take it from.
  * @param baseUrl From `publicBaseUrl`.
  * @param pending The password and name of the sign-up this link confirms; the email greets that name.
  * @returns `true` once the email was accepted for delivery.
  */
 async function sendVerification(
-  account: SignupAccount,
+  account: SignupAccount | null,
+  email: string,
   baseUrl: string,
   pending: PendingSignup | null
 ): Promise<boolean> {
   const { token, tokenHash } = generateVerificationToken();
   await issueVerificationToken(
-    account.id,
+    signupOwner(account, email),
     tokenHash,
     new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
     pending
   );
   return sendSignupEmail(
-    account.email,
-    buildVerificationEmail({ name: pending?.name || account.name, link: verificationLink(baseUrl, token) })
+    account?.email ?? email,
+    buildVerificationEmail({ name: pending?.name || account?.name || '', link: verificationLink(baseUrl, token) })
   );
+}
+
+/**
+ * Whose links a sign-up for an address uses.
+ *
+ * @param account The unverified account holding the address, or `null` when there is none.
+ * @param email The canonical address.
+ * @returns The account's id, else the address itself.
+ */
+function signupOwner(account: SignupAccount | null, email: string): SignupOwner {
+  return account ? { userId: account.id } : { email };
 }
 
 /**
@@ -277,26 +293,14 @@ export async function startEmailSignup(input: {
       passwordHash: await bcrypt.hash(input.password as string, PASSWORD_HASH_ROUNDS),
       name,
     };
-    let account = await findSignupAccount(email);
-    if (!account) {
-      const created = JSON.parse(await createUser(name, email, pending.passwordHash, false));
-      // A concurrent sign-up for the same address may have won the unique index; read it back.
-      account = await findSignupAccount(email);
-      if (!created.success && !account) {
-        throw new Error(`user insert failed: ${created.error ?? 'no reason given'}`);
-      }
-      if (created.success && account) {
-        const sent = await sendVerification(account, baseUrl, pending);
-        return sent ? { ok: true } : { ok: false, code: EMAIL_SIGNUP_CODES.SEND_FAILED };
-      }
-    }
-    if (!account) throw new Error('account lookup failed');
-    // An existing address: a disabled account gets the account-disabled note (#7776), an unconfirmed
-    // one a fresh link — bound to *this* sign-up's password, never to the one an earlier sign-up
-    // stored — and a confirmed one the account-exists note. The answer is the same in every case.
-    const sent = !account.enabled || account.verified
+    // A new address gets only a link: its account is created when the link is opened. A disabled
+    // account gets the account-disabled note (#7776), an unconfirmed one a fresh link — bound to
+    // *this* sign-up's password, never to the one an earlier sign-up stored — and a confirmed one the
+    // account-exists note. The answer is the same in every case.
+    const account = await findSignupAccount(email);
+    const sent = account && (!account.enabled || account.verified)
       ? await sendAccountExists(account, baseUrl)
-      : await sendVerification(account, baseUrl, pending);
+      : await sendVerification(account, email, baseUrl, pending);
     return sent ? { ok: true } : { ok: false, code: EMAIL_SIGNUP_CODES.SEND_FAILED };
   } catch (error) {
     console.error('[email-signup] sign-up failed:', describeSignupError(error));
@@ -305,7 +309,7 @@ export async function startEmailSignup(input: {
 }
 
 /**
- * Send a new verification link to an address with an unconfirmed account.
+ * Send a new verification link to an address with an unconfirmed sign-up.
  *
  * Answers `{ ok: true }` whether or not anything was sent (unknown, confirmed or disabled
  * addresses get nothing), so it cannot be used to probe for accounts.
@@ -329,9 +333,11 @@ export async function resendSignupVerification(email: unknown): Promise<EmailSig
 
   try {
     const account = await findSignupAccount(canonical);
-    if (account && account.enabled && !account.verified) {
-      // The resend form never sees a password, so the new link carries the newest sign-up's.
-      await sendVerification(account, baseUrl, await findPendingSignup(account.id));
+    if (!account || (account.enabled && !account.verified)) {
+      // The resend form never sees a password, so the new link carries the newest sign-up's. An
+      // address with neither an account nor a pending sign-up gets nothing.
+      const pending = await findPendingSignup(signupOwner(account, canonical));
+      if (account || pending) await sendVerification(account, canonical, baseUrl, pending);
     }
   } catch (error) {
     console.error('[email-signup] resend failed', error instanceof Error ? error.name : 'unknown');
@@ -356,7 +362,14 @@ export async function verifyEmailSignup(input: {
   const password = input?.password;
   if (typeof password !== 'string' || password.length === 0) return { state: 'password-mismatch' };
   try {
-    const redeemed = await redeemVerificationToken(hashVerificationToken(token), password);
+    // The policy admitted the address when it signed up; the account is only created now, so it has
+    // the last word here (SGN-1.4), as it does for a provider sign-up.
+    const policy = await resolveSignupPolicy();
+    const redeemed = await redeemVerificationToken(
+      hashVerificationToken(token),
+      password,
+      (email) => resolveEmailSignupDecision(email, policy).action === 'signup'
+    );
     if (redeemed.state === 'password-mismatch') return { state: 'password-mismatch' };
     if (redeemed.state !== 'valid' || !redeemed.userId) {
       return { state: redeemed.state === 'valid' ? 'invalid' : redeemed.state };

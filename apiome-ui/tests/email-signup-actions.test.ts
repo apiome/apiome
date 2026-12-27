@@ -94,20 +94,18 @@ beforeEach(() => {
 });
 
 describe('startEmailSignup', () => {
-  it('creates an unverified account under the canonical email and sends a verification link', async () => {
-    mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce(NEW_ACCOUNT);
+  it('creates no account: the sign-up waits in its link, under the canonical email (#7828)', async () => {
+    mockFindSignupAccount.mockResolvedValue(null);
 
     await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: true });
 
     expect(mockFindSignupAccount).toHaveBeenCalledWith('ada@example.com');
-    // The account is created with this sign-up's bcrypt hash, never the plain password…
-    const [createdName, createdEmail, createdHash, createdVerified] = mockCreateUser.mock.calls[0];
-    expect([createdName, createdEmail, createdVerified]).toEqual(['Ada Lovelace', 'ada@example.com', false]);
-    expect(bcrypt.compareSync('Analytical1', createdHash)).toBe(true);
-    // …and the link is bound to that same hash and name.
-    const [userId, tokenHash, expiresAt, pending] = mockIssueVerificationToken.mock.calls[0];
-    expect(pending).toEqual({ passwordHash: createdHash, name: 'Ada Lovelace' });
-    expect(userId).toBe('u-1');
+    // An account here would hold the address against its owner's Google or GitHub sign-in.
+    expect(mockCreateUser).not.toHaveBeenCalled();
+    const [owner, tokenHash, expiresAt, pending] = mockIssueVerificationToken.mock.calls[0];
+    expect(owner).toEqual({ email: 'ada@example.com' });
+    expect(pending.name).toBe('Ada Lovelace');
+    expect(bcrypt.compareSync('Analytical1', pending.passwordHash)).toBe(true);
     expect(tokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect((expiresAt as Date).getTime() - Date.now()).toBeGreaterThan(23.9 * 60 * 60 * 1000);
     const [to, message] = mockSendSignupEmail.mock.calls[0];
@@ -155,25 +153,14 @@ describe('startEmailSignup', () => {
     }
   );
 
-  it('treats a lost race on the unique email as an existing address', async () => {
-    mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...NEW_ACCOUNT, verified: true });
-    mockCreateUser.mockResolvedValue(JSON.stringify({ success: false, error: 'duplicate key' }));
-    await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: true });
-    expect(mockSendSignupEmail.mock.calls[0][1].subject).toBe('You already have an Apiome account');
-  });
-
-  it('logs why the account could not be created, without the address', async () => {
-    // Before V319 a deleted account still held its address, so createUser refused and the log said
-    // only "Error".
+  it('logs why the sign-up could not be stored, without the address', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     mockFindSignupAccount.mockResolvedValue(null);
-    mockCreateUser.mockResolvedValue(
-      JSON.stringify({ success: false, error: 'User with this email already exists: ada@example.com' })
-    );
+    mockIssueVerificationToken.mockRejectedValue(new Error('insert failed for ada@example.com'));
     await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: false, code: 'email-signup-send-failed' });
     expect(error).toHaveBeenCalledWith(
       '[email-signup] sign-up failed:',
-      'Error: user insert failed: User with this email already exists: <email>'
+      'Error: insert failed for <email>'
     );
     error.mockRestore();
   });
@@ -217,7 +204,7 @@ describe('startEmailSignup', () => {
 
   it('reports a refused send the same way for new and existing addresses', async () => {
     mockSendSignupEmail.mockResolvedValue(false);
-    mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce(NEW_ACCOUNT);
+    mockFindSignupAccount.mockResolvedValueOnce(null);
     await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: false, code: 'email-signup-send-failed' });
     mockFindSignupAccount.mockReset().mockResolvedValue({ ...NEW_ACCOUNT, email: 'b@example.com', verified: true });
     await expect(startEmailSignup({ ...GOOD, email: 'b@example.com' })).resolves.toEqual({
@@ -266,7 +253,7 @@ describe('startEmailSignup — abuse guards (SGN-1.5)', () => {
   });
 
   it('lets an ordinary address through and records nothing', async () => {
-    mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce(NEW_ACCOUNT);
+    mockFindSignupAccount.mockResolvedValueOnce(null);
     await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: true });
     expect(mockRecordSignupGuardEvent).not.toHaveBeenCalled();
     // CAPTCHA is off by default: Cloudflare is never asked.
@@ -328,7 +315,7 @@ describe('startEmailSignup — abuse guards (SGN-1.5)', () => {
 
     it('accepts a confirmed token', async () => {
       mockVerifyTurnstileToken.mockResolvedValue(true);
-      mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce(NEW_ACCOUNT);
+      mockFindSignupAccount.mockResolvedValueOnce(null);
       await expect(startEmailSignup({ ...GOOD, captchaToken: 'good' })).resolves.toEqual({ ok: true });
     });
 
@@ -341,7 +328,7 @@ describe('startEmailSignup — abuse guards (SGN-1.5)', () => {
 
     it('is off again when only one key is set', async () => {
       delete process.env.TURNSTILE_SECRET_KEY;
-      mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce(NEW_ACCOUNT);
+      mockFindSignupAccount.mockResolvedValueOnce(null);
       await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: true });
       expect(mockVerifyTurnstileToken).not.toHaveBeenCalled();
     });
@@ -368,8 +355,19 @@ describe('resendSignupVerification', () => {
     mockFindSignupAccount.mockResolvedValue(NEW_ACCOUNT);
     mockFindPendingSignup.mockResolvedValue(pending);
     await expect(resendSignupVerification('ada@example.com')).resolves.toEqual({ ok: true });
-    expect(mockFindPendingSignup).toHaveBeenCalledWith('u-1');
+    expect(mockFindPendingSignup).toHaveBeenCalledWith({ userId: 'u-1' });
     expect(mockIssueVerificationToken.mock.calls[0][3]).toEqual(pending);
+  });
+
+  it('resends the link of a sign-up that has no account yet (#7828)', async () => {
+    const pending = { passwordHash: bcrypt.hashSync('Analytical1', 4), name: 'Ada Lovelace' };
+    mockFindSignupAccount.mockResolvedValue(null);
+    mockFindPendingSignup.mockResolvedValue(pending);
+    await expect(resendSignupVerification('ADA@example.com')).resolves.toEqual({ ok: true });
+    expect(mockFindPendingSignup).toHaveBeenCalledWith({ email: 'ada@example.com' });
+    expect(mockIssueVerificationToken.mock.calls[0][0]).toEqual({ email: 'ada@example.com' });
+    expect(mockIssueVerificationToken.mock.calls[0][3]).toEqual(pending);
+    expect(mockSendSignupEmail.mock.calls[0][0]).toBe('ada@example.com');
   });
 
   it.each([
@@ -436,6 +434,19 @@ describe('verifyEmailSignup', () => {
     expect(mockInsertAuthOneTimeCode).toHaveBeenCalledWith('u-1', null);
   });
 
+  it.each([
+    ['open', OPEN, true],
+    ['closed', { mode: 'closed', allowedEmailDomains: [], source: 'db' }, false],
+    ['another domain', { mode: 'open', allowedEmailDomains: ['northwind.io'], source: 'db' }, false],
+  ])('lets the %s sign-up policy decide whether the link may create the account (#7828)', async (_l, policy, admitted) => {
+    mockResolveSignupPolicy.mockResolvedValue(policy);
+    mockRedeemVerificationToken.mockResolvedValue({ state: 'valid', userId: 'u-1' });
+    mockInsertAuthOneTimeCode.mockResolvedValue('code-1');
+    await verifyEmailSignup({ token: TOKEN, password: PASSWORD });
+    const admits = mockRedeemVerificationToken.mock.calls[0][2];
+    expect(admits('ada@example.com')).toBe(admitted);
+  });
+
   it('passes a wrong password through without signing in', async () => {
     mockRedeemVerificationToken.mockResolvedValue({ state: 'password-mismatch', userId: null });
     await expect(verifyEmailSignup({ token: TOKEN, password: 'Attacker#Pass1' })).resolves.toEqual({
@@ -444,7 +455,7 @@ describe('verifyEmailSignup', () => {
     expect(mockInsertAuthOneTimeCode).not.toHaveBeenCalled();
   });
 
-  it.each(['expired', 'used', 'invalid'] as const)('passes a %s link through without signing in', async (state) => {
+  it.each(['expired', 'used', 'invalid', 'signup-closed'] as const)('passes a %s link through without signing in', async (state) => {
     mockRedeemVerificationToken.mockResolvedValue({ state, userId: null });
     await expect(verifyEmailSignup({ token: TOKEN, password: PASSWORD })).resolves.toEqual({ state });
     expect(mockInsertAuthOneTimeCode).not.toHaveBeenCalled();

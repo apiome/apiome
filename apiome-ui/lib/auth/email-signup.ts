@@ -1,9 +1,9 @@
 /**
  * Email (credential) sign-up — the pure parts (SGN-1.1, #5650).
  *
- * A person signs up with a name, an email address and a password. The account is created
- * unverified, and an email carries a one-time link; opening it verifies the account, signs the
- * person in and hands them to the first-tenant onboarding wizard. This module holds everything
+ * A person signs up with a name, an email address and a password, and an email carries a one-time
+ * link; opening it creates the account (#7828), signs the person in and hands them to the
+ * first-tenant onboarding wizard. This module holds everything
  * about that flow that needs no database, network or Next.js runtime, so it is unit-tested
  * directly:
  *

@@ -15,6 +15,7 @@
  * - **password-mismatch** — the form says so and stays; the link still works.
  * - **expired**, **used** or **invalid** — says which, and offers **Resend email** for the address
  *   plus a way to sign in. A used link is refused rather than signing in again.
+ * - **signup-closed** — the sign-up policy changed since the email was sent. No resend is offered.
  */
 
 import { useState } from 'react';
@@ -67,6 +68,10 @@ const REFUSED_COPY: Record<RefusedState, { title: string; text: string }> = {
   invalid: {
     title: 'This link does not work',
     text: 'It may be incomplete or replaced by a newer email. Enter your email address and we will send a new one.',
+  },
+  'signup-closed': {
+    title: 'Sign-up is not open to this address',
+    text: 'The sign-up rules changed after we sent this email. Ask an administrator for access.',
   },
 };
 
@@ -195,7 +200,7 @@ function Confirmed({ signInFailed }: { signInFailed: boolean }) {
 }
 
 /**
- * A refused link: why, a resend form and a sign-in link.
+ * A refused link: why, a resend form (unless sign-up is closed) and a sign-in link.
  *
  * @param props.state Which refusal.
  * @returns The refused panel.
@@ -241,31 +246,33 @@ function Refused({ state }: { state: RefusedState }) {
         </Alert>
       )}
 
-      <form className="mt-5 space-y-4" onSubmit={handleResend}>
-        <AuthField
-          id="verify-resend-email"
-          label="Email address"
-          icon={<Mail size={ICON_SIZE.dense} aria-hidden="true" />}
-          type="email"
-          name="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-          autoComplete="email"
-          placeholder="you@example.com"
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          size="lg"
-          className="w-full"
-          disabled={status.kind === 'busy'}
-          data-testid="signup-resend"
-        >
-          <RotateCcw aria-hidden="true" />
-          {status.kind === 'busy' ? 'Sending…' : 'Resend email'}
-        </Button>
-      </form>
+      {state !== 'signup-closed' && (
+        <form className="mt-5 space-y-4" onSubmit={handleResend}>
+          <AuthField
+            id="verify-resend-email"
+            label="Email address"
+            icon={<Mail size={ICON_SIZE.dense} aria-hidden="true" />}
+            type="email"
+            name="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            autoComplete="email"
+            placeholder="you@example.com"
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            size="lg"
+            className="w-full"
+            disabled={status.kind === 'busy'}
+            data-testid="signup-resend"
+          >
+            <RotateCcw aria-hidden="true" />
+            {status.kind === 'busy' ? 'Sending…' : 'Resend email'}
+          </Button>
+        </form>
+      )}
       <p className="auth-sub mt-5 text-center">
         Already confirmed?{' '}
         <a href="/login" className="auth-link font-semibold">

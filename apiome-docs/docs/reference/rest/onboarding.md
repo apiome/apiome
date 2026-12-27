@@ -1,6 +1,6 @@
 ---
 title: "Onboarding"
-description: "REST endpoints tagged onboarding: 5 operations."
+description: "REST endpoints tagged onboarding: 7 operations."
 sidebar_position: 68
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.13**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.14**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `onboarding` · 5 operations
+Tag: `onboarding` · 7 operations
 
 ## `POST /v1/onboarding/first-tenant` {#provision-first-tenant-v1-onboarding-first-tenant-post}
 
@@ -88,6 +88,75 @@ Request body for activate membership.
 | 404 | The caller has no membership in this tenant (structured code ``membership-not-found``). | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 | 429 | Structured throttle (OLO-7.1): ``auth-rate-limited`` when the caller's per-IP or per-account auth budget is spent; carries ``Retry-After``. | — |
+
+## `POST /v1/onboarding/oauth-signup` {#complete-oauth-signup-v1-onboarding-oauth-signup-post}
+
+**Complete Oauth Signup**
+
+Complete a provider sign-up: create the account, bind the provider identity and provision the tenant.
+
+Called by apiome-ui, which signs a session for the id the new account will get. A caller who already
+has an account is refused, so no signed-in user can complete somebody else's sign-up.
+
+All-or-nothing: when the slug is taken no account is left behind, and the pending sign-up can be
+submitted again.
+
+Operation id: `complete_oauth_signup_v1_onboarding_oauth_signup_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for complete oauth signup.
+
+- `application/json` — [`OAuthSignupRequest`](#schema-oauthsignuprequest)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for complete oauth signup. | `application/json` [`FirstTenantProvisionResponse`](#schema-firsttenantprovisionresponse) |
+| 400 | Invalid name, organization name or slug. | — |
+| 401 | Missing or invalid session credentials. | — |
+| 403 | API-key sessions cannot provision tenants. | — |
+| 404 | Structured: ``signup-session-expired`` when the pending sign-up is unknown, already used or expired. | — |
+| 409 | Structured conflict: ``tenant-slug-taken`` when a tenant, a deleted one included, holds the slug; ``signup-account-exists`` when the caller, the address or the provider identity already has an account. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+| 429 | Structured throttle (OLO-7.1): ``auth-rate-limited``. | — |
+
+## `GET /v1/onboarding/slug-availability` {#get-slug-availability-v1-onboarding-slug-availability-get}
+
+**Get Slug Availability**
+
+Whether a new tenant can take a slug.
+
+A deleted tenant keeps its slug reserved, so it counts as taken. The answer never says who holds the
+slug, and it is advisory: provisioning checks again.
+
+Operation id: `get_slug_availability_v1_onboarding_slug_availability_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `slug` | query | string | yes | Candidate tenant slug; trimmed and lowercased. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for get slug availability. | `application/json` [`SlugAvailabilityResponse`](#schema-slugavailabilityresponse) |
+| 400 | ``slug`` is not a valid tenant slug. | — |
+| 401 | Missing or invalid session credentials. | — |
+| 403 | API-key sessions cannot provision tenants. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/onboarding/wizard-state` {#get-wizard-state-v1-onboarding-wizard-state-get}
 
@@ -231,6 +300,33 @@ Result of ``POST /v1/onboarding/membership-activation``.
 | --- | --- | --- | --- |
 | `status` | enum `"activated"`, `"already-active"` | yes | ``activated`` when a pending membership transitioned to active, ``already-active`` when there was nothing to do. |
 | `tenant_id` | string | yes | Tenant the membership belongs to. |
+
+### `OAuthSignupRequest` {#schema-oauthsignuprequest}
+
+Body of ``POST /v1/onboarding/oauth-signup`` (RCU-24, #7828).
+
+The provider, its account id, the address and the provider tokens are read from the pending sign-up,
+so they are not part of the body.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pending_id` | string | yes | Id of the pending provider sign-up. |
+| `name` | string | yes | The person's display name. |
+| `organization_name` | string | yes | Organization display name. |
+| `slug` | string or null | no | Tenant slug; derived from the organization name when omitted or blank. |
+| `username` | string or null | no | The person's username at the provider. |
+| `email_verified` | boolean | no | Whether the provider proved the address. |
+| `token_expires_at` | string (date-time) or null | no | When the provider's access token expires. |
+| `profile_data` | object or null | no | Provider profile fields kept with the identity (name, avatar, profile URL). |
+
+### `SlugAvailabilityResponse` {#schema-slugavailabilityresponse}
+
+Result of ``GET /v1/onboarding/slug-availability`` (RCU-24, #7828).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes | The slug that was checked, trimmed and lowercased. |
+| `available` | boolean | yes | False when a tenant holds the slug, a deleted one included. |
 
 ### `WizardStateResponse` {#schema-wizardstateresponse}
 

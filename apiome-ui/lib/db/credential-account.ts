@@ -81,8 +81,7 @@ export async function upsertCredentialAccountPassword(
 /**
  * Remove a user's credential `account` row, marking them password-less on the Better Auth model.
  *
- * Mirrors `clearUserPassword` (which sets `users.password = ''` — the "no usable credential"
- * sentinel). Deleting the row is the Better Auth equivalent: no credential account means no
+ * Goes with `users.password = ''`, the "no usable credential" sentinel. Deleting the row is the Better Auth equivalent: no credential account means no
  * email/password sign-in, which is exactly how the last-sign-in-method guard (OLO-2.4) must read an
  * OAuth-only account. Best-effort: never throws.
  *

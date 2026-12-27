@@ -6,6 +6,7 @@ import secrets
 import select
 import threading
 import time
+import uuid
 import weakref
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -52,7 +53,7 @@ from .draft_bindings import (
     STATUS_APPLIED as STATUS_BINDING_APPLIED,
 )
 from .jsonschema_generator import generate_class_jsonschema_spec
-from .linked_account_token_crypto import unseal_token
+from .linked_account_token_crypto import is_sealed, unseal_token
 from .lint_evidence import (
     SUBJECT_CATALOG_REVISION,
     SUBJECT_MCP_ENDPOINT_VERSION,
@@ -360,6 +361,23 @@ class TenantCapReachedError(TenantProvisioningError):
     """The caller already has as many tenants as their entitlement allows."""
 
     code = "tenant-cap-reached"
+
+
+class SignupSessionExpiredError(TenantProvisioningError):
+    """The pending provider sign-up is unknown, already used or expired (RCU-24, #7828)."""
+
+    code = "signup-session-expired"
+
+
+class SignupAccountConflictError(TenantProvisioningError):
+    """The address or the provider identity of a sign-up already belongs to an account (RCU-24, #7828)."""
+
+    code = "signup-account-exists"
+
+
+def _sealed_token(value: Any) -> Optional[str]:
+    """A staged provider token as it may be stored: sealed (#4960), or not at all."""
+    return value if is_sealed(value) else None
 
 
 # Fallback when a user has no ``user_entitlements`` row yet: the Free tier
@@ -2774,110 +2792,7 @@ class Database:
         prev_autocommit = self._begin_tx(conn)
         try:
             with conn.cursor() as cursor:
-                cursor.execute(TENANT_CAP_ENTITLEMENT_SQL, (user_id,))
-                max_tenants = resolve_max_tenants(cursor.fetchone())
-
-                cursor.execute(
-                    """
-                    SELECT COUNT(DISTINCT t.id)::int AS c
-                    FROM apiome.tenants t
-                    INNER JOIN (
-                        SELECT tenant_id FROM apiome.tenant_users WHERE user_id = %s::uuid
-                        UNION
-                        SELECT tenant_id FROM apiome.tenant_administrators WHERE user_id = %s::uuid
-                    ) access ON access.tenant_id = t.id
-                    WHERE t.deleted_at IS NULL
-                      AND t.enabled IS TRUE
-                    """,
-                    (user_id, user_id),
-                )
-                count_row = cursor.fetchone()
-                current = int(count_row["c"]) if count_row and count_row.get("c") is not None else 0
-                if max_tenants >= 0 and current >= max_tenants:
-                    raise TenantCapReachedError(
-                        f"Tenant limit reached ({current}/{max_tenants} tenants used)"
-                    )
-
-                cursor.execute(
-                    "SELECT deleted_at IS NOT NULL AS deleted FROM apiome.tenants WHERE slug = %s",
-                    (slug,),
-                )
-                holder = cursor.fetchone()
-                if holder:
-                    raise TenantSlugConflictError(
-                        reserved_message(TENANT_SLUG, slug)
-                        if holder["deleted"]
-                        else "A tenant with this slug already exists"
-                    )
-
-                cursor.execute(
-                    """
-                    INSERT INTO apiome.tenants (name, description, slug, enabled)
-                    VALUES (%s, %s, %s, true)
-                    RETURNING id::text AS id, name, slug, created_at
-                    """,
-                    (name, description, slug),
-                )
-                tenant = dict(cursor.fetchone())
-                tenant_id = tenant["id"]
-
-                cursor.execute("SELECT apiome.attach_free_license(%s::uuid)", (tenant_id,))
-
-                cursor.execute("SELECT apiome.seed_builtin_roles(%s::uuid)", (tenant_id,))
-
-                cursor.execute(
-                    """
-                    INSERT INTO apiome.tenant_users (tenant_id, user_id, status)
-                    VALUES (%s::uuid, %s::uuid, 'active')
-                    ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'
-                    """,
-                    (tenant_id, user_id),
-                )
-
-                cursor.execute(
-                    "SELECT id::text AS id FROM apiome.roles WHERE tenant_id = %s::uuid AND slug = 'owner'",
-                    (tenant_id,),
-                )
-                owner_row = cursor.fetchone()
-                if not owner_row:
-                    raise TenantProvisioningError(
-                        "Built-in owner role missing after seeding (V118)"
-                    )
-                cursor.execute(
-                    """
-                    INSERT INTO apiome.tenant_user_roles (tenant_id, user_id, role_id)
-                    VALUES (%s::uuid, %s::uuid, %s::uuid)
-                    ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id
-                    """,
-                    (tenant_id, user_id, owner_row["id"]),
-                )
-
-                cursor.execute(
-                    """
-                    INSERT INTO apiome.tenant_administrators (tenant_id, user_id)
-                    VALUES (%s::uuid, %s::uuid)
-                    ON CONFLICT DO NOTHING
-                    """,
-                    (tenant_id, user_id),
-                )
-
-                cursor.execute(
-                    """
-                    INSERT INTO apiome.user_entitlements
-                        (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-                    SELECT %s::uuid, l.license_type, %s, %s, %s, l.id
-                    FROM apiome.licenses l
-                    WHERE l.name = 'Free' AND l.license_type = 'free'
-                    LIMIT 1
-                    ON CONFLICT (user_id) DO NOTHING
-                    """,
-                    (
-                        user_id,
-                        DEFAULT_FREE_MAX_TENANTS,
-                        DEFAULT_FREE_MAX_PROJECTS,
-                        DEFAULT_FREE_MAX_VERSIONS,
-                    ),
-                )
+                tenant = self._provision_tenant(cursor, user_id, name, slug, description)
             conn.commit()
             return tenant
         except psycopg2.errors.UniqueViolation as e:
@@ -2885,6 +2800,274 @@ class Database:
             # the tenants slug unique index rejected the row.
             conn.rollback()
             raise TenantSlugConflictError("A tenant with this slug already exists") from e
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.autocommit = prev_autocommit
+
+    @staticmethod
+    def _provision_tenant(
+        cursor: Any, user_id: str, name: str, slug: str, description: str = ""
+    ) -> Dict[str, Any]:
+        """The statements of :meth:`provision_first_tenant`, on the caller's transaction.
+
+        Args:
+            cursor: A cursor inside an open transaction; the caller commits or rolls back.
+            user_id: UUID string of the tenant's owner.
+            name: Tenant display name.
+            slug: Validated, normalized tenant slug.
+            description: Optional tenant description.
+
+        Returns:
+            The created tenant row: ``id`` (text), ``name``, ``slug``, ``created_at``.
+
+        Raises:
+            TenantCapReachedError: The owner is at their max-tenants cap.
+            TenantSlugConflictError: A live or deleted tenant holds ``slug``.
+            TenantProvisioningError: The owner role could not be resolved.
+        """
+        cursor.execute(TENANT_CAP_ENTITLEMENT_SQL, (user_id,))
+        max_tenants = resolve_max_tenants(cursor.fetchone())
+
+        cursor.execute(
+            """
+            SELECT COUNT(DISTINCT t.id)::int AS c
+            FROM apiome.tenants t
+            INNER JOIN (
+                SELECT tenant_id FROM apiome.tenant_users WHERE user_id = %s::uuid
+                UNION
+                SELECT tenant_id FROM apiome.tenant_administrators WHERE user_id = %s::uuid
+            ) access ON access.tenant_id = t.id
+            WHERE t.deleted_at IS NULL
+              AND t.enabled IS TRUE
+            """,
+            (user_id, user_id),
+        )
+        count_row = cursor.fetchone()
+        current = int(count_row["c"]) if count_row and count_row.get("c") is not None else 0
+        if max_tenants >= 0 and current >= max_tenants:
+            raise TenantCapReachedError(
+                f"Tenant limit reached ({current}/{max_tenants} tenants used)"
+            )
+
+        cursor.execute(
+            "SELECT deleted_at IS NOT NULL AS deleted FROM apiome.tenants WHERE slug = %s",
+            (slug,),
+        )
+        holder = cursor.fetchone()
+        if holder:
+            raise TenantSlugConflictError(
+                reserved_message(TENANT_SLUG, slug)
+                if holder["deleted"]
+                else "A tenant with this slug already exists"
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO apiome.tenants (name, description, slug, enabled)
+            VALUES (%s, %s, %s, true)
+            RETURNING id::text AS id, name, slug, created_at
+            """,
+            (name, description, slug),
+        )
+        tenant = dict(cursor.fetchone())
+        tenant_id = tenant["id"]
+
+        cursor.execute("SELECT apiome.attach_free_license(%s::uuid)", (tenant_id,))
+
+        cursor.execute("SELECT apiome.seed_builtin_roles(%s::uuid)", (tenant_id,))
+
+        cursor.execute(
+            """
+            INSERT INTO apiome.tenant_users (tenant_id, user_id, status)
+            VALUES (%s::uuid, %s::uuid, 'active')
+            ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'
+            """,
+            (tenant_id, user_id),
+        )
+
+        cursor.execute(
+            "SELECT id::text AS id FROM apiome.roles WHERE tenant_id = %s::uuid AND slug = 'owner'",
+            (tenant_id,),
+        )
+        owner_row = cursor.fetchone()
+        if not owner_row:
+            raise TenantProvisioningError(
+                "Built-in owner role missing after seeding (V118)"
+            )
+        cursor.execute(
+            """
+            INSERT INTO apiome.tenant_user_roles (tenant_id, user_id, role_id)
+            VALUES (%s::uuid, %s::uuid, %s::uuid)
+            ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id
+            """,
+            (tenant_id, user_id, owner_row["id"]),
+        )
+
+        cursor.execute(
+            """
+            INSERT INTO apiome.tenant_administrators (tenant_id, user_id)
+            VALUES (%s::uuid, %s::uuid)
+            ON CONFLICT DO NOTHING
+            """,
+            (tenant_id, user_id),
+        )
+
+        cursor.execute(
+            """
+            INSERT INTO apiome.user_entitlements
+                (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
+            SELECT %s::uuid, l.license_type, %s, %s, %s, l.id
+            FROM apiome.licenses l
+            WHERE l.name = 'Free' AND l.license_type = 'free'
+            LIMIT 1
+            ON CONFLICT (user_id) DO NOTHING
+            """,
+            (
+                user_id,
+                DEFAULT_FREE_MAX_TENANTS,
+                DEFAULT_FREE_MAX_PROJECTS,
+                DEFAULT_FREE_MAX_VERSIONS,
+            ),
+        )
+        return tenant
+
+    def tenant_slug_taken(self, slug: str) -> bool:
+        """Whether any tenant holds a slug, a deleted one included (RCU-24, #7828).
+
+        The question :meth:`provision_first_tenant` asks before it inserts: a deleted tenant keeps its
+        slug reserved (RDB-15, #7784).
+
+        Args:
+            slug: Validated, normalized tenant slug.
+
+        Returns:
+            ``True`` when a new tenant cannot take it.
+        """
+        return bool(self.execute_query("SELECT 1 AS taken FROM apiome.tenants WHERE slug = %s", (slug,)))
+
+    def provision_oauth_signup(
+        self,
+        user_id: str,
+        pending_id: str,
+        name: str,
+        tenant_name: str,
+        slug: str,
+        *,
+        username: Optional[str] = None,
+        email_verified: bool = False,
+        token_expires_at: Optional[datetime] = None,
+        profile_data: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Complete a provider sign-up: account, provider identity and tenant, all or nothing (RCU-24, #7828).
+
+        One transaction uses up the pending sign-up (``oauth_signup_pending``), creates the user without a
+        password, binds the provider identity (``external_auth_providers`` and Better Auth's ``account``
+        row) and provisions the tenant (:meth:`_provision_tenant`). When any step is refused nothing is
+        kept, so the person can correct the form and submit the same pending sign-up again.
+
+        The provider, its account id, the address and the sealed tokens come from the pending row, never
+        from the caller.
+
+        Args:
+            user_id: UUID string the new account gets; no account may have it yet.
+            pending_id: UUID string of the pending sign-up.
+            name: The person's display name.
+            tenant_name: Tenant display name.
+            slug: Validated, normalized tenant slug.
+            username: The person's username at the provider.
+            email_verified: Whether the provider proved the address.
+            token_expires_at: When the provider's access token expires.
+            profile_data: The provider profile fields kept with the identity.
+
+        Returns:
+            The created tenant row: ``id`` (text), ``name``, ``slug``, ``created_at``.
+
+        Raises:
+            SignupSessionExpiredError: The pending sign-up is unknown, used or expired.
+            SignupAccountConflictError: ``user_id``, the address or the identity already has an account.
+            TenantSlugConflictError: A live or deleted tenant holds ``slug``.
+            TenantProvisioningError: The owner role could not be resolved.
+        """
+        conn = self.connect()
+        prev_autocommit = self._begin_tx(conn)
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    DELETE FROM apiome.oauth_signup_pending
+                    WHERE id = %s::uuid AND expires_at > CURRENT_TIMESTAMP
+                    RETURNING provider, provider_account_id, lower(btrim(email)) AS email, account_json
+                    """,
+                    (pending_id,),
+                )
+                pending = cursor.fetchone()
+                if not pending:
+                    raise SignupSessionExpiredError("The sign-up session expired or was already used")
+                provider, account_id, email = (
+                    pending["provider"], pending["provider_account_id"], pending["email"],
+                )
+
+                cursor.execute(
+                    """
+                    SELECT enabled FROM apiome.users
+                    WHERE id = %s::uuid OR (lower(email) = %s AND deleted_at IS NULL)
+                    LIMIT 1
+                    """,
+                    (user_id, email),
+                )
+                holder = cursor.fetchone()
+                if holder:
+                    raise SignupAccountConflictError(
+                        "User with this email already exists" if holder["enabled"] else "This account is disabled"
+                    )
+
+                # An empty password is "no password sign-in": the provider identity is the only way in.
+                cursor.execute(
+                    """
+                    INSERT INTO apiome.users (id, name, email, password, verified, enabled)
+                    VALUES (%s::uuid, %s, %s, '', true, true)
+                    """,
+                    (user_id, name, email),
+                )
+                tokens = pending["account_json"] if isinstance(pending["account_json"], dict) else {}
+                cursor.execute(
+                    """
+                    INSERT INTO apiome.external_auth_providers (
+                        user_id, provider, provider_user_id, provider_email, email_verified, provider_username,
+                        access_token, refresh_token, token_expires_at, profile_data, last_login_at
+                    ) VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                    """,
+                    (
+                        user_id, provider, account_id, email, email_verified, username,
+                        _sealed_token(tokens.get("access_token")),
+                        _sealed_token(tokens.get("refresh_token")),
+                        token_expires_at,
+                        Json(profile_data) if profile_data is not None else None,
+                    ),
+                )
+                # Better Auth's row for the identity (#7823). One left by an earlier unlink is stale: the
+                # binding just written is the source of truth.
+                cursor.execute(
+                    """
+                    INSERT INTO apiome.account
+                        ("id", "userId", "accountId", "providerId", "createdAt", "updatedAt")
+                    VALUES (%s, %s::uuid, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    ON CONFLICT ("providerId", "accountId")
+                    DO UPDATE SET "userId" = EXCLUDED."userId", "updatedAt" = CURRENT_TIMESTAMP
+                    """,
+                    (str(uuid.uuid4()), user_id, account_id, provider),
+                )
+                tenant = self._provision_tenant(cursor, user_id, tenant_name, slug)
+            conn.commit()
+            return tenant
+        except psycopg2.errors.UniqueViolation as e:
+            # A concurrent request took the slug, the address or the identity after the checks above.
+            conn.rollback()
+            if e.diag.table_name == "tenants":
+                raise TenantSlugConflictError("A tenant with this slug already exists") from e
+            raise SignupAccountConflictError("This sign-in already belongs to an account") from e
         except Exception:
             conn.rollback()
             raise

@@ -1,0 +1,29 @@
+---
+slug: sign-up-cannot-block-an-address
+title: "Signing up with someone else's address no longer blocks them"
+description: "An email sign-up creates no account until the address is confirmed, and a provider sign-up that is refused leaves none behind."
+authors: [apiome]
+---
+
+Anyone could sign up with another person's email address, and that person could then not sign in with
+Google or GitHub. An email sign-up now creates the account only when its link is opened. (#7828)
+
+{/* truncate */}
+
+### Fixed
+
+- **An unconfirmed sign-up no longer holds the address.** Its owner can sign in with a provider, or sign
+  up themselves. See [Email sign-up](/admin/auth-providers#email-sign-up).
+- **Accounts left by earlier unconfirmed sign-ups no longer block anyone.** When the owner signs in
+  with a provider that confirms the address, the account becomes theirs and its old password is removed.
+- **A provider sign-up with a taken workspace slug leaves no account behind.** Correct the slug and send
+  the form again.
+- **The slug check on the sign-up form counts deleted workspaces**, as creating the workspace does.
+- **A broken sign-up link says it expired or is invalid** instead of failing with an error. A provider
+  sign-up can be finished only in the browser that started it.
+
+### For operators
+
+- Run migration `V515` first, then start the new REST API, then the new app.
+- An email sign-up whose link is opened after you close sign-up is refused.
+- apiome-db 0.340.5, apiome-rest 1.987.14 (OpenAPI 1.799.14), apiome-ui 0.796.5.

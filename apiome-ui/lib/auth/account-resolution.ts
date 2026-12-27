@@ -12,6 +12,9 @@
  *      to that user and sign in. This is the industry-accepted behaviour when the provider proves
  *      the email (the Auth.js `allowDangerousEmailAccountLinking` guidance); we implement it
  *      explicitly so the policy is provider-gated and auditable.
+ *      An account nobody has confirmed yet is **adopted** instead (#7828): the provider just proved
+ *      whose address it is, so the account becomes theirs, and the password somebody else may have
+ *      set on it is removed.
  *   c. Else a verified email with no matching user → create the account (routed through the
  *      pending-signup / onboarding flow).
  *   d. Unverified email → reject with the stable `unverified-email` code. Auto-linking or account
@@ -407,6 +410,7 @@ export type ResolutionDecision =
   | { action: 'link-to-session'; userId: string }
   | { action: 'sign-in'; user: ResolutionUser }
   | { action: 'auto-link'; user: ResolutionUser }
+  | { action: 'adopt'; user: ResolutionUser }
   | { action: 'signup'; email: string }
   | { action: 'reject'; code: AuthErrorCode };
 
@@ -431,7 +435,7 @@ function rejectionForUser(user: ResolutionUser | null): AuthErrorCode | null {
  *
  * @param input Pre-gathered facts (see ResolutionInput).
  * @returns The decision to execute. Never returns 'signup' when a user already exists for the
- *   email, and never returns 'sign-in' / 'auto-link' / 'signup' for an unproven email (the two
+ *   email, and never returns 'auto-link' / 'adopt' / 'signup' for an unproven email (the two
  *   acceptance invariants of OLO-1.3).
  */
 export function resolveAccountDecision(input: ResolutionInput): ResolutionDecision {
@@ -473,9 +477,11 @@ export function resolveAccountDecision(input: ResolutionInput): ResolutionDecisi
   if (input.emailUser) {
     // (b) Verified email matches an existing account → auto-link this identity and sign in.
     //     This is the invariant's teeth: a second account can never be created for this email.
-    const rejection = rejectionForUser(input.emailUser);
+    //     The provider's proof also settles an account whose own address was never confirmed, so
+    //     that gate alone does not refuse: the account is adopted (#7828).
+    const rejection = rejectionForUser({ ...input.emailUser, verified: true });
     if (rejection) return { action: 'reject', code: rejection };
-    return { action: 'auto-link', user: input.emailUser };
+    return { action: input.emailUser.verified ? 'auto-link' : 'adopt', user: input.emailUser };
   }
 
   // (c) Verified email, no account → create user + identity (routed via onboarding/signup),
@@ -545,6 +551,15 @@ export interface ResolutionStore {
     success: boolean;
     code?: AuthErrorCode;
   }>;
+  /**
+   * Hand an unverified account to the person who just proved its address (#7828): mark it verified,
+   * remove its password and end every session and sign-up link it has. Optional so older test
+   * doubles need not provide it; without it such an account stays refused.
+   *
+   * @returns True when the account was adopted; false when it may not be: it was signed in to before
+   *   (an administrator marked it unverified), or it is no longer an enabled, unverified account.
+   */
+  adoptUnverifiedUser?(userId: string): Promise<boolean>;
   /** Refresh the identity's last_login_at / provider_email / email_verified columns. */
   recordIdentityLogin(
     provider: string,
@@ -762,7 +777,12 @@ export async function resolveOAuthSignIn(
       return true;
     }
 
+    case 'adopt':
     case 'auto-link': {
+      // Adopt before linking: a link to an account that is still unverified would only be refused.
+      if (decision.action === 'adopt' && !(await store.adoptUnverifiedUser?.(decision.user.id))) {
+        return loginErrorRedirect(AUTH_ERROR_CODES.ACCOUNT_NOT_VERIFIED);
+      }
       // The sign-in is only admitted when the identity binding is actually persisted — an
       // unrecorded email-match sign-in would bypass the audited invariant.
       const linked = await store.linkIdentity(decision.user.id, details);

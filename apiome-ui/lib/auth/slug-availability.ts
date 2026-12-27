@@ -5,9 +5,9 @@
  * Two surfaces ask, from opposite sides of the sign-in line: the first-tenant
  * onboarding wizard (signed in, `checkTenantSlugAvailability`) and OAuth
  * self-signup (not signed in yet, `checkOauthSignupSlugAvailability`). They
- * reach different back-ends because they carry different credentials, but they
- * answer with the same four words — which is what lets one field component
- * (`components/auth/SlugField`) render both.
+ * prove who is asking in different ways, then ask the same REST endpoint
+ * (`slug-probe.ts`, #7828) and answer with the same four words — which is what
+ * lets one field component (`components/auth/SlugField`) render both.
  *
  * Pure and dependency-free: importable from server actions and client
  * components alike. Nothing here talks to a database or the network.
@@ -16,7 +16,7 @@
 /**
  * What a probe can conclude about a candidate slug:
  * - `available` — no tenant uses it.
- * - `taken` — a tenant already does.
+ * - `taken` — a tenant already does, or a deleted one still holds it.
  * - `invalid` — it fails shape validation; `error` carries the message.
  * - `unknown` — the check could not be completed (back-end unreachable, the
  *   caller's credentials did not resolve, an unexpected status). Callers **fail

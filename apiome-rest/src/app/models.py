@@ -13408,6 +13408,39 @@ class FirstTenantProvisionResponse(BaseModel):
     )
 
 
+class SlugAvailabilityResponse(BaseModel):
+    """Result of ``GET /v1/onboarding/slug-availability`` (RCU-24, #7828)."""
+
+    slug: str = Field(..., description="The slug that was checked, trimmed and lowercased.")
+    available: bool = Field(
+        ...,
+        description="False when a tenant holds the slug, a deleted one included.",
+    )
+
+
+class OAuthSignupRequest(BaseModel):
+    """Body of ``POST /v1/onboarding/oauth-signup`` (RCU-24, #7828).
+
+    The provider, its account id, the address and the provider tokens are read from the pending sign-up,
+    so they are not part of the body.
+    """
+
+    pending_id: str = Field(..., description="Id of the pending provider sign-up.")
+    name: str = Field(..., max_length=255, description="The person's display name.")
+    organization_name: str = Field(..., max_length=255, description="Organization display name.")
+    slug: Optional[str] = Field(
+        None, description="Tenant slug; derived from the organization name when omitted or blank."
+    )
+    username: Optional[str] = Field(None, max_length=255, description="The person's username at the provider.")
+    email_verified: bool = Field(False, description="Whether the provider proved the address.")
+    token_expires_at: Optional[datetime] = Field(
+        None, description="When the provider's access token expires."
+    )
+    profile_data: Optional[Dict[str, Any]] = Field(
+        None, description="Provider profile fields kept with the identity (name, avatar, profile URL)."
+    )
+
+
 class MembershipActivationRequest(BaseModel):
     """Body of ``POST /v1/onboarding/membership-activation`` (OLO-4.4, #4208)."""
 

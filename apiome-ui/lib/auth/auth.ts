@@ -27,11 +27,13 @@ import { accountStateSessionCreateBefore } from './account-state-guard';
 import {
   applyOauthRedirectOverride,
   buildGenericOAuthConfigs,
+  getOauthRedirectOverride,
   providerConfigSignature,
   runWithOauthRedirectOverride,
 } from './better-auth-oauth-providers';
 import { AUTO_LINK_TRUSTED_PROVIDERS } from './account-resolution';
 import { oauthSessionCreateBefore } from './oauth-session-guard';
+import { bindOauthSignupToBrowser } from './oauth-signup-session';
 import { appleFormPostRedirect, runWithAppleCallbackScope } from './apple-sign-in';
 import { resolveProviderEnv, type EnvMap } from './provider-config-resolver';
 import {
@@ -543,6 +545,6 @@ export async function betterAuthHandler(request: Request): Promise<Response> {
     const response = await runWithSsoRequest(ssoProviders, () =>
       runWithAppleCallbackScope(request, () => instance.handler(toCoreCallback(request)))
     );
-    return applyOauthRedirectOverride(response);
+    return bindOauthSignupToBrowser(applyOauthRedirectOverride(response), getOauthRedirectOverride());
   });
 }
