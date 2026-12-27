@@ -64,7 +64,7 @@ function envelope(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
-const openPolicy: RelayPolicy = { mockOrigin: null, specOrigins: [] };
+const openPolicy: RelayPolicy = { mockBaseUrl: null, specOrigins: [] };
 
 /**
  * Wrap body text as the async-iterable stream shape the relay reads.

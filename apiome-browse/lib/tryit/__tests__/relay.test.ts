@@ -45,7 +45,7 @@ const relayRequest = (over: Partial<RelayRequest> = {}): RelayRequest => ({
   ...over,
 });
 
-const openPolicy: RelayPolicy = { mockOrigin: null, specOrigins: [] };
+const openPolicy: RelayPolicy = { mockBaseUrl: null, specOrigins: [] };
 
 /** Wrap body text as the async-iterable stream shape the relay reads. */
 function bodyStream(
@@ -256,11 +256,11 @@ describe('serverUrlWithDefaults / deriveAllowedSpecOrigins', () => {
 
 describe('checkTargetAllowed', () => {
   const policy: RelayPolicy = {
-    mockOrigin: 'http://mock.example.com',
+    mockBaseUrl: 'http://mock.example.com/acme/petstore/1.2',
     specOrigins: ['https://api.example.com'],
   };
 
-  it('allows mock targets matching the mock origin', () => {
+  it('allows mock targets under the version’s mock base URL', () => {
     expect(
       checkTargetAllowed('http://mock.example.com/acme/petstore/1.2/pets', { kind: 'mock' }, policy)
     ).toEqual({ allowed: true });
@@ -273,6 +273,18 @@ describe('checkTargetAllowed', () => {
     expect(
       checkTargetAllowed('http://other.example.com/x', { kind: 'mock' }, policy)
     ).toMatchObject({ allowed: false });
+  });
+
+  it('allows only the path of a mock base URL that has one, not its whole host (RCB-6)', () => {
+    const shared: RelayPolicy = {
+      mockBaseUrl: 'https://api.example.com/mock/acme/petstore/1.2',
+      specOrigins: [],
+    };
+    const verdict = (path: string) =>
+      checkTargetAllowed(`https://api.example.com${path}`, { kind: 'mock' }, shared).allowed;
+    expect(verdict('/mock/acme/petstore/1.2/pets')).toBe(true);
+    expect(verdict('/acme/petstore/1.2/pets')).toBe(false);
+    expect(verdict('/admin')).toBe(false);
   });
 
   it('allows spec targets only for declared origins', () => {
@@ -624,10 +636,10 @@ describe('executeRelay', () => {
     expect(httpRequest).toHaveBeenCalledTimes(3);
   });
 
-  it('exempts the operator-configured mock origin from the IP guard', async () => {
+  it('exempts the version’s mock from the IP guard', async () => {
     const httpRequest = vi.fn<RelayHttpRequest>(async () => httpResponse({ body: bodyStream(['mocked']) }));
     const resolve = vi.fn(async () => ['127.0.0.1']);
-    const policy: RelayPolicy = { mockOrigin: 'http://localhost:8775', specOrigins: [] };
+    const policy: RelayPolicy = { mockBaseUrl: 'http://localhost:8775/acme/petstore/1.2', specOrigins: [] };
     const outcome = await executeRelay(
       relayRequest({
         url: 'http://localhost:8775/acme/petstore/1.2/pets',
@@ -650,13 +662,86 @@ describe('executeRelay', () => {
         body: bodyStream([]),
       })
     );
-    const policy: RelayPolicy = { mockOrigin: 'http://localhost:8775', specOrigins: [] };
+    const policy: RelayPolicy = { mockBaseUrl: 'http://localhost:8775/acme/petstore/1.2', specOrigins: [] };
     const outcome = await executeRelay(
       relayRequest({ url: 'http://localhost:8775/acme/petstore/1.2/pets', target: { kind: 'mock' } }),
       policy,
       fakeDeps(httpRequest)
     );
     expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+  });
+
+  // RCB-6 (#7585): the exemption follows the kind of target asked for, not each hop's URL.
+  describe('the mock exemption is for mock targets, on the first hop, under the version', () => {
+    const MOCK_BASE_URL = 'http://localhost:8775/acme/petstore/1.2';
+    const policy: RelayPolicy = {
+      mockBaseUrl: MOCK_BASE_URL,
+      specOrigins: ['https://api.example.com', 'http://localhost:8775'],
+    };
+    /** `localhost` is loopback; every other host is public. */
+    const resolve = vi.fn(async (hostname: string) =>
+      hostname === 'localhost' ? ['127.0.0.1'] : ['93.184.216.34']
+    );
+    /** An upstream that redirects its first request to `location` and answers any other. */
+    const redirectingTo = (location: string) =>
+      vi
+        .fn<RelayHttpRequest>(async () => httpResponse())
+        .mockImplementationOnce(async () =>
+          httpResponse({ statusCode: 307, headers: { location }, body: bodyStream([]) })
+        );
+
+    it.each([
+      ['spec', { kind: 'spec' }],
+      ['custom', { kind: 'custom', customHostConfirmed: true }],
+    ] as const)('refuses a redirect into the mock origin from a %s target', async (_kind, target) => {
+      const httpRequest = redirectingTo(`${MOCK_BASE_URL}/__capture__/field-usage`);
+      const outcome = await executeRelay(
+        relayRequest({ method: 'POST', body: '{"a":1}', target }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+      expect(httpRequest).toHaveBeenCalledTimes(1);
+      expect(httpRequest.mock.calls[0][1].ipGuard).toBe(true);
+    });
+
+    it('guards a redirect from the mock back into its own origin', async () => {
+      const httpRequest = redirectingTo(`${MOCK_BASE_URL}/pets/1`);
+      const outcome = await executeRelay(
+        relayRequest({ url: `${MOCK_BASE_URL}/pets`, target: { kind: 'mock' } }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+      expect(httpRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it('guards a spec server declared on the mock origin', async () => {
+      const httpRequest = vi.fn<RelayHttpRequest>(async () => httpResponse());
+      const outcome = await executeRelay(
+        relayRequest({ url: `${MOCK_BASE_URL}/pets`, target: { kind: 'spec' } }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+      expect(httpRequest).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'http://localhost:8775/__preview__',
+      'http://localhost:8775/acme/petstore/1.20/pets',
+      'http://localhost:8775/acme/petstore/1.2/../../../__preview__',
+      'http://localhost:8775/acme/petstore/1.2/%2e%2e/2.0/pets',
+    ])('refuses a mock target outside the version: %s', async (url) => {
+      const httpRequest = vi.fn<RelayHttpRequest>(async () => httpResponse());
+      const outcome = await executeRelay(
+        relayRequest({ url, target: { kind: 'mock' } }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused' });
+      expect(httpRequest).not.toHaveBeenCalled();
+    });
   });
 
   it('never leaks Set-Cookie back to the browser', async () => {

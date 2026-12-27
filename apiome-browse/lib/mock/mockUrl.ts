@@ -16,6 +16,24 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The mock server a development site uses when `APIOME_MOCK_PUBLIC_BASE_URL` is unset. */
+const DEVELOPMENT_MOCK_PUBLIC_BASE_URL = 'http://localhost:8775';
+
+/**
+ * The site's public mock server URL. Server-side only: reads the environment at call time.
+ *
+ * In production an unset variable means the site has no mock server. Falling back to loopback there
+ * would let the Try It relay reach whatever listens on that port of the Browse host (RCB-6, #7585).
+ *
+ * @returns `APIOME_MOCK_PUBLIC_BASE_URL`; when unset, the local mock outside production and an empty
+ *   string (which {@link buildMockBaseUrl} turns into `null`) in production.
+ */
+export function mockPublicBaseUrl(): string {
+  const configured = process.env.APIOME_MOCK_PUBLIC_BASE_URL?.trim();
+  if (configured) return configured;
+  return process.env.NODE_ENV === 'production' ? '' : DEVELOPMENT_MOCK_PUBLIC_BASE_URL;
+}
+
 /**
  * Build the public mock base URL for a published version.
  *

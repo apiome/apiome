@@ -1782,6 +1782,12 @@ value the mock has, and the relay names each reader to the mock, which then limi
 Without it, all readers of the browse site share one limit on each workspace's mocks. Other hosts are
 never sent the reader's address.
 
+The relay refuses private and loopback addresses, also when a server redirects to one. The one
+exception is a request to the version's own mock, under
+`APIOME_MOCK_PUBLIC_BASE_URL/{tenant}/{project}/{version}/`; a redirect to the mock does not get it.
+**Set `APIOME_MOCK_PUBLIC_BASE_URL` on the browse site in production.** Without it the site has no mock:
+version pages do not show one, and the relay refuses requests to it.
+
 ### Browse site database role
 
 The browse site is public and only reads, so give it a database role that can do nothing else.

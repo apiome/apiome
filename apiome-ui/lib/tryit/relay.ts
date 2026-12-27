@@ -5,7 +5,7 @@
  * arbitrary API hosts (CORS), so the Try It panel relays composed requests through the browse
  * server. An unguarded relay is an SSRF hole, so every dispatch is wrapped in strict guardrails:
  *
- * - **Target allow-policy** — only the version's mock origin, the origins declared by the spec's
+ * - **Target allow-policy** — only the version's mock base URL, the origins declared by the spec's
  *   `servers[]` (from `apiome.version_server`), and user-confirmed custom hosts are relayed;
  *   everything else is refused (HTTP 403 with a `detail` message, per the contract in
  *   `send.ts`).
@@ -14,9 +14,10 @@
  *   169.254.169.254), loopback, CGNAT, or another non-public range. The route handler
  *   additionally re-resolves inside the socket connect (see `route.ts`), so a DNS-rebinding
  *   flip between check and connect is also caught. Redirects are followed manually and every
- *   hop is re-checked. The operator-configured mock origin is the one exemption: it is
- *   deployment infrastructure (often `localhost` in dev) and is only reachable when the target
- *   matches that exact origin.
+ *   hop is re-checked. The version's own mock is the one exemption: it is deployment
+ *   infrastructure (often `localhost` in dev). It holds only for a request whose target is the
+ *   mock, on the first hop, under the version's mock base URL; a redirect never earns it
+ *   (RCB-6, #7585).
  * - **Caps** — response bodies are truncated at {@link MAX_RESPONSE_BYTES} (flagged via the
  *   envelope's `truncated`), and the whole exchange (all redirect hops + body) is aborted at
  *   {@link RELAY_TIMEOUT_MS}.
@@ -442,9 +443,10 @@ export function isBlockedIp(ip: string): boolean {
 
 /** The server-side allow-policy inputs, derived from the browsed version. */
 export interface RelayPolicy {
-  /** The version's mock origin (from `APIOME_MOCK_PUBLIC_BASE_URL`), or null when its mock is
-   * disabled. This operator-configured origin is exempt from the IP guard. */
-  mockOrigin: string | null;
+  /** The version's mock base URL, `{APIOME_MOCK_PUBLIC_BASE_URL}/{tenant}/{project}/{version}`, or
+   * null when its mock is disabled or the site has no mock server configured. The first hop of a
+   * `mock` target is exempt from the IP guard, and must be under this URL. */
+  mockBaseUrl: string | null;
   /** Origins declared by the version's spec `servers[]` (variable defaults substituted). */
   specOrigins: string[];
 }
@@ -508,13 +510,31 @@ export function deriveAllowedSpecOrigins(rows: VersionServerRow[]): string[] {
   return [...origins];
 }
 
+/**
+ * Whether a URL is under a base URL: the same origin, and a path below the base's path. Both are
+ * compared as parsed, so `..` segments are resolved first.
+ *
+ * @param url - The parsed URL to test.
+ * @param baseUrl - The base URL, with or without a trailing slash.
+ * @returns True when `url` is under `baseUrl`; false when `baseUrl` is not a valid URL.
+ */
+function isUnderBaseUrl(url: URL, baseUrl: string): boolean {
+  let base: URL;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    return false;
+  }
+  return url.origin === base.origin && url.pathname.startsWith(`${base.pathname.replace(/\/+$/, '')}/`);
+}
+
 /** Outcome of {@link checkTargetAllowed}. */
 export type TargetVerdict = { allowed: true } | { allowed: false; detail: string };
 
 /**
  * Apply the host allow-policy to the composed request's target.
  *
- * - `mock` targets must match the version's mock origin exactly (and the mock must be enabled).
+ * - `mock` targets must be under the version's mock base URL (and the mock must be enabled).
  * - `spec` targets must match one of the origins declared by the spec's `servers[]`.
  * - `custom` targets require the user's explicit confirmation flag.
  *
@@ -543,10 +563,10 @@ export function checkTargetAllowed(
 
   switch (target.kind) {
     case 'mock':
-      if (!policy.mockOrigin) {
-        return { allowed: false, detail: 'Mock is not enabled for this version.' };
+      if (!policy.mockBaseUrl) {
+        return { allowed: false, detail: 'The mock is not available for this version.' };
       }
-      if (url.origin !== policy.mockOrigin) {
+      if (!isUnderBaseUrl(url, policy.mockBaseUrl)) {
         return { allowed: false, detail: "The target does not match this version's mock server." };
       }
       return { allowed: true };
@@ -893,9 +913,9 @@ async function readBodyCapped(
  *
  * Redirects are followed manually (up to `maxRedirects`, then the 3xx is relayed as-is) so the
  * IP guard re-runs on every hop; 303 — and 301/302 on non-GET — rewrite to GET and drop the
- * body, and credential headers are stripped when a hop changes origin. The operator-configured
- * mock origin is the only hop exempt from the IP guard (it is deployment infrastructure, often
- * loopback in dev).
+ * body, and credential headers are stripped when a hop changes origin. The first hop of a `mock`
+ * target is the only one exempt from the IP guard (the mock is deployment infrastructure, often
+ * loopback in dev); no redirect is, wherever it leads.
  *
  * Upstream connection failures and timeouts come back as synthesized 502/504 envelopes rather
  * than refusals, because the target was legitimate — it just did not answer.
@@ -938,7 +958,8 @@ export async function executeRelay(
     let body = request.body;
 
     for (let hop = 0; hop <= maxRedirects; hop++) {
-      const exempt = policy.mockOrigin !== null && url.origin === policy.mockOrigin;
+      // `checkTargetAllowed` has established that a mock target's URL is under the version's mock.
+      const exempt = hop === 0 && request.target.kind === 'mock';
       if (!exempt) {
         const guard = await guardTargetHost(url.hostname, resolve);
         if (!guard.ok) {

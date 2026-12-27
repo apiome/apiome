@@ -11,11 +11,23 @@ const VECTOR =
 
 /** Send one hop through the wrapper and return the headers the real client was given. */
 async function sentHeaders(
-  options: { address?: string; secret?: string; ipGuard?: boolean; headers?: Record<string, string> } = {}
+  options: {
+    address?: string;
+    secret?: string;
+    url?: string;
+    ipGuard?: boolean;
+    mockServerUrl?: string;
+    headers?: Record<string, string>;
+  } = {}
 ): Promise<Record<string, string>> {
   const client = vi.fn<RelayHttpRequest>();
-  await withClientAddress(client, options.address ?? '203.0.113.7', options.secret ?? SECRET)(
-    'http://mock.test/acme/payments/2.0.0/pets',
+  await withClientAddress(
+    client,
+    options.address ?? '203.0.113.7',
+    options.mockServerUrl ?? 'http://mock.test/',
+    options.secret ?? SECRET
+  )(
+    options.url ?? 'http://mock.test/acme/payments/2.0.0/pets',
     {
       method: 'GET',
       headers: options.headers ?? { Accept: 'application/json' },
@@ -45,7 +57,14 @@ describe('withClientAddress', () => {
   });
 
   it('never tells another host the visitor’s address', async () => {
-    expect(await sentHeaders({ ipGuard: true })).toEqual({ Accept: 'application/json' });
+    const composed = { Accept: 'application/json' };
+    expect(await sentHeaders({ url: 'https://api.example.com/pets', ipGuard: true })).toEqual(composed);
+    expect(await sentHeaders({ mockServerUrl: '', ipGuard: true })).toEqual(composed);
+  });
+
+  it('still tells the mock that a relay sent a guarded hop, such as a redirect (#7585)', async () => {
+    const headers = await sentHeaders({ ipGuard: true });
+    expect(headers[CLIENT_ADDRESS_HEADER]).toMatch(/^\d+;203\.0\.113\.7;[0-9a-f]{64}$/);
   });
 
   it('drops a header the visitor composed', async () => {

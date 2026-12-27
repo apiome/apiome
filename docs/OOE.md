@@ -223,7 +223,7 @@ Done when an anonymous visitor cannot see what is private, reach what is interna
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 117 | ⬜ [#7585](https://github.com/apiome/apiome/issues/7585) | S | R20.4 · browse · ui | Y | Try It relay: a redirect can reach any path of the mock origin, which defaults to loopback (RCB-6). |
+| 117 | ✅ [#7585](https://github.com/apiome/apiome/issues/7585) | S | R20.4 · browse · ui | Y | Try It relay: a redirect can reach any path of the mock origin, which defaults to loopback (RCB-6). |
 | 118 | ⬜ [#7586](https://github.com/apiome/apiome/issues/7586) | M | R20.5 · browse · ui | N | Try It relay: deadline, body caps, credential headers across redirects, IPv6 ranges, error text (RCB-7). After #7585, in the same file. |
 | 119 | ⬜ [#7588](https://github.com/apiome/apiome/issues/7588) | M | R20.6 · browse | Y | No canonical public address: feeds, manifests and the sign-in check trust the request's `Host` (RCB-9). |
 | 120 | ⬜ [#7590](https://github.com/apiome/apiome/issues/7590) | S | R20.7 · browse | Y | Copyable snippets carry unescaped publisher data into a shell or a page (RCB-11). |

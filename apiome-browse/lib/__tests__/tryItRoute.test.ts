@@ -195,3 +195,15 @@ describe('POST /api/try-it to the mock (#7736)', () => {
     }
   });
 });
+
+describe('POST /api/try-it without a configured mock (RCB-6, #7585)', () => {
+  it('has no mock origin in production when APIOME_MOCK_PUBLIC_BASE_URL is unset', async () => {
+    getTryItVersion.mockResolvedValue({ mock_enabled: true, version_id: '2.0.0', servers: [] });
+    const { POST } = await loadRoute({ NODE_ENV: 'production', APIOME_MOCK_PUBLIC_BASE_URL: '' });
+    const response = await POST(
+      relayPost({ kind: 'mock', url: 'http://localhost:8775/acme/payments/2.0.0/pets' })
+    );
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toMatch(/mock is not/i);
+  });
+});
