@@ -240,8 +240,12 @@ describe('the (timestamp, id) admin lists', () => {
     await admin.getTenantStats({ search: 'acme' });
     const { sql, params } = onlyCall();
 
+    // Deleted users are counted neither as members nor as administrators (#7808).
     expect(sql).toContain(
-      '(SELECT COUNT(DISTINCT tu.user_id) FROM apiome.tenant_users tu WHERE tu.tenant_id = t.id) as user_count',
+      '(SELECT COUNT(DISTINCT tu.user_id) FROM apiome.tenant_users tu JOIN apiome.users u ON u.id = tu.user_id AND u.deleted_at IS NULL WHERE tu.tenant_id = t.id) as user_count',
+    );
+    expect(sql).toContain(
+      '(SELECT COUNT(DISTINCT ta.user_id) FROM apiome.tenant_administrators ta JOIN apiome.users u ON u.id = ta.user_id AND u.deleted_at IS NULL WHERE ta.tenant_id = t.id) as admin_count',
     );
     expect(sql).toContain('(t.name ILIKE $1 OR t.slug ILIKE $1)');
     expect(sql).not.toMatch(/GROUP BY|LEFT JOIN/);
@@ -258,6 +262,8 @@ describe('the (timestamp, id) admin lists', () => {
     expect(String(mockQuery.mock.calls[1][0])).toMatch(
       /COUNT\(\*\) FROM apiome\.tenants t WHERE t\.deleted_at IS NULL/,
     );
+    // Neither the member nor the administrator total counts deleted users (#7808).
+    expect(String(mockQuery.mock.calls[1][0]).match(/u\.deleted_at IS NULL/g)).toHaveLength(2);
     expect(page.totals).toEqual({
       tenant_count: 201,
       active_count: 190,

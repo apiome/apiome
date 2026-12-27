@@ -354,13 +354,15 @@ export async function updateUser(
 /**
  * Soft delete a user.
  *
- * `apiome.soft_delete_user` (V512, shared with the `apiome-db` CLI) marks the account deleted, ends
+ * `apiome.soft_delete_user` (V516, shared with the `apiome-db` CLI) marks the account deleted, ends
  * its sessions and releases its email address, phone number and sign-in identities in one statement,
- * so the person can sign up again with them (RDB-7, #7776).
+ * so the person can sign up again with them (RDB-7, #7776). It also removes the user's tenant
+ * memberships and license, and refuses the only administrator of a live tenant (RCU-4, #7808).
  *
  * @param userId The user to delete.
  * @returns JSON string `{ success: true, message }`, or `{ success: false, error }` when there is no
- *   such live user or the database refused.
+ *   such live user, when they are a tenant's only administrator (the error names the tenants), or
+ *   when the database failed.
  */
 export async function deleteUser(userId: string) {
   try {
@@ -431,7 +433,7 @@ export async function getAllTenants(options: AdminListOptions = {}) {
  *
  * The counts are correlated subqueries over the page's tenants, so a page costs the same
  * whatever the number of tenants (the three-way join this replaces multiplied members by
- * administrators by projects for every tenant before grouping).
+ * administrators by projects for every tenant before grouping). Deleted users are not counted.
  *
  * `includeTotals` adds the console's four headline numbers, counted in SQL over every live
  * tenant — the page in hand can no longer answer them.
@@ -448,8 +450,10 @@ export async function getTenantStats(options: AdminListOptions & { includeTotals
         t.name,
         t.slug,
         t.enabled,
-        (SELECT COUNT(DISTINCT tu.user_id) FROM apiome.tenant_users tu WHERE tu.tenant_id = t.id) as user_count,
-        (SELECT COUNT(DISTINCT ta.user_id) FROM apiome.tenant_administrators ta WHERE ta.tenant_id = t.id) as admin_count,
+        (SELECT COUNT(DISTINCT tu.user_id) FROM apiome.tenant_users tu
+           JOIN apiome.users u ON u.id = tu.user_id AND u.deleted_at IS NULL WHERE tu.tenant_id = t.id) as user_count,
+        (SELECT COUNT(DISTINCT ta.user_id) FROM apiome.tenant_administrators ta
+           JOIN apiome.users u ON u.id = ta.user_id AND u.deleted_at IS NULL WHERE ta.tenant_id = t.id) as admin_count,
         (SELECT COUNT(*) FROM apiome.projects p WHERE p.tenant_id = t.id AND p.deleted_at IS NULL) as project_count`,
         from: 'FROM apiome.tenants t',
         where: ['t.deleted_at IS NULL'],
@@ -467,9 +471,11 @@ export async function getTenantStats(options: AdminListOptions & { includeTotals
          (SELECT COUNT(*) FROM apiome.tenants t WHERE t.deleted_at IS NULL AND t.enabled)::int AS active_count,
          (SELECT COUNT(DISTINCT (tu.tenant_id, tu.user_id))
             FROM apiome.tenant_users tu
+            JOIN apiome.users u ON u.id = tu.user_id AND u.deleted_at IS NULL
             JOIN apiome.tenants t ON t.id = tu.tenant_id AND t.deleted_at IS NULL)::int AS user_count,
          (SELECT COUNT(DISTINCT (ta.tenant_id, ta.user_id))
             FROM apiome.tenant_administrators ta
+            JOIN apiome.users u ON u.id = ta.user_id AND u.deleted_at IS NULL
             JOIN apiome.tenants t ON t.id = ta.tenant_id AND t.deleted_at IS NULL)::int AS admin_count`
     );
     return pageResponse('tenants', page, { totals: totals.rows[0] ?? null });

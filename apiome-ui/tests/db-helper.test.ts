@@ -393,6 +393,8 @@ describe('Database Helper - Tenant Functions', () => {
 
     expect(users.length).toBe(2);
     expect(users[0].email).toBe('user1@example.com');
+    // A deleted user is not a member (#7808).
+    expect(mockQuery.mock.calls[0][0]).toContain('b.deleted_at IS NULL');
   });
 
   test('updateTenant should update tenant info', async () => {

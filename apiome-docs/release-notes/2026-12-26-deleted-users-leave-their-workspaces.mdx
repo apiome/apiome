@@ -1,0 +1,26 @@
+---
+slug: deleted-users-leave-their-workspaces
+title: "Deleting a user removes their memberships and never leaves a tenant without an administrator"
+description: "A deleted user no longer stays in member lists and counts, and a tenant's only administrator cannot be deleted."
+authors: [apiome]
+---
+
+Deleting a user kept their tenant memberships, roles and license, although the confirmation said they
+were lost. A tenant could be left with nobody to administer it. (#7808)
+
+{/* truncate */}
+
+### Fixed
+
+- **Deleting a user removes their tenant memberships, roles and license**, in the admin console and with
+  `apiome-db users delete`.
+- **A tenant's only administrator cannot be deleted.** The message names the tenants. Make someone else
+  an administrator, or delete the tenant, first. See [Users](/admin/users#delete-an-account).
+- **Member lists and the admin console's member and administrator counts leave deleted users out.**
+
+### For operators
+
+- Migration `V516` removes the memberships, roles and licenses of users who were already deleted.
+- After it, look in the admin console's **Tenants** for a tenant with 0 administrators: its only
+  administrator was deleted earlier. Add another one there.
+- apiome-ui 0.796.6, apiome-db 0.340.6.

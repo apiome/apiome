@@ -154,9 +154,11 @@ export async function setUserPassword(
 /**
  * Delete a user.
  *
- * Without `hard` the row stays, marked deleted, and `apiome.soft_delete_user` (V512, shared with
+ * Without `hard` the row stays, marked deleted, and `apiome.soft_delete_user` (V516, shared with
  * apiome-ui) releases its email address, phone number and sign-ins and ends its sessions, so the
- * person can sign up again (RDB-7, #7776). There is no way back: a new sign-up is a new account.
+ * person can sign up again (RDB-7, #7776). It also removes the user's tenant memberships and license,
+ * and refuses the only administrator of a live tenant (RCU-4, #7808). There is no way back: a new
+ * sign-up is a new account.
  *
  * `hard` is only for an account nothing refers to (RDB-13, #7782): one that created, changed or
  * administers something keeps its row, so that the record still says who it was.
@@ -165,7 +167,8 @@ export async function setUserPassword(
  * @param ref - the user's email or id.
  * @param opts - `hard` removes the row; `yes` skips the confirmation.
  * @param mode - output mode.
- * @throws CliError when there is no such live user, or `hard` names an account that owns something.
+ * @throws CliError when there is no such live user, or `hard` names an account that owns something;
+ *   the database's error when the user is the only administrator of a live tenant.
  */
 export async function deleteUser(
   client: pg.Client,
@@ -185,7 +188,7 @@ export async function deleteUser(
   }
   const action = opts.hard
     ? "HARD-DELETE (permanent)"
-    : "Soft-delete (releases the email address, phone number and sign-ins)";
+    : "Soft-delete (releases the email address, phone number and sign-ins; removes tenant memberships and license)";
   const ok = await confirmDestructive(`${action} user ${user.email} (${user.id})?`, opts.yes);
   if (!ok) {
     note("Aborted.");

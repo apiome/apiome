@@ -290,6 +290,14 @@ describe('Users', () => {
     expect(confirm).toBeEnabled();
     writeA11yFixture('admin-users-delete-dialog', bodyMarkup());
     expect(helper.deleteUser).not.toHaveBeenCalled();
+
+    // A tenant's only administrator is refused, and the banner names the tenant (#7808).
+    const refusal = 'This user is the only administrator of Northwind (northwind).';
+    helper.deleteUser.mockResolvedValue(JSON.stringify({ success: false, error: refusal }));
+    await user.click(confirm);
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(helper.deleteUser).toHaveBeenCalledWith('u-jb');
+    expect(screen.getByText('contractor.jb@partner.dev')).toBeInTheDocument();
   });
 
   // TFA-1.2 (#5656): a locked-out user's second factor can be cleared from their row.
