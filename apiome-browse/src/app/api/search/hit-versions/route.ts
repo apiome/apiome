@@ -9,11 +9,13 @@
  *
  * Public and read-only; the statement applies the same public gates as search. Answers `200` with
  * `{ versions }` (empty when the hit is not eligible or its project is not public), `400` for a
- * malformed request, and `503` with `Retry-After` when the catalog cannot be read.
+ * malformed request, `429` with `Retry-After` when the address is over its budget
+ * (`BROWSE_HIT_VERSIONS_PER_MINUTE`; REL-9, #8097), and `503` with `Retry-After` when the catalog cannot be read.
  */
 
 import { runAllHitVersions } from '../../../../../lib/db/search';
 import { DatabaseUnavailableError, abandonedResponse, unavailableProblem } from '../../../../../lib/db/errors';
+import { DEFAULT_HIT_VERSIONS_PER_MINUTE, tooManyRequests, visitorLimiterFromEnv } from '../../../../../lib/http/visitorLimit';
 import { COMPARE_KINDS } from '../../../../../lib/search/compare';
 import type { CatalogSearchHit } from '../../../../../lib/search/hits';
 
@@ -23,7 +25,15 @@ export const dynamic = 'force-dynamic';
 /** Longest value any parameter may have. */
 const MAX_PARAM_LENGTH = 512;
 
+/** Version lists per minute from one address. */
+const limiter = visitorLimiterFromEnv('BROWSE_HIT_VERSIONS_PER_MINUTE', DEFAULT_HIT_VERSIONS_PER_MINUTE);
+
 export async function GET(request: Request): Promise<Response> {
+  const decision = limiter.take(request.headers);
+  if (!decision.allowed) {
+    return tooManyRequests(decision.retryAfterSeconds, 'Too many searches from your address. Wait a moment and try again.');
+  }
+
   const params = new URL(request.url).searchParams;
   const read = (name: string): string | null => {
     const value = params.get(name)?.trim();

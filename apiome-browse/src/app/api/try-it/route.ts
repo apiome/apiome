@@ -38,12 +38,13 @@ import { Agent, request as undiciRequest } from 'undici';
 import type { Dispatcher } from 'undici';
 import { DatabaseUnavailableError, unavailableProblem } from '../../../../lib/db/errors';
 import { getTryItVersion } from '../../../../lib/db/tryIt';
+import { callerAddress } from '../../../../lib/http/callerAddress';
 import { readBodyCapped } from '../../../../lib/http/readBodyCapped';
+import { VisitorLimiter, tooManyRequests } from '../../../../lib/http/visitorLimit';
 import { buildMockBaseUrl, mockPublicBaseUrl } from '../../../../lib/mock/mockUrl';
 import { withClientAddress } from '../../../../lib/tryit/clientAddress';
 import { guardedLookup, resolveAllAddresses } from '../../../../lib/tryit/dns';
 import {
-  clientAddress,
   ConcurrencyGate,
   isSameOriginRequest,
   readTryItRelaySettings,
@@ -89,19 +90,11 @@ function problem(status: number, detail: string): Response {
   return Response.json({ detail }, { status });
 }
 
-/** `429 Too Many Requests` with the seconds to wait before the next request. */
-function tooManyRequests(retryAfterSeconds: number, detail: string): Response {
-  return Response.json(
-    { detail },
-    { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } }
-  );
-}
-
 /** The operator's relay settings, read once per process. */
 const settings = readTryItRelaySettings();
 
 /** Requests per minute from one client address (RCB-3). */
-const clientLimiter = new TokenBucketLimiter(settings.clientRequestsPerMinute);
+const clientLimiter = new VisitorLimiter(settings.clientRequestsPerMinute);
 
 /** Requests per minute to one version, from every client together (RCB-3). */
 const versionLimiter = new TokenBucketLimiter(settings.versionRequestsPerMinute, 2_000);
@@ -125,8 +118,7 @@ export async function POST(request: Request): Promise<Response> {
     return problem(403, 'The Try It relay only accepts requests from this site’s pages.');
   }
   // RCB-3: per client address, before anything is read or looked up.
-  const visitorAddress = clientAddress(request.headers);
-  const clientDecision = clientLimiter.take(visitorAddress);
+  const clientDecision = clientLimiter.take(request.headers);
   if (!clientDecision.allowed) {
     return tooManyRequests(
       clientDecision.retryAfterSeconds,
@@ -186,7 +178,7 @@ export async function POST(request: Request): Promise<Response> {
     return tooManyRequests(1, 'The Try It relay is busy. Wait a moment and send again.');
   }
   try {
-    return await relayForVersion(relayRequest, visitorAddress);
+    return await relayForVersion(relayRequest, callerAddress(request.headers));
   } finally {
     concurrency.release();
   }

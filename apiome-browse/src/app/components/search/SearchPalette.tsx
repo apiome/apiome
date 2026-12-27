@@ -8,6 +8,7 @@ import { hitHref } from '../../../../lib/search/hits';
 import { formatCount } from '../../../../lib/format';
 import { HIT_KIND_LABELS, scopeOfKind, type HitKind } from '../../../../lib/search/kinds';
 import { parseQuery, textNeedles } from '../../../../lib/search/query';
+import { retryAfterMs } from '../../../../lib/http/retryAfter';
 import { suggestUrl, toSearchParams } from '../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../utils/searchValidation';
 import { HitRow } from './HitRow';
@@ -66,6 +67,8 @@ export function SearchPalette() {
   const listRef = useRef<HTMLUListElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const requestSeq = useRef(0);
+  /** On the `performance.now()` clock, the time before which no suggestion request is sent: the last one was over the limit (#8097). */
+  const waitUntil = useRef(0);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -145,9 +148,19 @@ export function SearchPalette() {
     const seq = ++requestSeq.current;
     const controller = new AbortController();
     setLoading(true);
-    const timer = setTimeout(async () => {
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      let waiting = false;
       try {
         const res = await fetch(suggestUrl(q), { cache: 'no-store', signal: controller.signal });
+        // Over the limit: keep what the palette shows, and ask again when the server says so.
+        if (res.status === 429 && !controller.signal.aborted) {
+          const wait = retryAfterMs(res.headers.get('Retry-After'));
+          waitUntil.current = performance.now() + wait;
+          waiting = true;
+          timer = setTimeout(ask, wait);
+          return;
+        }
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as SuggestResponse;
         if (seq === requestSeq.current) {
@@ -162,9 +175,10 @@ export function SearchPalette() {
           setFailed(true);
         }
       } finally {
-        if (seq === requestSeq.current) setLoading(false);
+        if (seq === requestSeq.current && !waiting) setLoading(false);
       }
-    }, DEBOUNCE_MS);
+    };
+    timer = setTimeout(ask, Math.max(DEBOUNCE_MS, waitUntil.current - performance.now()));
     // Typing on, clearing the box or closing drops the request, and the server cancels its search (#7615).
     return () => {
       clearTimeout(timer);

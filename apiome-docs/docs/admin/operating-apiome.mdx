@@ -221,6 +221,33 @@ cannot hold up the other pages, a search has limits of its own:
 - **Dropped requests.** When a visitor types on or leaves, the palette's statement is cancelled in the
   database.
 
+#### Requests per visitor on the browse site
+
+One address may send so many requests a minute. A budget refills evenly, so a short burst is fine, and a person
+who types or clicks fast does not reach it:
+
+| Setting | Default | What it limits |
+| --- | --- | --- |
+| `BROWSE_SUGGEST_PER_MINUTE` | `300` | Suggestions in the search palette (`GET /api/search/suggest`). |
+| `BROWSE_SEARCH_PER_MINUTE` | `120` | The search page (`/search`): each search, filter and page of results. |
+| `BROWSE_HIT_VERSIONS_PER_MINUTE` | `120` | **Show all versions** on a search result (`GET /api/search/hit-versions`). |
+| `BROWSE_TRY_IT_SAMPLE_PER_MINUTE` | `60` | **Generate sample** in the Try It panel (`POST /api/try-it/sample`). |
+| `APIOME_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the browse site add an entry to `X-Forwarded-For`. |
+
+Over a limit the answer is `429` with `Retry-After`. The palette keeps what it shows and asks again after that
+time; the search page says **Too many searches**. Each browse site process counts on its own. Requests to
+the Try It relay have [limits of their own](#try-it-relay-limits).
+
+**The address** is the `X-Forwarded-For` entry `APIOME_TRUSTED_PROXY_HOPS` places from the right, so what a caller
+writes into the header itself does not count. Without the header it is `X-Real-IP`. Set
+`APIOME_TRUSTED_PROXY_HOPS` to `2` behind a CDN and a load balancer that both add an entry: with `1`, all visitors
+would be counted as the CDN. A number higher than the proxies you have lets a caller choose its address, and
+so does a browse site that can be reached without its proxy.
+
+**When the proxy sends neither header**, the browse site cannot tell visitors apart. They share one budget, 20
+times each limit, and its log says once `A request names no client address`. Have the proxy set
+`X-Forwarded-For`.
+
 ### How long sign-in and permission checks are cached
 
 To decide whether a request may run, the REST API needs to know whether the caller belongs to the
@@ -1789,10 +1816,8 @@ A request that fails the first two answers `403`. Over a limit, the relay answer
 | `BROWSE_TRY_IT_MAX_CONCURRENT` | `16` | Relayed requests one browse site process runs at the same time. |
 | `BROWSE_TRY_IT_TOKEN_SECRET` | a random key per process | The key that signs the page tokens, at least 32 characters. **Set the same value on every browse site process** behind a load balancer: without it, a token minted by one process is refused by the others. |
 
-The limits are counted per browse site process. The client address is the first `X-Forwarded-For`
-entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and does not pass on values a
-client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
-one budget.
+The limits are counted per browse site process. How the browse site finds the client address is under
+[Requests per visitor](#requests-per-visitor-on-the-browse-site).
 
 The mock has rate limits of its own. Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` on the browse site to the
 value the mock has, and the relay names each reader to the mock, which then limits them one by one.

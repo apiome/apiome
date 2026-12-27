@@ -1,0 +1,34 @@
+---
+slug: browse-visitor-limits
+title: "The browse site limits searches and samples per visitor"
+description: "Search, suggestions and Generate sample on the browse site have a limit per address, and a forged X-Forwarded-For no longer gets around one."
+authors: [apiome]
+---
+
+One script could search the browse site without end and leave no database connection for anybody else.
+Each address now has a budget, large enough that a person does not reach it. (#8097)
+
+{/* truncate */}
+
+### Added
+
+- **Limits a minute for one address:** 300 palette suggestions, 120 search pages, 120 **Show all versions** lists
+  and 60 generated samples. Over a limit the answer is `429` with `Retry-After`. The palette keeps what it
+  shows and asks again by itself; the search page says **Too many searches**.
+- **Settings** for each: `BROWSE_SUGGEST_PER_MINUTE`, `BROWSE_SEARCH_PER_MINUTE`, `BROWSE_HIT_VERSIONS_PER_MINUTE` and
+  `BROWSE_TRY_IT_SAMPLE_PER_MINUTE`.
+
+### Fixed
+
+- **A caller can no longer choose the address it is counted by.** The browse site read the first
+  `X-Forwarded-For` entry, which is the caller's own when a proxy appends to the header. It now counts from the
+  right, also for the Try It relay.
+
+### Before you upgrade
+
+- **Behind two proxies that both add to `X-Forwarded-For`**, such as a CDN and a load balancer, set
+  `APIOME_TRUSTED_PROXY_HOPS=2` on the browse site. Otherwise all visitors are counted as one.
+
+See [Requests per visitor on the browse site](/admin/operating-apiome#requests-per-visitor-on-the-browse-site).
+
+This is in `apiome-browse` 0.74.7.
