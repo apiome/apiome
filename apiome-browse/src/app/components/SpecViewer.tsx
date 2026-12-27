@@ -186,8 +186,8 @@ export function SpecViewer({
     }
   }, [buildUrl, format, onSpecChange]);
 
-  // Only a newer load aborts one. Unmounting does not: the version page still needs the answer when it
-  // opens on another tab and removes the viewer while the first load is running.
+  // Only a newer load aborts one. The version page keeps the viewer mounted on every tab (RCB-17, #7596),
+  // so changing tabs neither cancels a load nor starts one.
   const loadController = useRef<AbortController | null>(null);
   useEffect(() => {
     loadController.current?.abort();

@@ -192,9 +192,11 @@ export function VersionClient({
   }, []);
 
   // A deep link (a search result, a shared URL) names an anchor the spec has not rendered when the
-  // page loads, so the browser's own hash jump finds nothing. Re-run it once the spec is in.
+  // page loads, so the browser's own hash jump finds nothing. Re-run it once the spec is in and its
+  // tab is shown: nothing scrolls to an element that is hidden.
+  const specShown = activeTab === 'specification';
   useEffect(() => {
-    if (!spec) return;
+    if (!spec || !specShown) return;
     const hash = window.location.hash.slice(1);
     if (!hash) return;
     const id = requestAnimationFrame(() => {
@@ -204,7 +206,7 @@ export function VersionClient({
       setActiveAnchor(hash);
     });
     return () => cancelAnimationFrame(id);
-  }, [spec]);
+  }, [spec, specShown]);
 
   const onSelectAnchor = useCallback((anchorId: string) => {
     setActiveAnchor(anchorId);
@@ -240,7 +242,7 @@ export function VersionClient({
       activeAnchorId={activeAnchor}
       onSelectAnchor={onSelectAnchor}
       // The find box lives on the Specification tab, so it only narrows the outline there.
-      find={activeTab === 'specification' ? findResult : null}
+      find={specShown ? findResult : null}
     />
   );
 
@@ -344,7 +346,7 @@ export function VersionClient({
           ))}
         </div>
 
-        {activeTab === 'specification' && (
+        {specShown && (
           <>
             <VersionFindBox
               ref={findInputRef}
@@ -377,44 +379,46 @@ export function VersionClient({
                 restApiBaseUrl={restApiBaseUrl}
               />
             )}
-
-            <section className="space-y-3">
-              <header className="flex items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                    Specification
-                  </h2>
-                  <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
-                    Browse the structured overview or view the raw document.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowExport(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-                  </svg>
-                  Export to another format…
-                </button>
-              </header>
-              <TryItAccessProvider value={tryItAccess}>
-                <SpecViewer
-                  tenantSlug={tenantSlug}
-                  projectSlug={projectSlug}
-                  versionSlug={versionSlug}
-                  restApiBaseUrl={restApiBaseUrl}
-                  mockBaseUrl={mockBaseUrl}
-                  sdkEnabled={sdkInfo !== null}
-                  payloadCheckEnabled={version.public_payload_check === true}
-                  onSpecChange={onSpecChange}
-                  find={findResult}
-                />
-              </TryItAccessProvider>
-            </section>
           </>
         )}
+
+        {/* RCB-17 (#7596): hidden on the other tabs, never unmounted. The viewer loads the spec that the
+            sidebar, the mock command and the Feedback tab use, and it holds the chosen format and view. */}
+        <section className="space-y-3" hidden={!specShown}>
+          <header className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                Specification
+              </h2>
+              <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
+                Browse the structured overview or view the raw document.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowExport(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+              </svg>
+              Export to another format…
+            </button>
+          </header>
+          <TryItAccessProvider value={tryItAccess}>
+            <SpecViewer
+              tenantSlug={tenantSlug}
+              projectSlug={projectSlug}
+              versionSlug={versionSlug}
+              restApiBaseUrl={restApiBaseUrl}
+              mockBaseUrl={mockBaseUrl}
+              sdkEnabled={sdkInfo !== null}
+              payloadCheckEnabled={version.public_payload_check === true}
+              onSpecChange={onSpecChange}
+              find={findResult}
+            />
+          </TryItAccessProvider>
+        </section>
 
         {activeTab === 'changes' && (
           <div className="space-y-3">

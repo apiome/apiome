@@ -1,0 +1,19 @@
+---
+slug: browse-version-tabs-keep-specification
+title: "A version page keeps its specification when you change tabs"
+description: "On the browse site, going from Feedback or Changes back to Specification no longer loads the document again or resets the format and view you chose."
+authors: [apiome]
+---
+
+A version page on the browse site now loads its specification once and keeps it, whichever tab you open it on. (#7596)
+
+{/* truncate */}
+
+### Fixed
+
+- **Going back to Specification** from **Changes** or **Feedback** no longer loads the whole document again, and keeps
+  the format (**OpenAPI**, **Arazzo** or **JSON Schema**) and the view (**Overview**, **Code** or **Visual**) you chose.
+- **A page opened on Feedback or Changes**, as after signing in to send feedback, always has the sidebar's
+  **Contents**, the operations in the **About** list and a real path in the mock server's `curl` command.
+
+This is in `apiome-browse` 0.75.3.
