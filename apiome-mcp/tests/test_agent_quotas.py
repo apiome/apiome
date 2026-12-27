@@ -344,12 +344,110 @@ def test_unreadable_caps_fall_back_to_the_last_known_then_free() -> None:
     guard, sources = _guard(AgentQuotaLimits(rps=None, daily_calls=None, license_type="sponsor"), limits_ttl=10)
     sources.fail_limits = True
     assert _run(guard.limits_for(object(), "fresh-tenant", 0.0)) == AgentQuotaLimits(  # type: ignore[arg-type]
-        FREE_AGENT_KEY_RPS, FREE_AGENT_KEY_DAILY_CALLS, None
+        FREE_AGENT_KEY_RPS, None, None
     )
     sources.fail_limits = False
     assert _run(guard.limits_for(object(), _TENANT, 0.0)).license_type == "sponsor"  # type: ignore[arg-type]
     sources.fail_limits = True
     assert _run(guard.limits_for(object(), _TENANT, 11.0)).license_type == "sponsor"  # type: ignore[arg-type]
+
+
+def test_one_failed_first_caps_read_does_not_pin_a_paying_tenant_to_free() -> None:
+    """RCM-15 (#7646): the stand-in for unreadable caps is not cached like a real read."""
+    paid = AgentQuotaLimits(rps=None, daily_calls=100_000, license_type="paid")
+    guard, sources = _guard(paid, count=5000, limits_ttl=60)
+    sources.fail_limits = True
+    assert _admit(guard, at=0.0) is None  # over Free's 1,000 a day, and not refused for it
+    sources.fail_limits = False
+    assert _admit(guard, at=3.0) is None
+    assert sources.limits_reads == 2
+    assert _run(guard.limits_for(object(), _TENANT, 3.0)) == paid  # type: ignore[arg-type]
+
+
+def test_unread_caps_keep_the_free_rps_limit_and_skip_the_daily_check() -> None:
+    guard, sources = _guard(AgentQuotaLimits(rps=100, daily_calls=10), count=5000)
+    sources.fail_limits = True
+    assert [_admit(guard) is None for _ in range(2)] == [True, True]
+    assert _admit(guard).limit is QuotaLimit.RPS
+    assert sources.count_reads == 0
+
+
+@pytest.mark.parametrize(("limits_ttl", "retry_at"), [(60.0, 2.0), (0.5, 0.5)])
+def test_a_failed_caps_read_is_retried_after_at_most_two_seconds(limits_ttl: float, retry_at: float) -> None:
+    guard, sources = _guard(AgentQuotaLimits(rps=None, daily_calls=None), limits_ttl=limits_ttl)
+    sources.fail_limits = True
+    _admit(guard, at=0.0)
+    _admit(guard, at=retry_at - 0.1)
+    assert sources.limits_reads == 1
+    _admit(guard, at=retry_at + 0.1)
+    assert sources.limits_reads == 2
+
+
+def test_a_slow_failed_caps_read_is_not_retried_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The retry delay starts when the read fails, not when it started."""
+    clock = [100.0]
+    monkeypatch.setattr(agent_quotas.time, "monotonic", lambda: clock[0])
+    reads = 0
+
+    async def slow_failure(pool: Any, tenant_id: str) -> AgentQuotaLimits:
+        nonlocal reads
+        reads += 1
+        clock[0] += 30.0  # e.g. a pool timeout
+        raise RuntimeError("db down")
+
+    guard = AgentQuotaGuard(load_limits=slow_failure)
+    _run(guard.limits_for(object(), _TENANT, 100.0))  # type: ignore[arg-type]
+    _run(guard.limits_for(object(), _TENANT, 131.0))  # type: ignore[arg-type]
+    assert reads == 1
+
+
+def test_concurrent_calls_share_one_caps_read() -> None:
+    """RCM-15 (#7646): one caps read in flight per tenant, however many calls are waiting."""
+    started = 0
+    release = asyncio.Event()
+
+    async def slow_limits(pool: Any, tenant_id: str) -> AgentQuotaLimits:
+        nonlocal started
+        started += 1
+        await release.wait()
+        return AgentQuotaLimits(rps=None, daily_calls=None, license_type="paid")
+
+    guard = AgentQuotaGuard(load_limits=slow_limits)
+
+    async def run() -> list[AgentQuotaLimits]:
+        calls = [asyncio.create_task(guard.limits_for(object(), _TENANT, 0.0)) for _ in range(8)]  # type: ignore[arg-type]
+        await asyncio.sleep(0.01)
+        calls[0].cancel()  # the caller that started the read goes away; the others still get its answer
+        release.set()
+        return await asyncio.gather(*calls[1:])
+
+    assert {limits.license_type for limits in _run(run())} == {"paid"}
+    assert started == 1
+
+
+def test_calls_use_the_last_known_caps_while_they_are_reread() -> None:
+    release = asyncio.Event()
+    reads = 0
+
+    async def limits(pool: Any, tenant_id: str) -> AgentQuotaLimits:
+        nonlocal reads
+        reads += 1
+        if reads > 1:
+            await release.wait()
+        return AgentQuotaLimits(rps=None, daily_calls=None, license_type=f"read-{reads}")
+
+    guard = AgentQuotaGuard(limits_cache_seconds=10.0, load_limits=limits)
+
+    async def run() -> tuple[str | None, str | None]:
+        await guard.limits_for(object(), _TENANT, 0.0)  # type: ignore[arg-type]
+        first = asyncio.create_task(guard.limits_for(object(), _TENANT, 11.0))  # type: ignore[arg-type]
+        await asyncio.sleep(0.01)
+        meanwhile = await asyncio.wait_for(guard.limits_for(object(), _TENANT, 11.0), 1.0)  # type: ignore[arg-type]
+        release.set()
+        return meanwhile.license_type, (await first).license_type
+
+    assert _run(run()) == ("read-1", "read-2")
+    assert reads == 2
 
 
 def test_an_unreadable_count_keeps_the_last_one() -> None:

@@ -1,0 +1,19 @@
+---
+slug: agent-quota-caps-read-failure
+title: "A failed quota read no longer holds a paying workspace to the Free limits"
+description: "One failed read of an agent key's caps could refuse a paying workspace's agents until the next UTC day."
+authors: [apiome]
+---
+
+If the agent runtime could not read a workspace's caps the first time it needed them, it kept the Free caps for a
+whole cache period. A key with more than 1,000 calls that day was then told to wait until midnight UTC. (#7646)
+
+{/* truncate */}
+
+### Fixed
+
+- **A failed caps read no longer applies the Free daily cap.** When no caps were ever read for the workspace, only
+  the Free rate limit applies, and no call is refused for its daily count.
+- **The caps are read again after at most 2 seconds,** not after `APIOME_MCP_AGENT_QUOTA_LIMITS_CACHE_SECONDS`.
+- **Concurrent calls share one caps read per workspace.**
+- apiome-mcp 0.23.10.
