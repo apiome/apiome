@@ -19,6 +19,7 @@ describe('splitParam / normalizeDate', () => {
     expect(splitParam(['a,b', ' c '])).toEqual(['a', 'b', 'c']);
     expect(splitParam('a,,a')).toEqual(['a']);
     expect(splitParam(undefined)).toEqual([]);
+    expect(splitParam('ac\0me,\0')).toEqual(['acme']);
   });
 
   it('accepts full, month and year dates and rejects garbage', () => {

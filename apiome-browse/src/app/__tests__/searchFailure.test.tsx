@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+/**
+ * What a visitor sees when a search fails (RCB-22, #7601): the search page and the palette say so,
+ * and neither claims that nothing matches.
+ */
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SearchPalette } from '../components/search/SearchPalette';
+import { openSearchPalette } from '../components/search/searchPaletteBus';
+import SearchError from '../search/error';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined, prefetch: () => undefined }) }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NO_MATCH = 'Nothing in the latest versions matches';
+const UNAVAILABLE = 'Suggestions are not available right now.';
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** Open the palette on a query and wait for its (debounced) suggestions. */
+async function suggest(query: string): Promise<string> {
+  await act(async () => root.render(<SearchPalette />));
+  await act(async () => openSearchPalette(query));
+  await act(async () => vi.advanceTimersByTimeAsync(1_000));
+  return container.textContent ?? '';
+}
+
+describe('the search palette', () => {
+  it('says suggestions are unavailable on a 503, and still offers the full search', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ detail: 'x' }, { status: 503 }));
+    const text = await suggest('order');
+    expect(text).toContain(UNAVAILABLE);
+    expect(text).not.toContain(NO_MATCH);
+    expect(text).not.toContain('0 name matches');
+    expect(text).toContain('Search the API Library for');
+  });
+
+  it('says that nothing matches only when the search ran', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ q: 'order', rows: [], total: 0, totalAllKinds: 0, truncated: false, kinds: [], tookMs: 1 })
+    );
+    const text = await suggest('order');
+    expect(text).toContain(NO_MATCH);
+    expect(text).not.toContain(UNAVAILABLE);
+  });
+});
+
+describe("the search page's error page", () => {
+  it('covers an outage as well as a search that ran too long', async () => {
+    await act(async () => root.render(<SearchError error={new Error('x')} reset={() => undefined} />));
+    expect(container.textContent).toContain('This search did not finish.');
+    expect(container.textContent).toContain('temporarily unavailable');
+    expect(container.textContent).toContain('Try again');
+  });
+});

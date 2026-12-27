@@ -64,6 +64,30 @@ describe('suggestKinds', () => {
 });
 
 describe('buildSuggestSql', () => {
+  // PostgreSQL cannot type a parameter the statement never mentions, and refuses the statement.
+  it.each([
+    'order',
+    'order type:organization',
+    'order type:product',
+    'org:acme',
+    'org:acme type:project',
+    'type:operation',
+    'type:schema -draft',
+    'id type:property',
+  ])('mentions every parameter it binds: %s (RCB-22, #7601)', (q) => {
+    const { text, values } = build({ q });
+    const mentioned = new Set([...text.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
+    expect([...mentioned].sort((a, b) => a - b)).toEqual(values.map((_, i) => i + 1));
+  });
+
+  it('binds a date filter apart from the same text in the query (RCB-22, #7601)', () => {
+    const { text, values } = build({ q: '2026-01-01 after:2026-01-01' });
+    expect(values.filter((v) => v === '2026-01-01')).toHaveLength(2);
+    const [, date] = /(\$\d+)::date/.exec(text)!;
+    expect(text).not.toContain(`= ${date} THEN`);
+    expect(text).not.toContain(`ILIKE ${date} `);
+  });
+
   it('matches names only: no description, note or stored JSON is searched', () => {
     const { text } = build({ q: 'order' });
     const predicates = text.match(/[^\n]* ILIKE \$\d+ ESCAPE[^\n]*/g) ?? [];

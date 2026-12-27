@@ -172,9 +172,10 @@ bodies, responses, version notes or changelog entries. **Press <kbd>↵</kbd> on
 
 Like the results page, the palette covers each project's most recently published version.
 
-If a search takes longer than the site allows, it is stopped and the page says **This search did
-not finish.** **Click "Try again"**, or narrow the search with another word or a filter such as
-`org:`, `project:` or `type:`.
+If a search takes longer than the site allows, or the site cannot reach its database, the page says
+**This search did not finish.** **Click "Try again"**, or narrow the search with another word or a
+filter such as `org:`, `project:` or `type:`. The palette then says **Suggestions are not available
+right now.** Neither shows an empty result unless nothing matches.
 
 ### Query language
 
