@@ -150,6 +150,19 @@ export async function setUserPassword(
   printRecord(mode, { id: user.id, email: user.email, updated: true, sessions_revoked: sessionsRevoked });
 }
 
+/**
+ * Delete a user.
+ *
+ * Without `hard` the row stays, marked deleted, and `apiome.soft_delete_user` (V512, shared with
+ * apiome-ui) releases its email address, phone number and sign-ins and ends its sessions, so the
+ * person can sign up again (RDB-7, #7776). There is no way back: a new sign-up is a new account.
+ *
+ * @param client - an open connection.
+ * @param ref - the user's email or id.
+ * @param opts - `hard` removes the row; `yes` skips the confirmation.
+ * @param mode - output mode.
+ * @throws CliError when there is no such live user.
+ */
 export async function deleteUser(
   client: pg.Client,
   ref: string,
@@ -157,7 +170,9 @@ export async function deleteUser(
   mode: OutputMode,
 ): Promise<void> {
   const user = await resolveUser(client, ref);
-  const action = opts.hard ? "HARD-DELETE (permanent)" : "soft-delete (disable)";
+  const action = opts.hard
+    ? "HARD-DELETE (permanent)"
+    : "Soft-delete (releases the email address, phone number and sign-ins)";
   const ok = await confirmDestructive(`${action} user ${user.email} (${user.id})?`, opts.yes);
   if (!ok) {
     note("Aborted.");
@@ -168,10 +183,12 @@ export async function deleteUser(
     if (opts.hard) {
       await tx.query("DELETE FROM apiome.users WHERE id = $1", [user.id]);
     } else {
-      await tx.query(
-        "UPDATE apiome.users SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+      const res = await tx.query<{ deleted: boolean }>(
+        "SELECT apiome.soft_delete_user($1) AS deleted",
         [user.id],
       );
+      // Someone else deleted the user after it was looked up.
+      if (!res.rows[0]?.deleted) throw new CliError(`User not found: ${ref}`);
     }
     await appendCliAudit(tx, {
       tenantId: null,

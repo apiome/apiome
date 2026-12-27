@@ -145,10 +145,10 @@ class TestRetryPolicyParsing:
         assert retry.delays_ms == (20, 60, 180)
 
     def test_clamps_out_of_range_knobs(self) -> None:
-        raw = {**VALID, "retry": {"maxAttempts": 999, "timeoutMs": 10_000_000}}
-        retry = parse_callbacks(_settings({"cb": raw}))["cb"].retry
-        assert retry.max_attempts == MAX_ATTEMPTS
-        assert retry.timeout_ms == MAX_TIMEOUT_MS
+        many = {**VALID, "retry": {"maxAttempts": 999, "backoffMs": 0}}
+        assert parse_callbacks(_settings({"cb": many}))["cb"].retry.max_attempts == MAX_ATTEMPTS
+        slow = {**VALID, "retry": {"maxAttempts": 1, "timeoutMs": 10_000_000}}
+        assert parse_callbacks(_settings({"cb": slow}))["cb"].retry.timeout_ms == MAX_TIMEOUT_MS
 
     def test_should_retry_covers_declared_statuses_and_transport_failures(self) -> None:
         retry = parse_callbacks(_settings({"cb": VALID}))["cb"].retry

@@ -6,8 +6,8 @@
  * Three actions, each safe to call from the browser with untrusted input:
  *
  * - {@link startEmailSignup} — the sign-up form. Creates an unverified account and emails a
- *   one-time link. An address that already has an account gets an email saying so instead; the
- *   form answers the same way in both cases, so it never reveals whether an address is registered.
+ *   one-time link. An address that already has an account gets an email saying so instead (or that
+ *   the account is disabled); the form answers the same way in both cases, so it never reveals whether an address is registered.
  * - {@link resendSignupVerification} — "Resend email", from the check-your-email screen and from an
  *   expired or used link. Answers the same way whether or not anything was sent.
  * - {@link verifyEmailSignup} — the link, plus the password the person chose. Marks the account
@@ -59,6 +59,7 @@ import {
   SIGNUP_NAME_MAX_LENGTH,
   SIGNUP_REQUESTS_PER_IP,
   VERIFICATION_TOKEN_TTL_MS,
+  buildAccountDisabledEmail,
   buildAccountExistsEmail,
   buildVerificationEmail,
   canonicalSignupEmail,
@@ -200,16 +201,17 @@ async function sendVerification(
 }
 
 /**
- * Tell the owner of an address that it already has an account.
+ * Tell the owner of an address that it already has an account, or that the account is disabled.
  *
  * @param account The existing account.
  * @param baseUrl From `publicBaseUrl`.
  * @returns `true` once the email was accepted for delivery.
  */
 async function sendAccountExists(account: SignupAccount, baseUrl: string): Promise<boolean> {
+  const build = account.enabled ? buildAccountExistsEmail : buildAccountDisabledEmail;
   return sendSignupEmail(
     account.email,
-    buildAccountExistsEmail({ name: account.name, signInUrl: `${baseUrl}${SIGN_IN_PATH}` })
+    build({ name: account.name, signInUrl: `${baseUrl}${SIGN_IN_PATH}` })
   );
 }
 
@@ -289,11 +291,10 @@ export async function startEmailSignup(input: {
       }
     }
     if (!account) throw new Error('account lookup failed');
-    // An existing address: a disabled account gets nothing, an unconfirmed one a fresh link — bound
-    // to *this* sign-up's password, never to the one an earlier sign-up stored — and a confirmed one
-    // the account-exists note. The answer is the same in every case.
-    if (!account.enabled) return { ok: true };
-    const sent = account.verified
+    // An existing address: a disabled account gets the account-disabled note (#7776), an unconfirmed
+    // one a fresh link — bound to *this* sign-up's password, never to the one an earlier sign-up
+    // stored — and a confirmed one the account-exists note. The answer is the same in every case.
+    const sent = !account.enabled || account.verified
       ? await sendAccountExists(account, baseUrl)
       : await sendVerification(account, baseUrl, pending);
     return sent ? { ok: true } : { ok: false, code: EMAIL_SIGNUP_CODES.SEND_FAILED };

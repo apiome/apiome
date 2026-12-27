@@ -470,6 +470,36 @@
       "expect": { "status": 404, "contentType": "application/problem+json" }
     },
     {
+      "name": "callback-listing-shows-the-bounded-schedule-and-destinations",
+      "why": "A stored callback that was never validated is cut to the 60 s delivery budget, and a destination with '..' is dropped (#7734).",
+      "request": { "method": "GET", "path": "/__mock__/callbacks" },
+      "expect": {
+        "status": 200,
+        "jsonContains": {
+          "callbacks": [
+            {
+              "name": "unvalidated",
+              "description": "Over the delivery budget, with an escaping destination.",
+              "digest": "sha256:7a0e6313a79e546e3df3f4bb48f063cdcad37452052b1519f3375ac72cc243e4",
+              "callbackFormat": "apiome.mock.callback/v1",
+              "callbackFormatVersion": 1,
+              "trigger": { "operation": null, "statuses": [] },
+              "destinations": ["https://hooks.example.com/pets"],
+              "method": "POST",
+              "headers": [],
+              "hasPayloadSchema": false,
+              "retry": {
+                "maxAttempts": 4,
+                "delaysMs": [10000, 10000, 10000],
+                "retryOn": [408, 425, 429, 500, 502, 503, 504],
+                "timeoutMs": 5000
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "correlation-binds-a-path-parameter-with-no-request-header",
       "why": "The default path answers with the id that was asked for, with no scenario or session header (#5527).",
       "request": { "method": "GET", "path": "/pets/77" },

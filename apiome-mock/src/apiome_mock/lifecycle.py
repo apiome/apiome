@@ -31,6 +31,7 @@ exercise, and audit the *outbound* half of the contract:
     Deliver one callback now, without driving its triggering operation. The optional JSON body
     takes ``destination`` (must be allowlisted), ``payload`` (replaces the definition's template),
     and ``seed`` (makes a templated payload reproducible). The response is the delivery record.
+    The hosted runtime wants an API key of the workspace for it, and a function refuses it (#7734).
 
 ``GET  /{tenant}/{project}/{version}/__mock__/callbacks/deliveries``
     The runtime's recent delivery records — every attempt, its delay, and its outcome. This is
@@ -63,6 +64,7 @@ from apiome_mock.problems import (
     not_found,
     session_required,
     session_store_unavailable,
+    unauthorized,
     unknown_callback,
     unknown_fixture_pack,
 )
@@ -244,14 +246,15 @@ async def _trigger_callback(
     compiled: CompiledSpec,
     instance: str,
     dispatcher: CallbackDispatcher | None,
+    allowed: bool,
 ) -> Response:
     """Deliver one callback on demand and return its delivery record.
 
     The trigger itself succeeds or fails on caller errors only — an unknown callback (400), a
-    destination outside the allowlist (403), or outbound callbacks being disabled for this
-    deployment (503). Everything the *delivery* did, including a rejection by the outbound
-    network policy or a destination that never answered, comes back as a 200 with the record,
-    because that is the outcome the caller asked to observe.
+    caller who may not trigger (401), a destination outside the allowlist (403), or outbound
+    callbacks being disabled for this deployment (503). Everything the *delivery* did, including a
+    rejection by the outbound network policy or a destination that never answered, comes back as a
+    200 with the record, because that is the outcome the caller asked to observe.
     """
     definition = compiled.callbacks.get(name)
     if definition is None:
@@ -263,6 +266,14 @@ async def _trigger_callback(
     if dispatcher is None:
         return callbacks_disabled(
             "Outbound callbacks are not enabled for this deployment.",
+            instance=instance,
+        )
+    if not allowed:
+        # Without this, anyone who can reach the mock could send JSON of their choice to the
+        # tenant's receiver, stamped as the mock's own callback (#7734, RMK-10).
+        return unauthorized(
+            "Triggering a callback needs a full-access API key of this workspace, in X-Api-Key. "
+            "A mock that runs as a function has no API keys and refuses every trigger.",
             instance=instance,
         )
 
@@ -313,6 +324,7 @@ async def handle_lifecycle_request(
     instance: str,
     store: SessionStore | None,
     dispatcher: CallbackDispatcher | None = None,
+    may_trigger_callbacks: bool = False,
 ) -> Response:
     """Route one request within the reserved ``__mock__`` namespace.
 
@@ -327,6 +339,7 @@ async def handle_lifecycle_request(
         store: The deployment's session store (``None`` disables session operations).
         dispatcher: The deployment's callback dispatcher (``None`` disables outbound delivery;
             the listing endpoint still reports the definitions, marked disabled).
+        may_trigger_callbacks: Whether this caller may use the trigger route.
 
     Returns:
         The control response — never ``None``: unknown control paths get a 404 problem rather
@@ -393,6 +406,7 @@ async def handle_lifecycle_request(
                 instance=instance,
                 dispatcher=dispatcher,
                 scope=(tenant, project, version),
+                allowed=may_trigger_callbacks,
             )
 
     return not_found(

@@ -178,6 +178,7 @@ def test_the_corpus_covers_every_behavior_family() -> None:
         "session": ("session-state-is-readable", "session-state-does-not-leak", "session-reset"),
         "chaos": ("chaos-error-injection", "chaos-delay"),
         "fixture": ("fixture-pack-listing", "seeded-session", "unknown-fixture-pack"),
+        "callback": ("callback-listing",),
         "determinism": ("seeded-synthesis",),
         "security-headers": ("active-content", "error-responses-carry"),
     }

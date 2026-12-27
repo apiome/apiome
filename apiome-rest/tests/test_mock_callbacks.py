@@ -190,6 +190,10 @@ class TestRetryDelays:
         assert retry_delays({"maxAttempts": 99, "backoffMs": 0}) == (0,) * (MAX_ATTEMPTS - 1)
         assert retry_delays({"maxAttempts": 2, "backoffMultiplier": 0.1, "backoffMs": 10}) == (10,)
 
+    def test_survives_a_multiplier_no_save_would_accept(self) -> None:
+        assert retry_delays({"maxAttempts": 3, "backoffMs": 1, "backoffMultiplier": 1e300}) == (1, 10)
+        assert retry_delays({"maxAttempts": 3, "backoffMs": 0, "backoffMultiplier": float("inf")}) == (0, 0)
+
     def test_ignores_boolean_knobs(self) -> None:
         assert retry_delays({"maxAttempts": True}) == retry_delays({})
 
@@ -203,6 +207,20 @@ class TestDestinations:
     def test_rejects_unusable_destinations(self) -> None:
         for bad in ("", "  ", "ftp://hooks.example.com/x", "https://user:pw@h.example.com/x", 7, None):
             assert normalize_destination(bad) is None
+
+    @pytest.mark.parametrize(
+        "path", ["/orders/../admin", "/orders/%2e%2E/admin", "/orders/..%2fadmin", "/orders/..\\admin", "/./orders"]
+    )
+    def test_refuses_dot_segments_in_any_spelling(self, path: str) -> None:
+        """A URL library or the receiver would resolve them after the allowlist check (#7734)."""
+        url = f"https://hooks.example.com{path}"
+        assert normalize_destination(url) is None
+        assert match_destination(url, ["https://hooks.example.com/orders"]) is None
+        errors = _errors({"cb": {**VALID, "destinations": [url]}})
+        assert any("'.' or '..'" in error for error in errors)
+
+    def test_dots_inside_a_segment_or_the_query_are_ordinary(self) -> None:
+        assert normalize_destination("https://h.example.com/v1..2/...?next=/../x") == "https://h.example.com/v1..2/..."
 
     def test_matches_the_entry_and_its_descendants(self) -> None:
         allowlist = ["https://hooks.example.com/orders"]

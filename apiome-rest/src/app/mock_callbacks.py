@@ -89,6 +89,7 @@ __all__ = [
     "callbacks_from_storage",
     "callbacks_to_storage",
     "canonical_callback",
+    "delivery_cost_ms",
     "match_destination",
     "normalize_destination",
     "retry_delays",
@@ -131,11 +132,14 @@ MAX_ATTEMPTS = 10
 #: Maximum base backoff between attempts, in milliseconds.
 MAX_BACKOFF_MS = 60_000
 
+#: Maximum growth factor of the backoff.
+MAX_BACKOFF_MULTIPLIER = 10.0
+
 #: Ceiling on the worst-case cost of one delivery — every attempt's timeout plus every backoff.
-#: A definition that could exceed it is rejected at save time rather than silently truncated at
-#: delivery time (truncating would make the retry schedule non-deterministic, which is the one
-#: property PMR-2.3 promises). Deliveries are awaited before the triggering response returns, so
-#: this ceiling is also what bounds how long a mocked request can take.
+#: A definition that could exceed it is rejected at save time. The runtime drops the last attempts
+#: of a stored or bundled definition that was never validated until it fits (#7734). Deliveries are
+#: awaited before the triggering response returns, so this is also the deadline all callbacks of
+#: one mocked request share.
 MAX_TOTAL_DELIVERY_MS = 60_000
 
 #: Maximum per-attempt request timeout, in milliseconds.
@@ -196,6 +200,27 @@ _RESERVED_HEADERS = frozenset(
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
+#: Encoded or alternative spellings of ``.`` and ``/`` that a client or a receiver may decode.
+_PATH_SPELLINGS = (("%2e", "."), ("%2f", "/"), ("%5c", "/"), ("\\", "/"))
+
+
+def _has_dot_segment(path: str) -> bool:
+    """Whether a URL path has a ``.`` or ``..`` segment, in any spelling (#7734).
+
+    HTTP clients and servers resolve these segments, so ``/orders/../admin`` would pass a check for
+    ``/orders`` and arrive at ``/admin``. Path parameters (``..;x=1``) are ignored, as some servers do.
+
+    Args:
+        path: The path as written in the URL.
+
+    Returns:
+        ``True`` when any segment is a dot segment.
+    """
+    text = path.lower()
+    for spelling, character in _PATH_SPELLINGS:
+        text = text.replace(spelling, character)
+    return any(segment.split(";", 1)[0] in (".", "..") for segment in text.split("/"))
+
 
 def normalize_destination(url: Any) -> Optional[str]:
     """Return the canonical form of one destination URL, or ``None`` when unusable.
@@ -203,6 +228,9 @@ def normalize_destination(url: Any) -> Optional[str]:
     Canonicalization lower-cases the scheme and host, drops the scheme's default port, drops any
     query and fragment, and strips a trailing slash from a non-root path. Two destinations that
     differ only in those respects therefore compare — and digest — as one.
+
+    A path with a ``.`` or ``..`` segment, plain or percent-encoded, is unusable: whoever resolves it
+    later would end up at a path that was never compared with the allowlist.
 
     Args:
         url: The candidate destination (any type; non-strings yield ``None``).
@@ -229,6 +257,8 @@ def normalize_destination(url: Any) -> Optional[str]:
     if parts.port is not None and parts.port != _DEFAULT_PORTS.get(scheme):
         authority = f"{host}:{parts.port}"
     path = parts.path or "/"
+    if _has_dot_segment(path):
+        return None
     if len(path) > 1 and path.endswith("/"):
         path = path.rstrip("/") or "/"
     return f"{scheme}://{authority}{path}"
@@ -291,13 +321,25 @@ def retry_delays(retry: Mapping[str, Any] | None) -> Tuple[int, ...]:
     backoff = _coerce_int(block.get("backoffMs"), DEFAULT_BACKOFF_MS)
     backoff = max(0, min(backoff, MAX_BACKOFF_MS))
     multiplier = _coerce_float(block.get("backoffMultiplier"), DEFAULT_BACKOFF_MULTIPLIER)
-    if multiplier < 1.0:
-        multiplier = 1.0
+    multiplier = max(1.0, min(multiplier, MAX_BACKOFF_MULTIPLIER))
 
     delays: List[int] = []
     for index in range(attempts - 1):
         delays.append(min(int(backoff * (multiplier**index)), MAX_BACKOFF_MS))
     return tuple(delays)
+
+
+def delivery_cost_ms(delays: Sequence[int], timeout_ms: int) -> int:
+    """Return the longest one delivery can take: every wait plus every attempt timing out.
+
+    Args:
+        delays: The wait before each retry, from :func:`retry_delays`.
+        timeout_ms: Per-attempt timeout.
+
+    Returns:
+        The worst case in milliseconds, to compare with :data:`MAX_TOTAL_DELIVERY_MS`.
+    """
+    return sum(delays) + (len(delays) + 1) * timeout_ms
 
 
 def _coerce_int(value: Any, fallback: int) -> int:
@@ -389,7 +431,10 @@ def _validate_destinations(name: str, destinations: Any, errors: List[str]) -> N
             errors.append(f"{label}: {entry.strip()!r} is not an allowed destination ({exc}).")
             continue
         if normalize_destination(entry) is None:
-            errors.append(f"{label}: {entry.strip()!r} could not be normalized to a delivery target.")
+            errors.append(
+                f"{label}: {entry.strip()!r} could not be normalized to a delivery target "
+                "(the path must not contain '.' or '..' segments)."
+            )
 
 
 def _validate_request(name: str, request: Any, errors: List[str]) -> None:
@@ -486,7 +531,7 @@ def _validate_retry(name: str, retry: Any, errors: List[str]) -> None:
 
     multiplier = retry.get("backoffMultiplier")
     if multiplier is not None and (
-        isinstance(multiplier, bool) or not isinstance(multiplier, (int, float)) or not 1.0 <= float(multiplier) <= 10.0
+        isinstance(multiplier, bool) or not isinstance(multiplier, (int, float)) or not 1.0 <= float(multiplier) <= MAX_BACKOFF_MULTIPLIER
     ):
         local.append(f"{label}: backoffMultiplier must be a number between 1.0 and 10.0.")
 
@@ -510,7 +555,7 @@ def _validate_retry(name: str, retry: Any, errors: List[str]) -> None:
     if not local:
         delays = retry_delays(retry)
         timeout = _coerce_int(retry.get("timeoutMs"), DEFAULT_TIMEOUT_MS)
-        total = sum(delays) + (len(delays) + 1) * timeout
+        total = delivery_cost_ms(delays, timeout)
         if total > MAX_TOTAL_DELIVERY_MS:
             local.append(
                 f"{label}: the schedule could take {total} ms in the worst case "

@@ -322,5 +322,7 @@ applies here too — plus:
 * **Streaming responses.** An invocation returns one buffered payload.
 * **Native gRPC, SSE, WebSocket and broker channels.** No provider's front door carries them; see
   [Protocols](#protocols).
+* **Triggering a callback by hand.** A function has a public address and no API keys, so
+  `POST …/__mock__/callbacks/{name}/trigger` answers `401`. Callbacks a served operation fires still work.
 * **Fetching a bundle at initialization.** The bundle ships inside the package. A network read at
   cold start is what turns a fast mock into a flaky one.
