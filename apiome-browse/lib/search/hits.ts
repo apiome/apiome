@@ -60,10 +60,13 @@ export interface CatalogSearchResponse {
   total: number;
   /** Hits across every kind, before the tab/type narrowing — what the scope tabs count. */
   totalAllKinds: number;
-  /** True when the corpus hit the cap and `total` is a floor, not a count. */
+  /** True when some hits cannot be paged to: a kind reached its cap, or `total` passes the last page. */
   truncated: boolean;
+  /** True when a kind reached its cap, so `total` is a floor, not a count ("More than N"). */
+  totalIsFloor: boolean;
   page: number;
   perPage: number;
+  /** How many pages can be opened: at most `SEARCH_MAX_PAGE`, however large `total` is. */
   pageCount: number;
   rows: CatalogSearchHit[];
   facets: {
@@ -85,6 +88,7 @@ export function emptySearchResponse(page = 1, perPage = 25): CatalogSearchRespon
     total: 0,
     totalAllKinds: 0,
     truncated: false,
+    totalIsFloor: false,
     page,
     perPage,
     pageCount: 0,

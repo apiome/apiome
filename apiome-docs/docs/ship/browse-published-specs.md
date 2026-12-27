@@ -224,7 +224,8 @@ them were tagged once, so the `format:` and `paradigm:` filters find them too:
   results.
   Active filters show as removable chips above the tabs, whether they came from the rail or were
   typed as operators.
-- **Results** — grouped by kind or flat; sorted by relevance, newest, oldest or name; 25 a page.
+- **Results** — grouped by kind or flat; sorted by relevance, newest, oldest or name; 25 a page,
+  up to 40 pages. When a search finds more, a line under the pager says so: narrow the search to see the rest.
   Operation results show the method and path; operations and schemas open the version page at that
   item. Change results show the severity pill and the entry's JSON Pointer, and open the version's
   **Changes** tab. The matched words are highlighted.

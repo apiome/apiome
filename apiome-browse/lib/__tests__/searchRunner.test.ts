@@ -22,7 +22,7 @@ import type { CatalogSearchHit } from '../search/hits';
 import { SEARCH_KIND_CAP } from '../search/sql';
 import { clearBrowseCache } from '../db/ttlCache';
 import { SearchTimeoutError } from '../search/errors';
-import { resolveSearchRequest } from '../search/params';
+import { SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, resolveSearchRequest } from '../search/params';
 import { SUGGEST_MEMBER_CAP } from '../search/suggestSql';
 import { GET as suggestRoute } from '../../src/app/api/search/suggest/route';
 
@@ -139,6 +139,40 @@ describe('runCatalogSearch facets', () => {
     await runCatalogSearch(resolveSearchRequest({ q: 'order' }));
     await runCatalogSearch(resolveSearchRequest({ q: 'order', page: '2' }));
     expect(computesFacets(query.mock.calls[1])).toBe(true);
+  });
+});
+
+describe('runCatalogSearch page count (RCB-21, #7600)', () => {
+  const REACHABLE = SEARCH_MAX_PAGE * SEARCH_PAGE_SIZE;
+
+  /** Search with a statement that finds `total` hits, spread so that no kind reaches its cap. */
+  async function searchFinding(total: number) {
+    const kind_facets = ['operation', 'schema', 'property'].map((value) => ({ value, count: Math.ceil(total / 3) }));
+    query.mockResolvedValueOnce({ rows: [{ ...searchRow(true), total, total_all_kinds: total, kind_facets }] });
+    return runCatalogSearch(resolveSearchRequest({ q: 'id' }));
+  }
+
+  it('offers no page past the last one that can be opened, and says the result is cut', async () => {
+    const response = await searchFinding(REACHABLE + 1);
+    expect(response.pageCount).toBe(SEARCH_MAX_PAGE);
+    expect(response.truncated).toBe(true);
+    // Every hit was counted: the total is exact, though not every hit can be paged to.
+    expect(response.total).toBe(REACHABLE + 1);
+    expect(response.totalIsFloor).toBe(false);
+  });
+
+  it.each([
+    [REACHABLE, SEARCH_MAX_PAGE],
+    [26, 2],
+    [0, 0],
+  ])('%i hits all fit: %i pages, not cut', async (total, pageCount) => {
+    expect(await searchFinding(total)).toMatchObject({ pageCount, truncated: false, totalIsFloor: false });
+  });
+
+  it('is cut, and its total a floor, when a kind reached its cap', async () => {
+    const kind_facets = [{ value: 'property', count: SEARCH_KIND_CAP }];
+    query.mockResolvedValueOnce({ rows: [{ ...searchRow(true), total: SEARCH_KIND_CAP, kind_facets }] });
+    expect(await runCatalogSearch(resolveSearchRequest({ q: 'id' }))).toMatchObject({ truncated: true, totalIsFloor: true });
   });
 });
 
