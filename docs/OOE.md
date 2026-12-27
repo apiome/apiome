@@ -238,7 +238,7 @@ Done when an anonymous visitor cannot see what is private, reach what is interna
 | 129 | ✅ [#7602](https://github.com/apiome/apiome/issues/7602) | S | R20.16 · browse | Y | "Generate sample" fails for any spec over 256 KB (RCB-23). With #8097: the size cap and the limit are set together. |
 | 130 | ⬜ [#7596](https://github.com/apiome/apiome/issues/7596) | S | R20.17 · browse | Y | Landing on the feedback or changes tab never loads the spec (RCB-17). |
 | 131 | ✅ [#7598](https://github.com/apiome/apiome/issues/7598) | S | R20.18 · browse | Y | A slow earlier response can show the wrong document (RCB-19). |
-| 132 | ⬜ [#7599](https://github.com/apiome/apiome/issues/7599) | S | R20.19 · browse | Y | Feedback buttons hang after a network error (RCB-20). |
+| 132 | ✅ [#7599](https://github.com/apiome/apiome/issues/7599) | S | R20.19 · browse | Y | Feedback buttons hang after a network error (RCB-20). |
 | 133 | ⬜ [#7600](https://github.com/apiome/apiome/issues/7600) | S | R20.20 · browse | N | Search results repeat or go missing between pages, and the pager offers pages that can't be reached (RCB-21). After #7615, in the same file. |
 
 > **Checkpoint:** Browse reads the database with a role that cannot write; nothing disabled or private is shown; one visitor cannot use up the site; the runbook's check passes on a clean deploy.
