@@ -12287,7 +12287,7 @@ __metadata:
     jsonwebtoken: "npm:^9.0.3"
     jspdf: "npm:^4.2.1"
     kysely: "npm:0.29.10"
-    lucide-react: "npm:^0.577.0"
+    lucide-react: "npm:^1.96.0"
     mermaid: "npm:^11.16.1"
     monaco-editor: "npm:^0.58.0"
     monaco-yaml: "npm:^5.5.1"
@@ -20128,12 +20128,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lucide-react@npm:^0.577.0":
-  version: 0.577.0
-  resolution: "lucide-react@npm:0.577.0"
+"lucide-react@npm:^1.96.0":
+  version: 1.96.0
+  resolution: "lucide-react@npm:1.96.0"
   peerDependencies:
+    "@types/react": "*"
     react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/f5f56d66d5072b69ab74af2196833e35b888c18d92906d75aff81afc0aeabf00a4092a5b9dbc1bddd250bf54ec3c5d5933c7353589b5cb7efd75b21651cda399
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/91c6a502faab2f5c74516feab32cbc6caecb6bafb2b9a53d0366dfb0b8ed02170d9c237c8270f136eaf7ccfe56754c6354c115b7ede9a22e6b0e76d0ebb30374
   languageName: node
   linkType: hard
 
