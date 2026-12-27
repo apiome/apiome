@@ -13,5 +13,7 @@
   "changelogFeedUnchanged": 1,
   "changelogFeed": 2,
   "tryIt": 1,
-  "tryItRepeat": 0
+  "tryItRepeat": 0,
+  "searchPage": 2,
+  "suggest": 1
 }

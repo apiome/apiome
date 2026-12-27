@@ -6,14 +6,16 @@
  * Server-only: it owns the timing and the failure contract. An empty result only ever means that
  * nothing matches. A failing statement is thrown, so the visitor gets an error page (or the palette
  * a 503) instead of a false "no results": as a `SearchTimeoutError` when PostgreSQL cancelled it for
- * running past the pool's `statement_timeout` (DBP-1.16, #7199), and as a `DatabaseUnavailableError`
- * otherwise (RCB-22, #7601).
+ * running past the search time limit (DBP-1.16, #7199), and as a `DatabaseUnavailableError` otherwise
+ * (RCB-22, #7601). Every statement runs through `searchQuery`, which keeps searches from holding the
+ * whole pool (RCB-36, #7615).
  */
 
 import { unstable_noStore as noStore } from 'next/cache';
 import { isStatementTimeout } from './db';
 import { DatabaseUnavailableError } from './errors';
-import { dbQuery, softly } from './query';
+import { softly } from './query';
+import { searchQuery } from './searchQuery';
 import { searchFacetCache } from './ttlCache';
 import { emptySearchResponse, type CatalogSearchHit, type CatalogSearchResponse, type FacetBucket, type ProjectFacet } from '../search/hits';
 import { SearchTimeoutError } from '../search/errors';
@@ -31,7 +33,7 @@ import {
 /**
  * Tell a search that ran too long apart from every other database failure.
  *
- * @param err - What a search's `dbQuery` rejected with.
+ * @param err - What a search's `searchQuery` rejected with.
  * @returns Never: it throws `SearchTimeoutError` when the statement was cancelled by
  *   `statement_timeout`, and `err` itself otherwise.
  */
@@ -106,7 +108,7 @@ export async function runCatalogSearch(request: SearchRequest): Promise<CatalogS
   const run = async (facets: boolean): Promise<SearchRow | undefined> => {
     const statement = buildCatalogSearchSql(request, { facets, otherKindCounts: facets });
     if (!statement) return undefined;
-    const result = await dbQuery<SearchRow>('runCatalogSearch', statement.text, statement.values).catch(
+    const result = await searchQuery<SearchRow>('runCatalogSearch', statement.text, statement.values).catch(
       rethrowSearchFailure
     );
     return result.rows[0];
@@ -163,19 +165,23 @@ const EMPTY_SUGGESTIONS: CatalogSuggestResponse = { rows: [], total: 0, truncate
  * Run the palette's name-only suggestion statement (see `lib/search/suggestSql.ts`).
  *
  * @param request The resolved request; `perPage` is how many suggestions to return.
+ * @param signal The visitor's request; aborting it cancels the statement.
  * @returns The suggestions; empty (not an error) for an empty request or a request no suggestable
  *   kind can honour.
  * @throws SearchTimeoutError when the statement was cancelled by `statement_timeout`.
  * @throws DatabaseUnavailableError when the database failed in any other way.
  */
-export async function runCatalogSuggest(request: SearchRequest): Promise<CatalogSuggestResponse> {
+export async function runCatalogSuggest(
+  request: SearchRequest,
+  signal?: AbortSignal
+): Promise<CatalogSuggestResponse> {
   noStore();
   if (isEmptyRequest(request)) return EMPTY_SUGGESTIONS;
   const statement = buildSuggestSql(request);
   if (!statement) return EMPTY_SUGGESTIONS;
 
   const started = performance.now();
-  const result = await dbQuery<SuggestRow>('runCatalogSuggest', statement.text, statement.values).catch(
+  const result = await searchQuery<SuggestRow>('runCatalogSuggest', statement.text, statement.values, signal).catch(
     rethrowSearchFailure
   );
   const row = result.rows[0];
@@ -232,7 +238,7 @@ export async function runHitVersionsLookup(rows: readonly CatalogSearchHit[]): P
   const statement = buildHitVersionsSql(rows);
   if (!statement) return { versions: {}, counts: {} };
   return softly({ versions: {}, counts: {} }, async () => {
-    const result = await dbQuery<HitVersionsRow>('runHitVersionsLookup', statement.text, statement.values);
+    const result = await searchQuery<HitVersionsRow>('runHitVersionsLookup', statement.text, statement.values);
     return toHitVersionsLookup(result.rows);
   });
 }
@@ -242,13 +248,14 @@ export async function runHitVersionsLookup(rows: readonly CatalogSearchHit[]): P
  * whose visitor asked for the versions the page did not list (DBP-1.27).
  *
  * @param hit The hit, as the page has it.
+ * @param signal The visitor's request; aborting it cancels the statement.
  * @returns Its versions, newest first; empty when the hit is not eligible or its project is not public.
  * @throws DatabaseUnavailableError When the database fails.
  */
-export async function runAllHitVersions(hit: CatalogSearchHit): Promise<HitVersion[]> {
+export async function runAllHitVersions(hit: CatalogSearchHit, signal?: AbortSignal): Promise<HitVersion[]> {
   noStore();
   const statement = buildHitVersionsSql([hit], HIT_VERSIONS_ALL_CAP);
   if (!statement) return [];
-  const result = await dbQuery<HitVersionsRow>('runAllHitVersions', statement.text, statement.values);
+  const result = await searchQuery<HitVersionsRow>('runAllHitVersions', statement.text, statement.values, signal);
   return toHitVersionsLookup(result.rows).versions[hit.hit_id] ?? [];
 }

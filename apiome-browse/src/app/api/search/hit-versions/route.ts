@@ -13,7 +13,7 @@
  */
 
 import { runAllHitVersions } from '../../../../../lib/db/search';
-import { DatabaseUnavailableError, unavailableProblem } from '../../../../../lib/db/errors';
+import { DatabaseUnavailableError, abandonedResponse, unavailableProblem } from '../../../../../lib/db/errors';
 import { COMPARE_KINDS } from '../../../../../lib/search/compare';
 import type { CatalogSearchHit } from '../../../../../lib/search/hits';
 
@@ -52,9 +52,10 @@ export async function GET(request: Request): Promise<Response> {
   } as CatalogSearchHit;
 
   try {
-    const versions = await runAllHitVersions(hit);
+    const versions = await runAllHitVersions(hit, request.signal);
     return Response.json({ versions }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
+    if (request.signal.aborted) return abandonedResponse();
     if (err instanceof DatabaseUnavailableError) return unavailableProblem();
     throw err;
   }

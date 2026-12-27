@@ -3,6 +3,7 @@
 import { cachedRead } from './ttlCache';
 import { skipDuringBuild } from './buildPhase';
 import { dbQuery } from './query';
+import { searchQuery } from './searchQuery';
 import { LIVE_OWNER_GATES, LIVE_TENANT_GATES } from './gates';
 import { MCP_INDEX_PAGE_SIZE, mcpSortOrderSql, type McpSortMode } from '../mcpSort';
 import {
@@ -598,7 +599,7 @@ export async function searchPublicMcpCatalog(
   skipDuringBuild();
   const q = query.trim();
   if (!q) return [];
-  const result = await dbQuery(
+  const result = await searchQuery(
     'searchPublicMcpCatalog',
     `SELECT e.id AS endpoint_id, e.tenant_id, t.slug AS tenant_slug,
             e.name AS endpoint_name, e.slug AS endpoint_slug,

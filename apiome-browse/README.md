@@ -298,11 +298,19 @@ is one function (DBP-1.27). The loaders are internal — not exposed as REST end
 | `/mcp/{t}/collections/{c}` | `loadMcpCollectionPage` | 2 |
 | `POST /api/try-it` | `lib/db/tryIt.ts` — `getTryItVersion` (remembered 30 s) | 1, then 0 |
 | `/search` | `lib/db/search.ts` — `runCatalogSearch`, `runHitVersionsLookup` | 2 |
+| `GET /api/search/suggest` | `lib/db/search.ts` — `runCatalogSuggest` | 1 |
 
 The `load*` functions are in `lib/db/routeLoaders.ts`. The numbers are in
 `lib/db/statementBudgets.json` and enforced by `lib/__tests__/routeBudget.test.ts`, which also fails
 when a route runs the same statement twice. A page and its `generateMetadata` share a loader through
 React's `cache()`.
+
+A search statement runs through `searchQuery` (`lib/db/searchQuery.ts`), not `dbQuery`, so that slow searches
+cannot hold the whole pool (RCB-36): it is stopped after 3 seconds (or `DB_STATEMENT_TIMEOUT_MS` when that is
+shorter), at most half of `DB_POOL_MAX` run at once, one beyond that waits up to 3 seconds for its turn, and a
+route that passes `request.signal` has its statement cancelled when the visitor's request is dropped. This covers
+the search page, the suggestions, the version menus and the MCP search. The transaction around the statement
+is not counted in the numbers above.
 
 The library-wide reads use `apiome.browse_public_projects` (migration V431): one row per public
 project, kept current by the database when a version is published, unpublished, changed,

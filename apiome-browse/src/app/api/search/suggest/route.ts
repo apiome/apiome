@@ -8,11 +8,17 @@
  * palette can offer "see all operations". A count marked `capped` is a floor.
  *
  * Public, read-only, never cached: the catalog changes whenever someone publishes. A statement
- * that runs past the database statement timeout, or a database that cannot answer (RCB-22, #7601),
- * is a `503` with `Retry-After`, never a hung request and never a false "no matches".
+ * that runs past the search time limit, one that finds too many searches running (RCB-36, #7615), or a database that cannot answer (RCB-22, #7601),
+ * is a `503` with `Retry-After`, never a hung request and never a false "no matches". A request the palette gave up on (the visitor typed on) cancels its
+ * statement.
  */
 
-import { DatabaseUnavailableError, RETRY_AFTER_SECONDS, unavailableProblem } from '../../../../../lib/db/errors';
+import {
+  DatabaseUnavailableError,
+  RETRY_AFTER_SECONDS,
+  abandonedResponse,
+  unavailableProblem,
+} from '../../../../../lib/db/errors';
 import { runCatalogSuggest } from '../../../../../lib/db/search';
 import { SearchTimeoutError } from '../../../../../lib/search/errors';
 import { resolveSearchRequest } from '../../../../../lib/search/params';
@@ -38,7 +44,7 @@ export async function GET(request: Request): Promise<Response> {
 
   const resolved = resolveSearchRequest({ q, scope });
   try {
-    const response = await runCatalogSuggest({ ...resolved, perPage: SUGGEST_PAGE_SIZE, page: 1 });
+    const response = await runCatalogSuggest({ ...resolved, perPage: SUGGEST_PAGE_SIZE, page: 1 }, request.signal);
     return Response.json(
       {
         q,
@@ -54,6 +60,7 @@ export async function GET(request: Request): Promise<Response> {
       { headers }
     );
   } catch (err) {
+    if (request.signal.aborted) return abandonedResponse();
     if (err instanceof SearchTimeoutError) {
       return Response.json(
         { q, error: err.message },

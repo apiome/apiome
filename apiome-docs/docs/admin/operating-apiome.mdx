@@ -182,12 +182,12 @@ site set limits on every connection they open, so a stuck session ends with an e
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | Web app | `60000` | The same, for the web app's connections. |
 | `DB_CONNECT_TIMEOUT_SECONDS` | REST API | `10` | How long to wait for a new connection to PostgreSQL. |
 | `DB_STATEMENT_TIMEOUT_MS` | REST API | `30000` | How long one statement may run on a request. A statement that runs longer fails, and the request answers `503` with error type `statement_timeout`. |
-| `DB_STATEMENT_TIMEOUT_MS` | Web app, browse site | `30000` | The same limit for the web app's and the browse site's statements. A statement that runs longer fails, and the page section or action that ran it shows an error. On the browse site a search that runs longer shows the page **This search did not finish.** with a **Try again** button, and the search palette's suggestion request answers `503` with `Retry-After`. |
+| `DB_STATEMENT_TIMEOUT_MS` | Web app, browse site | `30000` | The same limit for the web app's and the browse site's statements. A statement that runs longer fails, and the page section or action that ran it shows an error. A search on the browse site has a shorter limit; see [Search on the browse site](#search-on-the-browse-site). |
 | `DB_LONG_STATEMENT_TIMEOUT_MS` | REST API | `1800000` | How long one statement may run in an import, an export, a document migration or a background job. |
 | `DB_POOL_CONNECTION_TIMEOUT_MS` | Web app | `10000` | How long a request waits for a free connection when all of the pool's are in use. |
 
-`0` turns a limit off. The REST API skips its session limits when `DATABASE_URL` already carries
-an `options` parameter, so yours win.
+`0` turns a limit off, except the browse site's search limit. The REST API skips its session limits when
+`DATABASE_URL` already carries an `options` parameter, so yours win.
 
 If the app stops responding, look at what the sessions are doing. Each service names its
 connections (`apiome-rest`, `apiome-ui`, `apiome-browse`, and `apiome-mcp-catalog` /
@@ -205,6 +205,21 @@ SELECT pid, application_name, state, wait_event_type, wait_event,
 
 A row whose `state` is `idle in transaction` and whose `pid` appears in other rows' `blocked_by` is
 the session holding everyone up; `SELECT pg_terminate_backend(<pid>);` ends it.
+
+#### Search on the browse site
+
+Anybody can search the browse site, and its search palette asks while a visitor types. So that slow searches
+cannot hold up the other pages, a search has limits of its own:
+
+- **3 seconds.** A search that runs longer is stopped. The search page shows **This search did not finish.**
+  with a **Try again** button, and the palette's request answers `503` with `Retry-After`. When the browse
+  site's `DB_STATEMENT_TIMEOUT_MS` is shorter than 3 seconds, that limit applies.
+- **Half the connections.** Each browse process runs at most half of `DB_POOL_MAX` searches at once (`5` with
+  the default of `10`). A search beyond that waits up to 3 seconds for its turn, and then fails the same way,
+  with `too many searches are running` in the browse site's log. If you see that often, raise `DB_POOL_MAX` or
+  add a browse site instance.
+- **Dropped requests.** When a visitor types on or leaves, the palette's statement is cancelled in the
+  database.
 
 ### How long sign-in and permission checks are cached
 
@@ -1679,6 +1694,8 @@ render costs, not one visit:
 | Compare | 3 | One changelog row for the pair being compared, without its entries. |
 | Changelog feeds (`changelog.xml`, `changelog.json`) | 1 when unchanged, 2 otherwise | A reader that sends `If-None-Match` gets `304` from one small query. |
 | Try It (`POST /api/try-it`) | 1, then 0 for 30 seconds | See below. |
+| Search | 2 | The search, then the version menus of its results. |
+| Search palette (`GET /api/search/suggest`) | 1 | One statement for each request the palette sends. |
 | API product | 4 | Each member API reads at most 200 version labels. |
 | MCP server | 2 | The server's tools, resources and prompts are read once. |
 | MCP collection | 2 | Read once for the page and its title. |
@@ -1711,7 +1728,7 @@ a full connection pool told search engines that the pages they asked for were go
 | --- | --- |
 | Every connection in the pool is in use, and as many requests again are waiting for one | `503` with `Retry-After: 5`, before the page is rendered |
 | A statement could not get a connection (the pool timed out, PostgreSQL refused or dropped it) | `500` for that request, then `503` with `Retry-After: 5` for the next 5 seconds |
-| One statement ran past `DB_STATEMENT_TIMEOUT_MS` | `500` for that page (the error page, with **Try again**); other requests are not affected |
+| One statement ran past its time limit (`DB_STATEMENT_TIMEOUT_MS`; for a search, at most 3 seconds) | `500` for that page (the error page, with **Try again**); other requests are not affected |
 | A feed, the Try It relay or a search API route could not read the database | `503` with `Retry-After: 5` |
 | The page really does not exist | `404`, as before |
 
