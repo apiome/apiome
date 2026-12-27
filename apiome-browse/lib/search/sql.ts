@@ -695,18 +695,22 @@ function scopeFilters(request: SearchRequest, params: Params): string {
   return clauses.length > 0 ? clauses.join('\n      AND ') : 'TRUE';
 }
 
-/** The ORDER BY for the page, per sort mode. */
+/**
+ * The ORDER BY for the page, per sort mode. Every page runs the statement again, so each mode ends in
+ * the unique `hit_id`: without it PostgreSQL may order equal hits differently each time, and a page
+ * would repeat or skip some (RCB-21, #7600).
+ */
 export function orderBySql(sort: SearchRequest['sort']): string {
   switch (sort) {
     case 'newest':
-      return 'published_at DESC NULLS LAST, rank DESC, title ASC';
+      return 'published_at DESC NULLS LAST, rank DESC, title ASC, hit_id ASC';
     case 'oldest':
-      return 'published_at ASC NULLS LAST, rank DESC, title ASC';
+      return 'published_at ASC NULLS LAST, rank DESC, title ASC, hit_id ASC';
     case 'name':
-      return 'LOWER(name_key) ASC, rank DESC, published_at DESC NULLS LAST';
+      return 'LOWER(name_key) ASC, rank DESC, published_at DESC NULLS LAST, hit_id ASC';
     case 'relevance':
     default:
-      return 'rank DESC, published_at DESC NULLS LAST, title ASC';
+      return 'rank DESC, published_at DESC NULLS LAST, title ASC, hit_id ASC';
   }
 }
 
@@ -771,12 +775,13 @@ export function buildCatalogSearchSql(request: SearchRequest, options: CatalogSe
 
   // DBP-1.27: only the kinds the request asks for produce rows. The others are run only to be
   // counted (for the scope tabs), and not at all when the caller already has those counts. Every
-  // kind is capped on its own, so no kind can crowd another out.
+  // kind is capped on its own, so no kind can crowd another out. The cap is ordered (RCB-21, #7600):
+  // it keeps the kind's best matches, and the same ones on every page.
   const scope = scopeSql(request, params);
   const svFilter = scopeFilters(request, params);
   const capSlot = params.add(SEARCH_KIND_CAP);
   const capped = (kind: HitKind) =>
-    `      (SELECT ${HIT_COLUMNS.join(', ')} FROM (\n${MEMBERS[kind]({ request, params })}\n      ) member LIMIT ${capSlot})`;
+    `      (SELECT ${HIT_COLUMNS.join(', ')} FROM (\n${MEMBERS[kind]({ request, params })}\n      ) member ORDER BY rank DESC, hit_id ASC LIMIT ${capSlot})`;
   const wanted = runnable.filter((kind) => request.kinds.includes(kind));
   const others = options.otherKindCounts === false ? [] : runnable.filter((kind) => !request.kinds.includes(kind));
   const members = wanted.map(capped);

@@ -298,8 +298,10 @@ Compare two versions side-by-side or in unified diff mode:
   operation or schema exists in each, for the version chip's quick-switch menu; the menu's
   **Show all versions** loads the rest from `GET /api/search/hit-versions`
 - Scope and caps (DBP-1.27): `org:` / `project:` are resolved inside the statement's scope, which
-  starts from `apiome.browse_public_projects`; each kind is capped at 1,000 hits on its own; only
+  starts from `apiome.browse_public_projects`; each kind is capped at its 1,000 best hits; only
   the kinds a page lists produce rows, and the MCP library is searched on its own tab only
+- Paging (RCB-21): 25 hits a page, at most `SEARCH_MAX_PAGE` (40) pages. Every sort ends in `hit_id`,
+  so hits that tie keep one order on every page
 
 ### Card facts (BDX-2.2)
 

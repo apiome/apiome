@@ -241,7 +241,7 @@ describe('buildSuggestSql', () => {
   it('de-duplicates a row two passes found and returns one page, ranked like the results page', () => {
     const { text, values } = build({ q: 'order' });
     expect(text).toContain('SELECT DISTINCT ON (hit_id) * FROM members ORDER BY hit_id, rank DESC');
-    expect(text).toContain('ORDER BY rank DESC, published_at DESC NULLS LAST, title ASC');
+    expect(text).toContain('ORDER BY rank DESC, published_at DESC NULLS LAST, title ASC, hit_id ASC');
     expect(text).toContain(`LIMIT ${slot(values, 8)}`);
     expect(text).toContain('AS kind_facets');
   });
