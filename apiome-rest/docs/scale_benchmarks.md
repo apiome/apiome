@@ -229,10 +229,10 @@ and 3.14. "Code" is December against August there, with Python 3.12.
 | `emit`, OpenAPI | 80 → 997 | 12x | The emitter puts back what the source had and the model does not hold, and walks the document to remove what the target version lacks (#7044). It is about 0.08 s without tracing. |
 | `normalize`, Avro | 363 → 3239 | 3.5x | Each named type gets its Avro fingerprints, and the model that is copied to be sorted holds them (#3782, #3783). |
 | `normalize`, OpenAPI | 414 → 1535 | 1.5x | The model keeps the source's constructs (#7044); the rest is the machine. |
-| `normalize`, EDI | 502 → 2331 | 2x | No slower without tracing: it allocates more small objects, which tracing makes expensive. |
-| `analyze-fidelity`, CloudEvents | 13 → 93 | 2x | More to compare per field; the rest is the machine. Under 0.1 s. |
-| `lint`, EDI | 0.5 → 11.5 | 14x | More lint rules. Still about 10 ms. |
-| `package`, OpenAPI and Avro | 89 → 475, 176 → 653 | none | Python 3.12 writes indented JSON in Python code, and 3.14 is over three times faster at it. |
+| `normalize`, EDI | 502 → 2331 | 2x | Only under tracing: without it, the December code takes the same 0.14 s as the August code. |
+| `analyze-fidelity`, CloudEvents | 13 → 93 | 2x | The analysis does more than in August; the rest is the machine. Under 0.1 s, so not looked into. |
+| `lint`, EDI | 0.5 → 11.5 | 14x | The lint does more than in August. About 10 ms, so not looked into. |
+| `package`, OpenAPI and Avro | 89 → 475, 176 → 653 | none | Python 3.12 writes indented JSON in Python code, and 3.14 is two to three times faster at it. |
 | `emit`, OpenRPC and CloudEvents | 100 → 344, 56 → 260 | none | Python 3.12 against 3.14, and the machine. |
 | Large-spec, warm stages: all four diff and compatibility stages of the 50 MB version, and `schema` and `compare` of it and of the Azure-shaped one | up to 9x | none | The machine. On an Apple laptop the December code still meets these old budgets. The latency targets (2 s, 200 ms) hold on `ai-server` too. |
 
