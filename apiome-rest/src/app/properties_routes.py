@@ -23,6 +23,7 @@ from .models import (
 )
 from .auth import validate_authentication, get_authenticated_user_id
 from .permissions import enforce_permission, Resource, Action
+from .reserved_names import PROPERTY_NAME, taken_message
 
 router = APIRouter(prefix="/v1/properties", tags=["properties"])
 
@@ -200,7 +201,13 @@ def create_property(
         if "unique constraint" in str(e).lower() or "23505" in str(e):
             raise HTTPException(
                 status_code=409,
-                detail=f"A property with name '{request.name.strip()}' already exists in this project"
+                detail=taken_message(
+                    db.execute_query,
+                    PROPERTY_NAME,
+                    project_id,
+                    request.name.strip(),
+                    f"A property with name '{request.name.strip()}' already exists in this project",
+                ),
             )
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -301,7 +308,13 @@ def update_property(
         if "unique constraint" in str(e).lower() or "23505" in str(e):
             raise HTTPException(
                 status_code=409,
-                detail=f"A property with that name already exists in this project"
+                detail=taken_message(
+                    db.execute_query,
+                    PROPERTY_NAME,
+                    project_id,
+                    request.name.strip() if request.name else None,
+                    "A property with that name already exists in this project",
+                ),
             )
         raise HTTPException(status_code=500, detail=str(e))
 

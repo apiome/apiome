@@ -48,7 +48,7 @@ async function createTenant(tx: pg.Client, input: CreateTenantInput): Promise<Ou
     return row;
   } catch (err) {
     if (isUniqueViolation(err)) {
-      throw new CliError(`A tenant with slug ${input.slug} already exists.`);
+      throw new CliError(`A tenant with slug ${input.slug} already exists. A deleted tenant keeps its slug.`);
     }
     throw err;
   }

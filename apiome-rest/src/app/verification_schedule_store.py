@@ -32,6 +32,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from .database import db as _default_db
+from .reserved_names import VERIFICATION_SCHEDULE_SLUG, held_by_deleted, reserved_message
 from .verification_schedule import (
     ALERT_STATE_OK,
     CODE_NOT_FOUND,
@@ -204,6 +205,8 @@ def create_schedule(
         raise ScheduleValidationError(
             CODE_SLUG_TAKEN, f"a verification schedule named '{slug}' already exists"
         )
+    if held_by_deleted(database.execute_query, VERIFICATION_SCHEDULE_SLUG, tenant_id, slug):
+        raise ScheduleValidationError(CODE_SLUG_TAKEN, reserved_message(VERIFICATION_SCHEDULE_SLUG, slug))
     existing = database.find_verification_schedule_for_pair(tenant_id, version_ref, target.id)
     if existing is not None:
         raise ScheduleValidationError(

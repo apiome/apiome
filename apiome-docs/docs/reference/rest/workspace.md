@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.11**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `workspace` · 10 operations
 
@@ -144,7 +144,7 @@ Request body for update custom action.
 
 **Delete Custom Action**
 
-Soft-delete a custom action, freeing its name for reuse.
+Soft-delete a custom action. Its name stays reserved: a new action cannot take it.
 
 Operation id: `delete_custom_action_v1_workspace__tenant_slug__custom_actions__action_id__delete`
 

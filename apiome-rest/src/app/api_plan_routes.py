@@ -75,7 +75,7 @@ class ApiPlanDeleteResponse(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    slug: str = Field(description="The deleted plan's slug (now free for reuse in this product).")
+    slug: str = Field(description="The deleted plan's slug (it stays reserved in this product).")
 
 
 def _http_error(exc: ValueError) -> HTTPException:
@@ -322,7 +322,7 @@ def migrate_product_plan(
     response_model=ApiPlanDeleteResponse,
     summary="Delete an API plan",
     description=(
-        "Soft-delete a plan; its slug is free again in this product.\n\n"
+        "Soft-delete a plan; its slug stays reserved in this product.\n\n"
         "Audited as `api_product.plan.delete`. Requires `projects:edit`."
     ),
 )

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.11**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `teams` · 7 operations
 
@@ -135,7 +135,7 @@ Request body for update a team.
 
 **Delete a team**
 
-Soft-delete a team: it disappears from reads and its slug becomes free. A team that still owns entities is refused with **409** `team-owns-entities` and the `owned_count`, unless `reassign_to` names another live team to take them over.
+Soft-delete a team: it disappears from reads and its slug stays reserved. A team that still owns entities is refused with **409** `team-owns-entities` and the `owned_count`, unless `reassign_to` names another live team to take them over.
 
 Audited as `team.delete`. Requires `teams:delete`.
 
@@ -245,7 +245,7 @@ What a delete did.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `slug` | string | yes | The deleted team's slug (now free for reuse). |
+| `slug` | string | yes | The deleted team's slug (it stays reserved). |
 | `owned_count` | integer | yes | How many entities the team owned when it was deleted. |
 | `reassigned_to` | string or null | no | The team that took over those entities, when any moved. |
 

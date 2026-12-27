@@ -673,10 +673,9 @@ apiome contract restore legacy-invoices
 ```
 
 `delete` asks before deleting, and refuses to run without a terminal unless you pass `--yes`. A
-deleted contract leaves the list and frees its handle, but keeps its cases, revisions and runs:
-`apiome contract list --deleted` shows it. `restore` brings it back by its id, or by the handle it
-had. If a new contract has taken the handle since, restore is refused until that contract is
-deleted.
+deleted contract leaves the list but keeps its handle, cases, revisions and runs:
+`apiome contract list --deleted` shows it. `restore` brings it back by its id or its handle. A new
+contract cannot use the handle of a deleted one.
 
 Deleting and restoring need the **Contracts** admin permission (`contracts:delete`); an API key
 must be full access.

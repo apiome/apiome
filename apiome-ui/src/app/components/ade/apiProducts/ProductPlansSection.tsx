@@ -880,7 +880,7 @@ function DeletePlanDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete {plan?.name ?? 'plan'}?</DialogTitle>
-          <DialogDescription>The handle becomes free again in this product.</DialogDescription>
+          <DialogDescription>The handle stays reserved: a new plan in this product needs another one.</DialogDescription>
         </DialogHeader>
         {error ? (
           <p className="apx-error" role="alert">

@@ -748,7 +748,8 @@ def list_saved_contracts(
         "(exchange JSON, a HAR capture, HTTP messages or a curl command; `source` says which). Every exchange is "
         "redacted before it is stored. Each case is resolved against the version the policy names and the result "
         "is returned as `advice`: a case that resolves to no operation is saved and flagged.\n\n"
-        "At most 500 cases (`413`). A handle a live contract has is `409`. Requires `contracts:create`; "
+        "At most 500 cases (`413`). A handle another contract has, or a deleted one still holds, is `409`. "
+        "Requires `contracts:create`; "
         "API keys need `contracts:write`."
     ),
     response_model=ContractWriteOut,
@@ -924,7 +925,7 @@ def update_saved_contract(
     "/{tenant_slug}/contracts/{contract_slug}",
     summary="Delete a contract",
     description=(
-        "Soft-delete a contract: it leaves the list and its handle is free again, but its cases and revisions are "
+        "Soft-delete a contract: it leaves the list and its handle stays reserved, and its cases and revisions are "
         "kept. `GET …/contracts?state=deleted` lists it and `POST …/{id}/restore` brings it back. Requires "
         "`contracts:delete`; API keys must be full access."
     ),

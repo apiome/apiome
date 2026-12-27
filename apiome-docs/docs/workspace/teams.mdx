@@ -43,8 +43,8 @@ A team's page shows, top to bottom:
 | `contact_email` | A shared mailbox (optional) |
 | `chat_url`, `oncall_url`, `docs_url` | Links to the team's chat channel, on-call schedule and documentation (optional; each must start with `http://` or `https://`) |
 
-Each slug is unique among the workspace's teams. Once a team is deleted, its slug is free to use
-again.
+Each slug is unique among the workspace's teams. A deleted team keeps its slug, so
+a new team needs another one.
 
 ## Members
 
@@ -59,7 +59,7 @@ When someone leaves the workspace, they leave every team they were on at the sam
 
 ## Delete a team
 
-Deleting a team removes it from every list, and its slug is free again. Its history stays in the
+Deleting a team removes it from every list. Its slug stays reserved, and its history stays in the
 access audit.
 
 A team that is the confirmed [owner](#ownership) of anything cannot simply be deleted: the request is refused with how many

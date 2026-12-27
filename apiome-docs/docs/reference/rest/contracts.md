@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.11**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -84,7 +84,7 @@ Save a contract bound to a project, with its first cases (revision 1, possibly w
 
 Cases come as `cases` (exchanges with optional `tags` and `enabled`) or as raw `input` text (exchange JSON, a HAR capture, HTTP messages or a curl command; `source` says which). Every exchange is redacted before it is stored. Each case is resolved against the version the policy names and the result is returned as `advice`: a case that resolves to no operation is saved and flagged.
 
-At most 500 cases (`413`). A handle a live contract has is `409`. Requires `contracts:create`; API keys need `contracts:write`.
+At most 500 cases (`413`). A handle another contract has, or a deleted one still holds, is `409`. Requires `contracts:create`; API keys need `contracts:write`.
 
 Operation id: `create_saved_contract_v1_tenants__tenant_slug__contracts_post`
 
@@ -401,7 +401,7 @@ Request body for edit a contract.
 
 **Delete a contract**
 
-Soft-delete a contract: it leaves the list and its handle is free again, but its cases and revisions are kept. `GET …/contracts?state=deleted` lists it and `POST …/{id}/restore` brings it back. Requires `contracts:delete`; API keys must be full access.
+Soft-delete a contract: it leaves the list and its handle stays reserved, and its cases and revisions are kept. `GET …/contracts?state=deleted` lists it and `POST …/{id}/restore` brings it back. Requires `contracts:delete`; API keys must be full access.
 
 Operation id: `delete_saved_contract_v1_tenants__tenant_slug__contracts__contract_slug__delete`
 

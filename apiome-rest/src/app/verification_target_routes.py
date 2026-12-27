@@ -338,7 +338,7 @@ def update_verification_target(
     summary="Retire a verification target",
     description=(
         "Soft-delete a target. The definition stays readable by id (`?include_deleted=true`) so "
-        "an evidence record that names it keeps resolving, and the slug is freed for reuse.\n\n"
+        "an evidence record that names it keeps resolving, and the slug stays reserved.\n\n"
         "Requires `verification_targets:delete`."
     ),
 )

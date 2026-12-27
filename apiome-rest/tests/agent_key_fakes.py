@@ -82,7 +82,18 @@ class FakeAgentKeyStore:
         """
         for name in ACCESSORS:
             monkeypatch.setattr(db, name, getattr(self, name))
+        monkeypatch.setattr(db, "execute_query", self.execute_query)
         return self
+
+    def execute_query(self, sql: str, params: Any = ()) -> List[Dict[str, Any]]:
+        """Answer the one raw read: whether a revoked key holds a name (:func:`app.reserved_names.held_by_deleted`)."""
+        assert "FROM apiome.api_keys" in sql and "deleted_at IS NOT NULL" in sql, sql
+        name, tenant_id = params
+        held = any(
+            row["name"] == name and row["tenant_id"] == str(tenant_id) and row.get("revoked_at") is not None
+            for row in self.rows.values()
+        )
+        return [{"held_by_deleted": True}] if held else []
 
     def agent_toolset_exists(self, tenant_id: str, toolset_id: str) -> bool:
         """Stand-in for ``db.agent_toolset_exists``: every toolset exists unless marked missing."""

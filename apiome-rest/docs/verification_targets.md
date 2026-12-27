@@ -137,7 +137,7 @@ falls back to defaults. Configuration must not become unreadable across a releas
 
 The credential reference is absent on purpose. Retired targets are **soft-deleted**, so an evidence
 row that names a `target_id` keeps resolving (`GET .../{id}?include_deleted=true`) long after the
-target is gone; the slug is freed for reuse.
+target is gone; the slug stays reserved, so a new target needs another one.
 
 ## Protocol
 

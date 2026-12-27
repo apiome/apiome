@@ -79,7 +79,7 @@ describe("verification target registry migration", () => {
       expect(scoped).toHaveLength(2);
     });
 
-    it("keeps one live target per slug per tenant, so a retired slug can be reused", () => {
+    it("keeps one live target per slug per tenant (V513 counts retired ones too, #7784)", () => {
       expect(lower).toMatch(
         /create unique index if not exists idx_verification_target_tenant_slug_live\s+on verification_target \(tenant_id, slug\)\s+where deleted_at is null/,
       );

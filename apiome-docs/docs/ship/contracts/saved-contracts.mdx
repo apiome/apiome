@@ -124,7 +124,7 @@ overwritten; drop it again to see the new changes.
    each was deleted.
 2. **Click "Restore"** on the contract's row. It comes back with its cases, revisions and runs.
 
-If a live contract has taken the handle since, the restore is refused.
+A deleted contract keeps its handle, so a new contract needs another one.
 
 ### Who can do what
 
@@ -519,8 +519,7 @@ policy, profile and so on) does not add one either.
   *project deleted*, and nothing is cleared. A project cannot be deleted permanently while a
   contract — even a deleted one — is bound to it; bind the contract to another project first.
 - **Deleting a contract** hides it but keeps its cases and every revision. Restoring it brings all
-  of them back. Its handle is free for a new contract in the meantime; if one has taken it, delete
-  that contract before restoring the old one.
+  of them back. Its handle stays reserved in the meantime: a new contract needs another one.
 - Removing the owner team clears only that field. Removing the consumer also removes the surface the
   contract [declared for it](contracts-gates.mdx#consumers).
 
@@ -971,9 +970,9 @@ as `cursor` for the next page. `state=deleted` lists the deleted contracts inste
 ### Delete and restore
 
 `DELETE /contracts/{contract}` takes an optional `reason` and answers the deleted contract,
-including its `id`. Restore it with `POST /contracts/{id}/restore`, or with the handle it had (the
-most recently deleted contract with that handle). Its cases and every revision come back. If a
-live contract has taken the handle since, the restore is refused with **409**.
+including its `id`. Restore it with `POST /contracts/{id}/restore`, or with its handle. Its cases
+and every revision come back. A deleted contract keeps its handle: creating another contract with it
+is refused with **409**.
 
 ### Errors
 

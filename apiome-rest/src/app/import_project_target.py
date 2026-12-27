@@ -23,7 +23,8 @@ refused import costs nothing to clean up and writes nothing:
     is the API-side twin, so a caller gets a reason and the name of the flow that fixes it
     instead of a constraint violation.
 ``TARGET_VERSION_EXISTS``
-    The requested ``version.version_id`` is already a live version of the target project.
+    The requested ``version.version_id`` is already a version of the target project, or a deleted
+    version still holds it (#7784).
     Appending is *append* — it never silently overwrites, and never silently renames the way
     ``allocate_version_id`` does for the create-a-project branch. The one exception is the
     ``skip_duplicate_versions`` option, whose documented contract is exactly "a repeat import
@@ -60,6 +61,7 @@ from fastapi import HTTPException
 
 from .intake_error_taxonomy import descriptor_for
 from .models import SpecImportStartMetadata
+from .reserved_names import VERSION_LABEL, held_by_deleted, reserved_message
 
 __all__ = [
     "TARGET_NOT_PUBLISHABLE",
@@ -201,6 +203,13 @@ def resolve_import_project_target(
                 "a no-op."
             ),
             status_code=409,
+        )
+
+    if not metadata.options.skip_duplicate_versions and held_by_deleted(
+        db.execute_query, VERSION_LABEL, target_id, version_id
+    ):
+        raise ImportProjectTargetError(
+            code=TARGET_VERSION_EXISTS, message=reserved_message(VERSION_LABEL, version_id), status_code=409
         )
 
     resolved_project = metadata.project.model_copy(

@@ -50,6 +50,7 @@ from .openapi_project_tags import (
 )
 from .auth import validate_authentication, get_authenticated_user_id
 from .permissions import enforce_permission, Resource, Action
+from .reserved_names import PROJECT_SLUG, taken_message
 
 router = APIRouter(prefix="/v1/projects", tags=["projects"])
 
@@ -737,7 +738,13 @@ def create_project(
         if "unique constraint" in str(e).lower() or "23505" in str(e):
             raise HTTPException(
                 status_code=409,
-                detail=f"A project with slug '{slug}' already exists in this tenant"
+                detail=taken_message(
+                    db.execute_query,
+                    PROJECT_SLUG,
+                    auth_data["tenant_id"],
+                    slug,
+                    f"A project with slug '{slug}' already exists in this tenant",
+                ),
             )
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -854,7 +861,13 @@ def update_project(
         if "unique constraint" in str(e).lower() or "23505" in str(e):
             raise HTTPException(
                 status_code=409,
-                detail=f"A project with that slug already exists in this tenant"
+                detail=taken_message(
+                    db.execute_query,
+                    PROJECT_SLUG,
+                    auth_data["tenant_id"],
+                    request.slug.strip().lower() if request.slug else None,
+                    "A project with that slug already exists in this tenant",
+                ),
             )
         raise HTTPException(status_code=500, detail=str(e))
 

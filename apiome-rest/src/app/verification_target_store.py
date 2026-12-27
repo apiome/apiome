@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from .database import db
 from .pact_secret_store import missing_secret_names
+from .reserved_names import VERIFICATION_TARGET_SLUG, held_by_deleted, reserved_message
 from .verification_target import (
     AUTH_KIND_NONE,
     AUTH_KIND_SECRET,
@@ -314,6 +315,8 @@ def create_target(
         raise TargetValidationError(
             CODE_SLUG_TAKEN, f"a verification target '{slug}' already exists in this tenant"
         )
+    if held_by_deleted(db.execute_query, VERIFICATION_TARGET_SLUG, tenant_id, slug):
+        raise TargetValidationError(CODE_SLUG_TAKEN, reserved_message(VERIFICATION_TARGET_SLUG, slug))
 
     is_private = definition.network_class == NETWORK_CLASS_PRIVATE
     row = db.insert_verification_target(
@@ -462,7 +465,7 @@ def update_target(
 def delete_target(
     tenant_id: str, record: VerificationTargetRecord, *, actor: TargetActor
 ) -> bool:
-    """Retire a target (soft delete), freeing its slug for reuse.
+    """Retire a target (soft delete). Its slug stays reserved (#7784).
 
     Args:
         tenant_id: The caller's tenant.

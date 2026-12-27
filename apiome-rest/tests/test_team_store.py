@@ -127,14 +127,26 @@ def test_create_inserts_audits_on_the_same_cursor_and_returns_the_team(audits) -
     assert audits[0]["detail"]["chat_url"] == "https://chat.example/pay"
 
 
-def test_a_slug_collision_is_team_slug_taken() -> None:
+@pytest.mark.parametrize(
+    "holder, message",
+    [
+        ([], "another team in this tenant already has that slug"),
+        ([{"held_by_deleted": True}], "A deleted team still holds the slug 'payments'"),  # #7784
+    ],
+)
+def test_a_slug_collision_is_team_slug_taken(holder: Any, message: str) -> None:
     def _collide(work: Any) -> Any:
         raise psycopg2.errors.UniqueViolation()
 
-    with patch.object(team_store.db, "_guarded_tx", side_effect=_collide):
+    with (
+        patch.object(team_store.db, "_guarded_tx", side_effect=_collide),
+        patch.object(team_store.db, "execute_query", return_value=holder) as lookup,
+    ):
         with pytest.raises(TeamValidationError) as caught:
             team_store.create_team(_TENANT, TeamInput(name="Payments"), actor=_ACTOR)
     assert caught.value.code == CODE_SLUG_TAKEN
+    assert message in str(caught.value)
+    assert lookup.call_args.args[1] == ("payments", _TENANT)
 
 
 def test_update_writes_and_audits_only_the_fields_that_changed(audits) -> None:
