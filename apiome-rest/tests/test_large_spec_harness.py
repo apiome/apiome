@@ -25,7 +25,7 @@ from large_spec_benchmark import (
     target_misses,
     warm_generation,
 )
-from scale_benchmark import StageMeasurement, compare, load_budgets
+from scale_benchmark import TIMED_PASSES, StageMeasurement, compare, load_budgets
 
 TINY = LargeSpecFixture("tiny", "test fixture", classes=30, properties=6, description_bytes=40)
 
@@ -109,7 +109,7 @@ def test_measure_unbiased_prepares_before_each_pass_and_returns_the_timed_value(
     log = []
     value, stage = measure_unbiased("s", lambda: log.append("prepare"), lambda: log.append("call") or 7)
     assert value == 7
-    assert log == ["prepare", "call", "prepare", "call"]
+    assert log == ["prepare", "call"] * (TIMED_PASSES + 1)
     assert stage.wall_ms >= 0 and stage.peak_bytes >= 0
 
 
@@ -120,6 +120,13 @@ def test_the_committed_baseline_covers_exactly_the_fixtures_and_stages():
         assert set(document["fixtures"][spec.name]["stages"]) == set(spec.stages), spec.name
     assert document["regression_margin"] >= 1.0 and document["memory_margin"] >= 1.0
     assert document["targets"] == DEFAULT_TARGETS
+
+
+def test_the_committed_baseline_is_from_the_nightly_runner():
+    """Budgets from a laptop would make every night red again (#8105)."""
+    measured_on = load_budgets(LARGE_BUDGETS_PATH)["measured_on"]
+    assert measured_on["host"] == "ai-server"
+    assert measured_on["python"].startswith("3.12.")
 
 
 def test_a_regression_against_the_baseline_is_found(tiny_run):

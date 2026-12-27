@@ -11,9 +11,8 @@ name: Apiome REST Scale Benchmarks
 # slow and noisy. The per-PR gate is tests/test_scale_harness.py, which runs in the normal
 # suite and keeps the spec, the baseline, and the comparison rules honest.
 #
-# Refreshing the baseline: run the workflow manually with update_baseline = true, download
-# the scale-baseline artifact, and commit it — or, locally,
-#   RUN_SCALE_SUITE=1 uv run pytest tests/test_scale_corpus.py --update-scale-budgets
+# Refreshing the baseline takes three runs with update_baseline = true:
+# apiome-docs/docs/admin/speed-checks.mdx
 
 on:
   schedule:
@@ -31,7 +30,7 @@ on:
         required: false
         default: ''
       update_baseline:
-        description: 'Rewrite the committed baseline from this run and upload it.'
+        description: 'Measure a new baseline and upload it (nothing is committed).'
         type: boolean
         required: false
         default: false
@@ -42,7 +41,9 @@ permissions:
 jobs:
   scale:
     name: scale corpus benchmarks
-    runs-on: self-hosted
+    # high-memory: the ai-server runners. The budgets were measured there, and times from another
+    # machine mean nothing against them (REL-15, #8105).
+    runs-on: [self-hosted, high-memory]
     timeout-minutes: 120
     # The suite never touches the database (persistence is measured up to the row write,
     # see tests/scale_benchmark.py); clearing this keeps a host DATABASE_URL out of the run.
@@ -130,3 +131,15 @@ jobs:
           name: apiome-rest-scale-baseline
           path: apiome-rest/tests/scale/scale_budgets.json
           if-no-files-found: warn
+
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [scale]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Nightly REST scale benchmarks failed
+      workflow: apiome-rest-scale.yml

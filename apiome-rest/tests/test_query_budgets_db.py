@@ -163,8 +163,8 @@ def test_project_detail_response_is_unchanged(ctx) -> None:
     assert body["creator_name"] is not None or body["creator_email"] is not None
 
 
-#: The ``GET /v1/projects/{tenant}/{project}`` response keys, captured from ``main`` before
-#: DBP-1.5 (#7188) moved the guards to the core lookups.
+#: The ``GET /v1/projects/{tenant}/{project}`` response keys. A field is added here once it is
+#: meant to be public; ``test_project_detail_keys.py`` asks for that in the pull request that adds it.
 PROJECT_DETAIL_KEYS = frozenset(
     {
         "changeReportTemplateVersionId",
@@ -180,6 +180,7 @@ PROJECT_DETAIL_KEYS = frozenset(
         "metadata",
         "name",
         "owner",
+        "publicPayloadCheck",
         "publishable",
         "qualityGrade",
         "qualityScore",

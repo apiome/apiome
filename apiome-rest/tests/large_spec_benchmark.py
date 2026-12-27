@@ -45,13 +45,13 @@ revisions under 2 s and a warm schema read under 200 ms, enforced on every fixtu
 ``enforce_targets`` (the public-API-sized ones; the 50 MB stress fixture is held to its baseline
 only, because no budget of 2 s is honest for 50 MB of JSON).
 
-Regenerate the baseline in one command::
-
-    RUN_LARGE_SPEC_SUITE=1 pytest tests/test_large_spec_benchmark.py --update-large-spec-budgets
+The baseline is refreshed from three runs on the nightly runner:
+``apiome-docs/docs/admin/speed-checks.mdx``.
 """
 
 from __future__ import annotations
 
+import gc
 import os
 import shutil
 import tempfile
@@ -74,6 +74,7 @@ from app.export_service import emit_canonical
 from app.rendered_documents import KIND_OPENAPI, KIND_OPENAPI_MEMBERS, rendered_document
 from scale_benchmark import (
     BUDGETS_PATH,
+    TIMED_PASSES,
     FixtureMeasurement,
     StageMeasurement,
     _process_peak_rss_bytes,
@@ -351,11 +352,12 @@ class _Database:
 
 
 def measure_unbiased(stage: str, prepare: Callable[[], None], call: Callable[[], T]) -> Tuple[T, StageMeasurement]:
-    """Measure a call's wall-clock and peak memory in two separate passes.
+    """Measure a call's wall-clock and peak memory in separate passes.
 
-    The wall-clock pass runs without tracemalloc, which would otherwise inflate it several times
-    over; the memory pass repeats the call under tracemalloc. ``prepare`` runs before each pass, so
-    a cold stage starts cold both times and a warm stage starts warm both times.
+    The wall-clock passes run without tracemalloc, which would otherwise inflate them several times
+    over; the fastest of :data:`scale_benchmark.TIMED_PASSES` counts, because other jobs on the
+    runner can only make one slower. The memory pass repeats the call under tracemalloc. ``prepare`` runs before each pass, so
+    a cold stage starts cold every time and a warm stage starts warm every time.
 
     Args:
         stage: The stage name to label the measurement with.
@@ -363,20 +365,25 @@ def measure_unbiased(stage: str, prepare: Callable[[], None], call: Callable[[],
         call: The zero-argument callable to measure.
 
     Returns:
-        ``(value, measurement)`` — the value of the timed pass, and its cost.
+        ``(value, measurement)`` — the value of the last timed pass, and its cost.
     """
+    walls: List[float] = []
+    for _ in range(TIMED_PASSES):
+        value = None  # free the last pass's result before this one allocates its own
+        prepare()
+        gc.collect()
+        started = time.perf_counter()
+        value = call()
+        walls.append((time.perf_counter() - started) * 1000.0)
     prepare()
-    started = time.perf_counter()
-    value = call()
-    wall_ms = (time.perf_counter() - started) * 1000.0
-    prepare()
+    gc.collect()
     tracemalloc.start()
     try:
         call()
         _current, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    return value, StageMeasurement(stage=stage, wall_ms=wall_ms, peak_bytes=peak)
+    return value, StageMeasurement(stage=stage, wall_ms=min(walls), peak_bytes=peak)
 
 
 @dataclass(frozen=True)
@@ -489,8 +496,8 @@ def benchmark_large_spec(fixture: LargeSpecFixture) -> LargeSpecMeasurement:
 
             value, stages[name] = measure_unbiased(name, prepare, counted)
             if name.endswith("-warm"):
-                # The first (timed) pass: a warm stage must not run the generator at all.
-                detail.setdefault("warm_renders", {})[name] = renders[0]
+                # Over every pass: a warm stage must not run the generator at all.
+                detail.setdefault("warm_renders", {})[name] = sum(renders)
             return value
 
         warm_up()
