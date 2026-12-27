@@ -177,6 +177,9 @@ If a search takes longer than the site allows, or the site cannot reach its data
 filter such as `org:`, `project:` or `type:`. The palette then says **Suggestions are not available
 right now.** Neither shows an empty result unless nothing matches.
 
+**Too many searches** means that your network address sent more searches in a minute than the site allows
+(120, unless whoever runs it changed that). Wait a moment and search again. The palette waits by itself.
+
 ### Query language
 
 Words, phrases and filters go in one box. Every word must match; filters narrow further.
@@ -374,7 +377,8 @@ declared servers then has nowhere to send, and the panel says so.
 
 **Limits.** The relay forwards up to 30 requests a minute from one network address and 300 a minute
 to one API, from all readers together. Over a limit, or while the relay is busy, the panel shows **Too
-many requests**; wait a moment and **click "Send"** again. The panel works for two hours after the page
+many requests**; wait a moment and **click "Send"** again. **Generate sample** has a limit of its own, 60 a
+minute from one address. The panel works for two hours after the page
 loaded: after that, **reload the page** to send again.
 
 ## Check a payload {#check-a-payload}

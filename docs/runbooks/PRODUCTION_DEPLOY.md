@@ -91,8 +91,9 @@ sudo cp deploy/nginx/apiome.conf /etc/nginx/conf.d/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-It replaces `X-Forwarded-For` rather than appending to it, because Browse counts requests by the first
-entry. Customers' own domains stay on Caddy, which issues their certificates on demand.
+It replaces `X-Forwarded-For` rather than appending to it. The web app and Browse limit requests by the
+address counted from the right of that header, one place for each proxy (`APIOME_TRUSTED_PROXY_HOPS`, default
+`1`). With a CDN in front of nginx, append (`$proxy_add_x_forwarded_for`) and set `2` on both. Customers' own domains stay on Caddy, which issues their certificates on demand.
 
 ---
 

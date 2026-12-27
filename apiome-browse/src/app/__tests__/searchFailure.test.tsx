@@ -63,6 +63,39 @@ describe('the search palette', () => {
     expect(text).not.toContain(UNAVAILABLE);
   });
 
+  it('waits out a 429 with what it shows, then asks again (REL-9, #8097)', async () => {
+    const hits = (count: number) =>
+      Response.json({ q: 'x', rows: [], total: count, totalAllKinds: count, truncated: false, kinds: [{ value: 'schema', count }], tookMs: 1 });
+    const answers = [
+      hits(7),
+      Response.json({ detail: 'x' }, { status: 429, headers: { 'Retry-After': '5' } }),
+      hits(9),
+    ];
+    const fetchMock = vi.fn(async () => answers.shift()!);
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await suggest('ord')).toContain('7 name matches');
+
+    const input = container.querySelector('input') as HTMLInputElement;
+    const type = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    };
+    await type('orde');
+    // Typing on while it waits sends nothing either.
+    await type('order');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('All schemas matching');
+    expect(container.textContent).not.toContain(UNAVAILABLE);
+    expect(container.textContent).not.toContain(NO_MATCH);
+
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(container.textContent).toContain('9 name matches');
+  });
+
   describe('while a suggestion request is running (RCB-36, #7615)', () => {
     /** The signal of each request sent; a request ends only when it is aborted, as `fetch` does. */
     let signals: AbortSignal[];

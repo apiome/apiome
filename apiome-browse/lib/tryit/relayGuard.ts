@@ -8,7 +8,8 @@
  * - {@link isSameOriginRequest} — the POST must come from a Browse page (`Sec-Fetch-Site:
  *   same-origin`, or an `Origin` naming this host).
  * - {@link TokenBucketLimiter} — requests per minute, one bucket per client address and one per
- *   version, answered `429` with `Retry-After` when empty.
+ *   version, answered `429` with `Retry-After` when empty. The per-address limits of every public
+ *   route are built on it (`lib/http/visitorLimit.ts`).
  * - {@link ConcurrencyGate} — how many relayed requests one Browse process runs at once.
  * - {@link readTryItRelaySettings} — the operator's settings, including the switch for custom
  *   hosts (`BROWSE_TRY_IT_CUSTOM_HOSTS`, off unless set to `on`).
@@ -48,7 +49,7 @@ export interface TryItRelaySettings {
  * @param fallback - Used when the value is unset, not a whole number, or below 1.
  * @returns The number to use.
  */
-function positiveInteger(raw: string | undefined, fallback: number): number {
+export function positiveInteger(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback;
   const value = Number(raw);
   return Number.isInteger(value) && value >= 1 ? value : fallback;
@@ -118,20 +119,6 @@ export function isSameOriginRequest(headers: HeaderReader): boolean {
   }
 }
 
-/**
- * The client address a request is counted against: the first `X-Forwarded-For` entry, else
- * `X-Real-IP`, else `unknown` (every such caller then shares one bucket). The same convention as
- * apiome-ui's rate limits; it relies on the reverse proxy setting these headers.
- *
- * @param headers - The relay request's headers.
- * @returns The address, or `unknown`.
- */
-export function clientAddress(headers: HeaderReader): string {
-  const first = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  if (first) return first;
-  return headers.get('x-real-ip')?.trim() || 'unknown';
-}
-
 /** A limiter's answer. */
 export type LimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
@@ -171,15 +158,7 @@ export class TokenBucketLimiter {
    * @returns `allowed`, or the whole seconds until the next request is allowed.
    */
   take(key: string): LimitDecision {
-    const now = this.now();
-    const refillPerMs = this.perMinute / 60_000;
-    const previous = this.buckets.get(key);
-    const bucket: Bucket = previous
-      ? {
-          tokens: Math.min(this.perMinute, previous.tokens + (now - previous.updatedAt) * refillPerMs),
-          updatedAt: now,
-        }
-      : { tokens: this.perMinute, updatedAt: now };
+    const bucket = this.refilled(key);
 
     // Re-insert so Map order is least recently used first.
     this.buckets.delete(key);
@@ -189,14 +168,36 @@ export class TokenBucketLimiter {
       this.buckets.delete(oldest);
     }
 
-    if (bucket.tokens >= 1) {
-      bucket.tokens -= 1;
-      return { allowed: true };
-    }
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((1 - bucket.tokens) / refillPerMs / 1000)),
-    };
+    const decision = this.decide(bucket);
+    if (decision.allowed) bucket.tokens -= 1;
+    return decision;
+  }
+
+  /**
+   * What {@link take} would answer for a key now. Takes nothing and remembers nothing.
+   *
+   * @param key - The client address or version.
+   * @returns `allowed`, or the whole seconds until the next request is allowed.
+   */
+  peek(key: string): LimitDecision {
+    return this.decide(this.refilled(key));
+  }
+
+  /** A key's bucket as it is now: refilled since its last request, full for a new key. */
+  private refilled(key: string): Bucket {
+    const now = this.now();
+    const previous = this.buckets.get(key);
+    const tokens = previous
+      ? Math.min(this.perMinute, previous.tokens + ((now - previous.updatedAt) * this.perMinute) / 60_000)
+      : this.perMinute;
+    return { tokens, updatedAt: now };
+  }
+
+  /** Whether a bucket has a request left, or how long until it does. */
+  private decide(bucket: Bucket): LimitDecision {
+    if (bucket.tokens >= 1) return { allowed: true };
+    const seconds = ((1 - bucket.tokens) * 60) / this.perMinute;
+    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(seconds)) };
   }
 
   /** Forget every bucket. For tests. */

@@ -11,6 +11,9 @@
  * that runs past the search time limit, one that finds too many searches running (RCB-36, #7615), or a database that cannot answer (RCB-22, #7601),
  * is a `503` with `Retry-After`, never a hung request and never a false "no matches". A request the palette gave up on (the visitor typed on) cancels its
  * statement.
+ *
+ * Each address has a budget (`BROWSE_SUGGEST_PER_MINUTE`; REL-9, #8097): over it, `429` with `Retry-After`,
+ * which the palette waits out.
  */
 
 import {
@@ -20,6 +23,7 @@ import {
   unavailableProblem,
 } from '../../../../../lib/db/errors';
 import { runCatalogSuggest } from '../../../../../lib/db/search';
+import { DEFAULT_SUGGEST_PER_MINUTE, tooManyRequests, visitorLimiterFromEnv } from '../../../../../lib/http/visitorLimit';
 import { SearchTimeoutError } from '../../../../../lib/search/errors';
 import { resolveSearchRequest } from '../../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../../utils/searchValidation';
@@ -29,7 +33,15 @@ export const dynamic = 'force-dynamic';
 
 const SUGGEST_PAGE_SIZE = 8;
 
+/** Suggestion requests per minute from one address. */
+const limiter = visitorLimiterFromEnv('BROWSE_SUGGEST_PER_MINUTE', DEFAULT_SUGGEST_PER_MINUTE);
+
 export async function GET(request: Request): Promise<Response> {
+  const decision = limiter.take(request.headers);
+  if (!decision.allowed) {
+    return tooManyRequests(decision.retryAfterSeconds, 'Too many searches from your address. Wait a moment and try again.');
+  }
+
   const url = new URL(request.url);
   const q = sanitizeSearchInput(url.searchParams.get('q') ?? '').trim();
   const scope = url.searchParams.get('scope') ?? undefined;

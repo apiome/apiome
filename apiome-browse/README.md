@@ -348,6 +348,28 @@ DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
     yarn workspace apiome-browse test lib/__tests__/readOnlyRole.db.test.ts
   ```
 
+### Requests per visitor
+
+Anyone can call the search routes and "Generate sample", so each address has a budget per route (REL-9, #8097 —
+`lib/http/visitorLimit.ts`). It refills evenly over the minute and is counted per Browse process.
+
+| Setting | Default a minute | Route |
+| --- | --- | --- |
+| `BROWSE_SUGGEST_PER_MINUTE` | 300 | `GET /api/search/suggest` |
+| `BROWSE_SEARCH_PER_MINUTE` | 120 | `/search` |
+| `BROWSE_HIT_VERSIONS_PER_MINUTE` | 120 | `GET /api/search/hit-versions` |
+| `BROWSE_TRY_IT_SAMPLE_PER_MINUTE` | 60 | `POST /api/try-it/sample` |
+| `BROWSE_TRY_IT_CLIENT_PER_MINUTE` | 30 | `POST /api/try-it` |
+
+- Over it, the answer is `429` with `Retry-After`. The palette keeps what it shows and asks again after that time.
+- `/search` counts in the page and is refused in `src/proxy.ts`: a prefetched link does not run the page, and a
+  page cannot set a status. Searches that pass the proxy at the same moment get the page's own **Too many
+  searches.**, with status `200`.
+- **The address** is the `X-Forwarded-For` entry `APIOME_TRUSTED_PROXY_HOPS` places from the right (default `1`),
+  then `X-Real-IP`. A new route that needs it calls `callerAddress` (`lib/http/callerAddress.ts`).
+- **No address:** those visitors share one budget, 20 times as large, and Browse logs it once. Next.js would
+  fill in the proxy's own address, so `src/instrumentation.ts` marks such a request before Next.js sees it.
+
 ### When the database cannot answer
 
 A loader returns `null` only when the thing is not public or does not exist (→ 404). When a

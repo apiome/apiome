@@ -138,6 +138,12 @@ describe('POST /api/try-it guards (RCB-3)', () => {
     expect(getTryItVersion).toHaveBeenCalledTimes(3);
   });
 
+  it('gives a forged X-Forwarded-For no fresh budget (REL-9, #8097)', async () => {
+    const { POST } = await loadRoute({ BROWSE_TRY_IT_CLIENT_PER_MINUTE: '1' });
+    expect((await POST(relayPost({ ip: '192.0.2.1, 203.0.113.7' }))).status).toBe(403);
+    expect((await POST(relayPost({ ip: '192.0.2.2, 203.0.113.7' }))).status).toBe(429);
+  });
+
   it('limits one version across clients', async () => {
     const { POST } = await loadRoute({ BROWSE_TRY_IT_VERSION_PER_MINUTE: '2' });
     await POST(relayPost({ ip: '192.0.2.1' }));
