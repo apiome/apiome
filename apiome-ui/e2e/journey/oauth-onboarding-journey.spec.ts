@@ -271,6 +271,9 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
     await expect(page.getByTestId('free-license-summary')).toBeVisible();
     await page.getByRole('button', { name: 'Create organization' }).click();
 
+    // Two-factor is offered before the wizard ends, and can be skipped (TFA-1.4 #5658).
+    await expect(page.getByTestId('onboarding-step-security')).toBeVisible();
+    await page.getByTestId('onboarding-security-skip').click();
     await expect(page.getByTestId('onboarding-step-done')).toBeVisible();
 
     // "Go to your dashboard" activates the tenant via the session update. On Better Auth that update is
