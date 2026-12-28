@@ -5,12 +5,20 @@ on:
     branches: [ main ]
     paths:
       - 'apiome-db/**'
+      # test/encryption-keys.test.ts reads these: a new key setting must be in the backup guide's list.
+      - 'apiome-rest/src/app/config.py'
+      - 'docker-compose.prod.yml'
+      - 'docs/runbooks/BACKUP_AND_DR.md'
       - '.github/workflows/apiome-db.yml'
       - 'yarn.lock'
       - 'package.json'
   pull_request:
     paths:
       - 'apiome-db/**'
+      # test/encryption-keys.test.ts reads these: a new key setting must be in the backup guide's list.
+      - 'apiome-rest/src/app/config.py'
+      - 'docker-compose.prod.yml'
+      - 'docs/runbooks/BACKUP_AND_DR.md'
       - '.github/workflows/apiome-db.yml'
       - 'yarn.lock'
       - 'package.json'

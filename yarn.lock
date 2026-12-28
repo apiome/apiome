@@ -11928,6 +11928,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "apiome-db@workspace:apiome-db"
   dependencies:
+    "@noble/ciphers": "npm:^2.2.0"
     "@types/bcrypt": "npm:^6.0.0"
     "@types/node": "npm:^22.10.0"
     "@types/pg": "npm:^8.23.1"

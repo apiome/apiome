@@ -868,6 +868,9 @@ Every hour the REST API also deletes stored files no live version uses any more 
 grace period), empties the folders of deleted tenants, and re-hashes a sample of files to check they
 are unchanged — see [Retention and integrity](./document-store.mdx#retention-and-integrity).
 
+A database backup contains the store only when it is `db`. For `s3` and `filesystem`, back the files up
+yourself — see [Back up the store](./document-store.mdx#back-up-the-store).
+
 ### Agent runtime address in server.json
 
 The [server.json export](../bring-in/agent-access.mdx#export-serverjson) gives hosts the agent
@@ -890,17 +893,20 @@ recipes.
 
 Some settings are encryption keys: they seal a secret before it is written to the database, so a
 copy of the database on its own does not reveal it. Each is optional at start-up, and each fails
-closed — without the key the secret is not stored, never stored unencrypted.
+closed — without the key the secret is not stored, never stored unencrypted. The exception is
+`BETTER_AUTH_SECRET`, which is always required.
 
 | Variable | Set in | Encrypts |
 | --- | --- | --- |
 | `APIOME_LINKED_ACCOUNT_TOKEN_ENCRYPTION_KEYS` | `apiome-ui` **and** `apiome-rest` (identical) | The sign-in tokens and personal access tokens of [linked accounts](../workspace/linked-accounts.mdx) |
-| `AUTH_CONFIG_ENC_KEY` | `apiome-rest` | Client secrets saved on [Sign-in providers](./auth-providers.mdx) |
-| `APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | Credentials for protected MCP servers |
+| `BETTER_AUTH_SECRET` | `apiome-ui` **and** `apiome-rest` (identical) | Two-factor secrets and recovery codes. It also signs sessions |
+| `AUTH_CONFIG_ENC_KEY` | `apiome-rest` | Client secrets saved on [Sign-in providers](./auth-providers.mdx), and the secrets of single sign-on |
+| `APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | Credentials for protected MCP servers, catalog connectors, export storage and delivery, Slate Git connections, and pact secrets and webhooks |
 | `APIOME_SDK_REGISTRY_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | npm and PyPI publish tokens |
 | `APIOME_UPSTREAM_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | Credentials a managed MCP toolset presents to your API |
 | `APIOME_SLATE_CDN_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | CDN purge credentials (Cloudflare, Fastly, custom) for hosted Slate sites |
 | `APIOME_BROKER_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | SASL credentials of the Kafka clusters tenants bind their AsyncAPI mocks to ([Event mock brokers](../reference/mock-runtime/event-mock-brokers.md)) |
+| `APIOME_WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` | `apiome-rest` | Signing secrets of push and repository webhooks. A single key with no version |
 
 Each `…_ENCRYPTION_KEYS` value is a JSON object that maps a key version to a base64-encoded
 32-byte key. Single-quote it in a `.env` file:
@@ -915,8 +921,32 @@ Generate a key with:
 python3 -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
 ```
 
-Store these keys in your secret manager. A lost key cannot be recovered, and the secrets it sealed
-have to be entered again.
+Store these keys in your secret manager, away from the backups. **No backup contains them.** A lost key
+cannot be recovered, and the secrets it sealed have to be entered again.
+
+#### Check the keys
+
+`apiome-db backup keys` lists the keys the database's rows need and whether the current settings hold
+them. It prints key versions, never a key:
+
+```bash
+docker compose --profile ops run --rm --entrypoint node backup dist/cli.js backup keys
+```
+
+| Status | What to do |
+| --- | --- |
+| `held` | Nothing: the key opens the rows |
+| `missing from the settings` | Put that version back from your secret manager |
+| `a different key is set…` | The version is there with another key. Put the original one back |
+| `not readable: …` | The setting is malformed. Fix its value |
+
+The command exits with code 1 unless every key is held. `apiome-db backup drill --full` makes the same
+check on the restored rows, and fails naming the setting and the key version. Both read the settings from
+their own environment: outside Docker Compose, give them the same values as the services.
+
+Rotating a key adds a version and leaves older rows sealed with the old one, so keep old versions, also for
+as long as you keep a backup that needs them. What is lost without each key, and how to restore, is in
+`docs/runbooks/BACKUP_AND_DR.md` (sections 3.6 and 4.3).
 
 #### Linked-account tokens
 

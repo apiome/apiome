@@ -657,9 +657,19 @@ backupCmd
   });
 
 backupCmd
+  .command("keys")
+  .description(
+    "List the encryption keys the database's rows need and whether the current settings hold them (key versions only, never a key); exits 1 when one is missing or wrong",
+  )
+  .action(async (_opts, cmd: Command) => {
+    const g = cmd.optsWithGlobals() as GlobalOpts;
+    await withClient(connectionOf(g), (client) => backup.runBackupKeys(client, modeOf(g)));
+  });
+
+backupCmd
   .command("drill")
   .description(
-    "Restore a backup into a scratch database (full) or a throwaway sandbox schema (data-record export), verify it against its manifest, and measure RPO/RTO",
+    "Restore a backup into a scratch database (full) or a throwaway sandbox schema (data-record export), verify it against its manifest, check that the settings hold its encryption keys (full), and measure RPO/RTO",
   )
   .option("--backup-id <id>", "Backup to drill (default: newest data-record export, or newest full backup with --full)")
   .option("--full", "Drill the newest full backup (pg_restore into a scratch database)", false)

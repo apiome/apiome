@@ -456,13 +456,18 @@ backup prune  [--keep-days N] [--keep-last N] [--out <dir>]
                                             kind and scope; the newest full backup that verifies
                                             is always kept. The off-site directory is pruned
                                             only when an --offsite-keep-* option is given
+backup keys                                 List the encryption keys the database's rows need, and
+                                            whether the current settings hold them. Prints key
+                                            versions, never a key; exits 1 when one is missing or
+                                            does not open its rows
 backup drill  [--backup-id <id>] [--full] [--sandbox <schema>]
               [--scratch-database <name>] [--as-of <iso8601>]
               [--rto-target-minutes N] [--rpo-target-minutes N]
                                             Restore to a scratch database (full, via pg_restore)
                                             or a throwaway sandbox schema (data records), verify
-                                            against the manifest, measure RPO/RTO, then tear it
-                                            down (pass/warn/fail)
+                                            against the manifest, check the encryption keys as
+                                            `backup keys` does (full), measure RPO/RTO, then tear
+                                            it down (pass/warn/fail)
 ```
 
 Configuration is via env (or flags): `APIOME_BACKUP_DIR`, `APIOME_BACKUP_OFFSITE_DIR`,
@@ -471,6 +476,11 @@ passed to `backup prune` as flags — `APIOME_BACKUP_KEEP_DAYS`, `APIOME_BACKUP_
 `APIOME_BACKUP_OFFSITE_KEEP_DAYS`, `APIOME_BACKUP_OFFSITE_KEEP_LAST` (see
 [`.env.example`](./.env.example)). The encryption key is the key recovery dependency — store it in
 a secrets manager, **separate from the artifacts**.
+
+`backup keys` and `backup drill --full` also read the settings that encrypt values inside the
+database (`BETTER_AUTH_SECRET`, `AUTH_CONFIG_ENC_KEY`, the `APIOME_*_ENCRYPTION_KEYS`). Give the
+command the same values as the services. What each one protects:
+[`BACKUP_AND_DR.md` §3.6](../docs/runbooks/BACKUP_AND_DR.md).
 
 ### Examples
 

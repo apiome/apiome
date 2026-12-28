@@ -714,6 +714,25 @@ ORDER BY occurred_at DESC
 LIMIT 20;
 ```
 
+## Back up the store
+
+What covers the documents depends on where they are:
+
+| `APIOME_DOCUMENT_STORE` | Backed up by |
+| --- | --- |
+| `db` | Every full database backup |
+| `s3` | Nothing in Apiome: back the bucket up yourself |
+| `filesystem` | Nothing in Apiome: back the directory up yourself |
+
+- **A bucket:** turn on versioning, and keep old versions for longer than your oldest database backup,
+  because Apiome deletes documents that no version uses any more. Also copy the bucket to another account
+  or provider after each database backup, without deleting from the copy.
+- **A directory:** copy it to another host after each database backup, without deleting from the copy.
+- **A workspace's own bucket** ([Tenant buckets](#tenant-buckets)) is backed up by that workspace.
+
+After a restore, [check every object](#the-integrity-check) with `--integrity-only --all`. The commands are
+in `docs/runbooks/BACKUP_AND_DR.md`, section 3.7.
+
 ## Move existing documents into the store
 
 Changing `APIOME_DOCUMENT_STORE` does not move what the database already holds: the originals of
@@ -747,7 +766,7 @@ written to an error or a log.
 | `… (AccessDenied: …)` | Grant the key read, write and delete on the prefix. |
 | `… (SignatureDoesNotMatch: …)` | Check the secret key, and that `REGION` matches the service. |
 | A host name like `bucket.host` does not resolve | Set `APIOME_DOCUMENT_STORE_ADDRESSING_STYLE=path`. |
-| `/v1/schema` answers `503` for a frozen version | The frozen object is missing from the bucket or directory. Restore it from a backup, or unfreeze the version and freeze it again. |
+| `/v1/schema` answers `503` for a frozen version | The frozen object is missing from the bucket or directory. Restore it from [your copy of the store](#back-up-the-store), or unfreeze the version and freeze it again. |
 | `rendered document not stored` in the REST log | The store refused the write. `/v1/schema` still works but generates the document for each request. Check the store settings above. |
 | The REST API stops at startup with `The document store (…) is not usable` | Fix the setting the message names, or set `APIOME_DOCUMENT_STORE_FALLBACK=db` to start on the database store meanwhile. See [At startup](#at-startup). |
 | **Test connection** fails at **Delete it** | The key can write and read but not delete. Grant `s3:DeleteObject` on the prefix. |

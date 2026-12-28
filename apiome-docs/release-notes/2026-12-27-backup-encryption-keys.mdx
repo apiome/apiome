@@ -1,0 +1,27 @@
+---
+slug: backup-encryption-keys
+title: "Backups: check that you hold the encryption keys"
+description: "A new command lists the encryption keys a database needs, and the restore drill fails when one is missing."
+authors: [apiome]
+---
+
+**Backups.** Apiome encrypts stored credentials with keys that no backup contains. The backup guide did not
+say so. It now lists every key to save, and a command checks that you hold them. (#8109)
+
+{/* truncate */}
+
+- **`apiome-db backup keys`** lists the key versions the database's rows need and whether the current
+  settings hold them. It never prints a key. See
+  [Check the keys](/admin/operating-apiome#check-the-keys).
+- **The full restore drill** makes the same check on the restored rows. It fails, naming the setting and the key
+  version, when a key is missing or is a different one.
+- **Stored documents** in a bucket or a directory are not in a database backup. The guide now says how to
+  [back up the store](/admin/document-store#back-up-the-store).
+
+## Upgrading
+
+- **Save your keys now**, if you have not: copy them from `.env` to your secret manager. The list is in
+  `docs/runbooks/PRODUCTION_DEPLOY.md`, section 3.2.
+- **If you run `backup drill --full` outside Docker Compose,** give it the same key settings as the
+  services. Without them it now fails when the database holds encrypted values.
+- apiome-db 0.342.0.

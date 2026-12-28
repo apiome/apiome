@@ -10,7 +10,8 @@
  *                                   file (temp file + rename, mode 0600) for `pg_restore`.
  *   - runFullDrill                — create a scratch database, `pg_restore` the archive into it,
  *                                   compare migration history and row counts with the manifest,
- *                                   measure RPO/RTO, and drop it.
+ *                                   check that the settings hold the keys its rows are sealed
+ *                                   with, measure RPO/RTO, and drop it.
  *
  * This module does not import `engine.ts` (the engine re-exports the pg_dump helpers from here),
  * so the dependency runs one way.
@@ -30,6 +31,7 @@ import { buildPgConfig, withClient, type ConnectionOptions } from "../db.js";
 import { CliError } from "../errors.js";
 import { historySchema, historyTable } from "../migrate.js";
 import { ARTIFACT_HEADER_BYTES, createArtifactDecipher, decryptionFailedError } from "./crypto.js";
+import { checkEncryptionKeys, encryptionKeyChecks } from "./encryption-keys.js";
 import type { BackupManifest, SchemaHistorySummary, TableCounts } from "./manifest.js";
 import { summarizeDrill, type DrillSummary } from "./pitr.js";
 import {
@@ -610,6 +612,8 @@ export type FullDrillOptions = {
   clock?: () => Date;
   rtoTargetSeconds?: number;
   rpoTargetSeconds?: number;
+  /** The settings whose encryption keys are checked (default: this process's environment). */
+  env?: NodeJS.ProcessEnv;
 };
 
 export type FullDrillOutcome = {
@@ -621,8 +625,9 @@ export type FullDrillOutcome = {
 /**
  * Drill a full backup: verify its SHA-256, create the scratch database, stream the decrypted
  * archive into `pg_restore`, then compare the restored migration history and every table's row
- * count with the manifest. RTO runs from the start to the end of verification. The scratch
- * database is dropped afterwards (only if this drill created it); live data is never touched.
+ * count with the manifest, and check that the settings hold every key the restored rows are sealed
+ * with (#8109). RTO runs from the start to the end of verification. The scratch database is dropped
+ * afterwards (only if this drill created it); live data is never touched.
  *
  * A restore that fails is reported as a failed check, not thrown, so the drill still grades `fail`.
  *
@@ -664,10 +669,12 @@ export async function runFullDrill(
       const restored = await deps.withConnection(scratch, async (c) => ({
         counts: await countTables(c),
         history: await readSchemaHistory(c),
+        keys: await checkEncryptionKeys(c, opts.env),
       }));
       rowsRestored = totalRows(restored.counts);
       checks.push(compareSchemaHistory(opts.manifest.schemaHistory, restored.history));
       checks.push(...compareTableCounts(opts.manifest.tableCounts, restored.counts));
+      checks.push(...encryptionKeyChecks(restored.keys));
     } catch (err) {
       archive.destroy();
       checks.push({

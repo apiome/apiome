@@ -585,6 +585,37 @@ describe("runFullDrill", () => {
     });
   });
 
+  it("fails, naming the key version, when a key the restored rows need is missing (#8109)", async () => {
+    const key = crypto.randomBytes(KEY_BYTES);
+    const { manifest } = await writeFullBackup(key);
+    const deps = fakeFullDeps(COUNTS);
+    const base = fakeDatabase(COUNTS, HISTORY_ROWS);
+    const query = async (text: string) => {
+      if (/information_schema\.columns/.test(text)) return { rows: [{ name: "pact_secret.secret_ciphertext" }] };
+      if (/"pact_secret"/.test(text)) return { rows: [{ version: "3", count: "4" }] };
+      return base.query(text);
+    };
+    deps.withConnection = async (_conn, fn) => fn({ query } as unknown as Queryable);
+
+    const live = fakeDatabase({}, []);
+    const outcome = await runFullDrill(
+      live,
+      { dir, manifest, key, conn: {}, scratchDatabase: "dr_drill_test", env: {} },
+      deps,
+    );
+    expect(outcome.summary.result).toBe("fail");
+    expect(outcome.checks.filter((c) => !c.ok)).toEqual([
+      { name: "encryption keys", expected: "1 needed", actual: "0 held", ok: false },
+      {
+        name: "encryption key APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS version 3",
+        expected: "opens 4 stored value(s)",
+        actual: "missing from the settings",
+        ok: false,
+      },
+    ]);
+    expect(live.sql.at(-1)).toMatch(/^DROP DATABASE IF EXISTS "dr_drill_test"/);
+  });
+
   it("fails when the restored migration history differs", async () => {
     const key = crypto.randomBytes(KEY_BYTES);
     const { manifest } = await writeFullBackup(key);

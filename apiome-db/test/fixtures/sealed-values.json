@@ -1,0 +1,18 @@
+{
+  "description": "The word \"test\", sealed by the code that seals each kind of column (#8109): envelope by apiome-rest app.mcp_credential_crypto, authConfig by app.auth_provider_secret_crypto, fernet by app.push_webhook_crypto, betterAuth by better-auth's symmetricEncrypt. The keys are test-only: SHA-256 of the label \"apiome-db-test-key-<n>\"; the Better Auth secrets are the text \"apiome-db-test-secret-<n>\". They protect nothing.",
+  "envelope": {
+    "version": "2",
+    "base64": "T01DVgHmLFr7YBVO3sq+nksC0TNJ59SbLBT9xy8u2ovBGXnClxKU4psf9h1lKvhB4QWfjTksK8kNiGwOYSwSHAeWuy+921cLAOZG8Ge0qc6Zjb2P1L3J13hJ+Qnf+oazNFtIowpxxT3RV2iLSQ=="
+  },
+  "authConfig": {
+    "version": "default",
+    "base64": "T0FQUwFAjvBb6EgXIcRmE1qqifKcRoqOUk0UpD6zOZbLaZTar3xkxrUwPQUi85sHhVLS/lNHg6+W5bLJ+4D5Ksgm0ueYAdAszPPx6q/Pj73Q7FXgGePhFvaScrR7KCRIcw=="
+  },
+  "fernet": {
+    "base64": "Z0FBQUFBQnJNYVYtWkV4ZjdreTM1MUNFc0pERFRnYzduSDAtNVRmSm9LLVk1NmxfQkZEU3BQZjgzQ2M4ZjRRQlBFejgxTFZOWGRPcVQyQjUwQmZXZk51ejdrV3IwSjlSUnc9PQ=="
+  },
+  "betterAuth": {
+    "bare": "1233add7d2db00d5e36745c4df9c38f367d74a7c9da47f4edbda6422ef0cdcb6c89c3cd8283f9ad97a9bf4c9",
+    "version2": "$ba$2$04761e7fce9211d36782887179cf7f96d36128d90d08209c5cee98a585185ff82f37118549b4ac0568fbc88b"
+  }
+}
