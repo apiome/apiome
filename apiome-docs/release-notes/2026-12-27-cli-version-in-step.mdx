@@ -1,0 +1,15 @@
+---
+slug: cli-version-in-step
+title: "The CLI version is the same in its three files"
+description: "package.json was behind pyproject.toml and uv.lock, which made the CLI checks fail on main."
+authors: [apiome]
+---
+
+**Reliability.** The **apiome-cli** workflow failed on `main`: the CLI's version was 0.206.0 in `pyproject.toml` and
+`uv.lock`, and 0.205.4 in `package.json`.
+
+{/* truncate */}
+
+- **Why it matters.** A release takes its number from `package.json` and copies it to the other two, so the next release
+  could have carried a lower number than the code already had.
+- **The fix.** `package.json` says 0.206.0 too. The CLI itself does not change.
