@@ -1,0 +1,22 @@
+---
+slug: dependency-updates-2026-12-28
+title: "Dependency updates"
+description: "Sign-in, interface, importer and build dependencies move to their current releases."
+authors: [apiome]
+---
+
+**Maintenance.** The libraries Apiome is built with are up to date. Nothing you use changes.
+
+{/* truncate */}
+
+- **Sign-in.** Better Auth 1.7.32 fixes four security advisories. Apiome was not exposed to them, and they are no
+  longer on the list of accepted advisories.
+- **Zod and tRPC import.** The importer ships with Zod 4.6.6, which fixes a high-severity advisory. It still reads the
+  Zod 3 API, which Zod 4 includes as `zod/v3`, and imports the same schemas with the same result.
+- **Interface.** Radix UI, `diff` 10 and `tldts` 7.
+- **MCP server and mock.** structlog 26.1 and Pygments 2.21.1 in the MCP server; the mock image builds with uv 0.14.
+- **For contributors.** Vitest 5, which needs `vite` declared beside it, `@types/node` 26 and `types-PyYAML`. CI uses
+  the same uv 0.14 as the mock image.
+
+apiome-ui 0.801.6, apiome-browse 0.76.1, apiome-rest 1.614.15, apiome-mcp 0.26.3, apiome-mock 0.29.1,
+apiome-db 0.345.1.
