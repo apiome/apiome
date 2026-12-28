@@ -177,7 +177,6 @@ export const McpCatalogCard = React.forwardRef<HTMLAnchorElement, McpCatalogCard
           className="mcp-row"
           data-alert={alert}
           data-testid={`mcp-row-${endpoint.id}`}
-          aria-label={`Open ${endpoint.name}`}
         >
           <GradeGlyph grade={endpoint.grade} score={endpoint.score} size="sm" showScore={false} />
           <div className="mcp-row__main">
@@ -219,7 +218,6 @@ export const McpCatalogCard = React.forwardRef<HTMLAnchorElement, McpCatalogCard
         className={cn(cardVariants({ hover: true, link: true }), 'mcp-card')}
         data-alert={alert}
         data-testid={`mcp-card-${endpoint.id}`}
-        aria-label={`Open ${endpoint.name}`}
       >
         <div className="mcp-card__head">
           <GradeGlyph grade={endpoint.grade} score={endpoint.score} size="md" />

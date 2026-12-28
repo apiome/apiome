@@ -179,7 +179,7 @@ describe('without a report', () => {
     expect(screen.queryByTestId('fidelity-overlay-controls')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fidelity-overlay-marker')).not.toBeInTheDocument();
     expect(node('Pet.id')).not.toHaveAttribute('data-loss-kind');
-    expect(node('Pet.id').getAttribute('aria-label')).not.toMatch(/fidelity report/);
+    expect(node('Pet.id').querySelector('title')?.textContent).not.toMatch(/fidelity report/);
   });
 });
 
@@ -207,7 +207,7 @@ describe('a lossy proto export', () => {
 
   it('says in the accessible name what the report holds — on the node and its table row', async () => {
     await renderPanel();
-    const label = node('Pet.id').getAttribute('aria-label');
+    const label = node('Pet.id').querySelector('title')?.textContent;
     expect(label).toMatch(/fidelity report: 1 APPROX, 1 SYNTH$/);
     expect(screen.getByTestId(`export-mapping-row-select-${mappingRowId('Pet.id')}`)).toHaveAttribute(
       'aria-label',
@@ -333,8 +333,7 @@ describe('treemap view', () => {
       expect(screen.getByTestId(`fidelity-treemap-tile-${construct}`)).toBeInTheDocument();
     }
     expect(screen.getByTestId('fidelity-treemap-tile-Pet.links')).toHaveAttribute('data-kind', 'drop');
-    expect(screen.getByTestId('fidelity-treemap-tile-Pet.id')).toHaveAttribute(
-      'aria-label',
+    expect(screen.getByTestId('fidelity-treemap-tile-Pet.id').querySelector('title')).toHaveTextContent(
       'Pet.id: 1 approximated — represented imperfectly, 1 synthesized — invented to satisfy the target',
     );
     // The table — the text alternative — stays.
@@ -443,7 +442,7 @@ describe('the Petstore exported to Protocol Buffers', () => {
     // Every field: nullable → optional (APPROX) and a synthesized field number (SYNTH).
     for (const field of ['Pet.id', 'Pet.name', 'Pet.age', 'Category.id']) {
       expect(node(field)).toHaveAttribute('data-loss-kind', 'approx');
-      expect(node(field).getAttribute('aria-label')).toMatch(/SYNTH/);
+      expect(node(field).querySelector('title')?.textContent).toMatch(/SYNTH/);
     }
     // The messages and the operations themselves are carried.
     for (const key of ['Pet', 'Category', 'GET /pets']) expect(node(key)).toHaveAttribute('data-loss-kind', 'ok');

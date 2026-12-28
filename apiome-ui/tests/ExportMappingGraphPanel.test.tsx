@@ -234,7 +234,7 @@ describe('ExportMappingGraphPanel — graph and its text alternative', () => {
       const node = screen.getByTestId(`export-mapping-node-${key}`);
       const rowButton = screen.getByTestId(`export-mapping-row-select-${key}`);
       // The graph node and its table row say exactly the same thing.
-      expect(rowButton.getAttribute('aria-label')).toBe(node.getAttribute('aria-label'));
+      expect(rowButton.getAttribute('aria-label')).toBe(node.querySelector('title')?.textContent);
     }
   });
 

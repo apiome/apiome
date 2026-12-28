@@ -334,7 +334,7 @@ beforeEach(() => {
 /** Render the screen and wait for the first catalog read to land. */
 async function renderCatalog(): Promise<void> {
   render(<McpCatalogClient />);
-  await screen.findByRole('link', { name: /Open Payments tools/i });
+  await screen.findByRole('link', { name: /Payments tools/i });
 }
 
 /** Open the facet panel. */
@@ -425,8 +425,8 @@ describe('the ten facets', () => {
 
     await user.click(within(panel).getByRole('button', { name: /^A 1$/ }));
 
-    expect(screen.getByRole('link', { name: /Open Payments tools/i })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Open Orders assistant/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /Payments tools/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Orders assistant/i })).toBeNull();
     // Grade B is still offered, with its full-catalog count — that is what makes it reachable.
     expect(within(panel).getByRole('button', { name: /^B 1$/ })).toBeInTheDocument();
   });
@@ -439,8 +439,8 @@ describe('the ten facets', () => {
     await user.click(within(panel).getByRole('button', { name: /^A 1$/ }));
     await user.click(within(panel).getByRole('button', { name: /^B 1$/ }));
 
-    expect(screen.getByRole('link', { name: /Open Payments tools/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Orders assistant/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Payments tools/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Orders assistant/i })).toBeInTheDocument();
   });
 
   test('two facets AND together', async () => {
@@ -478,8 +478,8 @@ describe('the ten facets', () => {
 
     await user.type(screen.getByLabelText('Search the MCP library'), 'orders');
 
-    expect(screen.getByRole('link', { name: /Open Orders assistant/i })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Open Payments tools/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /Orders assistant/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Payments tools/i })).toBeNull();
     expect(screen.getByTestId('mcp-catalog-totals')).toHaveTextContent(
       'filtered from 3 endpoints by a search for “orders”',
     );
@@ -494,7 +494,7 @@ describe('the ten facets', () => {
     expect(within(empty).getByText(MCP_CATALOG_NO_MATCH_TITLE)).toBeInTheDocument();
 
     await user.click(within(empty).getByRole('button', { name: /Clear search and filters/i }));
-    expect(screen.getByRole('link', { name: /Open Payments tools/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Payments tools/i })).toBeInTheDocument();
   });
 
   test('the sort control changes the ordering and the hint beside the totals', async () => {
@@ -778,7 +778,7 @@ describe('the states', () => {
     expect(skeleton.querySelectorAll('.mcp-card--skeleton')).toHaveLength(3);
     expect(within(skeleton).getByRole('status')).toHaveTextContent('Loading the MCP library…');
 
-    await screen.findByRole('link', { name: /Open Payments tools/i });
+    await screen.findByRole('link', { name: /Payments tools/i });
   });
 
   test('a failed read is a retryable error state', async () => {
@@ -792,7 +792,7 @@ describe('the states', () => {
 
     routes['/api/mcp/browse'] = { body: BROWSE };
     await user.click(within(error).getByRole('button', { name: /Try again/i }));
-    expect(await screen.findByRole('link', { name: /Open Payments tools/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Payments tools/i })).toBeInTheDocument();
   });
 
   test('an empty catalog teaches, and hides the toolbar, the strips and the catalog views', async () => {

@@ -419,7 +419,7 @@ describe('Suggest a schema (SCT-9.12)', () => {
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
     writeA11yFixture('contracts-check-schema-suggest', liveMarkup(container.firstElementChild!));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use Order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this schema: Order' }));
     expect(screen.getByTestId('ctk-schema-ref')).toHaveTextContent(fixture.ref);
     expect(screen.getByRole('button', { name: 'Order is chosen' })).toBeDisabled();
     expect(validations()).toHaveLength(1);

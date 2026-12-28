@@ -245,7 +245,7 @@ describe('MockScenarioEditor — latency & chaos (#4455, SIM-4.3)', () => {
     fireEvent.change(screen.getByLabelText('Chaos default error rate percent'), {
       target: { value: '10' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add chaos route override' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add route override to chaos' }));
     fireEvent.change(screen.getByLabelText('Chaos route 1 key'), {
       target: { value: 'GET /pets' },
     });
@@ -315,7 +315,7 @@ describe('MockScenarioEditor — latency & chaos (#4455, SIM-4.3)', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Scenario 1 name')).toHaveValue('quota-exceeded')
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add scenario 1 chaos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add scenario chaos to scenario 1' }));
     fireEvent.change(screen.getByLabelText('Scenario 1 chaos default error rate percent'), {
       target: { value: '100' },
     });
@@ -525,7 +525,7 @@ describe('MockScenarioEditor — token picker (MSC-1.3)', () => {
 
     await screen.findByLabelText('Scenario 1 operation 1 key');
     const picker = screen.getByTestId('mock-scenario-0-0-0-body-tokens');
-    fireEvent.click(within(picker).getByRole('button', { name: /Insert a token/ }));
+    fireEvent.click(within(picker).getByRole('button', { name: /Insert token/ }));
     fireEvent.click(within(picker).getByTitle(/^\{\{request\.query\.limit\}\}/));
 
     // Inserted at the caret — position 0 for a field the test never focused.
@@ -540,7 +540,7 @@ describe('MockScenarioEditor — token picker (MSC-1.3)', () => {
 
     await screen.findByLabelText('Scenario 1 operation 1 key');
     const picker = screen.getByTestId('mock-scenario-0-0-0-body-tokens');
-    fireEvent.click(within(picker).getByRole('button', { name: /Insert a token/ }));
+    fireEvent.click(within(picker).getByRole('button', { name: /Insert token/ }));
 
     expect(within(picker).getByTitle(/^\{\{fixture\.pets\}\}/)).toBeInTheDocument();
   });
@@ -565,7 +565,7 @@ describe('MockScenarioEditor — token picker (MSC-1.3)', () => {
     await screen.findByLabelText('Scenario 1 operation 1 key');
     // The seeded-value group is always offerable, so the picker never vanishes entirely.
     const picker = screen.getByTestId('mock-scenario-0-0-0-body-tokens');
-    fireEvent.click(within(picker).getByRole('button', { name: /Insert a token/ }));
+    fireEvent.click(within(picker).getByRole('button', { name: /Insert token/ }));
     expect(within(picker).getByTitle(/^\{\{random\.uuid\(\)\}\}/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Preview operation')).not.toBeInTheDocument();
   });
