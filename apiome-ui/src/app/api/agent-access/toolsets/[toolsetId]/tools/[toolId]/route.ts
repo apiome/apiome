@@ -2,8 +2,8 @@
  * Enable or disable one tool of an agent toolset — AGX-3.4 (#4540).
  *
  * Forwards to apiome-rest `PATCH /v1/tenants/{t}/agent-toolsets/{id}/tools/{toolId}` (AGX-1.2)
- * with `{enabled, confirmWriteOp?}`. Enabling a write operation without `confirmWriteOp: true`
- * is refused with the code `agent-toolset-write-op-unconfirmed`, which this route passes through.
+ * with `{enabled}`. Enabling a write operation is refused with the code
+ * `agent-toolset-write-op-refused`, which this route passes through.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 /**
  * PATCH /api/agent-access/toolsets/[toolsetId]/tools/[toolId]
  *
- * @param request - The browser's request, with `{enabled, confirmWriteOp?}`.
+ * @param request - The browser's request, with `{enabled}`.
  * @param context - The route parameters.
  * @returns `{success, data: tool}` or `{success: false, error, code?}`.
  */

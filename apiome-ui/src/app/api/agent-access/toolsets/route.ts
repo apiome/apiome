@@ -3,7 +3,7 @@
  *
  * Forwards to apiome-rest `GET`/`POST /v1/tenants/{t}/agent-toolsets` (AGX-1.2). `GET` accepts
  * `?versionId=`; `POST` takes `{versionId, enabled?, target?}` and seeds the toolset with the
- * version's read operations enabled and its write operations disabled.
+ * version's read operations enabled and its write operations unavailable.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -11,7 +11,7 @@
  * 2. **Each route reaches the right apiome-rest path and verb**, with ids encoded.
  * 3. **Only whitelisted query parameters are forwarded.**
  * 4. **A refusal keeps its status, a readable message and its stable code** — the toolset editor
- *    tells a missing write-op confirmation from any other failure by that code.
+ *    tells a refused write operation from any other failure by that code.
  */
 
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
@@ -156,13 +156,13 @@ describe('routing', () => {
 
     upstream({ ok: true });
     await patchTool(
-      req('/toolsets/t1/tools/x', { method: 'PATCH', body: { enabled: true, confirmWriteOp: true } }),
+      req('/toolsets/t1/tools/x', { method: 'PATCH', body: { enabled: true } }),
       p({ toolsetId: 't1', toolId: 'a/b' })
     );
     expect(called()).toMatchObject({
       method: 'PATCH',
       url: 'http://rest.test/v1/tenants/acme/agent-toolsets/t1/tools/a%2Fb',
-      body: { enabled: true, confirmWriteOp: true },
+      body: { enabled: true },
     });
 
     upstream({ ok: true });
@@ -195,8 +195,8 @@ describe('refusals', () => {
     upstream(
       {
         detail: {
-          code: 'agent-toolset-write-op-unconfirmed',
-          errors: ['enabling a write operation needs confirmWriteOp: true'],
+          code: 'agent-toolset-write-op-refused',
+          errors: ['agents can only call read operations'],
         },
       },
       422
@@ -208,8 +208,8 @@ describe('refusals', () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({
       success: false,
-      error: 'enabling a write operation needs confirmWriteOp: true',
-      code: 'agent-toolset-write-op-unconfirmed',
+      error: 'agents can only call read operations',
+      code: 'agent-toolset-write-op-refused',
     });
   });
 

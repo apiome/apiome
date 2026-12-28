@@ -283,7 +283,7 @@ Done when nothing an agent can reach through Apiome's MCP server, in Apiome or i
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 139 | ✅ [#8127](https://github.com/apiome/apiome/issues/8127) | M | R26.1 · mcp · rest · ui · db | N | The docs say MCP is read-only, but `contract_run_start` and `pact.record_deployment` write: remove both, and test that every tool only reads (REL-25). |
-| 140 | ⬜ [#8129](https://github.com/apiome/apiome/issues/8129) | M | R26.2 · rest · mcp · ui · db | N | Agent access lets someone switch on a write operation of a customer's API for agents: reads only, and no switch (REL-26). After #8127. |
+| 140 | ✅ [#8129](https://github.com/apiome/apiome/issues/8129) | M | R26.2 · rest · mcp · ui · db | N | Agent access lets someone switch on a write operation of a customer's API for agents: reads only, and no switch (REL-26). After #8127. |
 
 > **Checkpoint:** With an MCP API key and with an agent key, every tool the server lists is marked read-only, and the release's end-to-end check proves it.
 

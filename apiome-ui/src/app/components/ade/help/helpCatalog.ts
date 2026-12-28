@@ -1168,7 +1168,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'agent-access',
     title: 'Agent access',
-    summary: 'Expose published operations to AI agents as MCP tools, issue agent keys, and watch usage.',
+    summary: 'Expose published read operations to AI agents as MCP tools, issue agent keys, and watch usage.',
     page: 'apiome-docs/docs/bring-in/agent-access.mdx',
     section: 'reference',
     keywords: ['toolset', 'agent key', 'ai', 'claude', 'tools'],

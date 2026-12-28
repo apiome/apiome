@@ -23,8 +23,8 @@ import type { AgentToolsetTarget, PublishedVersionOption } from './agentAccessMo
  * Enable Agent Access for a published version — AGX-3.4 (#4540).
  *
  * Creates the version's toolset (AGX-1.2). apiome-rest seeds it **safe by default**: every read
- * operation exposed, every write operation off. The dialog says so, because the next thing the
- * reader sees is the tool list and they should not be surprised that writes are off.
+ * operation exposed, no write operation available. The dialog says so, because the next thing the
+ * reader sees is the tool list and they should not be surprised that writes have no switch.
  */
 
 /** Props for {@link EnableToolsetDialog}. */
@@ -156,8 +156,8 @@ export default function EnableToolsetDialog({
               </SegmentedItem>
             </Segmented>
             <p className="agx-hint">
-              Read operations are exposed right away. Write operations stay off until you enable
-              each one and confirm it.
+              Read operations are exposed right away. Write operations are not available to
+              agents.
             </p>
           </div>
         </form>

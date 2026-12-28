@@ -91,8 +91,10 @@ PETSTORE: dict[str, Any] = {
 #: Every Petstore operation key, and the tools they compile to.
 ALL_OPERATIONS = ("DELETE /pets/{petId}", "GET /pets", "GET /pets/{petId}", "POST /pets")
 ALL_TOOLS = frozenset({"listPets", "createPet", "showPetById", "deletePet"})
-#: The Petstore operations AGX-1.2 flags ``write_op`` (enabled here, as if confirmed).
-WRITE_OPERATIONS = ("DELETE /pets/{petId}", "POST /pets")
+#: What a toolset can expose (reads), and what no agent may ever be served (writes, #8129).
+READ_OPERATIONS = ("GET /pets", "GET /pets/{petId}")
+READ_TOOLS = frozenset({"listPets", "showPetById"})
+WRITE_TOOLS = ALL_TOOLS - READ_TOOLS
 
 
 def source_item(document: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -122,10 +124,9 @@ def manifest_row(**overrides: Any) -> dict[str, Any]:
         "project_slug": "petstore",
         "version_label": "1.0.0",
         "available": True,
-        "exposed": list(ALL_OPERATIONS),
-        "write_ops": list(WRITE_OPERATIONS),
+        "exposed": list(READ_OPERATIONS),
         "accepted": [],
-        "enabled_tools": sorted(ALL_TOOLS),
+        "enabled_tools": sorted(READ_TOOLS),
     }
     row.update(overrides)
     return row

@@ -1,6 +1,6 @@
 ---
 title: Agent access
-description: Expose published operations to AI agents as MCP tools, with keys and usage.
+description: Expose published read operations to AI agents as MCP tools, with keys and usage.
 sidebar_position: 1.6
 tags: [mcp, agents]
 ---
@@ -8,7 +8,7 @@ tags: [mcp, agents]
 <Route path="/ade/dashboard/mcp/agents" />
 
 **Agent access** turns a published version of your API into MCP tools an AI agent can call — only
-the operations you choose, with keys you issue. **Go to MCP servers → Agent access.** It has three
+the read operations you choose, with keys you issue. **Go to MCP servers → Agent access.** It has three
 tabs: **Toolsets**, **Agent keys** and **Usage**. You need permission to manage API keys.
 
 ## Enable agent access
@@ -16,11 +16,32 @@ tabs: **Toolsets**, **Agent keys** and **Usage**. You need permission to manage 
 1. **Click “Enable Agent Access”.**
 2. Choose the **Published version** to expose, and where **Calls go to**: **Production** or
    **Mock**.
-3. Confirm. Apiome creates a **toolset**: one tool per operation. Read operations are exposed right
-   away; write operations stay off until you switch each one on and confirm **Let agents call a
-   write operation?**
+3. **Click “Enable Agent Access”** in the dialog. Apiome creates a **toolset** and exposes the
+   version's read operations, except deprecated ones. Switch each one on or off under **Exposed**.
+   Write operations are listed as **Not available**.
 
-<Screenshot id="agent-access" alt="Agent access, Toolsets tab: a toolset for Pet Store 1.0.0 with its operations, kinds and exposure switches" />
+<Screenshot id="agent-access" alt="Agent access, Toolsets tab: a toolset for Pet Store 1.0.0 with its operations and kinds, a switch for each read, and the write operation marked Not available" />
+
+## Why agents only read
+
+**An agent can't be given a write operation**, for **Production** or for **Mock**, and no setting
+changes that. A chat bot can be talked into doing harm. Its request then arrives with a valid key, and
+a valid key has to be obeyed: neither Apiome nor your API can tell it from an honest one. So Agent
+access offers nothing harmful to obey, as Apiome's
+[own MCP tools](../reference/mcp-quickstart.md#why-mcp-only-reads) do. An agent that has to change
+something needs your API itself, with a key you answer for.
+
+| Read: you can expose it | Write: not available to agents |
+| --- | --- |
+| `GET`, `HEAD`, a GraphQL query | Every other method (`POST`, `PUT`, `PATCH`, `DELETE`…), a GraphQL mutation, an RPC method |
+
+:::warning Apiome goes by the method
+
+Apiome can't see what your API does with a request. If a `GET` of yours changes something, such as
+`GET /jobs/{id}/cancel`, it counts as a read and Agent access does not make it safe. Switch that
+operation off.
+
+:::
 
 ## Create an agent key
 
@@ -199,3 +220,7 @@ audit streaming (EID-3.4). Until then, schedule the daily export.
 and `GET /v1/tenants/{tenant}/agent-invocations/export` (these three need permission to view API
 keys) and
 `PATCH …/agent-toolsets/{toolset}/body-samples` (permission to edit API keys) — see the [API reference](../reference/api-reference.md).
+
+`PATCH …/agent-toolsets/{toolset}/tools/{tool}` with `{"enabled": true}` or `{"enabled": false}`
+switches one read operation. Enabling a write operation is refused with a `422` and the code
+`agent-toolset-write-op-refused`.

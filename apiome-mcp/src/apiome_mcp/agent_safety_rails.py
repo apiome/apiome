@@ -24,10 +24,8 @@ HTTP request to a host the *spec* names. These rails fence it:
   before anything is sent. (The response cap and its truncation marker, and the per-call time budget
   that retries share, are AGX-2.1's :mod:`~apiome_mcp.agent_upstream_client` and
   :mod:`~apiome_mcp.agent_result_mapping`; redirects are never followed, so they cannot add time.)
-* **MCP annotations** (:func:`tool_annotations`, :func:`described_with_idempotency`): every served
-  tool says whether it is read-only or destructive, from the AGX-1.2 ``write_op`` flag stored for it,
-  and a write tool's description says whether repeating it is safe, so MCP clients can put a
-  confirmation step in front of the dangerous ones.
+* **MCP annotations** (:data:`READ_ONLY_ANNOTATIONS`): every served tool says that it only reads.
+  Write operations are never served (REL-26, :mod:`~apiome_mcp.agent_toolset_source`).
 
 A refused call becomes a distinct ``isError`` result with a hint (``upstream_blocked``,
 ``method_not_allowed``, ``request_too_large``; see :mod:`~apiome_mcp.agent_result_mapping`).
@@ -45,25 +43,22 @@ import mcp.types as mt
 import structlog
 from app.ssrf_guard import is_disallowed_address
 
-from apiome_mcp.agent_upstream_client import IDEMPOTENT_METHODS
-
 _log = structlog.get_logger(__name__)
 
 __all__ = [
     "METHOD_OVERRIDE_HEADERS",
     "MOCK_ROUTE_EXTENSION",
+    "READ_ONLY_ANNOTATIONS",
     "GuardedNetworkBackend",
     "MethodNotAllowedError",
     "RequestTooLargeError",
     "Resolver",
     "UpstreamBlockedError",
     "build_upstream_client",
-    "described_with_idempotency",
     "enforce_declared_method",
     "enforce_request_size",
     "mock_route_extensions",
     "system_resolver",
-    "tool_annotations",
 ]
 
 #: Headers some servers honour to run a different method than the request line's.
@@ -366,52 +361,8 @@ def enforce_request_size(content: bytes | None, limit: int) -> None:
 # --------------------------------------------------------------------------------------------------
 
 
-def _is_idempotent(method: str | None) -> bool:
-    """Whether repeating ``method`` has the effect of sending it once (RFC 9110 §9.2.2)."""
-    return method is not None and method.upper() in IDEMPOTENT_METHODS
-
-
-def tool_annotations(*, write_op: bool, method: str | None) -> mt.ToolAnnotations:
-    """The MCP annotations of one served tool.
-
-    Args:
-        write_op: The AGX-1.2 flag stored for the tool's operation.
-        method: The tool's HTTP method, or ``None`` when it has no HTTP binding.
-
-    Returns:
-        A read tool: ``readOnlyHint``, not destructive, idempotent. A write tool: not read-only,
-        ``destructiveHint``, and ``idempotentHint`` from its method. Both are open-world (they reach
-        an outside API).
-    """
-    if not write_op:
-        return mt.ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
-    return mt.ToolAnnotations(
-        readOnlyHint=False, destructiveHint=True, idempotentHint=_is_idempotent(method), openWorldHint=True
-    )
-
-
-def described_with_idempotency(description: str | None, *, write_op: bool, method: str | None) -> str | None:
-    """A write tool's description with a note on whether calling it again is safe.
-
-    Args:
-        description: The served description (``None`` when the source documents nothing).
-        write_op: The AGX-1.2 flag; read tools are returned unchanged.
-        method: The tool's HTTP method, or ``None``.
-
-    Returns:
-        The description, with the note appended for a write tool.
-    """
-    if not write_op:
-        return description
-    verb = f" ({method.upper()})" if method else ""
-    if _is_idempotent(method):
-        note = (
-            f"Changes data{verb}. Idempotent: repeating the same call leaves the same result, so retrying "
-            "after a failure is safe."
-        )
-    else:
-        note = (
-            f"Changes data{verb}. Not idempotent: each call may take effect again, so check the current "
-            "state before retrying."
-        )
-    return f"{description}\n\n{note}" if description else note
+#: What every served tool says about itself: it only reads (a write operation is never served,
+#: :mod:`apiome_mcp.agent_toolset_source`), and it reaches an outside API.
+READ_ONLY_ANNOTATIONS = mt.ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True
+)

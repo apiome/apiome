@@ -18,12 +18,14 @@ from app.upstream_credential_binding import CredentialInjection
 
 from agent_runtime_fakes import (
     KEY_ID,
+    PETSTORE,
     TENANT_ID,
     TOOLSET_ID,
     AgentDb,
     PetstoreUpstream,
     invocation_rows,
     manifest_row,
+    source_item,
 )
 from apiome_mcp.agent_access import AgentKey
 from apiome_mcp.agent_invocation_proxy import InvocationConfig, InvocationProxy
@@ -86,8 +88,15 @@ def _mcp(result: Any) -> Any:
     return result.to_mcp_result()
 
 
+def _db_whose_list_takes_a_body() -> AgentDb:
+    """A Petstore whose ``listPets`` (a ``GET``) declares ``createPet``'s request body."""
+    document = json.loads(json.dumps(PETSTORE))
+    document["paths"]["/pets"]["get"]["requestBody"] = document["paths"]["/pets"]["post"]["requestBody"]
+    return AgentDb(source=source_item(document))
+
+
 # ============================================================================
-# Mock target: list and create pets
+# Mock target
 # ============================================================================
 
 
@@ -103,13 +112,12 @@ def test_list_pets_goes_to_the_mock_mount_and_returns_the_body() -> None:
     assert row["response_bytes"] > 0 and row["request_bytes"] > 0
 
 
-def test_create_pet_sends_the_flat_body() -> None:
-    result, upstream, _ = _call("createPet", {"name": "Tom", "tag": "cat"})
+def test_a_read_with_a_body_sends_it_flat() -> None:
+    result, upstream, _ = _call("listPets", {"name": "Tom", "tag": "cat"}, db=_db_whose_list_takes_a_body())
     (request,) = upstream.requests
-    assert (request.method, request.url.path) == ("POST", "/acme/petstore/1.0.0/pets")
+    assert (request.method, request.url.path) == ("GET", "/acme/petstore/1.0.0/pets")
     assert request.read() == b'{"name":"Tom","tag":"cat"}'
-    assert result.structured_content["httpStatus"] == 201
-    assert upstream.pets["2"] == {"id": "2", "name": "Tom", "tag": "cat"}
+    assert result.structured_content["httpStatus"] == 200
 
 
 def test_the_mock_target_never_consults_the_vault() -> None:
@@ -127,8 +135,8 @@ def test_the_mock_target_never_consults_the_vault() -> None:
 @pytest.mark.parametrize(
     ("tool", "arguments", "argument"),
     [
-        ("createPet", {}, "(arguments)"),
-        ("createPet", {"name": ""}, "name"),
+        ("showPetById", {}, "(arguments)"),
+        ("listPets", {"tags": [1]}, "tags[0]"),
         ("listPets", {"limit": 0}, "limit"),
         ("listPets", {"limit": "ten"}, "limit"),
         ("listPets", {"colour": "red"}, "colour"),
@@ -199,7 +207,7 @@ def test_an_unreachable_upstream_becomes_its_own_result() -> None:
         raise httpx.ConnectError("refused", request=request)
 
     upstream.override = refuse
-    result, _, _ = _call("createPet", {"name": "Tom"}, upstream=upstream)
+    result, _, _ = _call("showPetById", {"petId": "1"}, upstream=upstream)
     assert _mcp(result).structuredContent["reason"] == "upstream_unreachable"
 
 
@@ -265,8 +273,6 @@ def test_a_credential_that_cannot_open_is_never_sent() -> None:
 
 
 def test_prod_without_an_absolute_server_is_not_configured() -> None:
-    from agent_runtime_fakes import PETSTORE, source_item
-
     document = {**PETSTORE, "servers": [{"url": "/v1"}]}
     db = AgentDb(manifest=manifest_row(target="prod"), source=source_item(document))
     result, upstream, _ = _call("listPets", {}, db=db)
@@ -346,8 +352,6 @@ def _proxy_with(config: InvocationConfig, *, db: AgentDb, client: httpx.AsyncCli
     [
         ("listPets", {}, "GET"),
         ("showPetById", {"petId": "1"}, "GET"),
-        ("createPet", {"name": "Tom"}, "POST"),
-        ("deletePet", {"petId": "1"}, "DELETE"),
     ],
 )
 def test_each_tool_sends_only_its_declared_method(tool: str, arguments: dict[str, Any], method: str) -> None:
@@ -356,8 +360,6 @@ def test_each_tool_sends_only_its_declared_method(tool: str, arguments: dict[str
 
 
 def test_a_get_tool_refuses_a_method_override_header() -> None:
-    from agent_runtime_fakes import PETSTORE, source_item
-
     document = json.loads(json.dumps(PETSTORE))
     document["paths"]["/pets"]["get"]["parameters"].append(
         {"name": "X-HTTP-Method-Override", "in": "header", "schema": {"type": "string"}}
@@ -375,8 +377,6 @@ def test_a_get_tool_refuses_a_method_override_header() -> None:
 
 
 def test_a_matching_method_override_header_is_allowed() -> None:
-    from agent_runtime_fakes import PETSTORE, source_item
-
     document = json.loads(json.dumps(PETSTORE))
     document["paths"]["/pets"]["get"]["parameters"].append(
         {"name": "X-HTTP-Method-Override", "in": "header", "schema": {"type": "string"}}
@@ -390,7 +390,11 @@ def test_an_oversized_request_body_is_refused_before_sending() -> None:
     upstream = PetstoreUpstream()
     config = InvocationConfig(policy=CONFIG.policy, mock_base_url=MOCK_ROOT, max_request_bytes=64)
     result, pool = _proxy_with(
-        config, db=AgentDb(), client=upstream.client(), tool="createPet", arguments={"name": "x" * 200}
+        config,
+        db=_db_whose_list_takes_a_body(),
+        client=upstream.client(),
+        tool="listPets",
+        arguments={"name": "x" * 200},
     )
     assert upstream.requests == []
     payload = _mcp(result).structuredContent
@@ -403,9 +407,15 @@ def test_a_body_at_the_cap_is_sent() -> None:
     upstream = PetstoreUpstream()
     body = b'{"name":"Tom"}'
     config = InvocationConfig(policy=CONFIG.policy, mock_base_url=MOCK_ROOT, max_request_bytes=len(body))
-    result, _ = _proxy_with(config, db=AgentDb(), client=upstream.client(), tool="createPet", arguments={"name": "Tom"})
+    result, _ = _proxy_with(
+        config,
+        db=_db_whose_list_takes_a_body(),
+        client=upstream.client(),
+        tool="listPets",
+        arguments={"name": "Tom"},
+    )
     assert upstream.requests[0].read() == body
-    assert result.structured_content["httpStatus"] == 201
+    assert result.structured_content["httpStatus"] == 200
 
 
 @pytest.mark.parametrize("address", ["169.254.169.254", "10.0.0.7", "127.0.0.1", "::ffff:192.168.1.1"])
@@ -452,7 +462,6 @@ def _call_against_a_loopback_mock(target: str, path: str = "/pets") -> tuple[Any
     Returns:
         ``(result, request lines the listener received, recording pool)``.
     """
-    from agent_runtime_fakes import PETSTORE, source_item
     from apiome_mcp.agent_safety_rails import build_upstream_client
 
     received: list[str] = []
@@ -473,7 +482,7 @@ def _call_against_a_loopback_mock(target: str, path: str = "/pets") -> tuple[Any
         if path != "/pets":
             del paths["/pets"]
         source = source_item({**PETSTORE, "servers": [{"url": origin}], "paths": paths})
-        manifest = manifest_row(target=target, exposed=[f"GET {path}"], write_ops=[])
+        manifest = manifest_row(target=target, exposed=[f"GET {path}"])
         pool = AgentDb(manifest=manifest, source=source).pool()
         proxy = InvocationProxy(InvocationConfig(policy=CONFIG.policy, mock_base_url=origin), credentials=_Vault())
         try:

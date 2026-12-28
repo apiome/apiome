@@ -40920,9 +40920,7 @@ class Database:
         (SELECT count(*) FROM apiome.agent_toolset_tools tt
           WHERE tt.toolset_id = ts.id) AS tool_count,
         (SELECT count(*) FROM apiome.agent_toolset_tools tt
-          WHERE tt.toolset_id = ts.id AND tt.enabled) AS enabled_tool_count,
-        (SELECT count(*) FROM apiome.agent_toolset_tools tt
-          WHERE tt.toolset_id = ts.id AND tt.enabled AND tt.write_op) AS enabled_write_op_count
+          WHERE tt.toolset_id = ts.id AND tt.enabled) AS enabled_tool_count
     """
 
     #: One tool row of a toolset.
@@ -40933,8 +40931,6 @@ class Database:
         tt.tool_name,
         tt.write_op,
         tt.enabled,
-        tt.write_confirmed_by::text AS write_confirmed_by,
-        tt.write_confirmed_at,
         tt.updated_by::text AS updated_by,
         tt.created_at,
         tt.updated_at
@@ -41081,8 +41077,8 @@ class Database:
             enabled: Whether the toolset serves agents.
             target: ``prod`` or ``mock``.
             tools: One mapping per callable operation: ``operation_key``, ``tool_name``,
-                ``write_op`` and ``enabled``. Seeding never enables a write op (it would need a
-                confirmation, which V270's CHECK enforces).
+                ``write_op`` and ``enabled``. Seeding never enables a write op (V520's CHECK
+                refuses one).
             actor_id: The user creating it.
 
         Returns:
@@ -41268,27 +41264,23 @@ class Database:
         tool_id: str,
         *,
         enabled: bool,
-        confirm_write_op: bool,
         actor_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Enable or disable one tool (AGX-1.2).
 
-        Enabling a write op stamps the confirmation (``write_confirmed_by`` / ``_at``); disabling
-        any tool clears it. The statement itself refuses to enable an unconfirmed write op (the
-        ``WHERE`` excludes it), so this accessor cannot be used to skip the confirmation, and V270's
-        CHECK backs that up for any other writer.
+        A write op is never enabled (#8129): the statement's ``WHERE`` excludes it, and V520's CHECK
+        refuses it for any other writer.
 
         Args:
             tenant_id: Owning tenant.
             toolset_id: The toolset the tool must belong to.
             tool_id: The tool row.
             enabled: The new state.
-            confirm_write_op: Whether the caller confirmed enabling a write op.
             actor_id: The user changing it.
 
         Returns:
             The row after the change, or ``None`` when no such tool exists in the tenant's toolset,
-            or when it is a write op being enabled without confirmation.
+            or when it is a write op being enabled.
         """
         if not self._upstream_scope_ok(tenant_id, toolset_id, tool_id):
             return None
@@ -41297,28 +41289,15 @@ class Database:
             """
             UPDATE apiome.agent_toolset_tools AS tt
             SET enabled = %s,
-                write_confirmed_by = CASE WHEN %s AND tt.write_op THEN %s::uuid END,
-                write_confirmed_at = CASE WHEN %s AND tt.write_op THEN CURRENT_TIMESTAMP END,
                 updated_by = %s::uuid,
                 updated_at = CURRENT_TIMESTAMP
             FROM apiome.agent_toolsets ts
             WHERE tt.id = %s::uuid AND tt.toolset_id = %s::uuid
               AND ts.id = tt.toolset_id AND ts.tenant_id = %s::uuid
-              AND (NOT %s OR NOT tt.write_op OR %s)
+              AND NOT (%s AND tt.write_op)
             RETURNING tt.id::text AS id
             """,
-            (
-                enabled,
-                enabled,
-                actor,
-                enabled,
-                actor,
-                tool_id,
-                toolset_id,
-                tenant_id,
-                enabled,
-                confirm_write_op,
-            ),
+            (enabled, actor, tool_id, toolset_id, tenant_id, enabled),
         )
         if not rows:
             return None

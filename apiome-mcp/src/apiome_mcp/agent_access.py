@@ -233,12 +233,13 @@ def permitted_tools(enabled: Iterable[str], allowlist: Iterable[str]) -> frozens
     return frozenset(enabled) & frozenset(allowlist)
 
 
-#: A toolset's enabled tool names, plus whether it may serve agents at all: switched on, and its
-#: version still published and undeleted (AGX-1.2, V270). No row means no such toolset in the tenant.
+#: A toolset's enabled tool names (never a write operation's, #8129), plus whether it may serve agents at
+#: all: switched on, and its version still published and undeleted (AGX-1.2, V270). No row means no such
+#: toolset in the tenant.
 _TOOLSET_ENABLED_TOOLS = """
     SELECT (ts.enabled AND v.published AND v.deleted_at IS NULL) AS available,
            COALESCE(
-               array_agg(tt.tool_name ORDER BY tt.tool_name) FILTER (WHERE tt.enabled),
+               array_agg(tt.tool_name ORDER BY tt.tool_name) FILTER (WHERE tt.enabled AND NOT tt.write_op),
                ARRAY[]::varchar[]
            ) AS tools
     FROM apiome.agent_toolsets ts

@@ -9,8 +9,10 @@ the upstream is an in-memory Petstore standing in for the SIM mock.
 
 The ticket's acceptance criteria, as tests:
 
-* with an agent key and a Petstore toolset targeting the mock, an MCP client lists pets and creates a
-  pet through ``tools/call``;
+* with an agent key and a Petstore toolset targeting the mock, an MCP client lists pets and shows one
+  through ``tools/call``;
+* a write operation is neither listed nor callable, for ``prod`` and ``mock``, even where the database
+  says it is enabled, and every tool listed is marked read-only (REL-26, #8129);
 * upstream 400 / 404 / 500 and a timeout each produce a distinct, hint-carrying MCP error;
 * argument validation failures never reach the upstream;
 * P95 proxy overhead stays under 100 ms over the upstream call.
@@ -35,7 +37,19 @@ from mcp import McpError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from agent_runtime_fakes import ALL_TOOLS, KEY_ID, TENANT_ID, TOOLSET_ID, AgentDb, PetstoreUpstream, invocation_rows
+from agent_runtime_fakes import (
+    ALL_OPERATIONS,
+    ALL_TOOLS,
+    KEY_ID,
+    READ_TOOLS,
+    TENANT_ID,
+    TOOLSET_ID,
+    WRITE_TOOLS,
+    AgentDb,
+    PetstoreUpstream,
+    invocation_rows,
+    manifest_row,
+)
 from apiome_mcp.agent_access import (
     AGENT_TOOLSET_UNAVAILABLE_CODE,
     AgentAccessDeniedError,
@@ -46,6 +60,7 @@ from apiome_mcp.agent_access import (
 from apiome_mcp.agent_invocation_proxy import InvocationConfig, InvocationProxy
 from apiome_mcp.agent_quotas import AgentQuotaGuard, AgentQuotaMiddleware
 from apiome_mcp.agent_server import AGENT_HTTP_CLIENT_KEY, build_agent_server
+from apiome_mcp.agent_toolset_source import MANIFEST_CACHE
 from apiome_mcp.agent_upstream_client import UpstreamCallPolicy
 from apiome_mcp.database_pool import MCP_DB_POOL_KEY
 from apiome_mcp.http_app import build_http_app
@@ -59,7 +74,8 @@ UPSTREAM = PetstoreUpstream()
 DB = AgentDb()
 POOL = DB.pool()
 
-#: Agent keys by secret: the full key may use every tool, the narrow one only listPets.
+#: Agent keys by secret: the full key's allowlist names every tool, writes included; the narrow one's only
+#: listPets. ``_enabled`` says every tool is enabled too, so what refuses a write is the runtime itself.
 KEYS = {
     SECRET: AgentKey(key_id=KEY_ID, tenant_id=TENANT_ID, toolset_id=TOOLSET_ID, tool_allowlist=ALL_TOOLS),
     NARROW_SECRET: AgentKey(
@@ -147,7 +163,7 @@ def _structured(result: mt.CallToolResult) -> dict[str, Any]:
 
 
 # ============================================================================
-# Acceptance: list pets and create a pet through tools/call (mock target)
+# Acceptance: list pets and show one through tools/call (mock target)
 # ============================================================================
 
 
@@ -157,45 +173,61 @@ def test_tools_list_serves_the_compiled_toolset(base_url: str) -> None:
             return await client.list_tools()
 
     tools = {tool.name: tool for tool in asyncio.run(run())}
-    assert set(tools) == ALL_TOOLS
-    assert tools["createPet"].inputSchema["required"] == ["name"]
+    assert set(tools) == READ_TOOLS
+    assert tools["showPetById"].inputSchema["required"] == ["petId"]
     assert tools["listPets"].outputSchema is None
 
 
-def test_tools_carry_annotations_from_the_write_op_flags(base_url: str) -> None:
-    async def run() -> list[mt.Tool]:
-        async with _client(base_url) as client:
-            return await client.list_tools()
-
-    tools = {tool.name: tool for tool in asyncio.run(run())}
-    for name in ("listPets", "showPetById"):
-        hints = tools[name].annotations
-        assert hints is not None
-        assert (hints.readOnlyHint, hints.destructiveHint, hints.idempotentHint) == (True, False, True)
-        assert "Changes data" not in (tools[name].description or "")
-    create, delete = tools["createPet"], tools["deletePet"]
-    assert create.annotations is not None and delete.annotations is not None
-    assert (create.annotations.readOnlyHint, create.annotations.destructiveHint) == (False, True)
-    assert (create.annotations.idempotentHint, delete.annotations.idempotentHint) == (False, True)
-    assert "Not idempotent" in (create.description or "")
-    assert "Idempotent: repeating" in (delete.description or "")
-
-
-def test_an_agent_lists_pets_and_creates_a_pet(base_url: str) -> None:
+def test_an_agent_lists_pets_and_shows_one(base_url: str) -> None:
     listed = _call(base_url, "listPets", {"limit": 5})
     assert listed.isError is False
     assert [pet["name"] for pet in _structured(listed)["body"]] == ["Rex"]
     assert UPSTREAM.requests[-1].url.path == "/acme/petstore/1.0.0/pets"
 
-    created = _call(base_url, "createPet", {"name": "Tom", "tag": "cat"})
-    assert created.isError is False
-    assert _structured(created)["httpStatus"] == 201
-    assert json.loads(created.content[0].text)["name"] == "Tom"  # type: ignore[union-attr]
+    shown = _call(base_url, "showPetById", {"petId": "1"})
+    assert shown.isError is False
+    assert _structured(shown)["httpStatus"] == 200
+    assert json.loads(shown.content[0].text)["name"] == "Rex"  # type: ignore[union-attr]
+    assert [row["outcome"] for row in invocation_rows(POOL)] == ["success", "success"]
 
-    names = [pet["name"] for pet in _structured(_call(base_url, "listPets", {}))["body"]]
-    assert "Tom" in names
-    outcomes = [row["outcome"] for row in invocation_rows(POOL)]
-    assert outcomes == ["success", "success", "success"]
+
+# ============================================================================
+# Acceptance (REL-26, #8129): no write operation reaches an agent
+# ============================================================================
+
+
+@pytest.fixture(params=["prod", "mock"])
+def _database_that_exposes_writes(request: pytest.FixtureRequest) -> Generator[str, None, None]:
+    """The worst case: every operation enabled and none flagged as a write, for each target."""
+    saved = DB.manifest
+    DB.manifest = manifest_row(target=request.param, exposed=list(ALL_OPERATIONS), enabled_tools=sorted(ALL_TOOLS))
+    MANIFEST_CACHE.clear()
+    yield request.param
+    DB.manifest = saved
+    MANIFEST_CACHE.clear()
+
+
+def test_every_tool_served_is_marked_read_only(base_url: str, _database_that_exposes_writes: str) -> None:
+    async def run() -> list[mt.Tool]:
+        async with _client(base_url) as client:
+            return await client.list_tools()
+
+    tools = asyncio.run(run())
+    assert {tool.name for tool in tools} == READ_TOOLS
+    for tool in tools:
+        assert tool.annotations is not None, tool.name
+        assert (tool.annotations.readOnlyHint, tool.annotations.destructiveHint) == (True, False), tool.name
+
+
+@pytest.mark.parametrize("tool", sorted(WRITE_TOOLS))
+def test_a_write_operation_looks_like_an_unknown_tool(
+    base_url: str, _database_that_exposes_writes: str, tool: str
+) -> None:
+    result = _call(base_url, tool, {"name": "Tom"} if tool == "createPet" else {"petId": "1"})
+    assert result.isError is True
+    assert f"Unknown tool: '{tool}'" in result.content[0].text  # type: ignore[union-attr]
+    assert UPSTREAM.requests == []
+    assert set(UPSTREAM.pets) == {"1"}
 
 
 def test_the_catalog_and_health_route_stay_on_their_own_paths(base_url: str) -> None:
@@ -248,7 +280,7 @@ def test_upstream_failures_are_distinct_hint_carrying_errors(base_url: str) -> N
 
 
 def test_validation_failures_never_reach_the_upstream(base_url: str) -> None:
-    for tool, arguments in (("createPet", {}), ("listPets", {"limit": 0}), ("listPets", {"bogus": 1})):
+    for tool, arguments in (("showPetById", {}), ("listPets", {"limit": 0}), ("listPets", {"bogus": 1})):
         result = _call(base_url, tool, arguments)
         assert result.isError is True
         assert _structured(result)["reason"] == "invalid_arguments"
@@ -262,9 +294,9 @@ def test_validation_failures_never_reach_the_upstream(base_url: str) -> None:
 
 
 def test_a_tool_outside_the_allowlist_looks_like_an_unknown_tool(base_url: str) -> None:
-    result = _call(base_url, "createPet", {"name": "Tom"}, secret=NARROW_SECRET)
+    result = _call(base_url, "showPetById", {"petId": "1"}, secret=NARROW_SECRET)
     assert result.isError is True
-    assert "Unknown tool: 'createPet'" in result.content[0].text  # type: ignore[union-attr]
+    assert "Unknown tool: 'showPetById'" in result.content[0].text  # type: ignore[union-attr]
     assert UPSTREAM.requests == []
 
 

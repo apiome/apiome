@@ -248,17 +248,13 @@ def test_title_falls_back_without_a_project_name(store, monkeypatch):
 # ============================================================================
 def test_import_back_yields_the_same_tools_and_fingerprint(store):
     toolset = _create(store)
-    client.patch(
-        f"{_BASE}/{toolset['id']}/tools/{_tool_id(toolset['id'], 'createPet')}",
-        json={"enabled": True, "confirmWriteOp": True},
-    )
     document = _export(toolset["id"])
     text = json.dumps(document)
     assert is_mcp_manifest(text)
     imported = parse_mcp_manifest(text, source_label="server.json")
     runtime = _runtime(document)
     assert [dict(tool) for tool in imported.tools] == runtime["manifest"]["tools"]
-    assert {tool["name"] for tool in imported.tools} == {"listPets", "getPet", "createPet"}
+    assert {tool["name"] for tool in imported.tools} == {"listPets", "getPet"}
     assert imported.server_info.name == document["name"]
     assert manifest_surface(imported).fingerprint() == runtime["digest"]
 

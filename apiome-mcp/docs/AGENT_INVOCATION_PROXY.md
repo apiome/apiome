@@ -49,6 +49,13 @@ the protocol-version gate, `AgentAccessMiddleware` ([AGENT_ACCESS.md](AGENT_ACCE
 
 ## What is served
 
+**Read operations only** (REL-26, [decision 0002](../../docs/decisions/0002-mcp-is-read-only.md)), for `prod` and
+`mock` alike. The manifest leaves out rows flagged `write_op`, and `compile_served_toolset` judges every
+operation again from the version's own source (`app.agent_operation_access.is_write_operation`: `GET`, `HEAD` or a
+GraphQL query is a read, anything else a write). A write operation is therefore neither listed nor callable, whatever
+the database says, and a refused one is logged as `agent_toolset_write_operations_refused`. It goes by the method: an
+API whose `GET` changes something is not made safe by this.
+
 The tools are exactly apiome-rest's served view (`GET …/agent-toolsets/{id}/compiled`, AGX-1.3):
 the version's canonical model rebuilt from its captured source, accepted description enrichments
 written in, compiled by `compile_mcp_tools` over the toolset's enabled operations. Both services
@@ -139,16 +146,8 @@ refuses **before anything is sent**, with its own hint-carrying result.
 
 ### MCP annotations
 
-Every served tool carries `annotations`, from the AGX-1.2 `write_op` flag stored for its operation:
-
-| `write_op` | `readOnlyHint` | `destructiveHint` | `idempotentHint` | Description note |
-|---|---|---|---|---|
-| false | true | false | true | none |
-| true, `PUT` / `DELETE` | false | true | true | *Changes data (PUT). Idempotent: … retrying after a failure is safe.* |
-| true, `POST` / `PATCH` / other | false | true | false | *Changes data (POST). Not idempotent: … check the current state before retrying.* |
-
-`openWorldHint` is always true. MCP clients can use these to ask for confirmation before
-destructive tools.
+Every served tool carries the same `annotations` (`READ_ONLY_ANNOTATIONS`), because only read operations are
+served: `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`.
 
 ### Timeout and retry budget
 

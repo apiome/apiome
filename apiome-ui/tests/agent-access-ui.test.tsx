@@ -8,8 +8,8 @@
  *   1. **Published version → working agent key with a curated toolset, entirely in the UI**:
  *      enable Agent Access on a version, switch a tool off, mint a key for the toolset, see its
  *      secret once.
- *   2. **Enabling a write operation surfaces the explicit confirmation** — and only the dialog's
- *      confirm sends `confirmWriteOp: true`; cancelling sends nothing.
+ *   2. **A write operation can't be exposed** (REL-26, #8129): it is listed as not available, with
+ *      the reason, and has no switch.
  *   3. **Charts render calls/tool, errors, latency and top agents from the rollups**, and a
  *      window without calls is an empty state rather than flat charts.
  */
@@ -89,7 +89,6 @@ function seedToolset(): void {
       target: 'prod',
       toolCount: 3,
       enabledToolCount: 2,
-      enabledWriteOpCount: 0,
       tools: [
         { id: 'tool-list', operation: 'GET /pets', toolName: 'listPets', writeOp: false, enabled: true },
         { id: 'tool-get', operation: 'GET /pets/{id}', toolName: 'getPet', writeOp: false, enabled: true },
@@ -103,7 +102,6 @@ function counts(ts: { tools: Tool[] }) {
   return {
     toolCount: ts.tools.length,
     enabledToolCount: ts.tools.filter((t) => t.enabled).length,
-    enabledWriteOpCount: ts.tools.filter((t) => t.enabled && t.writeOp).length,
   };
 }
 
@@ -163,9 +161,9 @@ async function handle(path: string, method: string, body: unknown): Promise<Repl
     if (parts[2] === 'tools' && method === 'PATCH') {
       const tool = ts.tools.find((t) => t.id === parts[3]);
       if (!tool) return refuse('no such tool', 404);
-      const b = body as { enabled: boolean; confirmWriteOp?: boolean };
-      if (b.enabled && tool.writeOp && !tool.enabled && !b.confirmWriteOp) {
-        return refuse('needs confirmWriteOp', 422, 'agent-toolset-write-op-unconfirmed');
+      const b = body as { enabled: boolean };
+      if (b.enabled && tool.writeOp) {
+        return refuse('agents can only call read operations', 422, 'agent-toolset-write-op-refused');
       }
       tool.enabled = b.enabled;
       return ok(tool);
@@ -325,7 +323,6 @@ describe('toolset editor', () => {
     const row = screen.getByTestId('agx-tool-row-createPet');
     expect(within(row).getByText('Write')).toBeInTheDocument();
     expect(within(row).getByText('POST /pets')).toBeInTheDocument();
-    expect(screen.getByTestId('agx-tool-switch-createPet')).not.toBeChecked();
     expect(screen.getByTestId('agx-tool-switch-listPets')).toBeChecked();
     expect(screen.getByTestId('agx-toolset-ts-1')).toHaveTextContent('Pet Store · 1.0.0');
     expect(screen.getByTestId('agx-toolset-ts-1')).toHaveTextContent('2 of 3 tools');
@@ -341,48 +338,37 @@ describe('toolset editor', () => {
     await waitFor(() => expect(screen.getByTestId('agx-toolset-ts-1')).toHaveTextContent('1 of 3 tools'));
   });
 
-  test('enabling a write op asks first; cancelling sends nothing', async () => {
-    const user = await renderPage();
-    await user.click(screen.getByTestId('agx-tool-switch-createPet'));
-    const dialog = await screen.findByTestId('agx-write-confirm');
-    expect(dialog).toHaveTextContent('createPet');
-    expect(dialog).toHaveTextContent('can change data in production');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('agx-write-confirm')).toBeNull());
-    expect(writes()).toHaveLength(0);
-    expect(screen.getByTestId('agx-tool-switch-createPet')).not.toBeChecked();
+  test.each(['prod', 'mock'])('a write op has no switch and no way to ask for one (%s)', async (target) => {
+    toolsets[0].target = target;
+    await renderPage();
+    const row = screen.getByTestId('agx-tool-row-createPet');
+    expect(within(row).getByText('Not available')).toBeInTheDocument();
+    expect(within(row).queryByRole('switch')).toBeNull();
+    expect(within(row).queryByRole('button')).toBeNull();
+    // One sentence says why, once, above the list.
+    expect(screen.getByTestId('agx-write-note')).toHaveTextContent(
+      'Write operations are not available to agents: a chat bot can be talked into doing harm with a valid key, so agents only read.'
+    );
+    expect(screen.getAllByRole('switch', { name: /^Expose / })).toHaveLength(2);
   });
 
-  test('confirming sends confirmWriteOp and counts the exposed write', async () => {
-    const user = await renderPage();
-    await user.click(screen.getByTestId('agx-tool-switch-createPet'));
-    await user.click(await screen.findByTestId('agx-write-confirm-confirm'));
-    await waitFor(() => expect(screen.getByTestId('agx-tool-switch-createPet')).toBeChecked());
-    expect(writes()).toEqual([
-      {
-        method: 'PATCH',
-        path: '/api/agent-access/toolsets/ts-1/tools/tool-create',
-        body: { enabled: true, confirmWriteOp: true },
-      },
-    ]);
-    await waitFor(() => expect(screen.getByTestId('agx-toolset-ts-1')).toHaveTextContent('1 write'));
+  test('a toolset without write operations needs no explanation', async () => {
+    toolsets[0].tools = toolsets[0].tools.filter((t) => !t.writeOp);
+    await renderPage();
+    expect(screen.queryByTestId('agx-write-note')).toBeNull();
   });
 
-  test('a server-side confirmation demand opens the dialog instead of an error', async () => {
-    // The page loads the tool as a read; by the time the switch moves, the server knows it is a
-    // write (a stale row). The refusal's code — not the row — decides what happens next.
+  test('a refusal from the server is shown, and the switch stays off', async () => {
+    // The page loads the tool as a read; the server knows it is a write.
     toolsets[0].tools[2].writeOp = false;
     const user = await renderPage();
     toolsets[0].tools[2].writeOp = true;
     await user.click(screen.getByTestId('agx-tool-switch-createPet'));
-    const dialog = await screen.findByTestId('agx-write-confirm');
-    expect(screen.queryByTestId('agx-page-error')).toBeNull();
+    expect(await screen.findByTestId('agx-page-error')).toHaveTextContent('agents can only call read operations');
+    expect(screen.getByTestId('agx-tool-switch-createPet')).not.toBeChecked();
     expect(writes()).toEqual([
       { method: 'PATCH', path: '/api/agent-access/toolsets/ts-1/tools/tool-create', body: { enabled: true } },
     ]);
-    await user.click(within(dialog).getByTestId('agx-write-confirm-confirm'));
-    await waitFor(() => expect(screen.getByTestId('agx-tool-switch-createPet')).toBeChecked());
-    expect(writes()[1].body).toEqual({ enabled: true, confirmWriteOp: true });
   });
 
   test('switching to mock and off goes through PATCH', async () => {
@@ -423,9 +409,9 @@ describe('published version → working agent key', () => {
       body: { versionId: 'v-2', target: 'mock', enabled: true },
     });
 
-    // The new toolset is selected; its write op is off by default.
-    await waitFor(() => expect(screen.getByTestId('agx-tool-row-deleteOrder')).toBeInTheDocument());
-    expect(screen.getByTestId('agx-tool-switch-deleteOrder')).not.toBeChecked();
+    // The new toolset is selected; its write op is not available.
+    await waitFor(() => expect(screen.getByTestId('agx-tool-row-deleteOrder')).toHaveTextContent('Not available'));
+    expect(screen.queryByTestId('agx-tool-switch-deleteOrder')).toBeNull();
 
     // 2. Mint a key for it from the editor.
     await user.click(screen.getByTestId('agx-toolset-create-key'));

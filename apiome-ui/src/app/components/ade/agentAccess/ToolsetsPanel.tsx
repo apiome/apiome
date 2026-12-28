@@ -14,6 +14,7 @@ import { Switch } from '@/app/components/ui/Switch';
 
 import SaveEnrichmentOverlayDialog from './SaveEnrichmentOverlayDialog';
 import {
+  WRITE_OPS_UNAVAILABLE_NOTE,
   toolsetLabel,
   type AgentTool,
   type AgentToolset,
@@ -26,12 +27,11 @@ import {
  * The toolset editor — AGX-3.4 (#4540), over AGX-1.2's toolsets.
  *
  * Left: the tenant's toolsets, one per published version with Agent Access. Right: the chosen
- * one's settings (on/off, production or mock) and its tools, each with a switch.
+ * one's settings (on/off, production or mock) and its tools, each read with a switch.
  *
  * The component is presentational: the page owns the data and every write. The one rule it
- * carries is **how a write op is shown** — with a `Write` badge on its row, and with the count of
- * exposed writes on the toolset's card, so a toolset that lets agents change data never looks
- * like one that only reads.
+ * carries is **how a write operation is shown** — listed with a `Write` badge, as not available,
+ * without a switch, and with one sentence above the list that says why (REL-26, #8129).
  */
 
 /** Props for {@link ToolsetsPanel}. */
@@ -126,11 +126,6 @@ export default function ToolsetsPanel(props: ToolsetsPanelProps) {
                   <span>
                     {toolset.enabledToolCount} of {toolset.toolCount} tools
                   </span>
-                  {toolset.enabledWriteOpCount > 0 && (
-                    <Badge status="warn">
-                      {toolset.enabledWriteOpCount} write{toolset.enabledWriteOpCount === 1 ? '' : 's'}
-                    </Badge>
-                  )}
                 </span>
               </button>
             </li>
@@ -258,6 +253,12 @@ function ToolsetDetail({
         </p>
       )}
 
+      {detail.tools.some((tool) => tool.writeOp) && (
+        <p className="agx-hint" data-testid="agx-write-note">
+          {WRITE_OPS_UNAVAILABLE_NOTE}
+        </p>
+      )}
+
       {detail.tools.length === 0 ? (
         <EmptyState
           variant="compact"
@@ -282,24 +283,32 @@ function ToolsetDetail({
                 return (
                   <tr key={tool.id} data-testid={`agx-tool-row-${tool.toolName}`}>
                     <td>
-                      <Switch
-                        id={id}
-                        checked={tool.enabled}
-                        disabled={busyToolId === tool.id}
-                        aria-label={`Expose ${tool.toolName}`}
-                        onCheckedChange={(checked) => onToggleTool(detail, tool, checked)}
-                        data-testid={`agx-tool-switch-${tool.toolName}`}
-                      />
+                      {tool.writeOp ? (
+                        <span className="agx-hint">Not available</span>
+                      ) : (
+                        <Switch
+                          id={id}
+                          checked={tool.enabled}
+                          disabled={busyToolId === tool.id}
+                          aria-label={`Expose ${tool.toolName}`}
+                          onCheckedChange={(checked) => onToggleTool(detail, tool, checked)}
+                          data-testid={`agx-tool-switch-${tool.toolName}`}
+                        />
+                      )}
                     </td>
                     <td>
-                      <label htmlFor={id} className="agx-cell-mono mono">
-                        {tool.toolName}
-                      </label>
+                      {tool.writeOp ? (
+                        <span className="agx-cell-mono mono">{tool.toolName}</span>
+                      ) : (
+                        <label htmlFor={id} className="agx-cell-mono mono">
+                          {tool.toolName}
+                        </label>
+                      )}
                     </td>
                     <td className="agx-cell-mono mono">{tool.operation}</td>
                     <td>
                       {tool.writeOp ? (
-                        <Badge status="warn" title="Can change data upstream">
+                        <Badge status="warn" title="Not available to agents">
                           <ShieldAlert aria-hidden />
                           Write
                         </Badge>

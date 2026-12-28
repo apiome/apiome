@@ -6,8 +6,8 @@
  *   1. **A tenant goes from a published version to a working agent key with a curated toolset
  *      entirely in the UI** — Enable Agent Access on the seeded published version, curate its
  *      tools, mint a key from the toolset editor, see the secret once.
- *   2. **Enabling a write operation surfaces the explicit confirmation**, and only the confirm
- *      sends `confirmWriteOp: true`.
+ *   2. **A write operation can't be exposed** (REL-26, #8129): it is listed as not available, with
+ *      the reason, and has no switch.
  *   3. **The usage charts render** calls, errors, latency, calls per tool and top agents, and the
  *      page never scrolls sideways.
  *
@@ -17,7 +17,7 @@
  * answered in the browser by an in-memory fake: a toolset needs a version with captured source and
  * usage needs rollups written by the MCP runtime, neither of which a seeded database can produce
  * on demand. The fake follows apiome-rest's contract, including the
- * `agent-toolset-write-op-unconfirmed` refusal.
+ * `agent-toolset-write-op-refused` refusal.
  */
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { closeDb } from './support/db';
@@ -45,7 +45,6 @@ function counts(tools: FakeTool[]) {
   return {
     toolCount: tools.length,
     enabledToolCount: tools.filter((t) => t.enabled).length,
-    enabledWriteOpCount: tools.filter((t) => t.enabled && t.writeOp).length,
   };
 }
 
@@ -96,10 +95,10 @@ async function fakeAgentAccess(page: Page): Promise<FakeState> {
       if (!ts) return json(route, { success: false, error: 'no such agent toolset' }, 404);
       if (parts[2] === 'tools') {
         const tool = ts.tools.find((t) => t.id === parts[3]) as FakeTool;
-        if (body.enabled && tool.writeOp && !tool.enabled && !body.confirmWriteOp) {
+        if (body.enabled && tool.writeOp) {
           return json(
             route,
-            { success: false, error: 'needs confirmWriteOp', code: 'agent-toolset-write-op-unconfirmed' },
+            { success: false, error: 'agents can only call read operations', code: 'agent-toolset-write-op-refused' },
             422
           );
         }
@@ -219,19 +218,17 @@ test.describe('AGX-3.4 — agent access', () => {
       body: { versionId: fixture.baseline.id, target: 'prod' },
     });
 
-    // The write op asks first, and only the confirm carries confirmWriteOp.
-    await page.getByTestId('agx-tool-switch-createPet').click({ force: true });
-    const confirm = page.getByTestId('agx-write-confirm');
-    await expect(confirm).toContainText('createPet');
-    await confirm.getByTestId('agx-write-confirm-confirm').click();
-    await expect(page.getByTestId('agx-tool-switch-createPet')).toBeChecked();
-    expect(fake.writes.at(-1)).toMatchObject({ body: { enabled: true, confirmWriteOp: true } });
+    // The write op is listed, with the reason, and has no switch.
+    await expect(page.getByTestId('agx-tool-row-createPet')).toContainText('Not available');
+    await expect(page.getByTestId('agx-write-note')).toBeVisible();
+    await expect(page.getByTestId('agx-tool-switch-createPet')).toHaveCount(0);
 
     // Mint a key from the toolset editor.
     await page.getByTestId('agx-toolset-create-key').click();
     const create = page.getByTestId('agx-key-create-dialog');
     await create.getByLabel(/Name/).fill('claude-desktop');
-    await expect(create.getByLabel('createPet')).toBeChecked();
+    await expect(create.getByLabel('listPets')).toBeChecked();
+    await expect(create.getByLabel('createPet')).toHaveCount(0);
     await create.getByTestId('agx-key-create-submit').click();
 
     const reveal = page.getByTestId('api-key-secret-dialog');

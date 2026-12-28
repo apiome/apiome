@@ -4,11 +4,12 @@ Authentication is overridden and the store is the in-memory
 :class:`~agent_toolset_fakes.FakeToolsetStore`, so these tests assert the HTTP contract: which
 ``api_keys`` permission each route enforces, how every refusal maps to a status, that every change
 writes exactly one metadata-only audit row, and the two acceptance rules end to end (a new toolset
-exposes only reads; enabling a ``DELETE`` needs ``confirmWriteOp``).
+exposes only reads; a ``DELETE`` can't be enabled).
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List
 from unittest.mock import patch
 
@@ -122,16 +123,12 @@ def test_create_seeds_reads_only_and_is_audited(store, audits):
     created = _create(store)
     assert created["schemaVersion"] == "agx.agent-toolset.v1"
     assert (created["enabled"], created["target"]) == (True, "prod")
-    assert (created["toolCount"], created["enabledToolCount"], created["enabledWriteOpCount"]) == (
-        8,
-        3,
-        0,
-    )
+    assert (created["toolCount"], created["enabledToolCount"]) == (8, 3)
     exposed = {tool["operation"] for tool in created["tools"] if tool["enabled"]}
     assert exposed == {"GET /pets", "HEAD /pets", "GET /pets/{id}"}
     mutating = ("POST", "PUT", "PATCH", "DELETE")
     assert all(tool["writeOp"] for tool in created["tools"] if tool["operation"].startswith(mutating))
-    assert {"toolName", "writeOp", "writeConfirmedAt"} <= set(created["tools"][0])
+    assert {"toolName", "writeOp", "enabled"} <= set(created["tools"][0])
 
     [row] = audits
     assert row["action"] == AUDIT_CREATE
@@ -287,50 +284,44 @@ def test_delete_is_204_and_audited(store, audits):
 
 
 # ============================================================================
-# Tools — the write-op confirmation
+# Tools — reads only
 # ============================================================================
-def test_enabling_a_delete_without_confirmation_is_rejected(store, audits):
-    """Acceptance: a DELETE needs confirmWriteOp; without it nothing changes or is audited."""
+def test_enabling_a_write_operation_is_refused(store, audits):
+    """Acceptance (#8129): no request exposes a write; nothing changes and nothing is audited."""
     created = _create(store)
     delete = _tool(created, "DELETE /pets/{id}")
     audits.clear()
-    for body in ({"enabled": True}, {"enabled": True, "confirmWriteOp": False}):
-        response = client.patch(f"{_BASE}/{created['id']}/tools/{delete['id']}", json=body)
-        assert response.status_code == 422
-        assert response.json()["detail"]["code"] == "agent-toolset-write-op-unconfirmed"
+    url = f"{_BASE}/{created['id']}/tools/{delete['id']}"
+    refused = client.patch(url, json={"enabled": True})
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["code"] == "agent-toolset-write-op-refused"
+    # The old confirmation is no longer a field, so a script that still sends it is told.
+    old = client.patch(url, json={"enabled": True, "confirmWriteOp": True})
+    assert old.status_code == 422
+    assert old.json()["detail"][0]["loc"] == ["body", "confirmWriteOp"]
     assert store.tools[delete["id"]]["enabled"] is False
     assert audits == []
 
 
-def test_enabling_a_delete_with_confirmation_is_audited(store, audits):
-    """Acceptance: who enabled which write op, and when, is on the tool and in the audit."""
+def test_toggling_a_read_is_audited(store, audits):
     created = _create(store)
-    delete = _tool(created, "DELETE /pets/{id}")
+    read = _tool(created, "GET /legacy")
     audits.clear()
-    response = client.patch(
-        f"{_BASE}/{created['id']}/tools/{delete['id']}",
-        json={"enabled": True, "confirmWriteOp": True},
-    )
-    assert response.status_code == 200
-    tool = response.json()
-    assert tool["enabled"] is True and tool["writeOp"] is True
-    assert tool["writeConfirmedBy"] == _ACTOR and tool["writeConfirmedAt"]
-
+    response = client.patch(f"{_BASE}/{created['id']}/tools/{read['id']}", json={"enabled": True})
+    assert response.status_code == 200 and response.json()["enabled"] is True
     [row] = audits
-    assert row["action"] == AUDIT_TOOL_UPDATE
-    assert row["target"] == delete["id"]
-    assert row["actor_id"] == _ACTOR
-    assert row["detail"]["toolsetId"] == created["id"]
-    assert row["detail"]["operation"] == "DELETE /pets/{id}"
-    assert row["detail"]["writeOp"] is True
-    assert (row["detail"]["enabledBefore"], row["detail"]["enabledAfter"]) == (False, True)
-    assert row["detail"]["writeConfirmedAt"]
-
-    summary = client.get(f"{_BASE}/{created['id']}").json()
-    assert summary["enabledWriteOpCount"] == 1
+    assert (row["action"], row["target"], row["actor_id"]) == (AUDIT_TOOL_UPDATE, read["id"], _ACTOR)
+    assert row["detail"] == {
+        "toolsetId": created["id"],
+        "operation": "GET /legacy",
+        "toolName": read["toolName"],
+        "writeOp": False,
+        "enabledBefore": False,
+        "enabledAfter": True,
+    }
 
 
-def test_disabling_any_tool_needs_no_confirmation_and_is_audited(store, audits):
+def test_disabling_a_tool_is_audited(store, audits):
     created = _create(store)
     read = _tool(created, "GET /pets")
     audits.clear()
@@ -369,4 +360,5 @@ def test_the_openapi_contract_documents_the_routes():
     }
     assert set(paths["/v1/tenants/{tenant_slug}/agent-toolsets/{toolset_id}/tools"]) == {"get"}
     tool_route = paths["/v1/tenants/{tenant_slug}/agent-toolsets/{toolset_id}/tools/{tool_id}"]
-    assert "confirmWriteOp" in tool_route["patch"]["description"]
+    assert "can't be enabled" in tool_route["patch"]["description"]
+    assert "confirmWriteOp" not in json.dumps(app.openapi())

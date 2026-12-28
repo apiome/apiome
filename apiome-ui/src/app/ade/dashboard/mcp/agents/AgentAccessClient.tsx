@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Ban, Lock, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { Ban, Lock, Plus, Trash2 } from 'lucide-react';
 
 import { useAuthSession } from '@lib/auth/session-client';
 
@@ -26,18 +26,15 @@ import {
   fetchToolsets,
   revokeAgentKey,
   setToolEnabled,
-  toolToggleNeedsConfirmation,
   toolsetLabel,
   updateAgentKeyAllowlist,
   updateToolset,
   versionsWithoutToolset,
   withUpdatedTool,
-  AgentAccessError,
   AgentConfirmDialog,
   AgentKeysPanel,
   AgentUsagePanel,
   AllowlistDialog,
-  CODE_WRITE_OP_UNCONFIRMED,
   CreateAgentKeyDialog,
   DEFAULT_USAGE_DAYS,
   EnableToolsetDialog,
@@ -58,9 +55,9 @@ import {
  * The Control Panel home for the agent-access APIs, so a tenant can go from a **published
  * version** to a **working agent key with a curated toolset** without leaving the UI:
  *
- * 1. **Toolsets** — *Enable Agent Access* on a published version (AGX-1.2), then switch tools on
- *    and off. Enabling a **write** operation always goes through the confirmation dialog, and the
- *    request carries `confirmWriteOp: true` only from there.
+ * 1. **Toolsets** — *Enable Agent Access* on a published version (AGX-1.2), then switch its read
+ *    operations on and off. A write operation is listed without a switch: agents only read
+ *    (REL-26, #8129).
  * 2. **Agent keys** — create a key bound to a toolset with a tool allowlist and optional expiry
  *    (AGX-3.1); its secret is revealed once. Edit the allowlist, revoke, and see today's calls
  *    against the tier's cap (AGX-3.2).
@@ -98,8 +95,7 @@ type Overlay =
   | { kind: 'create-key'; toolsetId: string | null }
   | { kind: 'allowlist'; keyId: string }
   | { kind: 'revoke'; keyId: string }
-  | { kind: 'delete-toolset'; toolset: AgentToolsetDetail }
-  | { kind: 'confirm-write'; toolset: AgentToolsetDetail; tool: AgentTool };
+  | { kind: 'delete-toolset'; toolset: AgentToolsetDetail };
 
 /**
  * Turn a caught failure into the sentence to show.
@@ -308,56 +304,22 @@ export default function AgentAccessClient() {
     []
   );
 
-  /**
-   * Write one tool's switch.
-   *
-   * @param toolset - The toolset.
-   * @param tool - The tool.
-   * @param enabled - The new state.
-   * @param confirmWriteOp - Whether the write-op confirmation was given.
-   * @returns `null` on success, or the message to show.
-   */
-  const writeTool = React.useCallback(
-    async (
-      toolset: AgentToolsetDetail,
-      tool: AgentTool,
-      enabled: boolean,
-      confirmWriteOp: boolean
-    ): Promise<string | null> => {
+  const handleToggleTool = React.useCallback(
+    async (toolset: AgentToolsetDetail, tool: AgentTool, enabled: boolean) => {
       setBusyToolId(tool.id);
+      setPageError('');
       try {
-        const updated = await setToolEnabled(toolset.id, tool.id, enabled, confirmWriteOp);
+        const updated = await setToolEnabled(toolset.id, tool.id, enabled);
         setDetail((current) =>
           current && current.id === toolset.id ? withUpdatedTool(current, updated) : current
         );
-        return null;
       } catch (error) {
-        // The server is the judge of what is a write op. If it asks for a confirmation the
-        // switch did not know was needed, ask for it rather than reporting a failure.
-        if (error instanceof AgentAccessError && error.code === CODE_WRITE_OP_UNCONFIRMED) {
-          setOverlay({ kind: 'confirm-write', toolset, tool: { ...tool, writeOp: true } });
-          return null;
-        }
-        return describeFailure(error, 'Failed to update the tool');
+        setPageError(describeFailure(error, 'Failed to update the tool'));
       } finally {
         setBusyToolId(null);
       }
     },
     []
-  );
-
-  const handleToggleTool = React.useCallback(
-    (toolset: AgentToolsetDetail, tool: AgentTool, enabled: boolean) => {
-      if (toolToggleNeedsConfirmation(tool, enabled)) {
-        setOverlay({ kind: 'confirm-write', toolset, tool });
-        return;
-      }
-      setPageError('');
-      void writeTool(toolset, tool, enabled, false).then((failure) => {
-        if (failure) setPageError(failure);
-      });
-    },
-    [writeTool]
   );
 
   const handleDeleteToolset = React.useCallback(
@@ -445,7 +407,7 @@ export default function AgentAccessClient() {
     { label: 'Agent access' },
   ];
   const description =
-    'Curate which published operations AI agents may call, mint agent keys, and see what agents do.';
+    'Curate which published read operations AI agents may call, mint agent keys, and see what agents do.';
 
   if (!tenantId) {
     return (
@@ -530,7 +492,7 @@ export default function AgentAccessClient() {
               onToggleToolset={(toolset, enabled) => void handleToolsetSettings(toolset, { enabled })}
               onChangeTarget={(toolset, target) => void handleToolsetSettings(toolset, { target })}
               onDelete={(toolset) => setOverlay({ kind: 'delete-toolset', toolset })}
-              onToggleTool={handleToggleTool}
+              onToggleTool={(toolset, tool, enabled) => void handleToggleTool(toolset, tool, enabled)}
               onCreateKey={(toolset) => openCreateKey(toolset.id)}
             />
           </TabsContent>
@@ -591,41 +553,8 @@ export default function AgentAccessClient() {
       />
 
       <AgentConfirmDialog
-        open={overlay.kind === 'confirm-write'}
-        onOpenChange={(open) => !open && closeOverlay()}
-        tone="warn"
-        icon={<ShieldAlert aria-hidden />}
-        title="Let agents call a write operation?"
-        description={
-          overlay.kind === 'confirm-write' ? (
-            <>
-              <code className="mono">{overlay.tool.toolName}</code> ({overlay.tool.operation}) can
-              change data in {overlay.toolset.target === 'mock' ? 'the mock' : 'production'}.
-            </>
-          ) : (
-            ''
-          )
-        }
-        confirmLabel="Enable write operation"
-        busyLabel="Enabling…"
-        onConfirm={() =>
-          overlay.kind === 'confirm-write'
-            ? writeTool(overlay.toolset, overlay.tool, true, true)
-            : Promise.resolve(null)
-        }
-        testId="agx-write-confirm"
-      >
-        <ul className="agx-consequences">
-          <li>Any agent key whose allowlist names this tool can call it on its next request.</li>
-          <li>Your confirmation is recorded with your name and the time, and audited.</li>
-          <li>Turning the tool off clears the confirmation; turning it on again asks again.</li>
-        </ul>
-      </AgentConfirmDialog>
-
-      <AgentConfirmDialog
         open={overlay.kind === 'delete-toolset'}
         onOpenChange={(open) => !open && closeOverlay()}
-        tone="danger"
         icon={<Trash2 aria-hidden />}
         title="Delete this toolset?"
         description={
@@ -651,7 +580,6 @@ export default function AgentAccessClient() {
       <AgentConfirmDialog
         open={overlay.kind === 'revoke'}
         onOpenChange={(open) => !open && closeOverlay()}
-        tone="danger"
         icon={<Ban aria-hidden />}
         title="Revoke this agent key?"
         description={
