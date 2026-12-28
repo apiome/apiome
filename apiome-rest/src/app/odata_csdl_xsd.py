@@ -59,8 +59,11 @@ def load_csdl_xsd(xml_text: str) -> None:
 
     Building them takes seconds the first time in a process, whatever the document. Doing it here
     keeps that out of the document's own parse budget (:meth:`app.import_source.ImportSource.prepare`).
+
+    A document with a ``DOCTYPE`` is skipped: :func:`app.secure_xml.parse_xml` always refuses it, so
+    a hostile file costs no schema build.
     """
-    if ODATA_V4_EDMX_NS in xml_text:
+    if ODATA_V4_EDMX_NS in xml_text and "<!DOCTYPE" not in xml_text:
         _schema()
 
 
