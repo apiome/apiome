@@ -38,7 +38,7 @@ with `default_mode=all`; missing-policy handling remains for safety.
 ```mermaid
 flowchart TD
   REQ[tools/call tool=T] --> AUTH{Valid MCP API key?}
-  AUTH -->|no| REFUSE[Key gate refuses: JSON-RPC -32001]
+  AUTH -->|no| REFUSE[Key gate refuses: isError result, MCP API key required]
   AUTH -->|yes| LOAD[Load tenant policy + key grants from DB]
   LOAD --> RES[MTG-1.4 effective resolver]
   RES -->|T enabled| RUN[Execute tool handler]

@@ -69,6 +69,21 @@ export function mapBetterAuthSession(data: BetterAuthSessionData | null | undefi
   };
 }
 
+/**
+ * Navigate after a sign-in answer, unless the Better Auth client already did.
+ *
+ * Its built-in redirect plugin sets `window.location` itself when an answer carries `redirect: true`
+ * and a `url`. Navigating again would cancel that page load and start a second one.
+ *
+ * @param data The sign-in answer's `data`.
+ * @param url Where to go when the client did not navigate.
+ */
+function navigateOnce(data: unknown, url: string): void {
+  const answer = data as { redirect?: boolean; url?: string } | null | undefined;
+  if (answer?.redirect && answer.url) return;
+  browserNavigate(url);
+}
+
 /** What starting a single sign-on resolved to. */
 export type SsoSignInStart = 'redirecting' | 'no-provider' | 'failed';
 
@@ -95,7 +110,7 @@ export async function signInWithSso(email: string, callbackUrl?: string): Promis
     });
     const url = (res?.data as { url?: string } | undefined)?.url;
     if (url) {
-      browserNavigate(url);
+      navigateOnce(res?.data, url);
       return 'redirecting';
     }
     const status = (res?.error as { status?: number } | undefined)?.status;
@@ -130,7 +145,7 @@ export async function signInBetterAuth(
     const res = await authClient.signIn.social({ provider, callbackURL: callbackUrl });
     const url = (res?.data as { url?: string } | undefined)?.url;
     if (url) {
-      browserNavigate(url);
+      navigateOnce(res?.data, url);
     }
     return;
   }
@@ -178,7 +193,7 @@ export async function signInBetterAuth(
     browserNavigate(twoFactorLoginPath(callbackUrl));
     return;
   }
-  browserNavigate(callbackUrl);
+  navigateOnce(res?.data, callbackUrl);
 }
 
 /**

@@ -1,0 +1,20 @@
+---
+slug: golden-path-mcp-refusal
+title: "The nightly end-to-end check gets past its MCP step"
+description: "The check now recognises how MCP refuses a tool call without a key, and the docs describe that answer."
+authors: [apiome]
+---
+
+**For contributors and MCP host authors.** MCP has always refused a tool call without an API key. The nightly
+check and our docs expected that refusal in a different form.
+
+{/* truncate */}
+
+### Fixed
+
+- **The golden path and the weekly docs screenshots** no longer stop at the MCP step.
+- **The docs say what a client receives.** Calling a tool without a valid key gets an error result
+  (`isError: true`) with the reason. Every other request gets the JSON-RPC error `-32001`. The server did not
+  change.
+
+apiome-mcp 0.26.1, apiome-rest 1.990.3 (OpenAPI 1.802.3).
