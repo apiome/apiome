@@ -220,9 +220,9 @@ To start a GitHub Actions workflow directly, create the webhook with a GitHub ta
 deployment afterwards is what lets the next `can-i-deploy` of its consumers and providers check
 against it.
 
-An AI agent can run step 3's checks too, for example a coding agent deciding whether a release is
-safe. It uses the `pact.can_i_deploy` and `pact.record_deployment` MCP tools with an MCP key. It
-gets the same verdict as the pipeline. See
+An AI agent can ask the same question, for example a coding agent deciding whether a release is
+safe. It uses the `pact.can_i_deploy` MCP tool with an MCP key and gets the same verdict as the
+pipeline. It cannot record the deployment: that stays with the pipeline. See
 [Ask from an AI agent](./cli.mdx#ask-from-an-ai-agent-mcp).
 
 ## See the verdict on the pull request

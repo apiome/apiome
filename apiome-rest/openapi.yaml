@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.800.0
+  version: 1.801.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -2883,11 +2883,10 @@ paths:
         reading mode a new contract and the Check page start with, the run retention
         (`run_keep_count` runs per contract and `run_keep_days` days; the newest finished
         run per version is always kept), the workspace-wide `ignore` rules every contract
-        run and check applies after its own, `agent_run_start` (whether an MCP agent
-        may start a run) and `gate_policy` (`off`, `warn` or `block`: what the Publish
-        dialog does with failing bound contracts). `configured: false` shows the defaults
-        of a workspace that never saved settings. `can_edit` says whether the caller
-        may change them (`contracts:delete`).
+        run and check applies after its own, and `gate_policy` (`off`, `warn` or `block`:
+        what the Publish dialog does with failing bound contracts). `configured: false`
+        shows the defaults of a workspace that never saved settings. `can_edit` says
+        whether the caller may change them (`contracts:delete`).
 
 
         Requires `contracts:view`; API keys need `contracts:read`.'
@@ -18359,11 +18358,10 @@ paths:
             be answered as sent.'
         '403':
           description: '`mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key''s
-            owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`:
-            the workspace''s Agents switches refuse it (audited as `pacts.agent.refused`).'
+            owner lacks `pacts`, or `mcp-pact-agent-action-off`: the workspace''s
+            Agents switches refuse it (audited as `pacts.agent.refused`).'
         '404':
-          description: '`pacticipant-not-found`, `pacticipant-version-not-found` or
-            `pact-environment-not-found`.'
+          description: '`pacticipant-not-found`.'
         '422':
           description: Validation Error
           content:
@@ -18419,11 +18417,10 @@ paths:
             be answered as sent.'
         '403':
           description: '`mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key''s
-            owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`:
-            the workspace''s Agents switches refuse it (audited as `pacts.agent.refused`).'
+            owner lacks `pacts`, or `mcp-pact-agent-action-off`: the workspace''s
+            Agents switches refuse it (audited as `pacts.agent.refused`).'
         '404':
-          description: '`pacticipant-not-found`, `pacticipant-version-not-found` or
-            `pact-environment-not-found`.'
+          description: '`pacticipant-not-found`.'
         '422':
           description: Validation Error
           content:
@@ -18479,11 +18476,10 @@ paths:
             be answered as sent.'
         '403':
           description: '`mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key''s
-            owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`:
-            the workspace''s Agents switches refuse it (audited as `pacts.agent.refused`).'
+            owner lacks `pacts`, or `mcp-pact-agent-action-off`: the workspace''s
+            Agents switches refuse it (audited as `pacts.agent.refused`).'
         '404':
-          description: '`pacticipant-not-found`, `pacticipant-version-not-found` or
-            `pact-environment-not-found`.'
+          description: '`pacticipant-not-found`.'
         '422':
           description: Validation Error
           content:
@@ -18491,61 +18487,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for can ideployforthe mcppactcanideploytoolresponse422.
-  /v1/internal/mcp/pacts/record-deployment:
-    post:
-      tags:
-      - internal-mcp-pacts
-      summary: Record a deployment for the MCP `pact.record_deployment` tool
-      description: 'Internal (`X-Internal-Service-Token`). `pact-broker record-deployment`:
-        the version is now deployed to the named environment (and application instance);
-        the previous deployment there is marked undeployed. `created: false` when
-        it already was the current deployment. Requires the key owner''s `pacts:create`.'
-      operationId: mcp_pact_record_deployment_v1_internal_mcp_pacts_record_deployment_post
-      parameters:
-      - name: X-Internal-Service-Token
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            description: Recordadeploymentforthe Mcppactrecorddepl Xinternal Service
-              Toke schema.
-          - type: 'null'
-            description: Recordadeploymentforthe Mcppactrecorddepl Xinternal Service
-              Toke schema.
-          title: X-Internal-Service-Token
-          description: X-Internal-Service-Token schema.
-        description: 'Header parameter: X Internal Service Token.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/McpPactRecordDeploymentRequest'
-              description: Request body for recordadeploymentforthe mcppactrecorddeplrequest.
-        description: Request body for record a deployment for the mcp `pact.record_deployment`
-          tool.
-      responses:
-        '200':
-          description: Successful response for record a deployment for the mcp `pact.record_deployment`
-            tool.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/McpPactDeploymentResponse'
-                description: Response payload for recordadeploymentforthe mcppactrecorddeplresponse200.
-        '400':
-          description: '`pact-matrix-invalid` or `mcp-pact-invalid`: the request cannot
-            be answered as sent.'
-        '403':
-          description: '`mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key''s
-            owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`:
-            the workspace''s Agents switches refuse it (audited as `pacts.agent.refused`).'
-        '404':
-          description: '`pacticipant-not-found`, `pacticipant-version-not-found` or
-            `pact-environment-not-found`.'
-        '422':
-          description: '`pact-deployment-invalid`: a malformed application instance.'
   /v1/internal/mcp/contracts/check:
     post:
       tags:
@@ -18852,61 +18793,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for contractrungetreadonerunresponse422.
-  /v1/internal/mcp/contracts/run-start:
-    post:
-      tags:
-      - internal-mcp-contracts
-      summary: 'contract_run_start: start a run of a saved contract'
-      description: "Start a run of a saved contract — only when the workspace lets\
-        \ agents.\n\nArgs:\n    body: The key, the contract's handle and the run's\
-        \ overrides.\n\nReturns:\n    The run (``state: running`` for a large contract:\
-        \ read it again with ``contract_run_get``).\n\nRaises:\n    HTTPException:\
-        \ 403 ``mcp-contract-agent-action-off`` (audited); otherwise the refusals\
-        \ of\n        ``POST …/runs``."
-      operationId: start_run_v1_internal_mcp_contracts_run_start_post
-      parameters:
-      - name: X-Internal-Service-Token
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            description: Contractrunstartstartarunofasavedcontrac Xinternal Service
-              Toke schema.
-          - type: 'null'
-            description: Contractrunstartstartarunofasavedcontrac Xinternal Service
-              Toke schema.
-          title: X-Internal-Service-Token
-          description: X-Internal-Service-Token schema.
-        description: 'Header parameter: X Internal Service Token.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/McpContractRunStartRequest'
-              description: Request body for contractrunstartstartarunofasavedcontracrequest.
-        description: 'Request body for contract_run_start: start a run of a saved
-          contract.'
-      responses:
-        '201':
-          description: 'Successful response for contract_run_start: start a run of
-            a saved contract.'
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: true
-                title: Response Start Run V1 Internal Mcp Contracts Run Start Post
-                description: Response Start Run V1 Internal Mcp Contracts Run Start
-                  Post schema.
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-                description: Response payload for contractrunstartstartarunofasavedcontracresponse422.
   /v1/projects/{tenant_slug}/{project_ref}/sdk-regen-subscriptions:
     get:
       tags:
@@ -36430,9 +36316,8 @@ paths:
       description: 'The **CI and commit statuses** switches — a verdict on the consumer''s
         commit, on the provider''s commit, and whether bi-directional verdicts set
         statuses and fire webhooks — and the **Agents** switches: what an MCP-connected
-        agent may do with pacts (read, draft, publish, record a deployment). `configured:
-        false` shows the defaults. `can_edit` says whether the caller may change them
-        (`pacts:delete`).
+        agent may do with pacts (read, draft, publish). `configured: false` shows
+        the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).
 
 
         Requires `pacts:view`.'
@@ -36563,11 +36448,11 @@ paths:
       tags:
       - pacticipants
       summary: Save what MCP agents may do with pacts
-      description: 'Replace the four agent switches. An MCP pact tool whose action
+      description: 'Replace the three agent switches. An MCP pact tool whose action
         is switched off is refused with `403 mcp-pact-agent-action-off` and the reason,
-        and the refusal is audited (`pacts.agent.refused`). Whatever the switches
-        say, an agent never records a deployment to an environment marked production.
-        No agent tool drafts or publishes yet: those two switches apply when one ships.
+        and the refusal is audited (`pacts.agent.refused`). The pact tools only read:
+        recording a deployment is for REST and the CLI, and no agent tool drafts or
+        publishes.
 
 
         Requires `pacts:delete`.'
@@ -57826,7 +57711,7 @@ paths:
                         type: string
                         format: date-time
                         description: Observed At timestamp (ISO 8601).
-                        example: '2026-12-27T03:15:40Z'
+                        example: '2026-12-28T02:29:42Z'
                       method:
                         type: string
                         example: GET
@@ -129152,13 +129037,6 @@ components:
             main branch. No agent tool publishes yet; it applies when one ships.
           default: false
           example: false
-        record:
-          type: boolean
-          title: Record
-          description: Agents may record deployments, never to an environment marked
-            production.
-          default: false
-          example: false
       additionalProperties: false
       type: object
       title: AgentSettings
@@ -132216,13 +132094,13 @@ components:
           format: date-time
           title: Started At
           description: When the step's first send began.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the step's last send finished.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -132378,13 +132256,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run finished.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         steps:
           items:
             $ref: '#/components/schemas/ArazzoStepResult'
@@ -138036,7 +137914,7 @@ components:
           format: date-time
           title: Captured At
           description: Captured At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         via:
           type: string
           enum:
@@ -138206,7 +138084,7 @@ components:
           format: date-time
           title: Last Reported At
           description: Last Reported At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       type: object
       required:
       - operation
@@ -138351,7 +138229,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138480,7 +138358,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138588,13 +138466,13 @@ components:
           format: date-time
           title: First Call At
           description: First Call At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         last_call_at:
           type: string
           format: date-time
           title: Last Call At
           description: Last Call At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         call_count:
           type: integer
           title: Call Count
@@ -138616,7 +138494,7 @@ components:
           format: date-time
           title: Expires At
           description: When the session goes, unless more calls arrive.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         field_usage:
           $ref: '#/components/schemas/CaptureFieldUsageTotals'
           description: 'Field-usage reports received (PFX-9.8); `operations: 0` means
@@ -142829,7 +142707,7 @@ components:
           format: date-time
           title: Started At
           description: Started At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         completed_at:
           anyOf:
           - type: string
@@ -144268,7 +144146,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       type: object
       required:
       - api_key
@@ -144311,7 +144189,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         workspaces:
           items:
             $ref: '#/components/schemas/CliLoginWorkspace'
@@ -144799,7 +144677,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -144982,7 +144860,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -146355,13 +146233,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         duration_ms:
           type: integer
           minimum: 0.0
@@ -149343,7 +149221,7 @@ components:
           type: string
           title: Operation Uuid
           description: The apiome.path_operation UUID.
-          example: 0163a136-78a7-4694-9dc8-1bdf97dbaa19
+          example: 36701eac-1ea8-472a-9d07-79b57f11bd5d
         method:
           type: string
           title: Method
@@ -152082,11 +151960,6 @@ components:
           description: 'Workspace-wide ignore rules, as a check takes them: `code`,
             `pointer`, `operation` (at least one), a required `reason` and an optional
             `expires` (YYYY-MM-DD).'
-        agent_run_start:
-          type: boolean
-          title: Agent Run Start
-          description: Whether an MCP-connected agent may start a contract run.
-          example: false
         gate_policy:
           type: string
           enum:
@@ -152105,7 +151978,6 @@ components:
       - run_keep_count
       - run_keep_days
       - ignore
-      - agent_run_start
       - gate_policy
       title: ContractSettingsBody
       description: 'The body of ``PUT …/contracts/settings``: every setting (the call
@@ -154460,7 +154332,7 @@ components:
           type: string
           title: Deleted At
           description: Deleted At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         deleted_by:
           anyOf:
           - type: string
@@ -154701,7 +154573,7 @@ components:
           type: string
           title: Generated At
           description: Statement timestamp (ISO-8601, UTC).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         envelope:
           additionalProperties: true
           type: object
@@ -156941,7 +156813,7 @@ components:
           format: date-time
           title: Synchronized At
           description: When `commit_sha` / `source_digest` last moved.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         browse_url:
           anyOf:
           - type: string
@@ -163820,7 +163692,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         reports:
           items:
             $ref: '#/components/schemas/ExportRunTargetReport'
@@ -164045,7 +163917,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -165619,7 +165491,7 @@ components:
           format: date-time
           title: Last Activity At
           description: Last Activity At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         comments:
           items:
             $ref: '#/components/schemas/FeedbackComment'
@@ -175409,7 +175281,7 @@ components:
           format: date-time
           title: Started At
           description: When the run started.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           anyOf:
           - type: string
@@ -175573,12 +175445,12 @@ components:
           type: string
           title: Acquired At
           description: When it was taken (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         expires_at:
           type: string
           title: Expires At
           description: When it lapses without a heartbeat (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         takeover:
           anyOf:
           - $ref: '#/components/schemas/TakeoverRecord'
@@ -178548,66 +178420,6 @@ components:
       - run
       title: McpContractRunGetRequest
       description: '``contract_run_get``: one run of a contract.'
-    McpContractRunStartRequest:
-      properties:
-        tenantId:
-          type: string
-          title: Tenantid
-          description: 'The MCP key''s tenant (trusted: internal route).'
-          example: example
-        keyId:
-          type: string
-          title: Keyid
-          description: The MCP key; its owner's role is applied.
-          example: example
-        contract:
-          type: string
-          maxLength: 200
-          minLength: 1
-          title: Contract
-          description: The contract's handle.
-          example: example
-        version:
-          anyOf:
-          - type: string
-            maxLength: 255
-            minLength: 1
-            description: Request body for mcp contract run start.
-          - type: 'null'
-            description: Request body for mcp contract run start.
-          title: Version
-          description: Check this version.
-        profile:
-          anyOf:
-          - type: string
-            enum:
-            - strict
-            - balanced
-            - lenient
-            description: Request body for mcp contract run start.
-          - type: 'null'
-            description: Request body for mcp contract run start.
-          title: Profile
-          description: Override the contract's profile for this run.
-        cases:
-          anyOf:
-          - items:
-              type: string
-            type: array
-            maxItems: 500
-            description: Request body for mcp contract run start.
-          - type: 'null'
-            description: Request body for mcp contract run start.
-          title: Cases
-          description: Only these cases (ids or names).
-      additionalProperties: false
-      type: object
-      required:
-      - tenantId
-      - keyId
-      - contract
-      title: McpContractRunStartRequest
-      description: '``contract_run_start``: start a run of a saved contract.'
     McpContractSchemaRequest:
       properties:
         tenantId:
@@ -182522,7 +182334,7 @@ components:
           format: date-time
           title: Checked At
           description: Checked At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         status:
           type: string
           title: Status
@@ -183667,7 +183479,7 @@ components:
           type: string
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         client_id:
           type: string
           title: Client Id
@@ -183874,25 +183686,6 @@ components:
       - version
       title: McpPactCanIDeployRequest
       description: '``pact.can_i_deploy``: one version to an environment or a tag.'
-    McpPactDeploymentResponse:
-      properties:
-        created:
-          type: boolean
-          title: Created
-          description: False when this version already was the current deployment
-            there.
-          example: false
-        deployment:
-          additionalProperties: true
-          type: object
-          title: Deployment
-          description: Deployment.
-      type: object
-      required:
-      - created
-      - deployment
-      title: McpPactDeploymentResponse
-      description: The recorded deployment.
     McpPactIgnore:
       properties:
         pacticipant:
@@ -184147,52 +183940,6 @@ components:
       - rowsTruncated
       title: McpPactMatrixResponse
       description: The verdict and a bounded set of the rows it was reached from.
-    McpPactRecordDeploymentRequest:
-      properties:
-        tenantId:
-          type: string
-          title: Tenantid
-          description: 'The MCP key''s tenant (trusted: internal route).'
-          example: example
-        keyId:
-          type: string
-          title: Keyid
-          description: The MCP key; its owner's `pacts` role is applied.
-          example: example
-        pacticipant:
-          type: string
-          title: Pacticipant
-          description: The deployed pacticipant.
-          example: example
-        version:
-          type: string
-          title: Version
-          description: The deployed version number, exactly as recorded.
-          example: 1.0.0
-        environment:
-          type: string
-          title: Environment
-          description: The environment's name (as `pact-broker record-deployment --environment`).
-          example: example
-        applicationInstance:
-          anyOf:
-          - type: string
-            description: Request body for mcp pact record deployment.
-          - type: 'null'
-            description: Request body for mcp pact record deployment.
-          title: Applicationinstance
-          description: The instance deployed to; omit for the only one.
-      additionalProperties: false
-      type: object
-      required:
-      - tenantId
-      - keyId
-      - pacticipant
-      - version
-      - environment
-      title: McpPactRecordDeploymentRequest
-      description: '``pact.record_deployment``: a version is now deployed to a named
-        environment.'
     McpPactSelector:
       properties:
         pacticipant:
@@ -193605,7 +193352,7 @@ components:
           type: string
           title: Generated At
           description: When this rollup was computed (it is computed on every read).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         counts:
           $ref: '#/components/schemas/PactHealthCounts'
           description: Pairs per state.
@@ -193745,7 +193492,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -193903,7 +193650,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -195168,7 +194915,7 @@ components:
           type: string
           title: Generated At
           description: When this was computed.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         pair:
           $ref: '#/components/schemas/PactPairHealth'
           description: The pair's health over the whole window.
@@ -201704,7 +201451,7 @@ components:
           title: Expires At
           description: When the consent stops authorizing runs. Required, timezone-aware,
             in the future.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         profiles_allowed:
           items:
             type: string
@@ -201779,13 +201526,13 @@ components:
           format: date-time
           title: Approved At
           description: When it was granted.
-          example: '2026-12-27T03:34:37Z'
+          example: '2026-12-28T02:29:41Z'
         expires_at:
           type: string
           format: date-time
           title: Expires At
           description: When it stops authorizing runs.
-          example: '2026-12-27T03:34:37Z'
+          example: '2026-12-28T02:29:41Z'
         profiles_allowed:
           items:
             type: string
@@ -205853,7 +205600,7 @@ components:
           type: string
           title: Taken At
           description: When the score was taken (ISO-8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         source:
           type: string
           title: Source
@@ -206407,7 +206154,7 @@ components:
           format: date-time
           title: Session Expires At
           description: When the current session ends.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -206430,7 +206177,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         return_to:
           anyOf:
           - type: string
@@ -212387,7 +212134,7 @@ components:
           format: date-time
           title: Resolved At
           description: When the target was resolved.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -216025,13 +215772,13 @@ components:
           format: date-time
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         last_seen_at:
           type: string
           format: date-time
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -216174,7 +215921,7 @@ components:
           format: date-time
           title: Received At
           description: Received At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         accepted:
           type: integer
           title: Accepted
@@ -226624,12 +226371,12 @@ components:
           type: string
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         last_seen_at:
           type: string
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -228339,7 +228086,7 @@ components:
           format: date-time
           title: Detected At
           description: Detected At timestamp (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         detected_by:
           anyOf:
           - type: string
@@ -229423,7 +229170,7 @@ components:
           type: string
           title: Requested At
           description: When they asked (ISO 8601).
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         can_force_after:
           type: string
           title: Can Force After
@@ -236796,13 +236543,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-27T03:15:40Z'
+          example: '2026-12-28T02:29:41Z'
         outcome:
           anyOf:
           - type: string
@@ -242931,11 +242678,6 @@ components:
           description: 'Workspace-wide ignore rules, as a check takes them: `code`,
             `pointer`, `operation` (at least one), a required `reason` and an optional
             `expires` (YYYY-MM-DD).'
-        agent_run_start:
-          type: boolean
-          title: Agent Run Start
-          description: Whether an MCP-connected agent may start a contract run.
-          example: false
         gate_policy:
           type: string
           enum:
@@ -242974,7 +242716,6 @@ components:
       - run_keep_count
       - run_keep_days
       - ignore
-      - agent_run_start
       - gate_policy
       - configured
       - can_edit

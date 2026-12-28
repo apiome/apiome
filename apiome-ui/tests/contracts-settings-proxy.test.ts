@@ -33,7 +33,6 @@ const BODY = {
   run_keep_count: 50,
   run_keep_days: 30,
   ignore: [{ code: 'request.header.undeclared', reason: 'Added by the gateway.', expires: '' }],
-  agent_run_start: true,
   gate_policy: 'block',
 };
 const put = (body: unknown) => PUT(new NextRequest('http://x/api/contracts/settings', { method: 'PUT', body: JSON.stringify(body) }));

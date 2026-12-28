@@ -6,7 +6,7 @@ field names (snake_case and the broker's camelCase both accepted); the bounded a
 it. Every failure path is a ``ToolError`` that names the problem: a key limited to projects or to another
 tenant, unknown selector keys, wrongly typed values, out-of-range limits (never clamped), neither or both
 destinations, a missing argument, the route not configured, unreachable, and a REST refusal (with its code).
-Last, the tools are live on the server with read-only / write annotations and in the shared registry.
+Last, the tools are live on the server with read-only annotations and in the shared registry.
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ from apiome_mcp.pact_tools import (
     build_pact_can_i_deploy_response,
     build_pact_list_response,
     build_pact_matrix_response,
-    build_pact_record_deployment_response,
 )
 from apiome_mcp.scope import Scope
 from apiome_mcp.settings import Settings
@@ -191,31 +190,6 @@ async def test_pact_can_i_deploy_sends_one_version_and_its_destination() -> None
     }
 
 
-@_sync
-async def test_pact_record_deployment_sends_the_environment_name() -> None:
-    answer = {"created": True, "deployment": {"uuid": "d1", "version": "2.0.0"}}
-    rest = _Rest(payload=answer)
-    result = await build_pact_record_deployment_response(
-        auth_ctx=_auth(),
-        pacticipant="Billing",
-        version="2.0.0",
-        environment="production",
-        application_instance="eu-1",
-        settings=_settings(),
-        transport=rest.transport,
-    )
-    assert result == answer
-    assert str(rest.requests[0].url).endswith("/v1/internal/mcp/pacts/record-deployment")
-    assert rest.body() == {
-        "tenantId": TENANT,
-        "keyId": KEY,
-        "pacticipant": "Billing",
-        "version": "2.0.0",
-        "environment": "production",
-        "applicationInstance": "eu-1",
-    }
-
-
 # ---------------------------------------------------------------------------------------------
 # Failure paths
 # ---------------------------------------------------------------------------------------------
@@ -330,20 +304,6 @@ def test_can_i_deploy_needs_exactly_one_destination_and_a_version(kwargs: dict[s
     assert rest.requests == []
 
 
-@pytest.mark.parametrize("missing", ["pacticipant", "version", "environment"])
-def test_record_deployment_needs_every_argument(missing: str) -> None:
-    arguments: dict[str, Any] = {"pacticipant": "Billing", "version": "1", "environment": "production"}
-    arguments[missing] = "   "
-    rest = _Rest()
-    with pytest.raises(ToolError, match=f"{missing} is required"):
-        asyncio.run(
-            build_pact_record_deployment_response(
-                auth_ctx=_auth(), settings=_settings(), transport=rest.transport, **arguments
-            )
-        )
-    assert rest.requests == []
-
-
 @_sync
 async def test_list_limits_are_refused_not_clamped() -> None:
     with pytest.raises(ToolError, match="limit must be from 1 to 100"):
@@ -362,16 +322,9 @@ async def test_a_rest_refusal_carries_its_code_and_message() -> None:
 
 @_sync
 async def test_a_plain_permission_refusal_is_reported() -> None:
-    rest = _Rest(status=403, payload={"detail": "Permission denied: pacts:create is required"})
-    with pytest.raises(ToolError, match=r"refused \(403\): Permission denied: pacts:create is required"):
-        await build_pact_record_deployment_response(
-            auth_ctx=_auth(),
-            pacticipant="Billing",
-            version="1",
-            environment="production",
-            settings=_settings(),
-            transport=rest.transport,
-        )
+    rest = _Rest(status=403, payload={"detail": "Permission denied: pacts:view is required"})
+    with pytest.raises(ToolError, match=r"refused \(403\): Permission denied: pacts:view is required"):
+        await build_pact_list_response(auth_ctx=_auth(), settings=_settings(), transport=rest.transport)
 
 
 @_sync
@@ -407,11 +360,9 @@ async def test_the_tools_are_live_annotated_and_registered() -> None:
     from apiome_mcp.server import mcp
 
     tools = {tool.name: tool for tool in await mcp.list_tools()}
-    names = {"pact.list", "pact.matrix", "pact.can_i_deploy", "pact.record_deployment"}
+    names = {"pact.list", "pact.matrix", "pact.can_i_deploy"}
     assert names <= set(tools)
     assert all(is_registered_mcp_tool(name) for name in names)
     assert {d.id for d in mcp_tools_by_toolset("pact")} == names
-    for name in ("pact.list", "pact.matrix", "pact.can_i_deploy"):
+    for name in names:
         assert tools[name].annotations is not None and tools[name].annotations.readOnlyHint is True
-    write = tools["pact.record_deployment"].annotations
-    assert write is not None and write.readOnlyHint is False and write.destructiveHint is False

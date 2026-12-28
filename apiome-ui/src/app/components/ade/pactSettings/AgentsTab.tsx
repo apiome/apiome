@@ -4,10 +4,9 @@
  * **Settings → Agents** — PFX-8.15 (#7312), built to `docs/mockups/pacts/settings.html`.
  *
  * What an AI agent connected through Apiome's MCP server may do with pacts: read pacts, verdicts
- * and can-i-deploy (on), draft a pact (on), publish (off) and record deployments (off). Reading is on;
- * anything that writes is the workspace's to allow. An action switched off is refused to the agent
- * with the reason and audited (`pacts.agent.refused`); an agent never records a deployment to an
- * environment marked production. No agent tool drafts or publishes yet — those rows say so.
+ * and can-i-deploy (on), draft a pact (on) and publish (off). An action switched off is refused to the
+ * agent with the reason and audited (`pacts.agent.refused`). MCP is read-only: no agent tool drafts or
+ * publishes — those rows say so — and recording a deployment is for REST and the CLI.
  * **Save switches** is the tab's one primary.
  */
 
@@ -70,8 +69,8 @@ export default function AgentsTab() {
               <Badge variant="secondary">MCP</Badge>
             </div>
             <p className="ppx__muted">
-              Agents connected through Apiome’s MCP server see pacts as tools. Reading is on; anything that writes is
-              yours to allow. A refused action tells the agent why and is written to the access audit.
+              Agents connected through Apiome’s MCP server see pacts as tools, and those tools only read. Record a
+              deployment with REST or the CLI. A refused action tells the agent why and is written to the access audit.
             </p>
             {error ? (
               <SectionError title="The switches could not be read" error={error} onRetry={() => void load()} />

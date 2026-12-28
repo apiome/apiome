@@ -522,7 +522,6 @@ host](../../getting-started/connect-an-mcp-host.mdx)) and it gets these tools:
 | `contract_schema_check` | Checks one payload, with no request or response around it, against one `schema`, for example `project/shop/2.0.0/Order`. Stores nothing. |
 | `contract_list`, `contract_get` | List the workspace's saved contracts, and read one with a summary of its cases — never a case's recorded request or response. |
 | `contract_run_get` | Reads one run of a saved contract and its report. |
-| `contract_run_start` | Starts a run of a saved contract. Off unless the workspace allows it — see below. |
 
 The answer is the same report as the API's, cut to what an agent can read: the verdict and summary
 always count every exchange, and at most `max_entries` entries (25 by default, 100 at most) come
@@ -538,17 +537,13 @@ same references, `pointer`, `profile`, `mode` and `ignore`. Give the JSON value 
 `findingsTruncated` say what was left out.
 
 **Who the agent acts as.** The key acts as the person who created it. Checks of exchanges and traces need
-**view** on **Versions**, the schema check **view** on **Types**, the reads need **view** on **Contracts**, and starting a run needs **create** on
-**Contracts**. The key must not be limited to projects, because contracts belong to the whole
+**view** on **Versions**, the schema check **view** on **Types**, and the reads need **view** on **Contracts**. The key must not be limited to projects, because contracts belong to the whole
 workspace.
 
-**Starting runs is off by default.** A run is stored in a contract's history, so `contract_run_start`
-works only when the workspace has switched **Agents can start contract runs** on in
-[**Contracts → Settings**](contracts-settings.mdx#agents).
-While it is off the tool is refused with `mcp-contract-agent-action-off`, and each refusal is written
-to the [access audit](../../govern/access-audit.mdx) as `contracts.agent.refused`. A run an agent
-starts is audited as `contracts.run.create` like any other, and its message says an agent started it.
-Checking and reading are never affected by the switch.
+**An agent cannot start a run.** A run is stored in a contract's history, and MCP
+[only reads](../../reference/mcp-quickstart.md#why-mcp-only-reads). Start one from the app, with
+[`apiome contract test --contract`](contracts-cli.mdx#run-a-suite-of-contracts) or with the REST API; the agent can then read it with
+`contract_run_get`.
 
 ## Published pages
 

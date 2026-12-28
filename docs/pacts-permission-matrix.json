@@ -194,7 +194,7 @@
       "audit": "pacts.settings.agents",
       "auditedBy": "transaction",
       "body": {
-        "record": true
+        "read": true
       }
     },
     {
@@ -655,15 +655,6 @@
       "alsoRequires": [
         "consumer_contracts:view"
       ]
-    },
-    {
-      "id": "mcp.deployment.record",
-      "label": "Record a deployment (MCP tool)",
-      "permission": "pacts:create",
-      "method": "POST",
-      "path": "/v1/internal/mcp/pacts/record-deployment",
-      "audit": "pacts.deployment.record",
-      "auditedBy": "explicit"
     },
     {
       "id": "verification-settings.update",

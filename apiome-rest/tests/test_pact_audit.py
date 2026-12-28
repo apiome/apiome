@@ -250,36 +250,3 @@ def test_a_permission_refusal_writes_only_the_denial(app_client: TestClient) -> 
         response = app_client.post("/v1/tenants/acme/pact-broker/environments", content=b"{}")
     assert response.status_code == 403
     assert [row["action"] for row in rows] == ["permission.denied"]
-
-
-def test_recording_a_deployment_over_mcp_writes_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
-    from tests import test_mcp_pact_routes as mcp
-
-    monkeypatch.setattr(mcp.settings, "internal_service_token", mcp.TOKEN)
-    deployed = MagicMock()
-    audit = MagicMock()
-    with (
-        patch.object(mcp.routes, "key_auth_data", return_value=dict(mcp._AUTH)),
-        patch.object(mcp.routes, "enforce_permission", return_value=mcp.OWNER),
-        # PFX-8.15: the Agents switch for recording is on, and the environment is not production
-        # (agents never record to a production one).
-        patch.object(mcp.routes, "read_settings", return_value=mcp._settings(record=True)),
-        patch.object(mcp.routes, "list_environments", return_value=[mcp._STAGING]),
-        patch.object(mcp.routes, "verdict_when_recorded", return_value=None),
-        patch.object(mcp.routes, "record_deployment", return_value=(deployed, True)),
-        patch.object(mcp.routes, "deployment_document", return_value={}),
-        patch.object(mcp.routes.db, "write_access_audit", audit),
-    ):
-        body = {
-            "tenantId": mcp.TENANT,
-            "keyId": mcp.KEY,
-            "pacticipant": "billing-service",
-            "version": "2.0.0",
-            "environment": "staging",
-        }
-        response = mcp.client.post(mcp.BASE + "/record-deployment", json=body, headers=mcp.HEADERS)
-    assert response.status_code == 200, response.text
-    (call,) = audit.call_args_list
-    assert call.kwargs["action"] == "pacts.deployment.record" and call.kwargs["source"] == "api_key"
-    assert call.kwargs["target"] == "pacticipant/billing-service/version/2.0.0/environment/e-id"
-    assert call.kwargs["detail"] == {"route": "record_mcp_deployment", "via": "mcp", "created": True}

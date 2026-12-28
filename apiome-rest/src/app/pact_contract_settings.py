@@ -8,10 +8,9 @@ in ``pact_contract_settings`` (apiome-db V457; no row = the defaults here):
   bi-directional verdict sets statuses and fires its webhooks at all (``bidirectional``, off). A
   status a switch keeps from being written is still recorded, as ``suppressed`` with the reason
   (:mod:`app.pact_commit_status_store`), so nothing disappears without a trace.
-* **Agents** — what an MCP-connected agent may do with pacts: ``read`` (on), ``draft`` (on),
-  ``publish`` (off) and ``record`` (off). ``app.mcp_pact_routes`` refuses a switched-off action
-  with the reason and audits the refusal. Whatever the switch says, an agent never records a
-  deployment to an environment marked production and never publishes on a main branch.
+* **Agents** — what an MCP-connected agent may do with pacts: ``read`` (on), ``draft`` (on)
+  and ``publish`` (off). ``app.mcp_pact_routes`` refuses a switched-off action with the reason and
+  audits the refusal. MCP is read-only, so only ``read`` has tools behind it (#8127).
 
 Reading needs ``pacts:view``; changing a switch needs ``pacts:delete`` (the Pacts admin
 permission: Owner and Admin). Every change appends one ``access_audit`` row in its transaction.
@@ -44,7 +43,6 @@ AGENT_ACTIONS: Dict[str, str] = {
     "read": "reading pacts, verdicts and can-i-deploy",
     "draft": "drafting a pact",
     "publish": "publishing pacts and provider contracts",
-    "record": "recording deployments",
 }
 
 
@@ -84,9 +82,6 @@ class AgentSettings(BaseModel):
             "it applies when one ships."
         ),
     )
-    record: bool = Field(
-        default=False, description="Agents may record deployments, never to an environment marked production."
-    )
 
 
 class ContractSettings(BaseModel):
@@ -104,7 +99,7 @@ class ContractSettings(BaseModel):
 
 _COLUMNS = """
     status_consumer_commit, status_provider_commit, status_bidirectional,
-    agent_read, agent_draft, agent_publish, agent_record, updated_by_label, updated_at
+    agent_read, agent_draft, agent_publish, updated_by_label, updated_at
 """
 
 _READ = f"SELECT {_COLUMNS} FROM apiome.pact_contract_settings WHERE tenant_id = %s::uuid"
@@ -139,7 +134,6 @@ def settings_from_row(row: Optional[Mapping[str, Any]], *, can_edit: bool = Fals
             read=bool(row.get("agent_read")),
             draft=bool(row.get("agent_draft")),
             publish=bool(row.get("agent_publish")),
-            record=bool(row.get("agent_record")),
         ),
         configured=True,
         updated_at=_iso(row.get("updated_at")),
@@ -231,7 +225,7 @@ def save_agents(db: Any, tenant_id: str, body: AgentSettings, *, actor: Consumer
     Args:
         db: The database.
         tenant_id: The caller's tenant.
-        body: The four switches.
+        body: The three switches.
         actor: Who is saving them.
 
     Returns:
@@ -244,7 +238,6 @@ def save_agents(db: Any, tenant_id: str, body: AgentSettings, *, actor: Consumer
             "agent_read": body.read,
             "agent_draft": body.draft,
             "agent_publish": body.publish,
-            "agent_record": body.record,
         },
         actor=actor,
         action="pacts.settings.agents",

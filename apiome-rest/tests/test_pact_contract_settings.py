@@ -3,7 +3,7 @@
 Without a database (``test_pact_contract_settings_db`` runs the SQL):
 
 * the defaults are the mockup's: statuses on both commits, bi-directional off; agents read and draft,
-  never publish or record until allowed; an unknown field is refused, never dropped;
+  never publish until allowed; an unknown field is refused, never dropped;
 * saving upserts only its group for the caller's tenant and audits in the same transaction;
 * the routes: reading needs ``pacts:view``, saving ``pacts:delete``; ``can_edit`` follows
   ``pacts:delete``; the tenant is the authenticated one, never the URL's;
@@ -56,7 +56,6 @@ def _row(**overrides: Any) -> Dict[str, Any]:
         "agent_read": True,
         "agent_draft": True,
         "agent_publish": False,
-        "agent_record": False,
         "updated_by_label": "ada@example.com",
         "updated_at": "2026-11-28T10:00:00+00:00",
     }
@@ -100,7 +99,7 @@ def test_the_defaults_are_the_mockups() -> None:
         "provider_commit": True,
         "bidirectional": False,
     }
-    assert settings.agents.model_dump() == {"read": True, "draft": True, "publish": False, "record": False}
+    assert settings.agents.model_dump() == {"read": True, "draft": True, "publish": False}
 
 
 def test_an_unknown_switch_is_refused_not_dropped() -> None:
@@ -108,12 +107,15 @@ def test_an_unknown_switch_is_refused_not_dropped() -> None:
         CommitStatusSettings(check_runs=True)
     with pytest.raises(ValidationError, match="extra"):
         AgentSettings(delete=True)
+    # The switch of the MCP tool that recorded deployments is gone with the tool (#8127).
+    with pytest.raises(ValidationError, match="extra"):
+        AgentSettings(record=True)
 
 
 def test_a_stored_row_reads_back() -> None:
-    settings = settings_from_row(_row(status_bidirectional=True, agent_record=True), can_edit=True)
+    settings = settings_from_row(_row(status_bidirectional=True, agent_publish=True), can_edit=True)
     assert settings.configured and settings.can_edit
-    assert settings.commit_statuses.bidirectional is True and settings.agents.record is True
+    assert settings.commit_statuses.bidirectional is True and settings.agents.publish is True
     assert settings.updated_by == "ada@example.com"
 
 
@@ -138,11 +140,11 @@ def test_saving_upserts_only_its_group_and_audits_in_the_transaction() -> None:
     assert audit["action"] == "pacts.settings.commit_statuses" and audit["tenant_id"] == TENANT
     assert saved.commit_statuses.bidirectional is True and saved.can_edit is True
 
-    cursor = _Cursor([_row(agent_record=True)])
+    cursor = _Cursor([_row(agent_publish=True)])
     database = _db(cursor)
-    save_agents(database, TENANT, AgentSettings(record=True), actor=ACTOR)
+    save_agents(database, TENANT, AgentSettings(publish=True), actor=ACTOR)
     query = cursor.statements[0][0]
-    assert "agent_record = EXCLUDED.agent_record" in query and "status_" not in query.split("RETURNING")[0]
+    assert "agent_publish = EXCLUDED.agent_publish" in query and "status_" not in query.split("RETURNING")[0]
     assert database._append_access_audit.call_args.kwargs["action"] == "pacts.settings.agents"
 
 
@@ -171,7 +173,7 @@ def routes() -> Iterator[Dict[str, MagicMock]]:
 _CALLS = [
     ("get", "", None, "view", "read"),
     ("put", "/commit-statuses", {"consumer_commit": False}, "delete", "statuses"),
-    ("put", "/agents", {"record": True}, "delete", "agents"),
+    ("put", "/agents", {"publish": True}, "delete", "agents"),
 ]
 
 
@@ -205,7 +207,7 @@ def test_can_edit_follows_pacts_delete(routes: Dict[str, MagicMock]) -> None:
 
 @pytest.mark.parametrize(
     ("path", "body"),
-    [("/commit-statuses", {"check_runs": True}), ("/agents", {"delete": True}), ("/agents", {"record": "yes"})],
+    [("/commit-statuses", {"check_runs": True}), ("/agents", {"delete": True}), ("/agents", {"record": True}), ("/agents", {"publish": "yes"})],
 )
 def test_unsupported_input_is_refused_with_a_reason(routes: Dict[str, MagicMock], path: str, body: Any) -> None:
     response = client.put(f"/v1/tenants/t/pact-contract-settings{path}", json=body)

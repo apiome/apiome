@@ -41,7 +41,6 @@ const SAVED: ContractsSettings = {
   run_keep_count: 200,
   run_keep_days: 180,
   ignore: [{ code: 'request.header.undeclared', operation: 'GET /pets', reason: 'Added by the gateway.' }],
-  agent_run_start: false,
   gate_policy: 'warn',
   configured: true,
   can_edit: true,
@@ -87,7 +86,9 @@ describe('the settings as saved', () => {
     expect(screen.getByTestId('cts-keep-days')).toHaveValue(180);
     expect(screen.getByTestId('cts-rule')).toHaveTextContent('request.header.undeclared on GET /pets — “Added by the gateway.” · no expiry');
     expect(within(screen.getByTestId('cts-gate-policy')).getByRole('radio', { name: /Warn/ })).toBeChecked();
-    expect(screen.getByTestId('cts-agent-switch')).not.toBeChecked();
+    // MCP is read-only: nothing here lets an agent start a run (#8127).
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByText(/agent/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('cts-read-only')).not.toBeInTheDocument();
     expect(calls).toEqual([{ method: 'GET', url: '/api/contracts/settings', body: null }]);
 
@@ -120,7 +121,6 @@ describe('Save changes', () => {
     fireEvent.change(screen.getByTestId('cts-keep-count'), { target: { value: '50' } });
     fireEvent.change(screen.getByTestId('cts-keep-days'), { target: { value: '30' } });
     fireEvent.click(within(screen.getByTestId('cts-gate-policy')).getByRole('radio', { name: /Block/ }));
-    fireEvent.click(screen.getByTestId('cts-agent-switch'));
     expect(saveButton()).toBeEnabled();
     expect(screen.getByTestId('cts-save-note')).toBeEmptyDOMElement();
 
@@ -136,7 +136,6 @@ describe('Save changes', () => {
         run_keep_count: 50,
         run_keep_days: 30,
         ignore: [{ code: 'request.header.undeclared', operation: 'GET /pets', reason: 'Added by the gateway.' }],
-        agent_run_start: true,
         gate_policy: 'block',
       },
     });
@@ -156,12 +155,12 @@ describe('Save changes', () => {
   it('shows a refusal and keeps the edits unsaved', async () => {
     write = () => ({ status: 422, body: { success: false, error: 'ignore[0].code "x" matches no rule code', code: 'contracts-settings-invalid' } });
     await open();
-    fireEvent.click(screen.getByTestId('cts-agent-switch'));
+    fireEvent.change(screen.getByTestId('cts-keep-count'), { target: { value: '50' } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(screen.getByTestId('cts-message')).toHaveTextContent('matches no rule code'));
     expect(screen.getByTestId('cts-message')).toHaveAttribute('role', 'alert');
     expect(saveButton()).toBeEnabled();
-    expect(screen.getByTestId('cts-agent-switch')).toBeChecked();
+    expect(screen.getByTestId('cts-keep-count')).toHaveValue(50);
   });
 });
 
@@ -219,7 +218,6 @@ describe('without contracts:delete', () => {
     expect(screen.queryByTestId('cts-remove-rule')).not.toBeInTheDocument();
     for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
     expect(screen.getByTestId('cts-keep-count')).toBeDisabled();
-    expect(screen.getByTestId('cts-agent-switch')).toBeDisabled();
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
   });
 });

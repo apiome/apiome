@@ -43,8 +43,8 @@ describe('readSettings', () => {
   });
 
   it('treats a missing flag as false', () => {
-    const { configured: _c, can_edit: _e, agent_run_start: _a, ...rest } = STORED;
-    expect(readSettings(rest)).toMatchObject({ configured: false, can_edit: false, agent_run_start: false });
+    const { configured: _c, can_edit: _e, ...rest } = STORED;
+    expect(readSettings(rest)).toMatchObject({ configured: false, can_edit: false });
   });
 });
 
@@ -119,7 +119,8 @@ describe('pickSettingsBody', () => {
     [{ ...body(), default_profile: 'loose' }, 'default_profile must be one of strict, balanced, lenient.'],
     [{ ...body(), default_mode: 'both' }, 'default_mode must be one of provider, consumer.'],
     [{ ...body(), gate_policy: 'ask' }, 'gate_policy must be one of off, warn, block.'],
-    [{ ...body(), agent_run_start: 'yes' }, 'agent_run_start must be true or false.'],
+    // The switch of the MCP tool that started runs is gone with the tool (#8127).
+    [{ ...body(), agent_run_start: false }, 'agent_run_start is not a setting.'],
     [{ ...body(), run_keep_days: 1.5 }, 'run_keep_count and run_keep_days must be whole numbers.'],
     [{ ...body(), ignore: 'none' }, 'ignore must be a list of at most 100 rules.'],
     [{ ...body(), ignore: [{ code: 'x' }] }, 'ignore[0] needs a reason.'],

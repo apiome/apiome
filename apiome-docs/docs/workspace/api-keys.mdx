@@ -231,6 +231,9 @@ with **MCP server** in the **Type** column; choose **MCP server** above the tabl
 Only workspace administrators manage MCP keys; anyone else sees the REST keys and, in the table's
 foot, *MCP server keys are managed by workspace administrators*.
 
+**Give an agent an MCP key and no other key.** MCP [only reads](../reference/mcp-quickstart.md#why-mcp-only-reads); a REST API key
+can write, and the owner of a key answers for what is done with it.
+
 <Screenshot id="api-keys-mcp" alt="The list narrowed to MCP server keys: Claude Desktop on workspace default tools and Cursor with a custom set of three tools, and the Connect a host card with the MCP URL and bearer header" />
 
 An MCP key's **Access** is *Workspace defaults*, or *Custom · N tools* for a key with its own set. Its

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.800.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.801.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -291,7 +291,7 @@ Operation id: `read_project_contract_verdicts_v1_tenants__tenant_slug__contracts
 
 **Read the Contracts settings**
 
-The workspace's Contracts settings: the strictness profile and reading mode a new contract and the Check page start with, the run retention (`run_keep_count` runs per contract and `run_keep_days` days; the newest finished run per version is always kept), the workspace-wide `ignore` rules every contract run and check applies after its own, `agent_run_start` (whether an MCP agent may start a run) and `gate_policy` (`off`, `warn` or `block`: what the Publish dialog does with failing bound contracts). `configured: false` shows the defaults of a workspace that never saved settings. `can_edit` says whether the caller may change them (`contracts:delete`).
+The workspace's Contracts settings: the strictness profile and reading mode a new contract and the Check page start with, the run retention (`run_keep_count` runs per contract and `run_keep_days` days; the newest finished run per version is always kept), the workspace-wide `ignore` rules every contract run and check applies after its own, and `gate_policy` (`off`, `warn` or `block`: what the Publish dialog does with failing bound contracts). `configured: false` shows the defaults of a workspace that never saved settings. `can_edit` says whether the caller may change them (`contracts:delete`).
 
 Requires `contracts:view`; API keys need `contracts:read`.
 
@@ -1322,7 +1322,6 @@ The body of ``PUT …/contracts/settings``: every setting (the call replaces the
 | `run_keep_count` | integer | yes | Keep each contract's newest N runs. |
 | `run_keep_days` | integer | yes | Also keep every run younger than D days. |
 | `ignore` | array of object | yes | Workspace-wide ignore rules, as a check takes them: `code`, `pointer`, `operation` (at least one), a required `reason` and an optional `expires` (YYYY-MM-DD). |
-| `agent_run_start` | boolean | yes | Whether an MCP-connected agent may start a contract run. |
 | `gate_policy` | enum `"off"`, `"warn"`, `"block"` | yes | The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason). |
 
 ### `ContractStatusOut` {#schema-contractstatusout}
@@ -1392,7 +1391,6 @@ The workspace's settings, as ``GET`` and ``PUT`` answer.
 | `run_keep_count` | integer | yes | Keep each contract's newest N runs. |
 | `run_keep_days` | integer | yes | Also keep every run younger than D days. |
 | `ignore` | array of object | yes | Workspace-wide ignore rules, as a check takes them: `code`, `pointer`, `operation` (at least one), a required `reason` and an optional `expires` (YYYY-MM-DD). |
-| `agent_run_start` | boolean | yes | Whether an MCP-connected agent may start a contract run. |
 | `gate_policy` | enum `"off"`, `"warn"`, `"block"` | yes | The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason). |
 | `configured` | boolean | yes | `false` while the workspace has never saved settings (these are defaults). |
 | `can_edit` | boolean | yes | Whether the caller may change them (`contracts:delete`). |

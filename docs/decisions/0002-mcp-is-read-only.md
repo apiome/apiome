@@ -42,6 +42,5 @@ Easy in one direction only. Adding a tool that writes breaks nobody's work, but 
 
 ## What doesn't match yet
 
-- `contract_run_start` and `pact.record_deployment`: [#8127](https://github.com/apiome/apiome/issues/8127).
 - Agent access lets someone switch a write operation on: [#8129](https://github.com/apiome/apiome/issues/8129).
 - Tickets planned for after 1.0 that expect agents to write: [#5718](https://github.com/apiome/apiome/issues/5718), [#5841](https://github.com/apiome/apiome/issues/5841), and the write parts of [#5838](https://github.com/apiome/apiome/issues/5838) and [#5849](https://github.com/apiome/apiome/issues/5849). They change or go before that release is planned.

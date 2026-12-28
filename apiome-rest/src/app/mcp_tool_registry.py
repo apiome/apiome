@@ -10,7 +10,11 @@ Stable-id policy
 
 Registry ``id`` values are the MCP ``tools/call`` names (and planned capability
 ids such as ``spec.mcp`` / ``spec.catalog``). Shipped ids are never renamed —
-tenant policies and key grants (MTG-1.2+) store them by value.
+tenant policies and key grants (MTG-1.2+) store them by value. A removed id needs a
+migration that takes it out of those rows (V519 did it for the two tools that wrote).
+
+MCP is read-only (``docs/decisions/0002-mcp-is-read-only.md``): a tool that writes is
+never added here. ``apiome-mcp/tests/test_tools_are_read_only.py`` checks the live tools.
 
 Live FastMCP tools must be a subset of this catalog; CI in ``apiome-mcp`` fails
 if a ``@mcp.tool`` is missing. Capability-only ids (not yet registered as
@@ -194,14 +198,6 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
         toolset="pact",
     ),
     McpToolDescriptor(
-        id="pact.record_deployment",
-        description=(
-            "Record that a pacticipant version is now deployed to a named environment (writes; "
-            "needs pacts:create; PFX-4.5)."
-        ),
-        toolset="pact",
-    ),
-    McpToolDescriptor(
         id="contract_check",
         description=(
             "Check a request, a response or both against one operation of a spec version: verdict and "
@@ -238,14 +234,6 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
     McpToolDescriptor(
         id="contract_run_get",
         description="Read one run of a saved contract and a bounded view of its report (SCT-5.6).",
-        toolset="contract",
-    ),
-    McpToolDescriptor(
-        id="contract_run_start",
-        description=(
-            "Start a run of a saved contract (writes; needs contracts:create and the workspace's agents "
-            "switch, off by default; SCT-5.6)."
-        ),
         toolset="contract",
     ),
 )

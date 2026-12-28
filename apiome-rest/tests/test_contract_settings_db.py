@@ -65,7 +65,6 @@ def _body(**overrides: Any) -> Dict[str, Any]:
         "run_keep_count": 200,
         "run_keep_days": 180,
         "ignore": [],
-        "agent_run_start": False,
         "gate_policy": "warn",
     }
     body.update(overrides)

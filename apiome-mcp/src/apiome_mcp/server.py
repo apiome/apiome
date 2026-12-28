@@ -23,7 +23,6 @@ from apiome_mcp.contract_tools import (
     build_contract_get_response,
     build_contract_list_response,
     build_contract_run_get_response,
-    build_contract_run_start_response,
     build_contract_schema_check_response,
     build_contract_trace_check_response,
 )
@@ -36,7 +35,6 @@ from apiome_mcp.pact_tools import (
     build_pact_can_i_deploy_response,
     build_pact_list_response,
     build_pact_matrix_response,
-    build_pact_record_deployment_response,
 )
 from apiome_mcp.ping_tool import build_ping_response
 from apiome_mcp.project_list_tool import build_project_list_response
@@ -108,6 +106,10 @@ mcp.add_middleware(CapabilityCallGateMiddleware())
 mcp.add_middleware(RegistryFailClosedMiddleware())
 mcp.add_middleware(McpKeyRequiredMiddleware())
 
+# MCP is read-only (docs/decisions/0002-mcp-is-read-only.md, #8127): every tool says so in its annotations,
+# and tests/test_tools_are_read_only.py fails for one that does not. Writing goes through REST or the CLI.
+_READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+
 
 @mcp.custom_route("/health", methods=["GET"])
 async def _http_health(_request: Request) -> JSONResponse:
@@ -115,7 +117,7 @@ async def _http_health(_request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
-@mcp.tool
+@mcp.tool(annotations=_READ_ONLY)
 async def ping(ctx: Context) -> dict[str, Any]:
     """Smoke-test: service name, package version, Postgres reachability, UTC timestamp. Requires an MCP API key."""
     pool = get_db_pool(ctx)
@@ -131,6 +133,7 @@ async def ping(ctx: Context) -> dict[str, Any]:
         "Optional filters: tenant_id, project_id (UUID strings). "
         "limit defaults to 50, capped at 100. Pass next_cursor from the previous response for the next page."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_list(
     ctx: Context,
@@ -161,6 +164,7 @@ async def spec_list(
         "Optional filters: tenant_id, project_id (UUID strings). limit defaults to 50, capped at 100. "
         "Pass next_cursor from the previous response for the next page."
     ),
+    annotations=_READ_ONLY,
 )
 async def project_list(
     ctx: Context,
@@ -192,7 +196,7 @@ async def project_list(
         "version.export. artifact: the artifact / project id; version: a published revision id or label (latest "
         "published when omitted)."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False),
+    annotations=_READ_ONLY,
 )
 async def export_targets(
     ctx: Context,
@@ -218,9 +222,12 @@ async def export_targets(
         "When the job outlives the wait it answers state=running with jobId: call again "
         "with job_id to collect it. Requires an API key whose creator holds versions:view. Only published, enabled "
         "revisions are exported (version omitted: the latest published); a draft answers 'Unknown or non-public "
-        "spec.'. Starts an export job, which uses one of the workspace's export slots."
+        "spec.'. Changes nothing in the workspace: the files are temporary. Each export uses one of the workspace's "
+        "export slots while it runs."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    # Read-only: the job and its files are temporary, and nothing in the workspace changes. Not idempotent:
+    # every call without a job_id starts another job.
+    annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=False, openWorldHint=False),
 )
 async def version_export(
     ctx: Context,
@@ -254,6 +261,7 @@ async def version_export(
         "Response shape matches spec.list: items, has_more, next_cursor. "
         "Optional tenant_id / project_id (UUID strings). limit defaults to 50, capped at 100 (#3014)."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_list_my_specs(
     ctx: Context,
@@ -284,6 +292,7 @@ async def spec_list_my_specs(
         "private published revisions for the key's tenant (#3012). "
         "Raises not-found when the revision is missing, out of scope, or not accessible."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_describe(
     ctx: Context,
@@ -303,6 +312,7 @@ async def spec_describe(
         "Raises not-found when inaccessible. If the serialized document exceeds the configured byte cap "
         "(APIOME_MCP_OPENAPI_MAX_JSON_BYTES), returns an error analogous to HTTP 413."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_get_openapi(
     ctx: Context,
@@ -323,6 +333,7 @@ async def spec_get_openapi(
         "If UTF-8 YAML exceeds APIOME_MCP_OPENAPI_MAX_JSON_BYTES (default 2 MiB), returns an error "
         "analogous to HTTP 413."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_export_yaml(
     ctx: Context,
@@ -342,6 +353,7 @@ async def spec_export_yaml(
         "private published revisions are included (#3018). "
         "Does not return the full OpenAPI document."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_list_operations(
     ctx: Context,
@@ -360,6 +372,7 @@ async def spec_list_operations(
         "component keys; kinds with no entries are omitted. Same visibility and auth rules as "
         "spec.get_openapi (#3020)."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_list_components(
     ctx: Context,
@@ -379,6 +392,7 @@ async def spec_list_components(
         "are left as-is. Same visibility and auth rules as spec.get_openapi (#3021). Raises not-found for "
         "inaccessible revisions or unknown kind/name."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_describe_component(
     ctx: Context,
@@ -406,6 +420,7 @@ async def spec_describe_component(
         "are expanded; external refs are left as-is. Same visibility and auth rules as "
         "spec.get_openapi (#3019). Raises not-found for inaccessible revisions or unknown path/method."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_describe_operation(
     ctx: Context,
@@ -434,6 +449,7 @@ async def spec_describe_operation(
         "capped at 100; pass next_cursor from the previous response for the next page. "
         "Requires an MCP API key."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_search(
     ctx: Context,
@@ -455,6 +471,7 @@ async def spec_search(
         "next_cursor). Returns the 200 nearest specs at most: has_more is false on the page that reaches "
         "them. Rows without embeddings are omitted until backfilled. Requires an MCP API key."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_search_semantic(
     ctx: Context,
@@ -484,6 +501,7 @@ async def spec_search_semantic(
         "refreshed about every 45 seconds. Cursor pagination: limit defaults to 50, capped at 100; "
         "pass next_cursor from the previous response for the next page. Requires an MCP API key."
     ),
+    annotations=_READ_ONLY,
 )
 async def spec_list_tags(
     ctx: Context,
@@ -495,11 +513,8 @@ async def spec_list_tags(
     return await build_spec_list_tags_response(pool, limit=limit, cursor=cursor, auth_ctx=auth)
 
 
-# PFX-4.5 (#6942): the workspace's Pact Broker. Reads need the key owner's pacts:view; recording a
-# deployment needs pacts:create. Pacts are workspace-wide: a project-limited key is refused.
-_PACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
-
-
+# PFX-4.5 (#6942): the workspace's Pact Broker, read with the key owner's pacts:view. Pacts are
+# workspace-wide: a project-limited key is refused. Recording a deployment is for REST and the CLI.
 @mcp.tool(
     name="pact.list",
     description=(
@@ -511,7 +526,7 @@ _PACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHi
         " Refused (mcp-pact-agent-action-off) when the workspace has switched agent reads off "
         "(Pacts → Settings → Agents)."
     ),
-    annotations=_PACT_READ,
+    annotations=_READ_ONLY,
 )
 async def pact_list(
     provider: str | None = None,
@@ -539,7 +554,7 @@ async def pact_list(
         " Refused (mcp-pact-agent-action-off) when the workspace has switched agent reads off "
         "(Pacts → Settings → Agents)."
     ),
-    annotations=_PACT_READ,
+    annotations=_READ_ONLY,
 )
 async def pact_matrix(
     selectors: list[dict[str, Any]],
@@ -579,7 +594,7 @@ async def pact_matrix(
         " Refused (mcp-pact-agent-action-off) when the workspace has switched agent reads off "
         "(Pacts → Settings → Agents)."
     ),
-    annotations=_PACT_READ,
+    annotations=_READ_ONLY,
 )
 async def pact_can_i_deploy(
     pacticipant: str,
@@ -601,43 +616,10 @@ async def pact_can_i_deploy(
     )
 
 
-@mcp.tool(
-    name="pact.record_deployment",
-    description=(
-        "WRITE: record that a pacticipant version is now deployed to an environment (PFX-4.5; pact-broker "
-        "record-deployment). environment is the environment's name; application_instance names the instance "
-        "(region, customer) when the environment has several. The pacticipant's previous deployment there is "
-        "marked undeployed. Answers {created, deployment}; created=false when it already was the current "
-        "deployment. The version must already be recorded (published a pact or verified one). Requires an MCP API "
-        "key whose owner has pacts:create. The workspace must allow agents to record deployments (Pacts → "
-        "Settings → Agents; off by default), and an agent never records to an environment marked production "
-        "(mcp-pact-agent-production); every refusal is audited."
-    ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
-)
-async def pact_record_deployment(
-    pacticipant: str,
-    version: str,
-    environment: str,
-    application_instance: str | None = None,
-    auth: McpAuthContext = Depends(require_mcp_auth),
-) -> dict[str, Any]:
-    return await build_pact_record_deployment_response(
-        auth_ctx=auth,
-        pacticipant=pacticipant,
-        version=version,
-        environment=environment,
-        application_instance=application_instance,
-    )
-
-
 # SCT-5.6 (#7401): the workspace's Contracts. The checks need what a check over REST needs (versions:view;
-# types:view for the schema check), the reads contracts:view, starting a run contracts:create plus the
-# workspace's agents switch (Contracts -> Settings; off by default). Contracts are workspace-wide: a
-# project-limited key is refused. The acting identity is the person who created the key.
-_CONTRACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
-
-
+# types:view for the schema check), the reads contracts:view. Starting a run is for REST and the CLI.
+# Contracts are workspace-wide: a project-limited key is refused. The acting identity is the person who
+# created the key.
 @mcp.tool(
     name="contract_check",
     description=(
@@ -653,7 +635,7 @@ _CONTRACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWor
         "entriesTruncated, and coverage (operations no exchange reached). Requires an MCP API key without a "
         "project limit whose owner can view the spec's project; checks are rate-limited per workspace."
     ),
-    annotations=_CONTRACT_READ,
+    annotations=_READ_ONLY,
 )
 async def contract_check(
     spec: str,
@@ -694,7 +676,7 @@ async def contract_check(
         "entriesTotal / entriesTruncated. Requires an MCP API key without a project limit whose owner can view "
         "the project."
     ),
-    annotations=_CONTRACT_READ,
+    annotations=_READ_ONLY,
 )
 async def contract_trace_check(
     workflow: str,
@@ -741,7 +723,7 @@ async def contract_trace_check(
         "with findingsTotal / findingsTruncated. Requires an MCP API key without a project limit whose owner can "
         "view types."
     ),
-    annotations=_CONTRACT_READ,
+    annotations=_READ_ONLY,
 )
 async def contract_schema_check(
     schema: str,
@@ -779,7 +761,7 @@ async def contract_schema_check(
         "next_cursor as cursor for the next page. Requires an MCP API key without a project limit whose owner "
         "has contracts:view."
     ),
-    annotations=_CONTRACT_READ,
+    annotations=_READ_ONLY,
 )
 async def contract_list(
     q: str | None = None,
@@ -803,7 +785,7 @@ async def contract_list(
         "(id, position, kind exchange|trace, name, expect, operation, tags, enabled) and never its recorded "
         "payload. Requires an MCP API key without a project limit whose owner has contracts:view."
     ),
-    annotations=_CONTRACT_READ,
+    annotations=_READ_ONLY,
 )
 async def contract_get(
     contract: str,
@@ -822,7 +804,7 @@ async def contract_get(
         "workspace's retention rule is refused saying so. Requires an MCP API key without a project limit whose "
         "owner has contracts:view."
     ),
-    annotations=_CONTRACT_READ,
+    annotations=_READ_ONLY,
 )
 async def contract_run_get(
     contract: str,
@@ -831,28 +813,3 @@ async def contract_run_get(
     auth: McpAuthContext = Depends(require_mcp_auth),
 ) -> dict[str, Any]:
     return await build_contract_run_get_response(auth_ctx=auth, contract=contract, run=run, max_entries=max_entries)
-
-
-@mcp.tool(
-    name="contract_run_start",
-    description=(
-        "WRITE: start a run of a saved contract - check every enabled case of its current revision against the "
-        "version its policy names (or version) and store the run. profile overrides the contract's for this run; "
-        "cases limits it to the case ids or names given. Answers the run: number, state (complete, or running "
-        "for a large contract - read it with contract_run_get), verdict and counts. Requires an MCP API key "
-        "whose owner has contracts:create. The workspace must allow agents to start runs (Contracts -> "
-        "Settings; off by default): otherwise it is refused (mcp-contract-agent-action-off) and the refusal is "
-        "audited."
-    ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
-)
-async def contract_run_start(
-    contract: str,
-    version: str | None = None,
-    profile: str | None = None,
-    cases: list[str] | None = None,
-    auth: McpAuthContext = Depends(require_mcp_auth),
-) -> dict[str, Any]:
-    return await build_contract_run_start_response(
-        auth_ctx=auth, contract=contract, version=version, profile=profile, cases=cases
-    )

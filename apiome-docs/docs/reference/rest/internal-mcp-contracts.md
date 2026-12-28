@@ -1,6 +1,6 @@
 ---
 title: "Internal MCP contracts"
-description: "REST endpoints tagged internal-mcp-contracts: 7 operations."
+description: "REST endpoints tagged internal-mcp-contracts: 6 operations."
 sidebar_position: 49
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.800.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.801.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `internal-mcp-contracts` · 7 operations
+Tag: `internal-mcp-contracts` · 6 operations
 
 ## `POST /v1/internal/mcp/contracts/check` {#check-v1-internal-mcp-contracts-check-post}
 
@@ -224,43 +224,6 @@ Request body for contract_run_get: read one run.
 | 200 | Successful response for contract_run_get: read one run. | `application/json` object |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
-## `POST /v1/internal/mcp/contracts/run-start` {#start-run-v1-internal-mcp-contracts-run-start-post}
-
-**contract_run_start: start a run of a saved contract**
-
-Start a run of a saved contract — only when the workspace lets agents.
-
-Args:
-    body: The key, the contract's handle and the run's overrides.
-
-Returns:
-    The run (``state: running`` for a large contract: read it again with ``contract_run_get``).
-
-Raises:
-    HTTPException: 403 ``mcp-contract-agent-action-off`` (audited); otherwise the refusals of
-        ``POST …/runs``.
-
-Operation id: `start_run_v1_internal_mcp_contracts_run_start_post`
-
-**Parameters**
-
-| Name | In | Type | Required | Description |
-| --- | --- | --- | --- | --- |
-| `X-Internal-Service-Token` | header | string or null | no | Header parameter: X Internal Service Token. |
-
-**Request body** (required)
-
-Request body for contract_run_start: start a run of a saved contract.
-
-- `application/json` — [`McpContractRunStartRequest`](#schema-mcpcontractrunstartrequest)
-
-**Responses**
-
-| Status | Description | Body |
-| --- | --- | --- |
-| 201 | Successful response for contract_run_start: start a run of a saved contract. | `application/json` object |
-| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
-
 ## Schemas used {#schemas-used}
 
 ### `HTTPValidationError` {#schema-httpvalidationerror}
@@ -318,19 +281,6 @@ Validation error response emitted when request data fails schema checks.
 | `contract` | string | yes | The contract's handle. |
 | `run` | integer | yes | The run's number. |
 | `maxEntries` | integer | no | Cases returned. |
-
-### `McpContractRunStartRequest` {#schema-mcpcontractrunstartrequest}
-
-``contract_run_start``: start a run of a saved contract.
-
-| Property | Type | Required | Description |
-| --- | --- | --- | --- |
-| `tenantId` | string | yes | The MCP key's tenant (trusted: internal route). |
-| `keyId` | string | yes | The MCP key; its owner's role is applied. |
-| `contract` | string | yes | The contract's handle. |
-| `version` | string or null | no | Check this version. |
-| `profile` | enum `"strict"`, `"balanced"`, `"lenient"` or null | no | Override the contract's profile for this run. |
-| `cases` | array of string or null | no | Only these cases (ids or names). |
 
 ### `McpContractSchemaRequest` {#schema-mcpcontractschemarequest}
 

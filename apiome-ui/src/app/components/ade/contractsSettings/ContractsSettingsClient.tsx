@@ -6,8 +6,8 @@
  * Built to `docs/mockups/contract-testing/settings.html`: workspace defaults for checks, contracts,
  * runs and the publish gate, kept once instead of on every contract. **Defaults** (strictness and how
  * responses are read), **Run history** (how many runs per contract and for how many days), **Ignore
- * everywhere** (findings every contract and check skips — each needs a reason), **When a version would
- * break a contract** (off / warn / block) and **Agents** (may an AI agent start a run).
+ * everywhere** (findings every contract and check skips — each needs a reason) and **When a version
+ * would break a contract** (off / warn / block).
  *
  * States: loading draws skeleton cards; a failed read is one banner with **Try again** and nothing is
  * editable; **Save changes** is disabled with the reason beside it ("No changes to save.", "Every
@@ -19,7 +19,6 @@ import * as React from 'react';
 import { Button, CommandBlock, ErrorBanner, Skeleton } from '@/app/components/ui';
 import { Input } from '@/app/components/ui/Input';
 import { RadioGroup, RadioGroupItem } from '@/app/components/ui/RadioGroup';
-import { Switch } from '@/app/components/ui/Switch';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { ContractTestingTabs } from '@/app/components/ade/contractsOverview/ContractTestingTabs';
@@ -395,30 +394,6 @@ export function ContractsSettingsClient() {
                       />
                     ))}
                   </RadioGroup>
-                </section>
-
-                <section className="ppx__panel" aria-labelledby="cts-agents" data-testid="cts-agents">
-                  <h2 id="cts-agents" className="ppx__title">
-                    Agents
-                  </h2>
-                  <div className="pcx-switch-row">
-                    <div>
-                      <div className="pcx-switch-row__title" id="cts-agent-label">
-                        Agents can start contract runs
-                      </div>
-                      <div className="ppx__muted" id="cts-agent-hint">
-                        Checks and reads are always allowed with the right key. Starting a run is audited.
-                      </div>
-                    </div>
-                    <Switch
-                      checked={draft.agent_run_start}
-                      onCheckedChange={(value) => change({ agent_run_start: value })}
-                      disabled={readOnly || busy}
-                      aria-labelledby="cts-agent-label"
-                      aria-describedby="cts-agent-hint"
-                      data-testid="cts-agent-switch"
-                    />
-                  </div>
                 </section>
               </div>
             </div>

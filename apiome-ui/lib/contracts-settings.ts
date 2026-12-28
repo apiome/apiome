@@ -2,8 +2,8 @@
  * The Contracts **Settings** page — SCT-6.8 (#7410), built to `docs/mockups/contract-testing/settings.html`.
  *
  * What a workspace repeats on every contract, kept once: the strictness and reading mode a new contract
- * and the Check page start with, how long runs are kept, the findings every contract skips, whether an
- * AI agent may start a run, and what the Publish dialog does with failing contracts. The values live in
+ * and the Check page start with, how long runs are kept, the findings every contract skips, and what
+ * the Publish dialog does with failing contracts. The values live in
  * apiome-rest (`GET|PUT /v1/tenants/{t}/contracts/settings`); this module holds the types, the wording,
  * the checks that decide **Save**'s state, and the BFF's check of a saved body. Pure: no network.
  */
@@ -39,7 +39,6 @@ export interface SettingsDraft {
   run_keep_count: number;
   run_keep_days: number;
   ignore: SettingsIgnoreRule[];
-  agent_run_start: boolean;
   gate_policy: GatePolicy;
 }
 
@@ -91,7 +90,6 @@ export const DEFAULT_SETTINGS: ContractsSettings = {
   run_keep_count: 200,
   run_keep_days: 180,
   ignore: [],
-  agent_run_start: false,
   gate_policy: 'warn',
   configured: false,
   can_edit: false,
@@ -138,7 +136,6 @@ export function readSettings(body: unknown): ContractsSettings | null {
     run_keep_count: body.run_keep_count,
     run_keep_days: body.run_keep_days,
     ignore: body.ignore.map((rule) => ({ ...rule })),
-    agent_run_start: body.agent_run_start === true,
     gate_policy: gate,
     configured: body.configured === true,
     can_edit: body.can_edit === true,
@@ -159,7 +156,6 @@ export function draftOf(settings: ContractsSettings): SettingsDraft {
     run_keep_count: settings.run_keep_count,
     run_keep_days: settings.run_keep_days,
     ignore: settings.ignore.map((rule) => ({ ...rule })),
-    agent_run_start: settings.agent_run_start,
     gate_policy: settings.gate_policy,
   };
 }
@@ -269,7 +265,7 @@ export function retentionText(settings: Pick<SettingsDraft, 'run_keep_count' | '
  */
 export function pickSettingsBody(raw: unknown): { ok: true; value: SettingsDraft } | { ok: false; error: string } {
   if (!isObject(raw)) return { ok: false, error: 'Send the settings as a JSON object.' };
-  const allowed = ['default_profile', 'default_mode', 'run_keep_count', 'run_keep_days', 'ignore', 'agent_run_start', 'gate_policy'];
+  const allowed = ['default_profile', 'default_mode', 'run_keep_count', 'run_keep_days', 'ignore', 'gate_policy'];
   const extra = Object.keys(raw).find((key) => !allowed.includes(key));
   if (extra) return { ok: false, error: `${extra} is not a setting.` };
   const missing = allowed.find((key) => raw[key] === undefined);
@@ -277,7 +273,6 @@ export function pickSettingsBody(raw: unknown): { ok: true; value: SettingsDraft
   if (!isIn(PROFILES, raw.default_profile)) return { ok: false, error: `default_profile must be one of ${PROFILES.join(', ')}.` };
   if (!isIn(MODES, raw.default_mode)) return { ok: false, error: `default_mode must be one of ${MODES.join(', ')}.` };
   if (!isIn(GATE_POLICIES, raw.gate_policy)) return { ok: false, error: `gate_policy must be one of ${GATE_POLICIES.join(', ')}.` };
-  if (typeof raw.agent_run_start !== 'boolean') return { ok: false, error: 'agent_run_start must be true or false.' };
   if (!Number.isInteger(raw.run_keep_count) || !Number.isInteger(raw.run_keep_days)) {
     return { ok: false, error: 'run_keep_count and run_keep_days must be whole numbers.' };
   }
@@ -301,7 +296,6 @@ export function pickSettingsBody(raw: unknown): { ok: true; value: SettingsDraft
       run_keep_count: raw.run_keep_count as number,
       run_keep_days: raw.run_keep_days as number,
       ignore: rules,
-      agent_run_start: raw.agent_run_start,
       gate_policy: raw.gate_policy,
     },
   };

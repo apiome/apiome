@@ -13,9 +13,10 @@ Action                          When
 ``contracts.contract.delete``   A contract is deleted.
 ``contracts.run.create``        A run of a saved contract is started.
 ``contracts.settings.update``   The workspace's Contracts settings are saved.
-``contracts.agent.refused``     An MCP tool was refused because the workspace's agent switch is off
-                                (SCT-5.6, #7401). About the workspace, not a contract.
 ==============================  ===============================================================
+
+Older rows may also say ``contracts.agent.refused``: an MCP tool that started runs was refused. The tool
+is gone (#8127), so nothing writes that action any more.
 
 The stateless checks (``…/contracts/check``, ``…/check-trace``) change nothing and write no row;
 they are counted (:func:`app.contracts_limits.count_contract_check`).
@@ -57,13 +58,10 @@ AUDIT_ACTIONS = (
     "contracts.contract.delete",
     "contracts.run.create",
     "contracts.settings.update",
-    "contracts.agent.refused",
 )
 
 #: The actions about one contract (they need its id); ``contracts.run.create`` also needs the run id.
-_CONTRACT_ACTIONS = frozenset(
-    action for action in AUDIT_ACTIONS if not action.startswith(("contracts.settings.", "contracts.agent."))
-)
+_CONTRACT_ACTIONS = frozenset(action for action in AUDIT_ACTIONS if not action.startswith("contracts.settings."))
 _RUN_ACTIONS = frozenset({"contracts.run.create"})
 
 #: The only keys a row's detail may carry besides ``contract_id`` and ``run_id``.
@@ -171,7 +169,7 @@ def build_contract_audit_detail(
 def contract_audit_target(action: str, contract_id: Optional[str] = None, run_id: Optional[str] = None) -> str:
     """The row's ``target``.
 
-    One of ``contract/{id}``, ``contract/{id}/run/{run}``, ``contracts/settings`` or ``contracts/agent``.
+    One of ``contract/{id}``, ``contract/{id}/run/{run}`` or ``contracts/settings``.
 
     Args:
         action: One of :data:`AUDIT_ACTIONS`.
@@ -181,8 +179,6 @@ def contract_audit_target(action: str, contract_id: Optional[str] = None, run_id
     Returns:
         The target string.
     """
-    if action.startswith("contracts.agent."):
-        return "contracts/agent"
     if action not in _CONTRACT_ACTIONS:
         return "contracts/settings"
     if run_id:
@@ -222,8 +218,7 @@ def record_contract_audit(
         auth_data: Who acted: the resolved auth context of the call.
         action: One of :data:`AUDIT_ACTIONS`.
         contract_id: The contract changed or run — required for every ``contracts.contract.*`` and
-            ``contracts.run.*`` action, refused for the workspace actions (``contracts.settings.update``,
-            ``contracts.agent.refused``).
+            ``contracts.run.*`` action, refused for the workspace action ``contracts.settings.update``.
         run_id: The run started — required for ``contracts.run.create`` only.
         detail: Extra context limited to :data:`DETAIL_KEYS`. Never a request or response body.
 

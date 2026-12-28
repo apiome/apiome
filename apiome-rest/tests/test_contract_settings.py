@@ -48,7 +48,6 @@ def _row(**overrides: Any) -> Dict[str, Any]:
         "default_profile": "strict",
         "default_mode": "consumer",
         "ignore_rules": [{"code": "request.header.undeclared", "reason": "Added by the gateway."}],
-        "agent_run_start": True,
         "gate_policy": "block",
         "updated_at": "2026-12-01T10:00:00+00:00",
     }
@@ -63,7 +62,6 @@ def _body(**overrides: Any) -> Dict[str, Any]:
         "run_keep_count": 200,
         "run_keep_days": 180,
         "ignore": [],
-        "agent_run_start": False,
         "gate_policy": "warn",
     }
     body.update(overrides)
@@ -100,7 +98,7 @@ def test_a_workspace_without_a_row_reads_the_defaults() -> None:
     assert settings.configured is False and settings.can_edit is False
     assert (settings.default_profile, settings.default_mode) == ("balanced", "provider")
     assert (settings.run_keep_count, settings.run_keep_days) == (200, 180)
-    assert settings.ignore == [] and settings.agent_run_start is False and settings.gate_policy == "warn"
+    assert settings.ignore == [] and settings.gate_policy == "warn"
 
 
 def test_a_malformed_tenant_reads_the_defaults_without_a_query() -> None:
@@ -156,6 +154,7 @@ def test_empty_keys_of_a_rule_are_dropped() -> None:
         {"run_keep_days": 3651},
         {"gate_policy": "ask"},
         {"unknown": 1},
+        {"agent_run_start": False},  # gone with the MCP tool that started runs (#8127)
         {"ignore": [{"reason": "x"}] * 101},
     ],
 )
@@ -181,13 +180,13 @@ def test_every_setting_is_required() -> None:
 def test_saving_upserts_for_the_tenant_and_names_what_changed() -> None:
     db, cursor = _db(None, _row(default_profile="balanced", default_mode="provider", gate_policy="warn"))
     body = ContractSettingsBody.model_validate(
-        _body(run_keep_count=50, run_keep_days=30, agent_run_start=True, ignore=[RULE])
+        _body(run_keep_count=50, run_keep_days=30, ignore=[RULE])
     )
     stored, changed = save_settings(db, TENANT, body, actor=ACTOR)
     sql, params = cursor.statements[0]
     assert "ON CONFLICT (tenant_id) DO UPDATE" in sql
     assert params[0] == TENANT and params[-1] == ACTOR.user_id
-    assert changed == ["agent_run_start", "ignore", "run_keep_count", "run_keep_days"]
+    assert changed == ["ignore", "run_keep_count", "run_keep_days"]
     assert stored.can_edit is True and stored.configured is True
 
 
@@ -199,7 +198,6 @@ def test_saving_the_same_settings_changes_nothing() -> None:
             default_mode="consumer",
             run_keep_count=50,
             run_keep_days=30,
-            agent_run_start=True,
             gate_policy="block",
             ignore=[{"code": "request.header.undeclared", "reason": "Added by the gateway."}],
         )

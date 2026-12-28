@@ -31,7 +31,7 @@ describe('the proxies’ body checks', () => {
   it('passes booleans for the named switches only', () => {
     expect(checkSwitchesBody({ bidirectional: true }, COMMIT_KEYS)).toEqual({ ok: true, body: { bidirectional: true } });
     expect(checkSwitchesBody({ check_runs: true }, COMMIT_KEYS)).toEqual({ ok: false, error: 'Unsupported field check_runs.' });
-    expect(checkSwitchesBody({ record: 'yes' }, AGENT_KEYS)).toEqual({ ok: false, error: 'record must be true or false.' });
+    expect(checkSwitchesBody({ publish: 'yes' }, AGENT_KEYS)).toEqual({ ok: false, error: 'publish must be true or false.' });
     expect(checkSwitchesBody([], AGENT_KEYS)).toEqual({ ok: false, error: 'Send the switches as a JSON object.' });
   });
 
@@ -91,5 +91,10 @@ describe('the CI tab', () => {
 describe('the Agents tab', () => {
   it('says which switches nothing enforces yet', () => {
     expect(AGENT_SWITCHES.filter((spec) => spec.notYet).map((spec) => spec.key)).toEqual(['draft', 'publish']);
+  });
+
+  it('has no switch for recording deployments: MCP is read-only (#8127)', () => {
+    expect(AGENT_KEYS).toEqual(['read', 'draft', 'publish']);
+    expect(checkSwitchesBody({ record: true }, AGENT_KEYS)).toMatchObject({ ok: false });
   });
 });

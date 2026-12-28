@@ -1,6 +1,7 @@
 """MCP pact tools — PFX-4.5 (#6942).
 
-Four tools over the workspace's Pact Broker, for agents that need what ``pact-broker`` gives a CI job:
+Three tools that read the workspace's Pact Broker, for agents that need what ``pact-broker`` answers a CI job.
+Recording a deployment is a write, so it is for REST and the CLI (#8127):
 
 * ``pact.list`` — the latest pact of every consumer → provider integration, with its latest verification
   result; optional ``provider`` / ``consumer`` filters; cursor-paginated (``limit`` ≤ 100).
@@ -8,7 +9,6 @@ Four tools over the workspace's Pact Broker, for agents that need what ``pact-br
   branch / environment / main_branch), a destination (``to_environment``, ``to_tag``, ``latest``,
   ``main_branch``), ``latestby`` and ``ignore``. Answers the verdict and at most ``max_rows`` rows.
 * ``pact.can_i_deploy`` — one pacticipant version to ``to_environment`` or ``to_tag``.
-* ``pact.record_deployment`` — the version is now deployed to a named environment (a **write**).
 
 **Tool-quality rules.** Output is bounded: lists page, matrix answers carry at most ``max_rows`` rows (≤ 100)
 and say ``rowsTotal`` / ``rowsTruncated``; the verdict is always reached from every row. Errors are explicit:
@@ -17,10 +17,9 @@ every refusal is a ``ToolError`` that names the problem and, for a REST refusal,
 wrong type, or both destinations at once is refused with the reason before anything is sent.
 
 **Access.** Pacts are workspace-wide, so the key's own tenant must be in its scope and the key must not be
-limited to projects. apiome-rest then applies the ``pacts`` role of the person who created the key:
-``pacts:view`` for the three reads, ``pacts:create`` to record a deployment. The work happens in apiome-rest's
-internal ``/v1/internal/mcp/pacts`` routes (``APIOME_MCP_REST_INTERNAL_URL``,
-``APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN``).
+limited to projects. apiome-rest then applies the ``pacts`` role of the person who created the key
+(``pacts:view``). The work happens in apiome-rest's internal ``/v1/internal/mcp/pacts`` routes
+(``APIOME_MCP_REST_INTERNAL_URL``, ``APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN``).
 """
 
 from __future__ import annotations
@@ -40,7 +39,6 @@ __all__ = [
     "build_pact_can_i_deploy_response",
     "build_pact_list_response",
     "build_pact_matrix_response",
-    "build_pact_record_deployment_response",
 ]
 
 #: Pacts per ``pact.list`` page by default, and at most.
@@ -343,43 +341,3 @@ async def build_pact_can_i_deploy_response(
         "maxRows": _bounded("max_rows", max_rows, DEFAULT_MAX_ROWS, MAX_ROWS),
     }
     return await _call("/can-i-deploy", body, settings, transport)
-
-
-async def build_pact_record_deployment_response(
-    *,
-    auth_ctx: McpAuthContext,
-    pacticipant: str,
-    version: str,
-    environment: str,
-    application_instance: str | None = None,
-    settings: Settings | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
-) -> dict[str, Any]:
-    """Record that a pacticipant version is now deployed to an environment.
-
-    Args:
-        auth_ctx: The authenticated MCP key.
-        pacticipant: The deployed pacticipant.
-        version: The deployed version number (it must have been recorded: published a pact or verified one).
-        environment: The environment's name.
-        application_instance: The instance deployed to (a region, a customer); omit for the only one.
-        settings: Overrides the process settings (tests).
-        transport: An ``httpx`` transport (tests).
-
-    Returns:
-        ``{created, deployment: {uuid, pacticipant, version, environment, applicationInstance, currentlyDeployed,
-        createdAt}}`` — ``created: false`` when it already was the current deployment there.
-
-    Raises:
-        ToolError: A missing argument, a key limited to projects, the key owner lacking ``pacts:create``, or an
-            unknown pacticipant, version or environment.
-    """
-    _require_workspace_scope(auth_ctx)
-    body = {
-        **_base(auth_ctx),
-        "pacticipant": _text("pacticipant", pacticipant, required=True),
-        "version": _text("version", version, required=True),
-        "environment": _text("environment", environment, required=True),
-        "applicationInstance": _text("application_instance", application_instance),
-    }
-    return await _call("/record-deployment", body, settings, transport)

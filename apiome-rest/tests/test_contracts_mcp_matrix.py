@@ -7,7 +7,7 @@
 * name an internal route that is mounted and fail-closed behind the internal service token;
 * name a tool apiome-mcp registers (and every ``contract_*`` tool apiome-mcp registers has a row);
 * never say *pact* in the tool's description (SCT-1.1 naming gate);
-* for a tool behind a switch, name an audit action the audit module knows.
+* read: MCP is read-only, so no row mirrors a call that stores something (#8127).
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from typing import Any, Dict, List
 
 import pytest
 
-from app.contracts_audit import AUDIT_ACTIONS
 from app.main import app
 from app.schema_validation_routes import validate_instance_against_schema
 
@@ -77,12 +76,14 @@ def test_every_registered_contract_tool_has_a_row() -> None:
     assert set(BLOCKS) == {row["tool"] for row in TOOLS}
 
 
-def test_only_the_stored_write_sits_behind_the_agent_switch() -> None:
-    switched = [row for row in TOOLS if row.get("agentSwitch")]
-    assert [row["tool"] for row in switched] == ["contract_run_start"]
-    only = switched[0]
-    assert REST_ROWS[only["mirrors"]]["audit"] == "contracts.run.create"
-    assert only["refusalAudit"] in AUDIT_ACTIONS
+@pytest.mark.parametrize("row", TOOLS, ids=lambda row: row["tool"])
+def test_no_tool_mirrors_a_call_that_stores_something(row: Dict[str, Any]) -> None:
+    """MCP is read-only: a tool mirrors a read or a stateless check, and no switch lets it do more."""
+    assert set(row) <= {"tool", "route", "mirrors", "mirrorsRoute"}
+    if "mirrors" in row:
+        mirrored = REST_ROWS[row["mirrors"]]
+        assert mirrored["audit"] is None
+        assert mirrored["method"] == "GET" or mirrored["scope"] == "contracts:check"
 
 
 def test_the_checks_mirror_the_stateless_check_rows() -> None:

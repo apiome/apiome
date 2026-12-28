@@ -1,6 +1,6 @@
 ---
 title: "Internal MCP pacts"
-description: "REST endpoints tagged internal-mcp-pacts: 4 operations."
+description: "REST endpoints tagged internal-mcp-pacts: 3 operations."
 sidebar_position: 51
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.800.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.801.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `internal-mcp-pacts` · 4 operations
+Tag: `internal-mcp-pacts` · 3 operations
 
 ## `POST /v1/internal/mcp/pacts/can-i-deploy` {#mcp-pact-can-i-deploy-v1-internal-mcp-pacts-can-i-deploy-post}
 
@@ -39,8 +39,8 @@ Request body for can i deploy? for the mcp `pact.can_i_deploy` tool.
 | --- | --- | --- |
 | 200 | Successful response for can i deploy? for the mcp `pact.can_i_deploy` tool. | `application/json` [`McpPactMatrixResponse`](#schema-mcppactmatrixresponse) |
 | 400 | `pact-matrix-invalid` or `mcp-pact-invalid`: the request cannot be answered as sent. | — |
-| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
-| 404 | `pacticipant-not-found`, `pacticipant-version-not-found` or `pact-environment-not-found`. | — |
+| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
+| 404 | `pacticipant-not-found`. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/internal/mcp/pacts/list` {#mcp-pact-list-v1-internal-mcp-pacts-list-post}
@@ -69,8 +69,8 @@ Request body for latest pacts for the mcp `pact.list` tool.
 | --- | --- | --- |
 | 200 | Successful response for latest pacts for the mcp `pact.list` tool. | `application/json` [`McpPactListResponse`](#schema-mcppactlistresponse) |
 | 400 | `pact-matrix-invalid` or `mcp-pact-invalid`: the request cannot be answered as sent. | — |
-| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
-| 404 | `pacticipant-not-found`, `pacticipant-version-not-found` or `pact-environment-not-found`. | — |
+| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
+| 404 | `pacticipant-not-found`. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/internal/mcp/pacts/matrix` {#mcp-pact-matrix-v1-internal-mcp-pacts-matrix-post}
@@ -99,39 +99,9 @@ Request body for matrix query for the mcp `pact.matrix` tool.
 | --- | --- | --- |
 | 200 | Successful response for matrix query for the mcp `pact.matrix` tool. | `application/json` [`McpPactMatrixResponse`](#schema-mcppactmatrixresponse) |
 | 400 | `pact-matrix-invalid` or `mcp-pact-invalid`: the request cannot be answered as sent. | — |
-| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
-| 404 | `pacticipant-not-found`, `pacticipant-version-not-found` or `pact-environment-not-found`. | — |
+| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
+| 404 | `pacticipant-not-found`. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
-
-## `POST /v1/internal/mcp/pacts/record-deployment` {#mcp-pact-record-deployment-v1-internal-mcp-pacts-record-deployment-post}
-
-**Record a deployment for the MCP `pact.record_deployment` tool**
-
-Internal (`X-Internal-Service-Token`). `pact-broker record-deployment`: the version is now deployed to the named environment (and application instance); the previous deployment there is marked undeployed. `created: false` when it already was the current deployment. Requires the key owner's `pacts:create`.
-
-Operation id: `mcp_pact_record_deployment_v1_internal_mcp_pacts_record_deployment_post`
-
-**Parameters**
-
-| Name | In | Type | Required | Description |
-| --- | --- | --- | --- | --- |
-| `X-Internal-Service-Token` | header | string or null | no | Header parameter: X Internal Service Token. |
-
-**Request body** (required)
-
-Request body for record a deployment for the mcp `pact.record_deployment` tool.
-
-- `application/json` — [`McpPactRecordDeploymentRequest`](#schema-mcppactrecorddeploymentrequest)
-
-**Responses**
-
-| Status | Description | Body |
-| --- | --- | --- |
-| 200 | Successful response for record a deployment for the mcp `pact.record_deployment` tool. | `application/json` [`McpPactDeploymentResponse`](#schema-mcppactdeploymentresponse) |
-| 400 | `pact-matrix-invalid` or `mcp-pact-invalid`: the request cannot be answered as sent. | — |
-| 403 | `mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or `mcp-pact-agent-action-off` / `mcp-pact-agent-production`: the workspace's Agents switches refuse it (audited as `pacts.agent.refused`). | — |
-| 404 | `pacticipant-not-found`, `pacticipant-version-not-found` or `pact-environment-not-found`. | — |
-| 422 | `pact-deployment-invalid`: a malformed application instance. | — |
 
 ## Schemas used {#schemas-used}
 
@@ -157,15 +127,6 @@ Validation error response emitted when request data fails schema checks.
 | `toTag` | string or null | no | Or: the tag it is checked against. |
 | `ignore` | array of `McpPactIgnore` | no | Rows that do not count. |
 | `maxRows` | integer | no | The most rows returned (the verdict reads them all). |
-
-### `McpPactDeploymentResponse` {#schema-mcppactdeploymentresponse}
-
-The recorded deployment.
-
-| Property | Type | Required | Description |
-| --- | --- | --- | --- |
-| `created` | boolean | yes | False when this version already was the current deployment there. |
-| `deployment` | object | yes | Deployment. |
 
 ### `McpPactListRequest` {#schema-mcppactlistrequest}
 
@@ -221,16 +182,3 @@ The verdict and a bounded set of the rows it was reached from.
 | `rowsTotal` | integer | yes | Rows Total. |
 | `rowsTruncated` | boolean | yes | Rows Truncated. |
 | `retryAfterSeconds` | integer or null | no | Retry After Seconds. |
-
-### `McpPactRecordDeploymentRequest` {#schema-mcppactrecorddeploymentrequest}
-
-``pact.record_deployment``: a version is now deployed to a named environment.
-
-| Property | Type | Required | Description |
-| --- | --- | --- | --- |
-| `tenantId` | string | yes | The MCP key's tenant (trusted: internal route). |
-| `keyId` | string | yes | The MCP key; its owner's `pacts` role is applied. |
-| `pacticipant` | string | yes | The deployed pacticipant. |
-| `version` | string | yes | The deployed version number, exactly as recorded. |
-| `environment` | string | yes | The environment's name (as `pact-broker record-deployment --environment`). |
-| `applicationInstance` | string or null | no | The instance deployed to; omit for the only one. |

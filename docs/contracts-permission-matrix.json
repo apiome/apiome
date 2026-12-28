@@ -420,7 +420,7 @@
     }
   ],
   "mcpTools": {
-    "$comment": "The MCP tools of SCT-5.6 (#7401), served by apiome-mcp over apiome-rest's internal /v1/internal/mcp/contracts routes. A tool acts as the person who created the MCP key, so it needs exactly what its `mirrors` row (a route above) needs, or, for the schema check (SCT-9.11, #7486), what the route named in `mirrorsRoute` needs, which is no Contracts route: the same RBAC permission (an MCP key has no API-key scopes of its own: the mirrored row's scope says which scope the same call needs over REST). `audit` is what a call writes; `agentSwitch` names the Contracts settings switch the tool needs (off by default) and `refusalAudit` what a refusal writes. apiome-rest/tests/test_contracts_mcp_matrix.py checks every row against the mounted routes, the tool registry in apiome-mcp and the table above.",
+    "$comment": "The MCP tools of SCT-5.6 (#7401), served by apiome-mcp over apiome-rest's internal /v1/internal/mcp/contracts routes. A tool acts as the person who created the MCP key, so it needs exactly what its `mirrors` row (a route above) needs, or, for the schema check (SCT-9.11, #7486), what the route named in `mirrorsRoute` needs, which is no Contracts route: the same RBAC permission (an MCP key has no API-key scopes of its own: the mirrored row's scope says which scope the same call needs over REST). MCP is read-only (docs/decisions/0002-mcp-is-read-only.md, #8127), so a row mirrors a read or a stateless check, never a call that stores something. apiome-rest/tests/test_contracts_mcp_matrix.py checks every row against the mounted routes, the tool registry in apiome-mcp and the table above.",
     "tools": [
       {
         "tool": "contract_check",
@@ -455,13 +455,6 @@
         "tool": "contract_run_get",
         "route": "/v1/internal/mcp/contracts/run-get",
         "mirrors": "run.read"
-      },
-      {
-        "tool": "contract_run_start",
-        "route": "/v1/internal/mcp/contracts/run-start",
-        "mirrors": "run.create",
-        "agentSwitch": "agent_run_start",
-        "refusalAudit": "contracts.agent.refused"
       }
     ]
   }

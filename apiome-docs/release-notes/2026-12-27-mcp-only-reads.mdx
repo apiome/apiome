@@ -1,0 +1,33 @@
+---
+slug: mcp-only-reads
+title: "AI agents only read through MCP"
+description: "The two MCP tools that could change something in a workspace are gone, with their switches."
+authors: [apiome]
+---
+
+**MCP.** An agent connected through Apiome's MCP server can no longer start a contract run or record a deployment. Every
+tool it is offered now only reads. (#8127)
+
+{/* truncate */}
+
+- **Two tools are gone:** `contract_run_start` and `pact.record_deployment`. A call to either gets the same answer as
+  any other name that is not a tool.
+- **So are their switches,** in **Contracts → Settings** and in **Pacts → Settings → Agents**.
+- **People and pipelines notice nothing.** The REST API and the CLI start contract runs and record deployments as before.
+- **Agents still check and read:** payloads, contracts, runs, pacts and can-i-deploy.
+
+Why: a chat bot can be talked into doing harm, and its request arrives with a valid key, which has to be obeyed. So MCP
+offers nothing harmful to obey. This is a principle, not a missing feature. Give an agent an MCP key and no other key, and
+one that sees no more than its users may: a bot can repeat whatever its key can read. See
+[Why MCP only reads](/reference/mcp-quickstart#why-mcp-only-reads).
+
+## Upgrading
+
+- **An agent that used either tool** has to stop. Start the run or record the deployment from your pipeline, with the
+  CLI or the REST API.
+- **A script that saves these settings** must leave out `agent_run_start` (Contracts settings) and `record` (the agents'
+  switches of Pacts). Sending either is refused with a `422`.
+- **Run the migration, then upgrade REST, the app and MCP right after it.** It drops the two settings, so the previous
+  REST version cannot read the Contracts or Pacts settings once it has run. It also takes the two tools out of saved MCP
+  settings and keys. Audit entries already written stay.
+- apiome-mcp 0.25.0, apiome-rest 1.989.0, apiome-ui 0.799.0, apiome-db 0.344.0.

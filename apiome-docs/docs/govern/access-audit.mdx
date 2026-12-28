@@ -164,7 +164,7 @@ from the Pact CLI, a Pact library, the console or an MCP tool. Source `api_key` 
 | `pacts.settings.commit_statuses`, `pacts.settings.agents` | A Pacts admin changes the [commit-status switches](../ship/pact-broker/commit-statuses.mdx#choose-which-statuses-are-written) or [what agents may do](../ship/pact-broker/cli.mdx#choose-what-agents-may-do); the detail holds the switches. |
 | `pacts.setup.update`, `pacts.setup.github.secrets`, `pacts.setup.github.pull_requests` | A Pacts admin saves progress of the [guided set-up](../ship/pact-broker/overview.mdx#set-up-in-ten-minutes), writes the two broker secrets into repositories, or opens its pull requests; the detail holds each repository and its outcome, never the key. |
 | `pacts.capture.link.create`, `pacts.capture.link.revoke`, `pacts.capture.session.delete`, `pacts.capture.settings` | Someone creates or revokes a [mock capture URL](../reference/mock-runtime/mock-consumer-capture.md#use-a-capture-url-instead-of-a-header), deletes a capture session, or changes how long captures are kept or [which addresses may record without an API key](../reference/mock-runtime/mock-consumer-capture.md#who-may-record); the detail holds the consumer, version and token prefix (never the token), or the settings that changed. |
-| `pacts.agent.refused` | An MCP agent asked for a pact action the workspace's Agents switches refuse, or to record a deployment to production; the detail holds the action and the code. |
+| `pacts.agent.refused` | An MCP agent asked for a pact action the workspace's Agents switches refuse; the detail holds the action and the code. Older rows may also be about recording a deployment, which agents can no longer do. |
 
 The detail holds the route, its path parameters and, when the call created something, its id. It
 never holds a request body, so a webhook's token or a pact's content is never copied into the audit.
@@ -185,7 +185,7 @@ target is `contract/<contract id>`, `contract/<contract id>/run/<run id>` for a 
 | `contracts.contract.delete` | A contract is deleted; the detail holds the `reason` when one is given. |
 | `contracts.run.create` | A run of a saved contract is started. The detail holds the run id, what started it (`trigger`) and the version checked. |
 | `contracts.settings.update` | The workspace's Contracts settings are saved; the detail names the fields changed. |
-| `contracts.agent.refused` | An agent's Contracts tool was refused because the workspace has agents switched off for it (starting a run is off by default). The detail names the tool (`route`) and the reason. |
+| `contracts.agent.refused` | Only on older rows: an agent's request to start a run was refused. The tool is gone, because MCP only reads. The detail names the tool (`route`) and the reason. |
 
 The detail holds the `contract_id`, the `run_id` for a run, and only short fields such as the
 contract's slug, the revision, the version and the counts by verdict. It never holds a request or

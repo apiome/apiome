@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.800.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.801.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -313,7 +313,7 @@ Operation id: `retry_pact_commit_status_v1_tenants__tenant_slug__pact_commit_sta
 
 **Read the Pacts commit-status and agent switches**
 
-The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** switches: what an MCP-connected agent may do with pacts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).
+The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** switches: what an MCP-connected agent may do with pacts (read, draft, publish). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).
 
 Requires `pacts:view`.
 
@@ -338,7 +338,7 @@ Operation id: `read_contract_settings_v1_tenants__tenant_slug__pact_contract_set
 
 **Save what MCP agents may do with pacts**
 
-Replace the four agent switches. An MCP pact tool whose action is switched off is refused with `403 mcp-pact-agent-action-off` and the reason, and the refusal is audited (`pacts.agent.refused`). Whatever the switches say, an agent never records a deployment to an environment marked production. No agent tool drafts or publishes yet: those two switches apply when one ships.
+Replace the three agent switches. An MCP pact tool whose action is switched off is refused with `403 mcp-pact-agent-action-off` and the reason, and the refusal is audited (`pacts.agent.refused`). The pact tools only read: recording a deployment is for REST and the CLI, and no agent tool drafts or publishes.
 
 Requires `pacts:delete`.
 
@@ -1323,7 +1323,6 @@ The **Agents** switches (``PUT …/pact-contract-settings/agents``).
 | `read` | boolean | no | Agents may read pacts, verdicts and can-i-deploy. |
 | `draft` | boolean | no | Agents may draft a pact for a person to review. No agent tool drafts yet; it applies when one ships. |
 | `publish` | boolean | no | Agents may publish pacts and provider contracts, never on a main branch. No agent tool publishes yet; it applies when one ships. |
-| `record` | boolean | no | Agents may record deployments, never to an environment marked production. |
 
 ### `CaptureLink` {#schema-capturelink}
 

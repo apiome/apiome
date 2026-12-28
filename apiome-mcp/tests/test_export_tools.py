@@ -349,14 +349,14 @@ async def test_a_collected_job_naming_no_artifact_is_refused() -> None:
 
 @_sync
 async def test_the_tools_carry_annotations_and_say_who_may_export() -> None:
-    """RCM-8 (#7639): export.targets is a read; version.export starts jobs (not read-only, not idempotent)."""
+    """Both only read (#8127); version.export starts a job on every call, so it is not idempotent."""
     from apiome_mcp.server import mcp
 
     tools = {tool.name: tool for tool in await mcp.list_tools()}
     targets, export = tools["export.targets"].annotations, tools["version.export"].annotations
     assert targets is not None and targets.readOnlyHint is True and targets.idempotentHint is True
-    assert export is not None and export.readOnlyHint is False and export.idempotentHint is False
-    assert export.destructiveHint is False and export.openWorldHint is False
+    assert export is not None and export.readOnlyHint is True and export.idempotentHint is False
+    assert export.openWorldHint is False
     for name in ("export.targets", "version.export"):
         description = tools[name].description or ""
         assert "versions:view" in description and "published" in description

@@ -1,6 +1,6 @@
 # apiome-mcp
 
-Python [**FastMCP**](https://github.com/jlowin/fastmcp) service that exposes Apiome **published OpenAPI** specifications to MCP hosts (IDEs, Claude Desktop, automation, etc.) over **stdio** or **streamable HTTP**. The server is **read-only** for the MVP: it lists, searches, and returns documents and fragments from **PostgreSQL** using SQL views and scoped API keys—no Redis or other infrastructure.
+Python [**FastMCP**](https://github.com/jlowin/fastmcp) service that exposes Apiome **published OpenAPI** specifications to MCP hosts (IDEs, Claude Desktop, automation, etc.) over **stdio** or **streamable HTTP**. The server is **read-only**, by design: it lists, searches, checks and returns documents and fragments from **PostgreSQL** using SQL views and scoped API keys—no Redis or other infrastructure.
 
 ---
 
@@ -66,24 +66,29 @@ Running **`uv run apiome-mcp serve`** without **`--transport`** loads settings a
 | **`pact.list`** | PFX-4.5: latest pact of every consumer → provider integration with its latest verification; **`provider`** / **`consumer`** filters; cursor pages (**`limit`** ≤ 100). |
 | **`pact.matrix`** | PFX-4.5: Pact Broker matrix query from structured **`selectors`**, a destination, **`latestby`**, **`ignore`**; verdict + at most **`max_rows`** rows (≤ 100) with **`rowsTotal`** / **`rowsTruncated`**. |
 | **`pact.can_i_deploy`** | PFX-4.5: one **`pacticipant`** **`version`** to **`to_environment`** or **`to_tag`**; same bounded answer as **`pact.matrix`**. |
-| **`pact.record_deployment`** | PFX-4.5 (**write**): record a deployment to a named **`environment`** (optional **`application_instance`**). |
 | **`contract_check`** | SCT-5.6: check recorded exchanges (`exchange`, or raw `input`: HAR, HTTP messages, curl) against a `spec` version; verdict + findings; at most **`max_entries`** (≤ 100) entries, failures first. Stores nothing. |
 | **`contract_trace_check`** | SCT-5.6: check a recorded Arazzo workflow (`trace` or `input`) step by step. Stores nothing. |
 | **`contract_schema_check`** | SCT-9.11: check one payload (`payload`, or raw `payload_text`) against one **`schema`** reference, or a **`pointer`** inside a version; verdict + at most **`max_findings`** (≤ 100) findings, errors first. Stores nothing. |
 | **`contract_list`** / **`contract_get`** | SCT-5.6: saved contracts (filters, cursor pages) and one contract with a payload-free summary of its cases. |
 | **`contract_run_get`** | SCT-5.6: one run of a saved contract and its bounded report. |
-| **`contract_run_start`** | SCT-5.6 (**write**): start a run of a saved contract; refused (`mcp-contract-agent-action-off`, audited) unless the workspace allows agents to start runs (Contracts → Settings, off by default). |
 
-**Contract tools (SCT-5.6, SCT-9.11):** the seven `contract_*` tools call apiome-rest's internal
+**Read-only, always.** Every tool is annotated `readOnlyHint: true`, and `tests/test_tools_are_read_only.py` fails
+for one that is not. A chat bot can be talked into doing harm and a valid key has to be obeyed, so MCP offers
+nothing harmful to obey: a principle, not a missing feature
+([decision 0002](../docs/decisions/0002-mcp-is-read-only.md)). Starting a contract run and recording a deployment
+go through REST or the CLI. Give an agent an MCP key and no other key: the owner of a key answers for what is done
+with it, and a bot can repeat whatever its key can read.
+
+**Contract tools (SCT-5.6, SCT-9.11):** the six `contract_*` tools call apiome-rest's internal
 `/v1/internal/mcp/contracts/*` routes (same `APIOME_MCP_REST_INTERNAL_URL` /
 `APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN` as the pact tools); the key must not be limited to projects, and
-apiome-rest applies the key creator's role (`versions:view` for the checks, `types:view` for the schema check, `contracts:view` for the reads,
-`contracts:create` for a run). Implementation: `src/apiome_mcp/contract_tools.py`.
+apiome-rest applies the key creator's role (`versions:view` for the checks, `types:view` for the schema check, `contracts:view` for the reads).
+Implementation: `src/apiome_mcp/contract_tools.py`.
 
-**Pact tools (PFX-4.5):** the four `pact.*` tools call apiome-rest's internal
+**Pact tools (PFX-4.5):** the three `pact.*` tools call apiome-rest's internal
 `/v1/internal/mcp/pacts/*` routes (same `APIOME_MCP_REST_INTERNAL_URL` /
 `APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN` as the export tools). The key must not be project-limited
-(pacts are workspace-wide); apiome-rest applies the key creator's `pacts:view` / `pacts:create`. Unknown
+(pacts are workspace-wide); apiome-rest applies the key creator's `pacts:view`. Unknown
 selector keys, wrongly typed values and out-of-range limits are refused with the reason, never
 dropped or clamped. Implementation: `src/apiome_mcp/pact_tools.py`.
 

@@ -30,14 +30,12 @@ _LIVE_FASTMCP_TOOL_IDS = frozenset(
         "pact.list",
         "pact.matrix",
         "pact.can_i_deploy",
-        "pact.record_deployment",
         "contract_check",
         "contract_trace_check",
         "contract_schema_check",
         "contract_list",
         "contract_get",
         "contract_run_get",
-        "contract_run_start",
     }
 )
 
@@ -67,7 +65,7 @@ _EXPECTED_TOOLSETS = {
             "spec.describe_component",
         }
     ),
-    "pact": frozenset({"pact.list", "pact.matrix", "pact.can_i_deploy", "pact.record_deployment"}),
+    "pact": frozenset({"pact.list", "pact.matrix", "pact.can_i_deploy"}),
     "contract": frozenset(
         {
             "contract_check",
@@ -76,7 +74,6 @@ _EXPECTED_TOOLSETS = {
             "contract_list",
             "contract_get",
             "contract_run_get",
-            "contract_run_start",
         }
     ),
 }
@@ -122,6 +119,12 @@ def test_is_registered_mcp_tool():
     assert is_registered_mcp_tool("spec.mcp")
     assert not is_registered_mcp_tool("spec.unknown_future_tool")
     assert not is_registered_mcp_tool("")
+
+
+def test_the_two_tools_that_wrote_are_gone():
+    """MCP is read-only (#8127): calling either name gets the unknown-tool answer."""
+    assert not is_registered_mcp_tool("contract_run_start")
+    assert not is_registered_mcp_tool("pact.record_deployment")
 
 
 def test_mcp_tool_ids_order_matches_descriptors():
