@@ -1,12 +1,11 @@
 """A workspace's Contracts settings — SCT-6.8 (#7410).
 
-``apiome.contract_settings`` (apiome-db V469, V472, V474; no row = the defaults here) holds what a
+``apiome.contract_settings`` (apiome-db V469, V474; no row = the defaults here) holds what a
 workspace repeats on every contract:
 
 * the **defaults** a new contract and the Check page start with: strictness profile and reading mode;
 * the **run retention**: keep each contract's newest N runs and runs younger than D days;
 * **ignore rules** every contract run and check skips (a reason is required; an expiry is optional);
-* the **agents** switch (SCT-5.6): whether an MCP agent may start a run;
 * the **publish-gate policy** (SCT-7.1): ``off`` / ``warn`` / ``block``.
 
 :func:`read_settings` never fails for a workspace without a row; :func:`save_settings` replaces every
@@ -54,8 +53,8 @@ DEFAULT_GATE_POLICY = "warn"
 MAX_IGNORE_RULES = 100
 
 _COLUMNS = (
-    "run_keep_count, run_keep_days, default_profile, default_mode, ignore_rules, agent_run_start, "
-    "gate_policy, updated_at"
+    "run_keep_count, run_keep_days, default_profile, default_mode, ignore_rules, gate_policy, "
+    "updated_at"
 )
 
 Profile = Literal["strict", "balanced", "lenient"]
@@ -93,7 +92,6 @@ class ContractSettingsBody(BaseModel):
             "a required `reason` and an optional `expires` (YYYY-MM-DD)."
         ),
     )
-    agent_run_start: bool = Field(description="Whether an MCP-connected agent may start a contract run.")
     gate_policy: GatePolicy = Field(
         description=(
             "The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason)."
@@ -117,7 +115,6 @@ def _defaults(*, can_edit: bool) -> WorkspaceContractSettings:
         run_keep_count=DEFAULT_KEEP_COUNT,
         run_keep_days=DEFAULT_KEEP_DAYS,
         ignore=[],
-        agent_run_start=False,
         gate_policy=DEFAULT_GATE_POLICY,  # type: ignore[arg-type]
         configured=False,
         can_edit=can_edit,
@@ -136,7 +133,6 @@ def _from_row(row: Optional[Mapping[str, Any]], *, can_edit: bool) -> WorkspaceC
         run_keep_count=int(row["run_keep_count"]),
         run_keep_days=int(row["run_keep_days"]),
         ignore=list(ignore) if isinstance(ignore, list) else [],
-        agent_run_start=bool(row["agent_run_start"]),
         gate_policy=row["gate_policy"],
         configured=True,
         can_edit=can_edit,
@@ -260,13 +256,13 @@ def save_settings(
     query = f"""
         INSERT INTO apiome.contract_settings
             (tenant_id, run_keep_count, run_keep_days, default_profile, default_mode, ignore_rules,
-             agent_run_start, gate_policy, updated_by, updated_at)
-        VALUES (%s::uuid, %s, %s, %s, %s, %s::jsonb, %s, %s, %s::uuid, CURRENT_TIMESTAMP)
+             gate_policy, updated_by, updated_at)
+        VALUES (%s::uuid, %s, %s, %s, %s, %s::jsonb, %s, %s::uuid, CURRENT_TIMESTAMP)
         ON CONFLICT (tenant_id) DO UPDATE SET
             run_keep_count = EXCLUDED.run_keep_count, run_keep_days = EXCLUDED.run_keep_days,
             default_profile = EXCLUDED.default_profile, default_mode = EXCLUDED.default_mode,
-            ignore_rules = EXCLUDED.ignore_rules, agent_run_start = EXCLUDED.agent_run_start,
-            gate_policy = EXCLUDED.gate_policy, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
+            ignore_rules = EXCLUDED.ignore_rules, gate_policy = EXCLUDED.gate_policy, updated_by = EXCLUDED.updated_by,
+            updated_at = CURRENT_TIMESTAMP
         RETURNING {_COLUMNS}
     """
     params = (
@@ -276,7 +272,6 @@ def save_settings(
         body.default_profile,
         body.default_mode,
         json.dumps(rules),
-        body.agent_run_start,
         body.gate_policy,
         user_id,
     )
@@ -296,7 +291,6 @@ def save_settings(
             "run_keep_count",
             "run_keep_days",
             "ignore",
-            "agent_run_start",
             "gate_policy",
         )
         if getattr(stored, name) != getattr(previous, name)

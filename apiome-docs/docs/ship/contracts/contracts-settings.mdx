@@ -1,8 +1,8 @@
 ---
 title: "Contracts settings"
-description: Set the defaults, run history, ignore rules, agents and publish gate Contracts use.
+description: Set the defaults, run history, ignore rules and publish gate Contracts use.
 sidebar_position: 5.5
-tags: [contracts, settings, defaults, retention, ignore rules, agents, publish gate, reference]
+tags: [contracts, settings, defaults, retention, ignore rules, publish gate, reference]
 ---
 
 Some choices repeat on every contract: how strict a check is, how long runs are kept, which findings
@@ -74,12 +74,6 @@ What the **Publish** dialog does with failing contracts bound to the project:
 
 See [Contracts when you publish](contracts-gates.mdx).
 
-### Agents
-
-**Agents can start contract runs** lets an AI agent connected through Apiome's MCP server start a run
-of a saved contract. It is off by default. Checks and reads are always allowed with the right key. See
-[Agents and MCP](check-a-payload.mdx#from-an-ai-agent).
-
 ## Save
 
 **Save changes** is disabled until you change something, and says why next to it — **No changes to
@@ -112,7 +106,6 @@ No `apiome contract` command writes workspace settings. Use the page or REST.
   "ignore": [
     { "code": "request.header.undeclared", "operation": "GET /pets", "reason": "Added by the gateway.", "expires": "2027-06-30" }
   ],
-  "agent_run_start": false,
   "gate_policy": "warn"
 }
 ```

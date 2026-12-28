@@ -1368,10 +1368,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'contracts-settings',
     title: 'Contracts settings',
-    summary: 'Set the defaults, run history, ignore rules, agents and publish gate Contracts use.',
+    summary: 'Set the defaults, run history, ignore rules and publish gate Contracts use.',
     page: 'apiome-docs/docs/ship/contracts/contracts-settings.mdx',
     section: 'reference',
-    keywords: ['defaults', 'strictness', 'profile', 'reading', 'retention', 'run history', 'keep runs', 'ignore everywhere', 'ignore rule', 'expiry', 'publish gate', 'warn', 'block', 'agents', 'contract_run_start', 'contracts.settings.update', 'contracts/settings', 'contracts:delete', 'read-only'],
+    keywords: ['defaults', 'strictness', 'profile', 'reading', 'retention', 'run history', 'keep runs', 'ignore everywhere', 'ignore rule', 'expiry', 'publish gate', 'warn', 'block', 'contracts.settings.update', 'contracts/settings', 'contracts:delete', 'read-only'],
   },
   {
     id: 'contracts-gates',

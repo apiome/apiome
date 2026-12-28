@@ -28,6 +28,21 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import Tool
 
 
+def unregistered_tool_message(tool_name: str) -> str:
+    """The answer to a call of a tool that does not exist, shared with the capability gate.
+
+    Args:
+        tool_name: The name the client called.
+
+    Returns:
+        The message of the ``ToolError``.
+    """
+    return (
+        f"Tool '{tool_name}' is not registered in the Apiome MCP tool registry "
+        "(MTG-1.1). Unknown tools fail closed until explicitly registered."
+    )
+
+
 class RegistryFailClosedMiddleware(Middleware):
     """Reject ``tools/call`` when the tool name is absent from the MTG-1.1 registry.
 
@@ -49,8 +64,5 @@ class RegistryFailClosedMiddleware(Middleware):
     ) -> Any:
         name = context.message.name
         if not is_registered_mcp_tool(name):
-            raise ToolError(
-                f"Tool '{name}' is not registered in the Apiome MCP tool registry "
-                "(MTG-1.1). Unknown tools fail closed until explicitly registered."
-            )
+            raise ToolError(unregistered_tool_message(name))
         return await call_next(context)

@@ -97,7 +97,7 @@
       "rest": "PUT /v1/tenants/{tenant}/contracts/settings",
       "ui": "/ade/dashboard/contracts/settings",
       "cli": null,
-      "reason": "The workspace settings (defaults, run retention, ignore rules, the agents switch and the publish gate) have no `apiome contract` command; a script uses the REST route."
+      "reason": "The workspace settings (defaults, run retention, ignore rules and the publish gate) have no `apiome contract` command; a script uses the REST route."
     },
     {
       "method": "PATCH",

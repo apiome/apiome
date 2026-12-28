@@ -1,14 +1,14 @@
 """The Pact Broker for the MCP tools — PFX-4.5 (#6942).
 
-``POST /v1/internal/mcp/pacts/{list,matrix,can-i-deploy,record-deployment}`` without a database:
+``POST /v1/internal/mcp/pacts/{list,matrix,can-i-deploy}`` without a database:
 
 * every route is fail-closed behind ``X-Internal-Service-Token`` and refuses unknown body fields;
 * the key is re-read and acts as its owner: an unknown, revoked or ownerless key is refused with its code,
-  and the owner's ``pacts:view`` (reads) or ``pacts:create`` (record a deployment) is enforced;
+  and the owner's ``pacts:view`` is enforced;
 * structured selectors become exactly the query string the broker parses, so its validation applies;
 * the answer is bounded — ``maxRows`` rows and :data:`MAX_NOTICES` notices, with what was left out counted —
   while the verdict is reached from every row;
-* ``record-deployment`` resolves the environment by name and refuses an unknown one;
+* no route records a deployment: MCP is read-only (#8127);
 * the list cursor round-trips and a forged one is refused.
 
 ``test_mcp_pact_db`` runs the list SQL, the key lookup and the matrix against a live database.
@@ -27,7 +27,6 @@ from app import mcp_pact_routes as routes
 from app.config import settings
 from app.main import app
 from app.pact_contract_settings import AgentSettings, CommitStatusSettings, ContractSettings
-from app.pact_environment import DeployedVersionRecord, EnvironmentRecord
 from app.pact_matrix import MatrixResult, MatrixRow, parse_can_i_deploy_query, parse_matrix_query
 from app.pact_publication import PactPublicationError
 from app.permissions import Action, Resource
@@ -85,8 +84,8 @@ def mocks() -> Iterator[Dict[str, MagicMock]]:
         patch.object(routes, "key_auth_data", return_value=dict(_AUTH)) as key,
         patch.object(routes, "enforce_permission", return_value=OWNER) as permission,
         patch.object(routes, "query_matrix", return_value=MatrixResult(considered_rows=[_row()])) as query,
-        # PFX-8.15: every agent action allowed here; the Agents switches are tested on their own below.
-        patch.object(routes, "read_settings", return_value=_settings(read=True, record=True)) as agents,
+        # PFX-8.15: reading is allowed here; the Agents switch is tested on its own below.
+        patch.object(routes, "read_settings", return_value=_settings(read=True)) as agents,
         patch.object(routes, "record_pact_write", return_value=True) as audit,
     ):
         yield {"key": key, "permission": permission, "query": query, "agents": agents, "audit": audit}
@@ -97,7 +96,7 @@ def mocks() -> Iterator[Dict[str, MagicMock]]:
 # ---------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/list", "/matrix", "/can-i-deploy", "/record-deployment"])
+@pytest.mark.parametrize("path", ["/list", "/matrix", "/can-i-deploy"])
 def test_every_route_needs_the_internal_token(path: str) -> None:
     body = {"tenantId": TENANT, "keyId": KEY}
     assert client.post(BASE + path, json=body).status_code == 401
@@ -298,101 +297,6 @@ def test_an_unknown_pacticipant_is_reported(mocks: Dict[str, MagicMock]) -> None
 
 
 # ---------------------------------------------------------------------------------------------
-# Record a deployment
-# ---------------------------------------------------------------------------------------------
-
-_STAGING = EnvironmentRecord(id="e-id", name="staging", display_name="Staging", production=False)
-_PRODUCTION = EnvironmentRecord(id="p-id", name="production", display_name="Production", production=True)
-
-
-def test_record_deployment_resolves_the_environment_by_name_and_needs_pacts_create(
-    mocks: Dict[str, MagicMock],
-) -> None:
-    deployed = DeployedVersionRecord(
-        id="d-id",
-        pacticipant_slug="billing-service",
-        pacticipant_name="Billing Service",
-        version_number="2.0.0",
-        environment=_STAGING,
-        application_instance="eu-1",
-        created_at="2026-11-25T10:00:00+00:00",
-    )
-    with (
-        patch.object(routes, "list_environments", return_value=[_STAGING]) as environments,
-        patch.object(routes, "record_deployment", return_value=(deployed, True)) as record,
-    ):
-        body = {
-            "tenantId": TENANT,
-            "keyId": KEY,
-            "pacticipant": "Billing Service",
-            "version": "2.0.0",
-            "environment": "staging",
-            "applicationInstance": " eu-1 ",
-        }
-        response = client.post(BASE + "/record-deployment", json=body, headers=HEADERS)
-    assert response.status_code == 200, response.text
-    assert response.json() == {
-        "created": True,
-        "deployment": {
-            "uuid": "d-id",
-            "pacticipant": {"name": "Billing Service", "slug": "billing-service"},
-            "version": "2.0.0",
-            "environment": {"uuid": "e-id", "name": "staging", "displayName": "Staging", "production": False},
-            "applicationInstance": "eu-1",
-            "currentlyDeployed": True,
-            "createdAt": "2026-11-25T10:00:00+00:00",
-        },
-    }
-    assert mocks["permission"].call_args.args[2:] == (Resource.PACTS, Action.CREATE)
-    assert environments.call_args.kwargs == {"name": "staging"}
-    args, kwargs = record.call_args
-    assert args[1:] == (TENANT, "Billing Service", "2.0.0", "e-id", "eu-1")
-    assert kwargs["actor"].user_id == OWNER and kwargs["actor"].label == "MCP key agent"
-
-
-def test_record_deployment_to_an_unknown_environment_is_a_404(mocks: Dict[str, MagicMock]) -> None:
-    with (
-        patch.object(routes, "list_environments", return_value=[]),
-        patch.object(routes, "record_deployment") as record,
-    ):
-        body = {"tenantId": TENANT, "keyId": KEY, "pacticipant": "B", "version": "1", "environment": "nowhere"}
-        response = client.post(BASE + "/record-deployment", json=body, headers=HEADERS)
-    assert response.status_code == 404
-    assert response.json()["detail"]["code"] == "pact-environment-not-found"
-    record.assert_not_called()
-
-
-def test_record_deployment_with_a_malformed_instance_is_refused(mocks: Dict[str, MagicMock]) -> None:
-    with (
-        patch.object(routes, "list_environments", return_value=[_STAGING]),
-        patch.object(routes, "record_deployment") as record,
-    ):
-        body = {
-            "tenantId": TENANT,
-            "keyId": KEY,
-            "pacticipant": "B",
-            "version": "1",
-            "environment": "staging",
-            "applicationInstance": "eu\n1",
-        }
-        response = client.post(BASE + "/record-deployment", json=body, headers=HEADERS)
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "pact-deployment-invalid"
-    record.assert_not_called()
-
-
-def test_record_deployment_refused_without_pacts_create(mocks: Dict[str, MagicMock]) -> None:
-    mocks["permission"].side_effect = HTTPException(
-        status_code=403, detail="Permission denied: pacts:create is required"
-    )
-    with patch.object(routes, "record_deployment") as record:
-        body = {"tenantId": TENANT, "keyId": KEY, "pacticipant": "B", "version": "1", "environment": "production"}
-        response = client.post(BASE + "/record-deployment", json=body, headers=HEADERS)
-    assert response.status_code == 403
-    record.assert_not_called()
-
-
-# ---------------------------------------------------------------------------------------------
 # List
 # ---------------------------------------------------------------------------------------------
 
@@ -474,10 +378,15 @@ def test_an_unknown_list_filter_is_a_404(mocks: Dict[str, MagicMock]) -> None:
     assert response.json()["detail"]["code"] == "pacticipant-not-found"
 
 
-def test_the_routes_are_in_the_openapi_document() -> None:
-    paths = app.openapi()["paths"]
-    for path in ("/list", "/matrix", "/can-i-deploy", "/record-deployment"):
-        assert BASE + path in paths
+def test_only_the_reading_routes_are_in_the_openapi_document() -> None:
+    paths = {path for path in app.openapi()["paths"] if path.startswith(BASE + "/")}
+    assert paths == {BASE + path for path in ("/list", "/matrix", "/can-i-deploy")}
+
+
+def test_no_route_records_a_deployment() -> None:
+    """MCP is read-only (#8127): recording goes through REST or the CLI."""
+    body = {"tenantId": TENANT, "keyId": KEY, "pacticipant": "B", "version": "1", "environment": "staging"}
+    assert client.post(BASE + "/record-deployment", json=body, headers=HEADERS).status_code == 404
 
 
 # ---------------------------------------------------------------------------------------------
@@ -509,34 +418,6 @@ def test_a_read_switched_off_is_refused_with_the_reason_and_audited(
     mocks["query"].assert_not_called()
     # The switches read are the key's tenant's, never another workspace's.
     assert mocks["agents"].call_args.args[1] == TENANT
-
-
-def test_recording_is_off_by_default_and_refused_with_the_reason(mocks: Dict[str, MagicMock]) -> None:
-    mocks["agents"].return_value = _settings()
-    with patch.object(routes, "list_environments") as environments, patch.object(routes, "record_deployment") as record:
-        body = {"tenantId": TENANT, "keyId": KEY, "pacticipant": "B", "version": "1", "environment": "staging"}
-        response = client.post(BASE + "/record-deployment", json=body, headers=HEADERS)
-    assert response.status_code == 403
-    assert response.json()["detail"]["code"] == "mcp-pact-agent-action-off"
-    assert "recording deployments is switched off" in response.json()["detail"]["message"]
-    assert mocks["audit"].call_args.args[2:4] == ("pacts.agent.refused", "pacticipant/B/version/1/environment/staging")
-    environments.assert_not_called()
-    record.assert_not_called()
-
-
-def test_an_agent_never_records_a_deployment_to_production(mocks: Dict[str, MagicMock]) -> None:
-    with (
-        patch.object(routes, "list_environments", return_value=[_PRODUCTION]),
-        patch.object(routes, "record_deployment") as record,
-    ):
-        body = {"tenantId": TENANT, "keyId": KEY, "pacticipant": "B", "version": "1", "environment": "production"}
-        response = client.post(BASE + "/record-deployment", json=body, headers=HEADERS)
-    assert response.status_code == 403
-    detail = response.json()["detail"]
-    assert detail["code"] == "mcp-pact-agent-production"
-    assert "it is marked production" in detail["message"]
-    assert mocks["audit"].call_args.args[2] == "pacts.agent.refused"
-    record.assert_not_called()
 
 
 def test_the_rbac_check_comes_before_the_switches(mocks: Dict[str, MagicMock]) -> None:

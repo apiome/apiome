@@ -7,7 +7,7 @@ commit statuses** and **Agents** tabs:
   (``pacts:view``);
 * ``PUT …/pact-contract-settings/commit-statuses`` — the three commit-status switches
   (``pacts:delete``);
-* ``PUT …/pact-contract-settings/agents`` — the four agent switches (``pacts:delete``).
+* ``PUT …/pact-contract-settings/agents`` — the three agent switches (``pacts:delete``).
 
 A ``PUT`` replaces its group; an unknown field is refused (422) with its name, never ignored. The
 tenant is always the authenticated one, never the URL's.
@@ -54,8 +54,8 @@ def _tenant_id(auth_data: Dict[str, Any]) -> str:
     description=(
         "The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's "
         "commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** "
-        "switches: what an MCP-connected agent may do with pacts (read, draft, publish, record a "
-        "deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change "
+        "switches: what an MCP-connected agent may do with pacts (read, draft, "
+        "publish). `configured: false` shows the defaults. `can_edit` says whether the caller may change "
         "them (`pacts:delete`).\n\nRequires `pacts:view`."
     ),
 )
@@ -121,10 +121,10 @@ def save_contract_commit_statuses(
     response_model=ContractSettings,
     summary="Save what MCP agents may do with pacts",
     description=(
-        "Replace the four agent switches. An MCP pact tool whose action is switched off is refused with "
+        "Replace the three agent switches. An MCP pact tool whose action is switched off is refused with "
         "`403 mcp-pact-agent-action-off` and the reason, and the refusal is audited (`pacts.agent.refused`). "
-        "Whatever the switches say, an agent never records a deployment to an environment marked production. "
-        "No agent tool drafts or publishes yet: those two switches apply when one ships.\n\nRequires `pacts:delete`."
+        "The pact tools only read: recording a deployment is for REST and the CLI, and no agent tool drafts or "
+        "publishes.\n\nRequires `pacts:delete`."
     ),
 )
 def save_contract_agents(

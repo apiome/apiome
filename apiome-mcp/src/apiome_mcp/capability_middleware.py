@@ -38,7 +38,7 @@ from apiome_mcp.capability_policy import (
 )
 from apiome_mcp.catalog_key_gate import McpKeyRequiredError, refusing_unverified_key
 from apiome_mcp.database_pool import get_db_pool
-from apiome_mcp.effective_policy import resolve_tool_effective
+from apiome_mcp.effective_policy import DenyReason, resolve_tool_effective
 from apiome_mcp.mcp_auth import (
     MCP_KEY_REQUIRED_MESSAGE,
     McpAuthContext,
@@ -51,6 +51,7 @@ from apiome_mcp.mcp_capability_denial_audit import (
     detect_mcp_transport,
     schedule_mcp_capability_denial,
 )
+from apiome_mcp.registry_middleware import unregistered_tool_message
 
 _log = structlog.get_logger(__name__)
 
@@ -108,7 +109,7 @@ class CapabilityCallGateMiddleware(Middleware):
         auth: McpAuthContext,
         pool: AsyncConnectionPool,
     ) -> Any:
-        """Decide the call for a verified ``auth``; run it or raise ``capability_disabled``."""
+        """Decide the call for a verified ``auth``; run it, or refuse a disabled or an unknown tool."""
         name = context.message.name
 
         key = auth.key_capability_snapshot()
@@ -138,4 +139,7 @@ class CapabilityCallGateMiddleware(Middleware):
             transport=detect_mcp_transport(),
             reason=deny_reason.value if deny_reason else None,
         )
+        if deny_reason is DenyReason.NOT_IN_REGISTRY:
+            # No admin can enable a tool that does not exist (one that was removed, #8127): say it is unknown.
+            raise ToolError(unregistered_tool_message(name))
         raise ToolError(capability_disabled_message(name))

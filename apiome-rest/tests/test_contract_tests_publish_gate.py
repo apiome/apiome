@@ -85,7 +85,6 @@ def _database(rows: List[Dict[str, Any]], policy: str = "block", cases: Any = No
                     "default_profile": "balanced",
                     "default_mode": "provider",
                     "ignore_rules": [],
-                    "agent_run_start": False,
                     "gate_policy": policy,
                     "updated_at": None,
                 }

@@ -15,6 +15,27 @@ Full reference: the [MCP tools](./mcp/tools.md), [resources](./mcp/resources.md)
 
 ---
 
+## Why MCP only reads
+
+Every tool here reads, checks or exports. None changes your workspace, and no setting adds one that
+does. **Anything that writes goes through the [REST API](./api-reference.md) or the
+[CLI](./cli-quickstart.md)**: starting a contract run or recording a deployment, for example.
+
+This is a principle, not a missing feature. A chat bot can be talked into doing harm. Its request then
+arrives with a valid key, and a valid key has to be obeyed: Apiome cannot tell it from an honest one.
+So MCP offers nothing harmful to obey.
+
+- **Give an agent an MCP key and no other key.** The owner of a key answers for what is done with it,
+  and an agent that holds a REST API key can write.
+- **Reading has a risk too.** A bot can repeat whatever its key can read. Give it a key that sees no
+  more than the people who talk to it may see.
+
+**Apiome keeps its own log of what is read, and that is not a write.** Reading a private version adds an
+entry to the access audit. Exporting a version (`version.export`) makes temporary files to download and
+adds a line to the [export history](../ship/export-studio.mdx#export-history). An agent cannot turn
+either log off, or change an API, a setting or a deployment through it. An export over MCP cannot be
+delivered anywhere either: the files only go back to the agent.
+
 ## 1. Get an MCP API key (required)
 
 A tenant administrator creates MCP keys on **API keys** (`/ade/dashboard/api-keys`): **click
@@ -124,6 +145,9 @@ the [CLI reference](./cli/mcp.md)).
 Operator-depth ADRs: `LIST_ALWAYS.md`,
 `EFFECTIVE_POLICY.md`,
 `AGX_COORDINATION.md` (API Library MCP vs agent tools).
+
+A name the server has no tool for is refused with *Tool '…' is not registered*. No administrator can
+enable it.
 
 ## Verify
 

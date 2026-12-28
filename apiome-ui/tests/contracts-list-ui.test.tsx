@@ -355,7 +355,6 @@ describe('New contract', () => {
         run_keep_count: 200,
         run_keep_days: 180,
         ignore: [],
-        agent_run_start: false,
         gate_policy: 'warn',
         configured: true,
         can_edit: false,

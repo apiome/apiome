@@ -11,8 +11,8 @@
  *   for it are off and come on by themselves when it is set.
  * * **Commit statuses**: on the consumer's commit, on the provider's commit, and for bi-directional
  *   verdicts too (which also fires their webhooks).
- * * **Agents**: what an MCP-connected agent may do. Reading and drafting are on by default; anything
- *   that writes is the workspace's to allow. No agent tool drafts or publishes yet.
+ * * **Agents**: what an MCP-connected agent may do. Reading and drafting are on by default. MCP is
+ *   read-only: no agent tool drafts or publishes.
  */
 
 /** The page's tab for each group. */
@@ -38,7 +38,6 @@ export interface AgentSettings {
   read: boolean;
   draft: boolean;
   publish: boolean;
-  record: boolean;
 }
 
 /** `GET …/pact-contract-settings`. */
@@ -96,12 +95,7 @@ export const AGENT_SWITCHES: ReadonlyArray<SwitchSpec<keyof AgentSettings>> = [
     key: 'publish',
     title: 'Publish pacts and provider contracts',
     hint: 'Only on branches that are not a main branch.',
-    notYet: 'No agent tool publishes yet; this applies when one ships.',
-  },
-  {
-    key: 'record',
-    title: 'Record deployments',
-    hint: 'Never to an environment marked production.',
+    notYet: 'No agent tool publishes: MCP only reads.',
   },
 ];
 

@@ -1,7 +1,7 @@
 """``/v1/tenants/{tenant}/contracts/settings`` — the Contracts settings, SCT-6.8 (#7410).
 
 * ``GET …/contracts/settings`` — the workspace's defaults (profile and reading mode), run retention,
-  workspace-wide ignore rules, agents switch and publish-gate policy, and whether the caller may change
+  workspace-wide ignore rules and publish-gate policy, and whether the caller may change
   them (``contracts:view``; API keys need ``contracts:read``);
 * ``PUT …/contracts/settings`` — replace them all (``contracts:delete``, the Contracts admin permission;
   full-access keys only). Audited as ``contracts.settings.update``.
@@ -53,7 +53,7 @@ def _tenant_id(auth_data: Dict[str, Any]) -> str:
         "The workspace's Contracts settings: the strictness profile and reading mode a new contract and the "
         "Check page start with, the run retention (`run_keep_count` runs per contract and `run_keep_days` days; "
         "the newest finished run per version is always kept), the workspace-wide `ignore` rules every contract run "
-        "and check applies after its own, `agent_run_start` (whether an MCP agent may start a run) and "
+        "and check applies after its own, and "
         "`gate_policy` (`off`, `warn` or `block`: what the Publish dialog does with failing bound contracts). "
         "`configured: false` shows the defaults of a workspace that never saved settings. `can_edit` says whether "
         "the caller may change them (`contracts:delete`).\n\nRequires `contracts:view`; API keys need `contracts:read`."

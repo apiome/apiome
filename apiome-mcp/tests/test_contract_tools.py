@@ -6,8 +6,8 @@ the key's tenant, the key id and the internal service token; arguments are trans
 it. Every failure path is a ``ToolError`` that names the problem: a key limited to projects or to another
 tenant, both or neither of two exclusive inputs, wrong types, out-of-range numbers (never clamped), unknown
 choices, an ignore rule without a reason, the route not configured, unreachable, and a REST refusal with its
-code — among them the switched-off agent switch of ``contract_run_start``. Last, the tools are live on the
-server, annotated read-only / write, in the shared registry, and their descriptions never say *pact*.
+code. Last, the tools are live on the server, annotated read-only, in the shared registry, and their
+descriptions never say *pact*.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ from apiome_mcp.contract_tools import (
     build_contract_get_response,
     build_contract_list_response,
     build_contract_run_get_response,
-    build_contract_run_start_response,
     build_contract_schema_check_response,
     build_contract_trace_check_response,
 )
@@ -280,30 +279,18 @@ async def test_contract_list_defaults_the_page_size() -> None:
 
 
 @_sync
-async def test_contract_get_and_run_get_and_run_start() -> None:
+async def test_contract_get_and_run_get() -> None:
     rest = _Rest(payload={"ok": True})
     kwargs: dict[str, Any] = {"auth_ctx": _auth(), "settings": _settings(), "transport": rest.transport}
     await build_contract_get_response(contract=" orders ", **kwargs)
     await build_contract_run_get_response(contract="orders", run=3, max_entries=7, **kwargs)
-    await build_contract_run_start_response(
-        contract="orders", version="2.0.0", profile="lenient", cases=["Get one"], **kwargs
-    )
     paths = [request.url.path for request in rest.requests]
     assert paths == [
         "/v1/internal/mcp/contracts/get",
         "/v1/internal/mcp/contracts/run-get",
-        "/v1/internal/mcp/contracts/run-start",
     ]
     assert rest.body(0)["contract"] == "orders"
     assert rest.body(1) == {"tenantId": TENANT, "keyId": KEY, "contract": "orders", "run": 3, "maxEntries": 7}
-    assert rest.body(2) == {
-        "tenantId": TENANT,
-        "keyId": KEY,
-        "contract": "orders",
-        "version": "2.0.0",
-        "profile": "lenient",
-        "cases": ["Get one"],
-    }
 
 
 # ---------------------------------------------------------------------------------------------
@@ -323,7 +310,6 @@ async def test_a_project_limited_key_is_refused_by_every_tool() -> None:
         build_contract_list_response(auth_ctx=limited, **kw),
         build_contract_get_response(auth_ctx=limited, contract="a", **kw),
         build_contract_run_get_response(auth_ctx=limited, contract="a", run=1, **kw),
-        build_contract_run_start_response(auth_ctx=limited, contract="a", **kw),
     ]
     for call in calls:
         with pytest.raises(ToolError, match="limited to projects"):
@@ -379,22 +365,6 @@ async def test_other_tools_refuse_bad_arguments() -> None:
         await build_contract_get_response(contract=" ", **kw)
     with pytest.raises(ToolError, match="run must be a whole number"):
         await build_contract_run_get_response(contract="a", run=0, **kw)
-    with pytest.raises(ToolError, match="cases must be a list"):
-        await build_contract_run_start_response(contract="a", cases="all", **kw)  # type: ignore[arg-type]
-    with pytest.raises(ToolError, match="profile must be one of"):
-        await build_contract_run_start_response(contract="a", profile="x", **kw)
-
-
-@_sync
-async def test_the_agent_switch_refusal_reaches_the_agent_with_its_code() -> None:
-    rest = _Rest(
-        status=403,
-        payload={"detail": {"code": "mcp-contract-agent-action-off", "message": "agents may not start runs"}},
-    )
-    with pytest.raises(ToolError, match=r"\[mcp-contract-agent-action-off\] agents may not start runs"):
-        await build_contract_run_start_response(
-            auth_ctx=_auth(), contract="orders", settings=_settings(), transport=rest.transport
-        )
 
 
 @_sync
@@ -425,7 +395,6 @@ NAMES = {
     "contract_list",
     "contract_get",
     "contract_run_get",
-    "contract_run_start",
 }
 
 
@@ -441,8 +410,4 @@ async def test_the_tools_are_live_annotated_registered_and_never_say_pact() -> N
     assert {d.id for d in mcp_tools_by_toolset("contract")} == NAMES
     for name in NAMES:
         assert "pact" not in (tools[name].description or "").lower(), name
-        assert tools[name].annotations is not None
-    for name in NAMES - {"contract_run_start"}:
-        assert tools[name].annotations.readOnlyHint is True
-    write = tools["contract_run_start"].annotations
-    assert write.readOnlyHint is False and write.destructiveHint is False
+        assert tools[name].annotations is not None and tools[name].annotations.readOnlyHint is True

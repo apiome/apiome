@@ -1,9 +1,8 @@
 """The Pact Broker for the MCP server — PFX-4.5 (#6942).
 
-``apiome-mcp`` serves four pact tools — ``pact.list``, ``pact.matrix``, ``pact.can_i_deploy`` and
-``pact.record_deployment`` — over the same broker the ``pact-broker`` CLI talks to. The matrix, the
-can-i-deploy verdict and the deployment record live here, so the MCP server calls these internal routes
-after it has authenticated the caller's MCP API key and checked its scope:
+``apiome-mcp`` serves three pact tools — ``pact.list``, ``pact.matrix`` and ``pact.can_i_deploy`` — over the
+same broker the ``pact-broker`` CLI talks to. The matrix and the can-i-deploy verdict live here, so the MCP
+server calls these internal routes after it has authenticated the caller's MCP API key and checked its scope:
 
 * ``POST /v1/internal/mcp/pacts/list`` — the latest pact of every integration (consumer → provider) of the
   tenant, newest consumer version per pair, with its latest verification result. Cursor-paginated by
@@ -13,8 +12,9 @@ after it has authenticated the caller's MCP API key and checked its scope:
   string and read by the broker's own parser, so validation and semantics are identical.
 * ``POST /v1/internal/mcp/pacts/can-i-deploy`` — ``GET …/pact-broker/can-i-deploy``: one pacticipant version
   to an environment or a tag.
-* ``POST /v1/internal/mcp/pacts/record-deployment`` — ``pact-broker record-deployment``: the environment is
-  named, not addressed by uuid.
+
+None of them stores anything: MCP is read-only (``docs/decisions/0002-mcp-is-read-only.md``, #8127). A
+deployment is recorded over REST or with the CLI.
 
 **Bounded output.** The verdict is reached from every row the query reads, then at most ``maxRows`` rows
 (default :data:`DEFAULT_MAX_ROWS`, at most :data:`MAX_ROWS`) and :data:`MAX_NOTICES` notices are returned,
@@ -22,15 +22,12 @@ with ``rowsTotal`` / ``rowsTruncated`` and ``noticesTruncated`` saying what was 
 silently. Rows are compact: names, handles, version numbers, the verification and its reason; no HAL links.
 
 **What agents may do (PFX-8.15, #7312).** After RBAC, every route applies the workspace's Agents switches
-(:mod:`app.pact_contract_settings`): the three reads need ``read`` (on by default), ``record-deployment`` needs
-``record`` (off by default) and is always refused for an environment marked production. A refusal is a ``403``
-with the reason (``mcp-pact-agent-action-off`` / ``mcp-pact-agent-production``) and an ``access_audit`` row
-``pacts.agent.refused``.
+(:mod:`app.pact_contract_settings`): all three need ``read`` (on by default). A refusal is a ``403``
+with the reason (``mcp-pact-agent-action-off``) and an ``access_audit`` row ``pacts.agent.refused``.
 
 **RBAC as the key's owner.** An MCP API key is minted by a person (``mcp_api_keys.created_by``). Every route
-checks the ``pacts`` permission of that person in the key's tenant — ``pacts:view`` to read,
-``pacts:create`` to record a deployment — through :func:`app.permissions.enforce_permission`, exactly as the
-broker routes do. A key whose owner is gone (``created_by`` is null) is refused with
+checks the ``pacts:view`` permission of that person in the key's tenant through
+:func:`app.permissions.enforce_permission`, exactly as the broker routes do. A key whose owner is gone (``created_by`` is null) is refused with
 ``mcp-pact-key-has-no-owner``: there is nobody whose role to apply, and no fallback is assumed.
 
 All routes are **internal**: they trust the ``tenantId`` and ``keyId`` the MCP server sends, so they require
@@ -51,14 +48,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth_provider_resolved_routes import require_internal_service
-from .consumer_contract_store import actor_from_auth
 from .database import db
 from .pact_audit import record_pact_write
 from .pact_broker_routes import _http_error
 from .pact_contract_settings import AGENT_ACTIONS, read_settings
-from .pact_deployments import verdict_when_recorded
-from .pact_environment import DeployedVersionRecord, parse_application_instance
-from .pact_environment_store import list_environments, record_deployment
 from .pact_matrix import (
     LATEST_BY,
     RETRY_AFTER_SECONDS,
@@ -95,11 +88,8 @@ MAX_LIST_LIMIT = 100
 CODE_KEY_UNKNOWN = "mcp-pact-key-unknown"
 CODE_KEY_NO_OWNER = "mcp-pact-key-has-no-owner"
 CODE_INVALID = "mcp-pact-invalid"
-CODE_ENVIRONMENT_NOT_FOUND = "pact-environment-not-found"
 #: The workspace's Agents switches do not allow this action (Pacts → Settings → Agents, PFX-8.15).
 CODE_AGENT_ACTION_OFF = "mcp-pact-agent-action-off"
-#: An agent never records a deployment to an environment marked production (PFX-8.15).
-CODE_AGENT_PRODUCTION = "mcp-pact-agent-production"
 
 _REFUSALS = (PactPublicationError, PacticipantValidationError)
 
@@ -195,17 +185,6 @@ class McpPactCanIDeployRequest(_McpPactRequest):
     )
 
 
-class McpPactRecordDeploymentRequest(_McpPactRequest):
-    """``pact.record_deployment``: a version is now deployed to a named environment."""
-
-    pacticipant: str = Field(description="The deployed pacticipant.")
-    version: str = Field(description="The deployed version number, exactly as recorded.")
-    environment: str = Field(description="The environment's name (as `pact-broker record-deployment --environment`).")
-    application_instance: Optional[str] = Field(
-        default=None, alias="applicationInstance", description="The instance deployed to; omit for the only one."
-    )
-
-
 class McpPactListResponse(BaseModel):
     """One page of pacts."""
 
@@ -230,15 +209,6 @@ class McpPactMatrixResponse(BaseModel):
     retry_after_seconds: Optional[int] = Field(default=None, serialization_alias="retryAfterSeconds")
 
 
-class McpPactDeploymentResponse(BaseModel):
-    """The recorded deployment."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    created: bool = Field(description="False when this version already was the current deployment there.")
-    deployment: Dict[str, Any]
-
-
 # ---------------------------------------------------------------------------------------------
 # The key and its owner
 # ---------------------------------------------------------------------------------------------
@@ -254,10 +224,10 @@ def _refuse_agent(auth_data: Dict[str, Any], code: str, message: str, target: st
 
     Args:
         auth_data: The key's auth context.
-        code: :data:`CODE_AGENT_ACTION_OFF` or :data:`CODE_AGENT_PRODUCTION`.
+        code: :data:`CODE_AGENT_ACTION_OFF`.
         message: The reason, as the agent is told.
         target: What the action was on.
-        action: The agent action (``read``, ``record``).
+        action: The agent action (``read``).
 
     Returns:
         The exception to raise.
@@ -305,8 +275,7 @@ def key_auth_data(tenant_id: str, key_id: str) -> Dict[str, Any]:
 
     Returns:
         ``{"tenant_id", "user_id", "auth_method": "api_key", "user_name"}`` — what
-        :func:`app.permissions.enforce_permission` and :func:`app.consumer_contract_store.actor_from_auth`
-        read.
+        :func:`app.permissions.enforce_permission` reads.
 
     Raises:
         HTTPException: 403 ``mcp-pact-key-unknown`` for a key that is not the tenant's, revoked or expired;
@@ -633,97 +602,6 @@ def answer_matrix(
 
 
 # ---------------------------------------------------------------------------------------------
-# pact.record_deployment
-# ---------------------------------------------------------------------------------------------
-
-
-def deployment_document(deployed: DeployedVersionRecord) -> Dict[str, Any]:
-    """A recorded deployment, compact."""
-    environment = deployed.environment
-    return {
-        "uuid": deployed.id,
-        "pacticipant": {"name": deployed.pacticipant_name, "slug": deployed.pacticipant_slug},
-        "version": deployed.version_number,
-        "environment": {
-            "uuid": environment.id,
-            "name": environment.name,
-            "displayName": environment.display_name,
-            "production": environment.production,
-        },
-        "applicationInstance": deployed.application_instance,
-        "currentlyDeployed": deployed.currently_deployed,
-        "createdAt": deployed.created_at,
-    }
-
-
-def record_mcp_deployment(body: McpPactRecordDeploymentRequest) -> McpPactDeploymentResponse:
-    """Record that a version is now deployed to a named environment.
-
-    Args:
-        body: The key, the version and the environment's name.
-
-    Returns:
-        The deployment, and whether this call created it.
-
-    Raises:
-        HTTPException: 403 without ``pacts:create``, when agents may not record deployments, or for a
-            production environment (PFX-8.15; audited); 404 for an unknown pacticipant, version or environment;
-            422 ``pact-deployment-invalid`` for a malformed application instance.
-    """
-    auth_data = key_auth_data(body.tenant_id, body.key_id)
-    user_id = enforce_permission(db, auth_data, Resource.PACTS, Action.CREATE, target=body.pacticipant)
-    name = (body.environment or "").strip()
-    if not name:
-        raise _refuse(400, CODE_INVALID, "Name the environment to record the deployment in.")
-    target = f"pacticipant/{body.pacticipant}/version/{body.version}/environment/{name}"
-    require_agent_action(auth_data, "record", target)
-    environments = [e for e in list_environments(db, body.tenant_id, name=name) if e.name == name]
-    if not environments:
-        raise _refuse(
-            404,
-            CODE_ENVIRONMENT_NOT_FOUND,
-            f"No environment named '{name}'. Create it first (`apiome pact create-environment`).",
-        )
-    if environments[0].production:
-        raise _refuse_agent(
-            auth_data,
-            CODE_AGENT_PRODUCTION,
-            f"Agents never record a deployment to '{name}': it is marked production. Record it from your "
-            "pipeline (`apiome pact record-deployment`) or the Environments page.",
-            target,
-            "record",
-        )
-    try:
-        instance = parse_application_instance(
-            json.dumps({"applicationInstance": body.application_instance}).encode()
-            if body.application_instance is not None
-            else b""
-        )
-        deployed, created = record_deployment(
-            db,
-            body.tenant_id,
-            body.pacticipant,
-            body.version,
-            environments[0].id,
-            instance,
-            actor=actor_from_auth(auth_data, user_id),
-            recorded_verdict=verdict_when_recorded(
-                db, body.tenant_id, body.pacticipant, body.version, environments[0].id
-            ),
-        )
-    except _REFUSALS as exc:
-        raise _http_error(exc) from exc
-    record_pact_write(
-        db,
-        auth_data,
-        "pacts.deployment.record",
-        f"pacticipant/{body.pacticipant}/version/{body.version}/environment/{environments[0].id}",
-        {"route": "record_mcp_deployment", "via": "mcp", "created": created},
-    )
-    return McpPactDeploymentResponse(created=created, deployment=deployment_document(deployed))
-
-
-# ---------------------------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------------------------
 
@@ -731,10 +609,10 @@ _ERRORS: Dict[Any, Any] = {
     400: {"description": "`pact-matrix-invalid` or `mcp-pact-invalid`: the request cannot be answered as sent."},
     403: {
         "description": "`mcp-pact-key-unknown`, `mcp-pact-key-has-no-owner`, the key's owner lacks `pacts`, or "
-        "`mcp-pact-agent-action-off` / `mcp-pact-agent-production`: the workspace's Agents switches refuse it "
+        "`mcp-pact-agent-action-off`: the workspace's Agents switches refuse it "
         "(audited as `pacts.agent.refused`)."
     },
-    404: {"description": "`pacticipant-not-found`, `pacticipant-version-not-found` or `pact-environment-not-found`."},
+    404: {"description": "`pacticipant-not-found`."},
 }
 
 
@@ -815,25 +693,3 @@ async def mcp_pact_can_i_deploy(body: McpPactCanIDeployRequest) -> McpPactMatrix
         )
 
     return await asyncio.to_thread(run)
-
-
-@router.post(
-    "/record-deployment",
-    response_model=McpPactDeploymentResponse,
-    response_model_by_alias=True,
-    summary="Record a deployment for the MCP `pact.record_deployment` tool",
-    description="Internal (`X-Internal-Service-Token`). `pact-broker record-deployment`: the version is now deployed "
-    "to the named environment (and application instance); the previous deployment there is marked undeployed. "
-    "`created: false` when it already was the current deployment. Requires the key owner's `pacts:create`.",
-    responses={**_ERRORS, 422: {"description": "`pact-deployment-invalid`: a malformed application instance."}},
-)
-async def mcp_pact_record_deployment(body: McpPactRecordDeploymentRequest) -> McpPactDeploymentResponse:
-    """Record a deployment.
-
-    Args:
-        body: The key, the version and the environment.
-
-    Returns:
-        The deployment.
-    """
-    return await asyncio.to_thread(record_mcp_deployment, body)

@@ -28,8 +28,11 @@ The export tools follow the same rules as every other MCP tool:
 | **Private reads are audited** | Exporting a private version writes an entry to the MCP access audit, as reading it with a `spec.*` tool does. |
 | **Scope, in every state** | `job_id` returns a job only when the key's scope includes the job's artifact, whatever the job's state (queued, running, failed or completed). A job that was not started for one published version (for example a draft exported from the app) cannot be collected over MCP. |
 
-`version.export` starts an export job, which uses one of the workspace's export slots. Its tool hints say
-so: it is not read-only. `export.targets` is read-only.
+Both tools are read-only: they change nothing in the workspace. `version.export` starts an export job,
+which uses one of the workspace's export slots while it runs, and the run is listed in the
+[export history](./export-studio.mdx#export-history). The files go back to the agent: an export over MCP
+cannot be sent to a delivery profile. See
+[Why MCP only reads](../reference/mcp-quickstart.md#why-mcp-only-reads).
 
 ## When to use it
 

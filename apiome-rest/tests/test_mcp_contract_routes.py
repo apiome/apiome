@@ -1,14 +1,13 @@
 """Contracts for the MCP tools — SCT-5.6 (#7401).
 
-``POST /v1/internal/mcp/contracts/{check,check-trace,check-schema,list,get,run-get,run-start}`` without a database:
+``POST /v1/internal/mcp/contracts/{check,check-trace,check-schema,list,get,run-get}`` without a database:
 
 * every route is fail-closed behind ``X-Internal-Service-Token`` and refuses unknown body fields;
 * the key is re-read and acts as its owner: an unknown, revoked or ownerless key is refused with its code,
   and the owner's RBAC is what the REST handlers enforce;
 * the checks reuse ``POST …/contracts/check`` / ``check-trace`` and answer a bounded report — failures
   first, the verdict and summary still from every entry;
-* ``run-start`` is refused (and the refusal audited) unless the workspace switch is on, and a run that
-  starts is a ``manual`` run whose message says an agent started it.
+* no route starts a run: MCP is read-only (#8127).
 """
 
 from __future__ import annotations
@@ -44,7 +43,6 @@ _BODIES: Dict[str, Dict[str, Any]] = {
     "list": {},
     "get": {"contract": "orders"},
     "run-get": {"contract": "orders", "run": 3},
-    "run-start": {"contract": "orders"},
 }
 
 
@@ -96,9 +94,6 @@ def mocks() -> Iterator[Dict[str, MagicMock]]:
             "read_contract_run",
             return_value=Response(content=json.dumps({"run": {"number": 3}, "report": _report()})),
         ) as run_get,
-        patch.object(routes.contract_run_routes, "start_contract_run", return_value={"number": 4}) as start,
-        patch.object(routes, "agents_may_start_runs", return_value=True) as switch,
-        patch.object(routes, "record_contract_audit", return_value=True) as audit,
     ):
         yield {
             "key": key,
@@ -108,9 +103,6 @@ def mocks() -> Iterator[Dict[str, MagicMock]]:
             "read": read,
             "cases": cases,
             "run_get": run_get,
-            "start": start,
-            "switch": switch,
-            "audit": audit,
         }
 
 
@@ -232,37 +224,12 @@ def test_run_get_bounds_the_report(mocks: Dict[str, MagicMock]) -> None:
     assert mocks["run_get"].call_args.args[:3] == ("", "orders", 3)
 
 
-def test_run_start_is_refused_and_audited_when_the_switch_is_off(mocks: Dict[str, MagicMock]) -> None:
-    mocks["switch"].return_value = False
-    answer = client.post(f"{BASE}/run-start", json={**_IDS, **_BODIES["run-start"]}, headers=HEADERS)
-    assert answer.status_code == 403
-    assert answer.json()["detail"]["code"] == routes.CODE_AGENT_ACTION_OFF
-    assert "pact" not in answer.text.lower()
-    mocks["start"].assert_not_called()
-    action = mocks["audit"].call_args
-    assert action.args[2] == "contracts.agent.refused"
-    assert action.kwargs["detail"] == {"route": "contract_run_start", "reason": routes.CODE_AGENT_ACTION_OFF}
-
-
-def test_run_start_when_allowed_starts_a_manual_run_that_says_an_agent_did(mocks: Dict[str, MagicMock]) -> None:
-    body = {**_IDS, "contract": "orders", "version": "2.0.0", "profile": "strict", "cases": ["Get one"]}
-    answer = client.post(f"{BASE}/run-start", json=body, headers=HEADERS)
-    assert answer.status_code == 201 and answer.json() == {"number": 4}
-    args = mocks["start"].call_args.args
-    run_body = args[3]
-    assert run_body.trigger == "manual" and run_body.version == "2.0.0" and run_body.cases == ["Get one"]
-    assert "agent" in run_body.message and "MCP key agent" in run_body.message
-    assert args[4]["user_id"] == OWNER
-    mocks["audit"].assert_not_called()  # the REST handler audits contracts.run.create itself
-
-
-def test_the_switch_is_off_without_a_settings_row() -> None:
-    with patch.object(routes.db, "execute_query", return_value=[]):
-        assert routes.agents_may_start_runs(TENANT) is False
-    with patch.object(routes.db, "execute_query", return_value=[{"agent_run_start": False}]):
-        assert routes.agents_may_start_runs(TENANT) is False
-    with patch.object(routes.db, "execute_query", return_value=[{"agent_run_start": True}]):
-        assert routes.agents_may_start_runs(TENANT) is True
+def test_no_route_starts_a_run() -> None:
+    """MCP is read-only (#8127): the route is gone, and only the routes tested here are mounted."""
+    body = {**_IDS, "contract": "orders"}
+    assert client.post(f"{BASE}/run-start", json=body, headers=HEADERS).status_code == 404
+    mounted = {route.path for route in app.routes if getattr(route, "path", "").startswith(f"{BASE}/")}
+    assert mounted == {f"{BASE}/{path}" for path in _BODIES}
 
 
 # ------------------------------------------------------------------------------- the schema check

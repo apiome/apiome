@@ -1,7 +1,7 @@
 {
   "settings": {
     "commit_statuses": { "consumer_commit": true, "provider_commit": true, "bidirectional": false },
-    "agents": { "read": true, "draft": true, "publish": false, "record": false },
+    "agents": { "read": true, "draft": true, "publish": false },
     "configured": true,
     "updated_at": "2026-11-27T09:12:00+00:00",
     "updated_by": "ada@example.com",

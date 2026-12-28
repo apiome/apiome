@@ -394,7 +394,6 @@ describe('the Runs page', () => {
         run_keep_count: 50,
         run_keep_days: 30,
         ignore: [],
-        agent_run_start: false,
         gate_policy: 'warn',
         configured: true,
         can_edit: true,

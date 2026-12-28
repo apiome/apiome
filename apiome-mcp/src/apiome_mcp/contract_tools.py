@@ -1,7 +1,8 @@
 """MCP contract tools — SCT-5.6 (#7401), SCT-9.11 (#7486).
 
-Seven tools over the workspace's Contracts, for agents that write client code against Apiome specs and want
-to prove a request they built fits the operation before suggesting it:
+Six tools that read the workspace's Contracts, for agents that write client code against Apiome specs and want
+to prove a request they built fits the operation before suggesting it. Starting a run is a write, so it is for
+REST and the CLI (#8127):
 
 * ``contract_check`` — one or more recorded exchanges (a request, a response or both) against a version of a
   spec: the verdict and the findings. Stores nothing.
@@ -11,8 +12,6 @@ to prove a request they built fits the operation before suggesting it:
 * ``contract_list`` — the workspace's saved contracts with their latest verdict, cursor-paginated.
 * ``contract_get`` — one saved contract and a payload-free summary of its cases.
 * ``contract_run_get`` — one run of a saved contract and a bounded view of its report.
-* ``contract_run_start`` — start a run of a saved contract (a **write**). Refused unless the workspace lets
-  agents start runs (Contracts → Settings; off by default); every refusal is audited.
 
 **Tool-quality rules.** Output is bounded: lists page, reports carry at most ``max_entries`` entries (≤ 100,
 failures first) and say ``entriesTotal`` / ``entriesTruncated``; the verdict always reads every entry. Errors
@@ -23,9 +22,9 @@ anything is sent.
 
 **Access.** Contracts are workspace-wide, so the key's own tenant must be in its scope and the key must not be
 limited to projects. apiome-rest then applies the role of the person who created the key: the checks need what a
-check over REST needs (``versions:view``; ``types:view`` for the schema check), the reads ``contracts:view`` and
-starting a run ``contracts:create``. The work happens in apiome-rest's internal ``/v1/internal/mcp/contracts``
-routes (``APIOME_MCP_REST_INTERNAL_URL``, ``APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN``).
+check over REST needs (``versions:view``; ``types:view`` for the schema check), the reads
+``contracts:view``. The work happens in apiome-rest's internal ``/v1/internal/mcp/contracts`` routes
+(``APIOME_MCP_REST_INTERNAL_URL``, ``APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN``).
 """
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ __all__ = [
     "build_contract_get_response",
     "build_contract_list_response",
     "build_contract_run_get_response",
-    "build_contract_run_start_response",
     "build_contract_schema_check_response",
     "build_contract_trace_check_response",
 ]
@@ -456,7 +454,7 @@ async def build_contract_run_get_response(
     Args:
         auth_ctx: The authenticated MCP key.
         contract: The contract's handle.
-        run: The run's number (from ``contract_get`` / ``contract_run_start``).
+        run: The run's number (from ``contract_get``).
         max_entries: Case entries returned (1–100, default 25), failures first.
         settings: Overrides the process settings (tests).
         transport: An ``httpx`` transport (tests).
@@ -478,48 +476,3 @@ async def build_contract_run_get_response(
         "maxEntries": _bounded("max_entries", max_entries, DEFAULT_MAX_ENTRIES, MAX_ENTRIES),
     }
     return await _call("/run-get", body, settings, transport)
-
-
-async def build_contract_run_start_response(
-    *,
-    auth_ctx: McpAuthContext,
-    contract: str,
-    version: str | None = None,
-    profile: str | None = None,
-    cases: Sequence[str] | None = None,
-    settings: Settings | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
-) -> dict[str, Any]:
-    """Start a run of a saved contract.
-
-    Args:
-        auth_ctx: The authenticated MCP key.
-        contract: The contract's handle.
-        version: Check this version instead of the one the contract's policy names.
-        profile: ``strict``, ``balanced`` or ``lenient`` for this run only.
-        cases: Check only these cases (ids or names); every enabled case when left out.
-        settings: Overrides the process settings (tests).
-        transport: An ``httpx`` transport (tests).
-
-    Returns:
-        The run: ``number``, ``state`` (``complete``, or ``running`` for a large contract: read it again with
-        ``contract_run_get``), ``verdict``, counts.
-
-    Raises:
-        ToolError: A key limited to projects, a bad argument, or a REST refusal — ``[mcp-contract-agent-action-off]``
-            when the workspace has not allowed agents to start runs.
-    """
-    _require_workspace_scope(auth_ctx)
-    chosen: list[str] | None = None
-    if cases is not None:
-        if not isinstance(cases, Sequence) or isinstance(cases, (str, bytes)):
-            raise ToolError("cases must be a list of case ids or names.")
-        chosen = [_text(f"cases[{index}]", item, required=True) or "" for index, item in enumerate(cases)]
-    body = {
-        **_base(auth_ctx),
-        "contract": _text("contract", contract, required=True),
-        "version": _text("version", version),
-        "profile": _choice("profile", profile, _PROFILES),
-        "cases": chosen,
-    }
-    return await _call("/run-start", body, settings, transport)

@@ -2,7 +2,7 @@
  * The Contracts settings — SCT-6.8 (#7410): the Contracts **Settings** page.
  *
  * - `GET` reads them (`GET /v1/tenants/{slug}/contracts/settings`): the defaults, the run retention,
- *   the workspace-wide ignore rules, the agents switch and the publish-gate policy, with `can_edit`.
+ *   the workspace-wide ignore rules and the publish-gate policy, with `can_edit`.
  * - `PUT` replaces them all. The body is checked first ({@link pickSettingsBody}): anything REST would
  *   not take is a 400 naming it, without calling REST.
  *

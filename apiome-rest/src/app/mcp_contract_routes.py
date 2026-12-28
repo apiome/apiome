@@ -1,10 +1,9 @@
 """Contracts for the MCP server — SCT-5.6 (#7401).
 
-``apiome-mcp`` serves seven tools over the workspace's Contracts — ``contract_check``,
-``contract_trace_check``, ``contract_schema_check``, ``contract_list``, ``contract_get``,
-``contract_run_get`` and, only when the workspace allows it, ``contract_run_start``. The work happens here,
-behind internal routes the MCP server calls after it has authenticated the caller's MCP API key and checked
-its scope:
+``apiome-mcp`` serves six tools that read the workspace's Contracts — ``contract_check``,
+``contract_trace_check``, ``contract_schema_check``, ``contract_list``, ``contract_get`` and
+``contract_run_get``. The work happens here, behind internal routes the MCP server calls after it has
+authenticated the caller's MCP API key and checked its scope:
 
 * ``POST /v1/internal/mcp/contracts/check`` — :func:`app.contract_check_routes._run`: exchanges against a
   version of a spec. Stores nothing; counted and budgeted exactly like ``POST …/contracts/check``.
@@ -14,19 +13,16 @@ its scope:
 * ``POST /v1/internal/mcp/contracts/list`` — one page of saved contracts.
 * ``POST /v1/internal/mcp/contracts/get`` — one contract and a payload-free summary of its cases.
 * ``POST /v1/internal/mcp/contracts/run-get`` — one run and its report.
-* ``POST /v1/internal/mcp/contracts/run-start`` — start a run of a saved contract. A run is stored, so
-  this is a write: it is refused unless the workspace's Contracts settings let agents start runs
-  (``contract_settings.agent_run_start``, off by default).
+
+None of them stores anything: MCP is read-only (``docs/decisions/0002-mcp-is-read-only.md``, #8127). A run of a
+saved contract is started over REST or with the CLI.
 
 The routes reuse the REST handlers, so the answer, the validation and the refusal codes are the ones the
 UI, the CLI and CI see.
 
 **What agents may do.** The checks of exchanges and traces need the key owner's ``versions:view`` (a check reads the
 version), the schema check ``types:view``, as the validate route does;
-the reads need ``contracts:view``; starting a run needs ``contracts:create`` *and* the workspace switch.
-A switched-off tool is refused with ``403 mcp-contract-agent-action-off`` and one ``contracts.agent.refused``
-``access_audit`` row (:mod:`app.contracts_audit`); a run that starts is audited as ``contracts.run.create``
-like any other, by the key's owner, and its message says an agent started it.
+the reads need ``contracts:view``.
 
 **Bounded output.** A report holds one entry per exchange (up to 5,000). The verdict and summary always
 read every entry; at most ``maxEntries`` entries (default :data:`DEFAULT_MAX_ENTRIES`, at most
@@ -61,8 +57,6 @@ from . import (
 )
 from .auth_provider_resolved_routes import require_internal_service
 from .contract_check_findings import DEFAULT_PROFILE
-from .contract_run_routes import ContractRunBody
-from .contracts_audit import record_contract_audit
 from .database import db
 from .revision_deprecation import is_uuid_string
 from .schema_instance_service import SchemaInstanceValidationRequest
@@ -84,17 +78,12 @@ MAX_LIST_LIMIT = 100
 
 CODE_KEY_UNKNOWN = "mcp-contract-key-unknown"
 CODE_KEY_NO_OWNER = "mcp-contract-key-has-no-owner"
-#: The workspace's Contracts settings do not let agents start runs.
-CODE_AGENT_ACTION_OFF = "mcp-contract-agent-action-off"
 
 #: The verdicts, worst first, for ordering a bounded report.
 _VERDICT_ORDER = {"failed": 0, "unchecked": 1, "passed": 2}
 
 #: Severities, worst first, for ordering a bounded schema check.
 _SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
-
-#: What the run's message says, so a reader of the run history sees an agent started it.
-_RUN_MESSAGE = "Started by an agent through MCP ({key})"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -181,17 +170,6 @@ class McpContractRunGetRequest(_McpContractRequest):
     )
 
 
-class McpContractRunStartRequest(_McpContractRequest):
-    """``contract_run_start``: start a run of a saved contract."""
-
-    contract: str = Field(min_length=1, max_length=200, description="The contract's handle.")
-    version: Optional[str] = Field(default=None, min_length=1, max_length=255, description="Check this version.")
-    profile: Optional[Literal["strict", "balanced", "lenient"]] = Field(
-        default=None, description="Override the contract's profile for this run."
-    )
-    cases: Optional[List[str]] = Field(default=None, max_length=500, description="Only these cases (ids or names).")
-
-
 # ---------------------------------------------------------------------------------------------
 # The key and its owner
 # ---------------------------------------------------------------------------------------------
@@ -244,47 +222,6 @@ def key_auth_data(tenant_id: str, key_id: str) -> Dict[str, Any]:
         "auth_method": "api_key",
         "user_name": f"MCP key {row.get('label') or key_id}",
     }
-
-
-def agents_may_start_runs(tenant_id: str) -> bool:
-    """Whether the workspace's Contracts settings let agents start runs (off with no settings row).
-
-    Args:
-        tenant_id: The workspace.
-
-    Returns:
-        ``True`` only when ``contract_settings.agent_run_start`` is set.
-    """
-    rows = db.execute_query(
-        "SELECT agent_run_start FROM apiome.contract_settings WHERE tenant_id = %s::uuid", (tenant_id,)
-    )
-    return bool(rows and dict(rows[0]).get("agent_run_start"))
-
-
-def require_agent_run_start(auth_data: Mapping[str, Any]) -> None:
-    """Refuse ``contract_run_start`` when the workspace has agents switched off (and audit the refusal).
-
-    Args:
-        auth_data: The key's auth context.
-
-    Raises:
-        HTTPException: 403 ``mcp-contract-agent-action-off``; one ``contracts.agent.refused`` row is written.
-    """
-    if agents_may_start_runs(str(auth_data.get("tenant_id") or "")):
-        return
-    record_contract_audit(
-        db,
-        auth_data,
-        "contracts.agent.refused",
-        detail={"route": "contract_run_start", "reason": CODE_AGENT_ACTION_OFF},
-    )
-    raise _refuse(
-        403,
-        CODE_AGENT_ACTION_OFF,
-        "This workspace does not let agents start contract runs: the agents switch is off "
-        "(Contracts → Settings). A Contracts admin can turn it on. Checking a payload and reading "
-        "contracts and runs are not affected.",
-    )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -498,30 +435,3 @@ def get_run(body: McpContractRunGetRequest) -> Dict[str, Any]:
     if isinstance(report, dict):
         data["report"] = bound_report(report, "exchanges", body.max_entries)
     return data
-
-
-@router.post("/run-start", status_code=201, summary="contract_run_start: start a run of a saved contract")
-def start_run(body: McpContractRunStartRequest) -> Dict[str, Any]:
-    """Start a run of a saved contract — only when the workspace lets agents.
-
-    Args:
-        body: The key, the contract's handle and the run's overrides.
-
-    Returns:
-        The run (``state: running`` for a large contract: read it again with ``contract_run_get``).
-
-    Raises:
-        HTTPException: 403 ``mcp-contract-agent-action-off`` (audited); otherwise the refusals of
-            ``POST …/runs``.
-    """
-    auth_data = key_auth_data(body.tenant_id, body.key_id)
-    require_agent_run_start(auth_data)
-    run_body = ContractRunBody(
-        version=body.version,
-        profile=body.profile,
-        cases=body.cases,
-        trigger="manual",
-        message=_RUN_MESSAGE.format(key=auth_data["user_name"])[:500],
-    )
-    run = contract_run_routes.start_contract_run("", Response(), body.contract, run_body, auth_data)
-    return json.loads(json.dumps(run, default=str))

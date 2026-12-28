@@ -53,7 +53,6 @@ class FakeRest:
             "run_keep_count": 50,
             "run_keep_days": 30,
             "ignore": [],
-            "agent_run_start": True,
             "gate_policy": "block",
             "configured": True,
         }

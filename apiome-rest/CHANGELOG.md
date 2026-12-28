@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.989.0] - 2026-12-27
+
+### Removed
+- **MCP only reads: the two tools that wrote are gone (REL-25, #8127).** OpenAPI 1.801.0.
+  - `contract_run_start` and `pact.record_deployment`, with their internal routes and switches.
+  - `agent_run_start` and the agents' `record` are no longer settings: sending one is a `422`.
+  - The REST API and the CLI start contract runs and record deployments as before.
+
 ## [1.988.0] - 2026-12-27
 
 ### Fixed

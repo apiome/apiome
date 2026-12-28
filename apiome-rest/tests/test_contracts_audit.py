@@ -52,7 +52,6 @@ def test_the_vocabulary_is_the_issue_s() -> None:
         "contracts.contract.delete",
         "contracts.run.create",
         "contracts.settings.update",
-        "contracts.agent.refused",
     )
 
 
@@ -147,7 +146,7 @@ def test_a_detail_that_could_hold_a_payload_is_refused(detail: Dict[str, Any]) -
         ("contracts.run.create", {"contract_id": CONTRACT}),  # no run id
         ("contracts.contract.update", {"contract_id": CONTRACT, "run_id": RUN}),  # a run on a contract row
         ("contracts.settings.update", {"contract_id": CONTRACT}),  # settings are the workspace's
-        ("contracts.agent.refused", {"contract_id": CONTRACT}),  # so is an agent refusal
+        ("contracts.agent.refused", {}),  # only on older rows: the tool it was about is gone (#8127)
     ],
 )
 def test_a_malformed_call_is_a_programming_error(action: str, kwargs: Dict[str, Any]) -> None:
@@ -178,4 +177,3 @@ def test_targets() -> None:
     assert contract_audit_target("contracts.contract.create", CONTRACT) == f"contract/{CONTRACT}"
     assert contract_audit_target("contracts.run.create", CONTRACT, RUN) == f"contract/{CONTRACT}/run/{RUN}"
     assert contract_audit_target("contracts.settings.update") == "contracts/settings"
-    assert contract_audit_target("contracts.agent.refused") == "contracts/agent"

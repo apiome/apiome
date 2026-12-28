@@ -316,14 +316,13 @@ the record in the [Environments history](./environments-dashboard.mdx#read-the-h
 ## Ask from an AI agent (MCP)
 
 An agent connected to Apiome's [MCP server](../../getting-started/connect-an-mcp-host.mdx) can ask
-the same questions without a terminal. Four MCP tools cover the commands an agent needs most:
+the same questions without a terminal. Three MCP tools answer them, and all three only read:
 
 | Tool | Does what this command does | Needs |
 | --- | --- | --- |
 | `pact.list` | Lists the latest pact of each consumer and provider pair, with how its latest verification went | **Pacts** → **View** |
 | `pact.matrix` | `GET …/matrix`: the verdict and the rows behind it | **Pacts** → **View** |
 | `pact.can_i_deploy` | `apiome pact can-i-deploy` | **Pacts** → **View** |
-| `pact.record_deployment` | `apiome pact record-deployment` | **Pacts** → **Create** |
 
 For example, an agent asks `pact.can_i_deploy` with
 `{"pacticipant": "Billing Service", "version": "4f1e2d0", "to_environment": "production"}`. It
@@ -344,9 +343,10 @@ missing. On `null`, `retryAfterSeconds` says how many seconds to wait before ask
 - **Nothing is ignored.** If a selector has a key the tool doesn't know, or a value of the wrong
   type, or you give both `to_environment` and `to_tag`, the tool refuses it and says why. A refusal
   from Apiome includes its code in brackets, such as `[pact-matrix-invalid]`.
-- **Recording is a write.** `pact.record_deployment` is marked as a write, so MCP hosts can ask before
-  they run it, and it is off until the workspace allows it (see
-  [Choose what agents may do](#choose-what-agents-may-do)). The four tools form the **pact** toolset. Admins can turn it off for the workspace,
+- **An agent cannot record a deployment.** MCP
+  [only reads](../../reference/mcp-quickstart.md#why-mcp-only-reads). Record it with
+  [`apiome pact record-deployment`](#record-deployments-and-releases) or the REST API.
+- **Admins can turn the tools off.** The three form the **pact** toolset: turn it off for the workspace,
   or for one key, in [MCP settings](../../workspace/tenants.mdx#mcp-settings).
 
 Every argument is listed in the [MCP tool reference](../../reference/mcp/tools.md#pact-can-i-deploy).
@@ -355,28 +355,20 @@ Every argument is listed in the [MCP tool reference](../../reference/mcp/tools.m
 
 In **Pacts**, click **Settings**, then the **Agents** tab.
 
-<Screenshot id="pact-settings-agents" alt="The Agents tab: four switches under What an AI agent may do with pacts — Read pacts, verdicts and can-i-deploy on; Draft a pact on, with a note that no agent tool drafts yet; Publish pacts and provider contracts off; Record deployments off, never to an environment marked production — and Save switches." />
+<Screenshot id="pact-settings-agents" alt="The Agents tab: three switches under What an AI agent may do with pacts — Read pacts, verdicts and can-i-deploy on; Draft a pact on, with a note that no agent tool drafts yet; Publish pacts and provider contracts off — and Save switches." />
 
 | Switch | Default | What it allows |
 | --- | --- | --- |
 | **Read pacts, verdicts and can-i-deploy** | On | `pact.list`, `pact.matrix` and `pact.can_i_deploy` |
 | **Draft a pact from a project or a mock capture** | On | No agent tool drafts pacts yet; the switch applies when one ships |
-| **Publish pacts and provider contracts** | Off | No agent tool publishes yet; the switch applies when one ships, never on a main branch |
-| **Record deployments** | Off | `pact.record_deployment`, never to an environment marked production |
+| **Publish pacts and provider contracts** | Off | Nothing: no agent tool publishes, because MCP only reads |
 
 Turn the switches you want on and click **Save switches**. An agent whose action is switched off is
-refused with `mcp-pact-agent-action-off` and the reason, and an agent never records to an environment
-marked production (`mcp-pact-agent-production`), whatever the switch says. Every refusal is written to
+refused with `mcp-pact-agent-action-off` and the reason. Every refusal is written to
 the [access audit](../../govern/access-audit.mdx) as `pacts.agent.refused`. The switches need the
 Pacts admin permission (`pacts:delete`); everyone else sees them read-only. From a script:
 `PUT /v1/tenants/{tenant}/pact-contract-settings/agents` with
-`{"read": true, "draft": true, "publish": false, "record": true}`.
-
-:::note Recording is off until you allow it
-Before PFX-8.15 any MCP key whose owner had **Pacts** → **Create** could record deployments. Now
-recording needs the **Record deployments** switch as well. Turn it on if your agents record
-deployments to non-production environments.
-:::
+`{"read": true, "draft": true, "publish": false}`.
 
 ## Create a webhook
 
@@ -515,7 +507,7 @@ not carried over and what each refusal means are on
 - [pact-action (GitHub Action)](../../reference/ci/pact-action.md) — `publish`, `can-i-deploy` with
   a pull-request comment, and `record-deployment` as workflow steps.
 - [Commit statuses](./commit-statuses.mdx) — each pact's verdict on its GitHub or GitLab commit.
-- [MCP tool reference](../../reference/mcp/tools.md#pact-list) — `pact.list`, `pact.matrix`,
-  `pact.can_i_deploy` and `pact.record_deployment`.
+- [MCP tool reference](../../reference/mcp/tools.md#pact-list) — `pact.list`, `pact.matrix` and
+  `pact.can_i_deploy`.
 - [Pact Broker overview](./overview.mdx)
 - [Pact Broker compatibility](./compatibility.mdx)

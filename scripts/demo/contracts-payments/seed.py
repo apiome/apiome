@@ -63,7 +63,6 @@ SETTING_KEYS = (
     "run_keep_count",
     "run_keep_days",
     "ignore",
-    "agent_run_start",
     "gate_policy",
 )
 #: Contracts created without their last case, so that adding it leaves a revision to compare.

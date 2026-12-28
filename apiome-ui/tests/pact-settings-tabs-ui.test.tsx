@@ -11,7 +11,7 @@
  * CI and commit statuses: the three switches; **Save switches** puts all three; the recipes switch
  * between the four CI systems and are the tested sources; the broker address; axe passes.
  *
- * Agents: the four switches, the two no tool uses yet say so; **Save switches** puts all four;
+ * Agents: the three switches, the two no tool uses yet say so; **Save switches** puts all three;
  * axe passes.
  *
  * Every tab is read-only without the Pacts admin permission and says so once; the tab strip
@@ -266,28 +266,29 @@ describe('CI and commit statuses', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('Agents', () => {
-  it('shows the four switches, says which no tool uses yet, and passes axe', async () => {
+  it('shows the three switches, says which no tool uses yet, and passes axe', async () => {
     const { container } = render(<PactsSettingsClient tab="agents" />);
     await screen.findByTestId('pag-switches');
     expect(screen.getByTestId('pag-read-switch')).toBeChecked();
     expect(screen.getByTestId('pag-draft-switch')).toBeChecked();
     expect(screen.getByTestId('pag-publish-switch')).not.toBeChecked();
-    expect(screen.getByTestId('pag-record-switch')).not.toBeChecked();
-    expect(screen.getByTestId('pag-record')).toHaveTextContent('Never to an environment marked production.');
+    // MCP is read-only: nothing here lets an agent record a deployment (#8127).
+    expect(screen.queryByTestId('pag-record-switch')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pag-agents')).toHaveTextContent('those tools only read');
     expect(screen.getByTestId('pag-draft')).toHaveTextContent('No agent tool drafts pacts yet');
-    expect(screen.getByTestId('pag-publish')).toHaveTextContent('No agent tool publishes yet');
+    expect(screen.getByTestId('pag-publish')).toHaveTextContent('No agent tool publishes: MCP only reads');
     expect(screen.getByTestId('pag-command-block')).toHaveTextContent('PUT /v1/tenants/{tenant}/pact-contract-settings/agents');
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
     writeA11yFixture('pact-settings-agents', liveMarkup(container.firstElementChild!));
   });
 
-  it('saves all four switches', async () => {
+  it('saves all three switches', async () => {
     render(<PactsSettingsClient tab="agents" />);
-    fireEvent.click(await screen.findByTestId('pag-record-switch'));
+    fireEvent.click(await screen.findByTestId('pag-read-switch'));
     fireEvent.click(screen.getByTestId('pag-save'));
     await waitFor(() => expect(screen.getByTestId('pag-message')).toHaveTextContent('Saved.'));
     expect(writes()).toEqual([
-      { url: `${SETTINGS}/agents`, method: 'PUT', body: { read: true, draft: true, publish: false, record: true } },
+      { url: `${SETTINGS}/agents`, method: 'PUT', body: { read: false, draft: true, publish: false } },
     ]);
   });
 

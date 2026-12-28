@@ -55,7 +55,7 @@ def test_the_switches_save_per_workspace(settings_stack: Dict[str, Any]) -> None
     stored = read_settings(database.execute_query, tenant)
     assert stored.configured and stored.commit_statuses.bidirectional and not stored.commit_statuses.provider_commit
     # Saving the statuses leaves the agents' defaults as they are.
-    assert stored.agents.read and not stored.agents.record
+    assert stored.agents.read and not stored.agents.publish
     other = read_settings(database.execute_query, settings_stack["other"]["tenant"])
     assert other.configured is False and other.commit_statuses.provider_commit is True
 
