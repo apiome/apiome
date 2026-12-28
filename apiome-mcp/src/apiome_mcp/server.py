@@ -222,11 +222,13 @@ async def export_targets(
         "When the job outlives the wait it answers state=running with jobId: call again "
         "with job_id to collect it. Requires an API key whose creator holds versions:view. Only published, enabled "
         "revisions are exported (version omitted: the latest published); a draft answers 'Unknown or non-public "
-        "spec.'. Changes nothing in the workspace: the files are temporary. Each export uses one of the workspace's "
-        "export slots while it runs."
+        "spec.'. Changes nothing in the workspace: the files are temporary. The run is logged in the export history, "
+        "and a private read in the access audit. Each export uses one of the workspace's export slots while it runs."
     ),
-    # Read-only: the job and its files are temporary, and nothing in the workspace changes. Not idempotent:
-    # every call without a job_id starts another job.
+    # Read-only: the job and its files are temporary, and nothing in the workspace changes. What stays is Apiome's
+    # own log of the read (export_run_ledger; mcp_access_audit for a private revision, as the spec.* tools write):
+    # the caller cannot write to it, and it expires. MCP cannot ask for a delivery (test_mcp_export_routes.py in
+    # apiome-rest). Not idempotent: every call without a job_id starts another job.
     annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=False, openWorldHint=False),
 )
 async def version_export(

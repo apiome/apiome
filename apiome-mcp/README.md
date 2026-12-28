@@ -77,7 +77,9 @@ for one that is not. A chat bot can be talked into doing harm and a valid key ha
 nothing harmful to obey: a principle, not a missing feature
 ([decision 0002](../docs/decisions/0002-mcp-is-read-only.md)). Starting a contract run and recording a deployment
 go through REST or the CLI. Give an agent an MCP key and no other key: the owner of a key answers for what is done
-with it, and a bot can repeat whatever its key can read.
+with it, and a bot can repeat whatever its key can read. Apiome's own log of a read is not a write in this sense:
+`mcp_access_audit` for a private revision, and the export history for `version.export`, which cannot deliver its
+files anywhere.
 
 **Contract tools (SCT-5.6, SCT-9.11):** the six `contract_*` tools call apiome-rest's internal
 `/v1/internal/mcp/contracts/*` routes (same `APIOME_MCP_REST_INTERNAL_URL` /

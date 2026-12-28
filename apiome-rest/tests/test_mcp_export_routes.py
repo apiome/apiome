@@ -39,7 +39,7 @@ from app.canonical_model import (
 from app.config import settings
 from app.emitter import get_emitter
 from app.export_fidelity import build_export_fidelity
-from app.export_job_engine import _jobs
+from app.export_job_engine import _jobs, schedule_export_job
 from app.export_routes import build_target_fidelity_entries
 from app.export_service import resolve_emit_format
 from app.export_source import ExportSource, ExportSourceError
@@ -209,6 +209,18 @@ def test_a_lossless_conversion_needs_no_allow_lossy() -> None:
     body = _run({"artifact": ARTIFACT, "target": "openapi"}).json()
     assert body["state"] == "completed" and body["files"]
     assert body["advisory"] == _canonical_message("openapi")
+
+
+def test_an_mcp_export_cannot_ask_for_a_delivery() -> None:
+    """MCP is read-only (#8127): the job holds only what to export, so its files go nowhere but back to the caller."""
+    for field, value in (("delivery_profiles", ["p1"]), ("deliveryProfiles", ["p1"]), ("preset", "nightly")):
+        assert _run({"artifact": ARTIFACT, "target": "openapi", field: value}).status_code == 422, field
+    with patch("app.mcp_export_routes.schedule_export_job", side_effect=schedule_export_job) as scheduled:
+        response = _run({"artifact": ARTIFACT, "target": "openapi", "options": {}, "confirm": True, "allowLossy": True})
+    assert response.json()["state"] == "completed"
+    request = scheduled.call_args.args[2]
+    assert request.model_fields_set <= {"artifact", "version", "target", "options", "confirm"}
+    assert request.delivery_profiles is None and request.preset is None
 
 
 def test_the_preflight_refuses_an_unknown_source() -> None:

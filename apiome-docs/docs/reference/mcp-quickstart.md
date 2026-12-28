@@ -30,8 +30,11 @@ So MCP offers nothing harmful to obey.
 - **Reading has a risk too.** A bot can repeat whatever its key can read. Give it a key that sees no
   more than the people who talk to it may see.
 
-Exporting a version (`version.export`) makes temporary files to download. It changes nothing in the
-workspace.
+**Apiome keeps its own log of what is read, and that is not a write.** Reading a private version adds an
+entry to the access audit. Exporting a version (`version.export`) makes temporary files to download and
+adds a line to the [export history](../ship/export-studio.mdx#export-history). An agent cannot turn
+either log off, or change an API, a setting or a deployment through it. An export over MCP cannot be
+delivered anywhere either: the files only go back to the agent.
 
 ## 1. Get an MCP API key (required)
 

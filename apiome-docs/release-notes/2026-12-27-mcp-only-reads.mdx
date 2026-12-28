@@ -15,6 +15,8 @@ tool it is offered now only reads. (#8127)
 - **So are their switches,** in **Contracts → Settings** and in **Pacts → Settings → Agents**.
 - **People and pipelines notice nothing.** The REST API and the CLI start contract runs and record deployments as before.
 - **Agents still check and read:** payloads, contracts, runs, pacts and can-i-deploy.
+- **Agents still export** with `version.export`, now marked read-only. It changes nothing in the workspace, and Apiome
+  still logs each run in the export history.
 
 Why: a chat bot can be talked into doing harm, and its request arrives with a valid key, which has to be obeyed. So MCP
 offers nothing harmful to obey. This is a principle, not a missing feature. Give an agent an MCP key and no other key, and
