@@ -183,15 +183,15 @@ function AppShellFrame({
             <Link
               href={brandHref}
               data-testid="rail-brand"
-              aria-label="Apiome home"
               className={cn(
-                'rail-item flex w-full items-center rounded-md px-1.5 py-1',
+                'rail-item relative flex w-full items-center rounded-md px-1.5 py-1',
                 'transition-colors duration-[var(--dur-fast)]',
                 RAIL_ITEM_HOVER_CLASS
               )}
             >
               {/* Decorative: the link already carries the name, and the lock-up would
                   otherwise announce "Apiome" twice. */}
+              <span className="sr-only">Apiome home</span>
               <BrandMark variant="lockup" sub={brandSub} decorative />
             </Link>
           </RailTooltip>

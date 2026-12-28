@@ -1,0 +1,18 @@
+---
+slug: first-odata-import-is-faster
+title: "The first OData import is about ten times faster"
+description: "Loading the OData schemas no longer counts against your document's import limits."
+authors: [apiome]
+---
+
+**Imports.** The first OData v4 XML file after a restart took about three seconds longer than the next one, and
+on a slow machine it could be refused for taking too long.
+
+{/* truncate */}
+
+### Fixed
+
+- **The OData schemas load outside your document's limits.** The time and memory limits of an import now measure
+  your document only. On a laptop the first import went from 3.1 to 0.3 seconds. The limits are unchanged.
+
+apiome-rest 1.990.2 (OpenAPI 1.802.2).

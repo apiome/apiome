@@ -59,7 +59,6 @@ function GraphNode({ node, onActivate }: { node: StepGraphNodeBox; onActivate: (
     ? {
         role: 'button',
         tabIndex: 0,
-        'aria-label': label ?? node.label,
         onClick: onActivate,
         onKeyDown: (event: React.KeyboardEvent<SVGGElement>) => {
           if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -77,7 +76,8 @@ function GraphNode({ node, onActivate }: { node: StepGraphNodeBox; onActivate: (
       data-testid={node.stepId ? `awf-graph-node-${node.stepId}` : `awf-graph-node-${node.kind}`}
       {...interactive}
     >
-      <title>{[node.label, node.detail, node.retryLabel].filter(Boolean).join(' — ')}</title>
+      {/* Also the accessible name when the node is a button. */}
+      <title>{(onActivate ? [label ?? node.label, node.retryLabel] : [node.label, node.detail, node.retryLabel]).filter(Boolean).join(' — ')}</title>
       <rect
         className="awf-graph__box"
         x={node.x}

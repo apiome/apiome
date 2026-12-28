@@ -397,8 +397,8 @@ describe('FidelityLossHeatmapPanel — encoding', () => {
   it('names each cell for a screen reader with its count, class, heat, and worst finding', async () => {
     await renderPanel();
     const cell = screen.getByTestId(`fidelity-heatmap-cell-${heatmapCellKey('field', 'dropped')}`);
-    expect(cell.getAttribute('aria-label')).toContain('2 fields dropped');
-    expect(cell.getAttribute('aria-label')).toContain('worst: description');
+    expect(cell).toHaveAccessibleName(/2 fields dropped/);
+    expect(cell).toHaveAccessibleName(/worst: description/);
   });
 
   it('labels the matrix columns with the outcome symbol and its word', async () => {

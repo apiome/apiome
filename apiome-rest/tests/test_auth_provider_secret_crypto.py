@@ -340,6 +340,28 @@ def test_validate_well_formed_bare_key_ok(single_key):
     validate_auth_config_encryption_keys()
 
 
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_blank_active_id_means_unset_for_a_bare_key(monkeypatch, single_key, blank):
+    """Compose passes an unset AUTH_CONFIG_ENC_ACTIVE_KEY_ID as "": REST must still start."""
+    monkeypatch.setattr(settings, "auth_config_enc_active_key_id", blank)
+    validate_auth_config_encryption_keys()
+    blob, key_id = seal_provider_secret("s3cret")
+    assert key_id == "default"
+    assert unseal_provider_secret(blob, key_id) == "s3cret"
+
+
+def test_blank_active_id_uses_the_sole_id_of_a_map(monkeypatch, map_single):
+    monkeypatch.setattr(settings, "auth_config_enc_active_key_id", "")
+    validate_auth_config_encryption_keys()
+    assert seal_provider_secret("s3cret")[1] == "v1"
+
+
+def test_blank_active_id_is_still_ambiguous_with_several_keys(monkeypatch, two_keys):
+    monkeypatch.setattr(settings, "auth_config_enc_active_key_id", "")
+    with pytest.raises(AuthConfigEncryptionError, match="several KEKs"):
+        validate_auth_config_encryption_keys()
+
+
 def test_validate_well_formed_map_ok(two_keys):
     validate_auth_config_encryption_keys()
 

@@ -52,7 +52,7 @@ describe('McpCatalogCard (grid)', () => {
 
   it('leads with the grade glyph, links to the endpoint, and shows badges + counts', () => {
     render(<McpCatalogCard endpoint={endpoint} href="/ade/dashboard/mcp/ep-1" />);
-    const link = screen.getByRole('link', { name: /Open Acme Weather/i });
+    const link = screen.getByRole('link', { name: /Acme Weather/i });
     expect(link).toHaveAttribute('href', '/ade/dashboard/mcp/ep-1');
     expect(screen.getByRole('img', { name: /Grade B/i })).toBeInTheDocument();
     expect(screen.getByText('Acme Weather')).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('McpCatalogCard (dense list)', () => {
   it('renders a compact row that still links and shows the name + counts', () => {
     const endpoint = ep({ id: 'ep-2', name: 'Calendar', grade: 'A', score: 95, tool_count: 5, version_count: 1 });
     render(<McpCatalogCard endpoint={endpoint} href="/ade/dashboard/mcp/ep-2" density="list" changed />);
-    const link = screen.getByRole('link', { name: /Open Calendar/i });
+    const link = screen.getByRole('link', { name: /Calendar/i });
     expect(link).toHaveAttribute('href', '/ade/dashboard/mcp/ep-2');
     expect(screen.getByText('Calendar')).toBeInTheDocument();
     expect(screen.getByText('Changed')).toBeInTheDocument();

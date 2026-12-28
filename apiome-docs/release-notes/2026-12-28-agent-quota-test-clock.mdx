@@ -1,0 +1,16 @@
+---
+slug: agent-quota-test-clock
+title: "The agent quota tests no longer fail on a busy machine"
+description: "Two MCP tests mixed simulated times with the real clock."
+authors: [apiome]
+---
+
+**For contributors.** Two of the MCP server's agent quota tests failed now and then when the test machine was
+busy. They now stop the real clock. The server did not change.
+
+{/* truncate */}
+
+The tests pass their own times to the quota guard, but the guard also adds the real time a failed database
+read took. Writing the failure to the log could take longer than the margin the tests allow.
+
+apiome-mcp 0.26.2.

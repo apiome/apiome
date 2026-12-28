@@ -313,13 +313,13 @@ describe('ProjectionGraphPanel — screen-reader labels (EFP-2.2 AC 3)', () => {
     mockEvidenceFetch([evidenceResponse()]);
     await renderLoadedPanel();
 
-    const label = screen.getByTestId('projection-node-e2').getAttribute('aria-label') ?? '';
+    const label = screen.getByTestId('projection-node-e2').querySelector('title')?.textContent ?? '';
     expect(label).toContain('User.tags');
     expect(label).toContain('approximated');
     expect(label).toContain('lands at /components/schemas/User/properties/tags');
     expect(label).toContain('The uniqueness constraint becomes a description note.');
 
-    const droppedLabel = screen.getByTestId('projection-node-e3').getAttribute('aria-label') ?? '';
+    const droppedLabel = screen.getByTestId('projection-node-e3').querySelector('title')?.textContent ?? '';
     expect(droppedLabel).toContain('no destination location');
     expect(droppedLabel).toContain('severity critical');
   });

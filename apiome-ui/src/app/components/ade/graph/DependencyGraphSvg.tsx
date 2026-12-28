@@ -62,7 +62,7 @@ export function DependencyGraphSvg({ layout, onToggle, loadingIds }: DependencyG
             data-stale={node.stale ? '' : undefined}
             data-testid={`graph-node-${node.id}`}
           >
-            <Link href={node.href} aria-label={node.ariaLabel} className="dg-node__link">
+            <Link href={node.href} className="dg-node__link">
               <title>{node.ariaLabel}</title>
               <circle className="dg-node__ring" cx={node.x} cy={node.y} r={NODE_RADIUS + 5} />
               <circle className="dg-node__disc" cx={node.x} cy={node.y} r={NODE_RADIUS} />
@@ -73,7 +73,6 @@ export function DependencyGraphSvg({ layout, onToggle, loadingIds }: DependencyG
                 dy="0.35em"
                 textAnchor="middle"
                 fontSize={SVG_TEXT_SIZE.value}
-                aria-hidden
               >
                 {node.abbreviation}
               </text>
@@ -83,7 +82,6 @@ export function DependencyGraphSvg({ layout, onToggle, loadingIds }: DependencyG
                 y={node.y + NODE_RADIUS + 14}
                 textAnchor="middle"
                 fontSize={SVG_TEXT_SIZE.label}
-                aria-hidden
               >
                 {node.caption}
                 {node.stale ? ' (stale)' : ''}

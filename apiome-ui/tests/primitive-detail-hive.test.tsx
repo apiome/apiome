@@ -412,7 +412,7 @@ describe('reference resolution', () => {
     const link = screen.getByTestId('ref-edge-link-0');
     expect(link).toHaveAttribute('href', '/ade/dashboard/primitives/p-decimal');
     expect(link).toHaveTextContent('./decimal');
-    expect(link).toHaveAccessibleName('View details for decimal');
+    expect(link).toHaveAccessibleName('./decimal');
   });
 
   it('leaves an unresolved $ref as plain text', async () => {
@@ -517,7 +517,7 @@ describe('dependents and the used-in counts', () => {
     const link = screen.getByTestId('dependent-link-0');
     expect(link).toHaveAttribute('href', '/ade/dashboard/primitives/p-decimal');
     expect(link).toHaveTextContent('std/v0/types/decimal');
-    expect(link).toHaveAccessibleName('View details for decimal');
+    expect(link).toHaveAccessibleName('std/v0/types/decimal');
 
     expect(screen.queryByTestId('dependent-link-1')).not.toBeInTheDocument();
     expect(within(dependentsTable()).getByText('legacy')).toBeInTheDocument();

@@ -520,7 +520,6 @@ function ProjectionGraphSvg({
               data-status={entry.status}
               role="button"
               tabIndex={index === focusIndex ? 0 : -1}
-              aria-label={entryAriaLabel(entry)}
               aria-pressed={isSelected}
               ref={(el) => {
                 if (el) nodeRefs.current.set(entry.key, el);
@@ -531,6 +530,7 @@ function ProjectionGraphSvg({
               onKeyDown={(event) => onNodeKeyDown(event, entry, index)}
               className="cursor-pointer outline-none"
             >
+              <title>{entryAriaLabel(entry)}</title>
               {placed.sourceBox && (
                 <ProjectionNodeBox
                   box={placed.sourceBox}

@@ -174,7 +174,6 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
                   <button
                     type="button"
                     className="xstd-pick__row"
-                    aria-label={`Export library item ${item.name}`}
                     onClick={() => go(catalogSourceHref(item, preset))}
                     data-testid={`export-source-item-${item.id}`}
                   >
@@ -229,7 +228,6 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
                       <button
                         type="button"
                         className="xstd-pick__row"
-                        aria-label={`Export ${project.name} version ${version.version_id}`}
                         onClick={() => go(projectSourceHref(project, version, preset))}
                         data-testid={`export-source-version-${version.id}`}
                       >
@@ -258,7 +256,6 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
                   <button
                     type="button"
                     className="xstd-pick__row"
-                    aria-label={`Choose a version of ${row.name}`}
                     onClick={() => setProject(row)}
                     data-testid={`export-source-project-${row.id}`}
                   >

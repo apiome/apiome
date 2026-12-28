@@ -74,4 +74,34 @@ describe('signInBetterAuth twoFactorRedirect', () => {
       '/login?error=CredentialsSignin&callbackUrl=%2Fade'
     );
   });
+
+  // Better Auth's own client navigates when the answer says `redirect: true`; a second navigation
+  // cancels the first page load.
+  it('leaves the navigation to Better Auth when a password sign-in redirects', async () => {
+    mockSignInEmail.mockResolvedValue({
+      data: { token: 't', redirect: true, url: '/ade' },
+      error: null,
+    });
+
+    await signInBetterAuth('credentials', {
+      callbackUrl: '/ade',
+      payload: JSON.stringify({ email: 'a@b.co', password: 'secret' }),
+    });
+
+    expect(mockBrowserNavigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['leaves the navigation to Better Auth when it redirects', true, 0],
+    ['navigates to the provider itself otherwise', false, 1],
+  ])('a provider sign-in %s', async (_name, redirect, calls) => {
+    mockSignInSocial.mockResolvedValue({
+      data: { redirect, url: 'https://idp.example/authorize' },
+      error: null,
+    });
+
+    await signInBetterAuth('github', { callbackUrl: '/ade' });
+
+    expect(mockBrowserNavigate).toHaveBeenCalledTimes(calls);
+  });
 });

@@ -96,7 +96,7 @@ function CopyBaseUrl({ url }: { url: string }) {
       size="sm"
       variant="ghost"
       data-testid="mock-copy-url"
-      aria-label="Copy the mock base URL"
+      aria-label={copied ? 'Copied URL of the mock' : 'Copy URL of the mock'}
       onClick={() => {
         // Confirm only what actually happened: `navigator.clipboard` is absent in an insecure
         // context, and a button that says "Copied" over an empty clipboard is worse than one that

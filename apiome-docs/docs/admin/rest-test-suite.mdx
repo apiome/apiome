@@ -58,6 +58,9 @@ APIOME_TEST_SHARD=3/8 uv run pytest
 | `APIOME_TEST_SHARD` | `<index>/<count>`, 1-based: run one shard. Whole test modules go to one shard, balanced by test count, and every test is on exactly one shard. Unset runs everything. |
 | `APIOME_TEST_TIME_SCALE` | Multiplies the wall-clock budget of every timing test (default `1`; CI uses `3`, because a shared runner is slower than a quiet laptop). Values below `1` count as `1`. |
 
+A test that times itself compares with `budget(seconds)` from `tests/time_budget.py`, never with a bare
+number: the nightly run also measures coverage, which slows every test.
+
 The generated pages are written by the scripts the job names. A failing gate prints the command
 that regenerates its page, for example
 `cd apiome-rest && uv run python scripts/generate_supported_formats_doc.py`. The supported-formats

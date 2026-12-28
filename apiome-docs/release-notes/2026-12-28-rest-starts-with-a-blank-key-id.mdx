@@ -1,0 +1,21 @@
+---
+slug: rest-starts-with-a-blank-key-id
+title: "The REST API starts with only an encryption key set"
+description: "With AUTH_CONFIG_ENC_KEY set and AUTH_CONFIG_ENC_ACTIVE_KEY_ID left out, a Compose install no longer stops at startup."
+authors: [apiome]
+---
+
+**Self-hosted installs.** `AUTH_CONFIG_ENC_ACTIVE_KEY_ID` is optional, but a Compose install that set
+`AUTH_CONFIG_ENC_KEY` without it could not start.
+
+{/* truncate */}
+
+### Fixed
+
+- **The REST API, its worker and its scheduler start.** Compose passes a variable you leave out as an empty
+  value, and the server took that for the name of a key it did not have. A blank value now means "not set".
+
+## Upgrading
+
+- There is nothing to change. If you set `AUTH_CONFIG_ENC_ACTIVE_KEY_ID=default` to get past this, you can keep it.
+- apiome-rest 1.990.1 (OpenAPI 1.802.1).
