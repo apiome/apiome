@@ -45,7 +45,7 @@ describe('McpCatalogCard branding logo', () => {
     expect(logo).toHaveAttribute('src', 'https://cdn.acme.dev/logo.png');
     expect(logo).toHaveAttribute('referrerpolicy', 'no-referrer');
     // The card is still a single link to the detail — the logo is decorative, not a nested anchor.
-    expect(screen.getByRole('link', { name: /Open Acme Search/ })).toHaveAttribute('href', HREF);
+    expect(screen.getByRole('link', { name: /Acme Search/ })).toHaveAttribute('href', HREF);
   });
 
   it('renders no image when no branding is advertised (text-only fallback)', () => {

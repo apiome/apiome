@@ -124,7 +124,7 @@ const HELP_MARKUP = `
       <span class="help-card__title">Video walkthroughs<svg class="help-card__out" width="1rem" height="1rem" aria-hidden="true"></svg></span>
       <span class="help-card__desc">Short screencasts on YouTube.</span>
     </a>
-    <button type="button" class="${CARD} help-card help-card--soon" disabled aria-label="Community (coming soon)" data-tone="neutral">
+    <button type="button" class="${CARD} help-card help-card--soon" disabled data-tone="neutral">
       <span class="help-tile" aria-hidden="true"><svg width="1.125rem" height="1.125rem"></svg></span>
       <span class="help-card__title">Community<span class="help-card__badge inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-[0.4375rem] text-2xs font-semibold leading-none bg-transparent text-fg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] h-5">Soon</span></span>
       <span class="help-card__desc">Connect with other builders.</span>

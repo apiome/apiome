@@ -251,7 +251,7 @@ describe('the explicit row editor', () => {
 
     // The expression comes from the token picker, offering this operation's own parameters.
     const picker = screen.getByTestId('mock-correlation-binding-0-tokens');
-    fireEvent.click(within(picker).getByRole('button', { name: 'Insert a token into binding 1' }));
+    fireEvent.click(within(picker).getByRole('button', { name: 'Insert token into binding 1' }));
     fireEvent.click(within(picker).getByTitle(/^\{\{request\.path\.petId\}\}/));
 
     expect(screen.getByLabelText('Binding 1 expression')).toHaveValue('{{request.path.petId}}');
@@ -435,7 +435,7 @@ describe('accessibility', () => {
     // on screen at once — the state with the most nesting inside a chosen mode card.
     fireEvent.click(
       within(screen.getByTestId('mock-correlation-binding-0-tokens')).getByRole('button', {
-        name: 'Insert a token into binding 1',
+        name: 'Insert token into binding 1',
       })
     );
 
@@ -498,7 +498,7 @@ describe('the browser fixture', () => {
     // an open token picker, and a rendered preview with its trace.
     fireEvent.click(
       within(screen.getByTestId('mock-correlation-binding-0-tokens')).getByRole('button', {
-        name: 'Insert a token into binding 1',
+        name: 'Insert token into binding 1',
       })
     );
     fireEvent.click(screen.getByTestId('mock-correlation-preview-panel-render'));

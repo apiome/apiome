@@ -85,7 +85,6 @@ export default function ReferenceResolutionCard({ refs, baseUri }: ReferenceReso
             href={href}
             data-testid={`ref-edge-link-${index}`}
             title={refEdgeTargetLabel(edge)}
-            aria-label={refEdgeTargetLabel(edge)}
             className="prm-ref-link mono"
           >
             {edge.relative_ref}

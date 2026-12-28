@@ -193,7 +193,7 @@ export function RecallNotices({
                           variant="soft"
                           size="sm"
                           onClick={() => setTarget({ notice, step: 'confirm' })}
-                          aria-label={`Confirm the deletion of ${notice.class_name} data`}
+                          aria-label={`Confirm deletion of ${notice.class_name} data`}
                           data-testid={`agr-recall-confirm-${notice.id}`}
                         >
                           Confirm deletion

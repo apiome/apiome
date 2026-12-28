@@ -645,7 +645,6 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
                           className="ppub-drop"
                           role="button"
                           tabIndex={0}
-                          aria-label="Drop pact files or a folder, or press Enter to browse"
                           onClick={() => fileInput.current?.click()}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter' || event.key === ' ') {

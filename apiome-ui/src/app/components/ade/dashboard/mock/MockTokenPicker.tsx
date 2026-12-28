@@ -58,7 +58,7 @@ export function MockTokenPicker({
         onClick={() => setOpen((previous) => !previous)}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`Insert a token into ${fieldLabel}`}
+        aria-label={`Insert token into ${fieldLabel}`}
         className="mock-tok__toggle"
       >
         <Braces aria-hidden />
