@@ -585,7 +585,7 @@
   },
   "tests/contracts-settings-model.test.ts": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 3
+      "count": 2
     }
   },
   "tests/conversion-manifest-contract.test.ts": {
