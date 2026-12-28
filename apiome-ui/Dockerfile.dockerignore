@@ -38,9 +38,10 @@ apiome-ui/.env.development.local
 apiome-ui/.env.test.local
 apiome-ui/.env.production.local
 
-# Notes (not part of the built app; the old apiome-ui/.dockerignore left them out too)
+# Notes (not part of the built app). Only those beside the manifest: the app serves
+# public/WHATS_NEW.md, which `**/*.md` would leave out of the image.
 apiome-ui/docs
-apiome-ui/**/*.md
+apiome-ui/*.md
 
 # Editor, OS and Docker files
 **/.vscode

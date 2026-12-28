@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 // REL-3 (#8083): the apiome-ui image installs from the root yarn.lock with Yarn 4 (the same install
@@ -106,6 +106,12 @@ describe('apiome-ui image context', () => {
   it('keeps local dependencies and build output out of the context', () => {
     expect(dockerignore).toMatch(/^apiome-ui\/node_modules$/m);
     expect(dockerignore).toMatch(/^apiome-ui\/\.next$/m);
+  });
+
+  it("sends public/WHATS_NEW.md, which What's new reads, by leaving out only the notes at the root", () => {
+    expect(existsSync(path.join(REPO_ROOT, 'apiome-ui/public/WHATS_NEW.md'))).toBe(true);
+    const rules = dockerignore.split('\n').filter((line: string) => line && !line.startsWith('#'));
+    expect(rules.filter((rule: string) => rule.endsWith('.md'))).toEqual(['apiome-ui/*.md']);
   });
 
   it('is built from the repository root by every caller', () => {
