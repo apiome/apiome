@@ -372,6 +372,9 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
         .getByRole('menuitemradio', { name: new RegExp(name) })
         .click();
       await expect(switcherButton(page)).toContainText(name);
+      // The row shows the new name at once; the menu closes when the switch is saved. Clicking the
+      // row before that closes the menu instead of opening it.
+      await expect(page.getByRole('menu', { name: 'Your workspaces' })).toHaveCount(0);
     };
 
     await selectTenant(WREN_ORG);
