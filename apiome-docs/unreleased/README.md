@@ -17,9 +17,9 @@ and `static/`; `yarn docs:check` (`scripts/check-docs.mjs`) reads `docs/`, `rele
 `screens.json`; and `scripts/check-loose-docs.sh` skips all of `apiome-docs/`. Keep it that way —
 do not point any of them at `unreleased/`.
 
-## What is held back now (RC8)
+## What is held back now
 
-RC8 is about **API Library and Projects**. Five features were released too early and are withheld again; each
+Five features were released too early and are withheld again; each
 is released on its own when its **Enable project** is complete (completion checklist, documentation and a
 demo-video script are in the project). The gate ids live in `UNRELEASED_FEATURE_IDS`
 (`apiome-ui/lib/feature-release.ts`, which also names each project in `ENABLE_PROJECTS`).

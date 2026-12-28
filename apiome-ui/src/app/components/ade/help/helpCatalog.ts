@@ -1095,7 +1095,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'projects-api-library-openapi-arazzo',
     title: 'Projects, API Library, OpenAPI and Arazzo',
-    summary: 'The core of Apiome in RC9: where each part lives and its overview page.',
+    summary: 'The core of Apiome: where each part lives and its overview page.',
     page: 'apiome-docs/docs/getting-started/projects-api-library-openapi-arazzo.mdx',
     section: 'reference',
     keywords: [
@@ -2714,7 +2714,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'The three roles of the apiome-rest image, how many to run, sizing and the connection budget.',
     page: 'apiome-docs/docs/admin/deploy-the-job-roles.mdx',
     section: 'reference',
-    keywords: ['rc10', 'replicas', 'connections', 'pool', 'process role', 'sizing'],
+    keywords: ['1.0', 'replicas', 'connections', 'pool', 'process role', 'sizing'],
   },
   {
     id: 'watch-the-job-queue',
@@ -2725,18 +2725,18 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['metrics', 'alert', 'runbook', 'backlog', 'stuck', 'dead letter'],
   },
   {
-    id: 'upgrade-to-rc10-database',
-    title: 'Upgrade notes: database (RC10)',
+    id: 'upgrade-to-1-0-database',
+    title: 'Upgrade notes: database (1.0)',
     summary: 'Migrations V400 to V490: the maintenance window, the steps, and the bloat check.',
-    page: 'apiome-docs/docs/admin/upgrade-to-rc10-database.mdx',
+    page: 'apiome-docs/docs/admin/upgrade-to-1-0-database.mdx',
     section: 'reference',
     keywords: ['migration', 'maintenance window', 'V400', 'V490', 'bloat', 'vacuum'],
   },
   {
-    id: 'upgrade-to-rc10-jobs',
-    title: 'Upgrade notes: job handling (RC10)',
+    id: 'upgrade-to-1-0-jobs',
+    title: 'Upgrade notes: job handling (1.0)',
     summary: 'New roles, the job table and the 202 answer: what changes when you upgrade.',
-    page: 'apiome-docs/docs/admin/upgrade-to-rc10-jobs.mdx',
+    page: 'apiome-docs/docs/admin/upgrade-to-1-0-jobs.mdx',
     section: 'reference',
     keywords: ['migration', '202 accepted', 'worker', 'scheduler', 'background'],
   },

@@ -10,7 +10,7 @@
  * release has kept:
  *
  * ```md
- * # Apiome 11-2026 RC8          ← the release label
+ * # Apiome 1.0                   ← the release label
  * ## Features/Improvements      ← the section entries come from
  * - **Title** — one line        ← an entry (the bold lead is the title)
  * - Group:                      ← a group heading, never an entry itself
@@ -36,7 +36,7 @@ export interface ShippedEntry {
   title: string;
   /** The rest of the entry as one plain-text line; empty when the entry was only a title. */
   summary: string;
-  /** The release the entry shipped in, e.g. `11-2026 RC8`; empty when the notes name none. */
+  /** The release the entry shipped in, e.g. `1.0`; empty when the notes name none. */
   version: string;
 }
 
@@ -97,7 +97,7 @@ export function splitEntry(markdown: string): Pick<ShippedEntry, 'title' | 'summ
  * The release label from the notes' first `#` heading.
  *
  * @param markdown The whole notes file.
- * @returns e.g. `11-2026 RC8` for `# Apiome 11-2026 RC8`, or `''` when there is no heading.
+ * @returns e.g. `1.0` for `# Apiome 1.0`, or `''` when there is no heading.
  */
 export function releaseLabel(markdown: string): string {
   const heading = /^#\s+(.+)$/m.exec(markdown);

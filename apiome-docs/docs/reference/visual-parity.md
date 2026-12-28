@@ -110,7 +110,7 @@ When a redesigned page joins the harness, add a `firstRow` to its entry in
 ### At size
 
 The parity fixtures hold a handful of rows. A real workspace can have a thousand library items, and
-a project can have hundreds of versions. RC6 checks both lists at that size:
+a project can have hundreds of versions. The suite checks both lists at that size:
 
 - **Offset.** `e2e/visual/at-size.spec.ts` mounts the API Library table with 1,000 items and the
   versions table with 300 revisions. Each must meet its route's budget above, allowance included.

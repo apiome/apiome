@@ -29,16 +29,16 @@ export const APP_BUILD_LABEL: string | undefined =
   process.env.NEXT_PUBLIC_APP_BUILD_LABEL?.trim() || undefined;
 
 /**
- * The release candidate this build belongs to, e.g. `RC10`. Bump it when the next release
- * candidate opens (RC10 opens with the Pact contract testing and contract agreements work).
+ * The Apiome release this build belongs to: `1.0`, then `1.1`, `1.2` and so on. Bump it when work
+ * on the next release starts. The packages keep their own version numbers.
  */
-export const APP_RELEASE_CANDIDATE = 'RC10';
+export const APP_RELEASE = '1.0';
 
 /**
- * What the reader sees: the CI stamp when there is one, otherwise `v<semver> <RC>`
- * (`v0.482.0 RC10`).
+ * What the reader sees: the CI stamp when there is one, otherwise the release and
+ * the package version: `1.0 (v0.801.0)`.
  *
  * The mockups print the older, unnumbered `RC` suffix (`docs/mockups/assets/hive.js`,
  * `v0.241.0 RC`).
  */
-export const APP_VERSION_BADGE: string = APP_BUILD_LABEL ?? `v${APP_VERSION} ${APP_RELEASE_CANDIDATE}`;
+export const APP_VERSION_BADGE: string = APP_BUILD_LABEL ?? `${APP_RELEASE} (v${APP_VERSION})`;

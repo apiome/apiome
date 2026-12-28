@@ -37,7 +37,7 @@ and handle the live regions, so a screen only has to supply the words.
 
 ## Every read on API Library, Projects and Versions
 
-RC6 releases API Library, Projects and Versions, so none of their reads may leave a blank area, a
+None of the reads on API Library, Projects and Versions may leave a blank area, a
 stale view, or an empty state that is really a failure (RC6-H3,
 #6210).
 

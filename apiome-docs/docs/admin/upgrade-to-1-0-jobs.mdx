@@ -1,17 +1,17 @@
 ---
-title: Upgrade notes — job handling (RC10)
+title: Upgrade notes — job handling (1.0)
 description: "New roles, the job table and the 202 answer: what changes when you upgrade."
 sidebar_position: 2.66
 tags: [admin, operations]
 ---
 
-RC10 moves background work out of the API process. Read this before you upgrade a running
+Apiome 1.0 moves background work out of the API process. Read this before you upgrade a running
 installation.
 
 ## Before you upgrade
 
 1. **Back up**, then apply the migrations as the gated step in the
-   [production runbook](./operating-apiome.mdx#runbooks). RC10 adds the shared job table
+   [production runbook](./operating-apiome.mdx#runbooks). Apiome 1.0 adds the shared job table
    (migration `V496`).
 2. **Add the two roles to your deployment.** The Compose files already define `apiome-worker` and
    `apiome-scheduler`. If you deploy another way, start the same image as

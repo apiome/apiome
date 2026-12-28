@@ -15,7 +15,7 @@ The contract is implemented by `app.job_contract` in `apiome-rest`, with a Postg
 (`app.job_queue_pg`) and an in-process one for tests (`app.job_queue_memory`). To add a new kind of
 work, follow [Add a job kind](./add-a-job-kind.mdx).
 
-:::note Rolling out in RC10
+:::note Rolling out in 1.0
 The contract, the shared job table (database migration `V496`) and the `worker` and `scheduler`
 roles have shipped. **Scheduled work runs on the contract now**: the scheduler queues a job for
 every due schedule and the worker runs it — see
@@ -27,7 +27,7 @@ steps of the job-handling work (#7898).
 
 ## Decisions
 
-- **PostgreSQL is the queue.** No Temporal, no Spark and no new stateful service for RC10. Most
+- **PostgreSQL is the queue.** No Temporal, no Spark and no new stateful service for 1.0. Most
   jobs are one step with retries, and every installation already runs PostgreSQL.
 - **The queue sits behind a small interface** (`JobQueue`). Handlers and runners call the
   interface, never SQL, so a workflow engine can replace it later for multi-step flows without
@@ -278,7 +278,7 @@ Handlers and runners use these calls on a `JobQueue`:
 
 ## Scheduled jobs and worker loops
 
-Until RC10 the API process started 23 background loops at startup: the 19 sweeps and the four
+Until 1.0 the API process started 23 background loops at startup: the 19 sweeps and the four
 added after them (API Library refresh, document lifecycle, webhook secret rotation and webhook IP ranges). None of them starts there now. Each has one of three homes:
 
 - **A scheduled job** — a schedule row and a job kind. The scheduler enqueues it; the worker's
@@ -324,7 +324,7 @@ contracts created or edited, since its last complete pass (less a 15-minute look
 draft debounce). It never looks at every contract against every draft. The watermark is the one
 row of `apiome.contract_draft_sweep`. `sweep.contract_automation` runs the queued runs.
 
-New in RC10, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
+New in 1.0, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
 the nineteen daily purges `retention_<name>` (`retention.<name>`), listed under
 [Data retention](./data-retention.mdx#what-is-kept-for-how-long).
 
@@ -936,7 +936,7 @@ at a time; done so far:
 
 ## Rule for new work
 
-From RC10 on, no new background work is added to the API process: no new sweep, no
+From 1.0 on, no new background work is added to the API process: no new sweep, no
 `BackgroundTasks` for work that can fail or run long, and no new queue table with its own claim
 logic. Define a job kind instead, and a scheduled job if the work is periodic — see
 [Add a job kind](./add-a-job-kind.mdx). A route that starts engine work submits a job; see

@@ -1,5 +1,7 @@
 {
   "redirects": [
+    {"from": "/admin/upgrade-to-rc10-database", "to": "/admin/upgrade-to-1-0-database"},
+    {"from": "/admin/upgrade-to-rc10-jobs", "to": "/admin/upgrade-to-1-0-jobs"},
     {"from": "/bring-in/catalog", "to": "/bring-in/api-library"},
     {"from": "/bring-in/catalog-and-projects", "to": "/bring-in/api-library-and-projects"},
     {"from": "/bring-in/catalog-format-details", "to": "/bring-in/library-item-format-details"},

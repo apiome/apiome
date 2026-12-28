@@ -1,6 +1,6 @@
 ---
 slug: database-upgrade-notes-rc10
-title: "Upgrade the RC10 database in a maintenance window"
+title: "Upgrade the 1.0 database in a maintenance window"
 description: "Upgrade notes for migrations V400 to V490, a bloat check for the versions table, and a migrate that stops on an invalid index."
 authors: [apiome]
 ---
@@ -13,10 +13,10 @@ while tables are rewritten. Do it in a maintenance window, with Apiome stopped. 
 ## Before you upgrade
 
 - **Migrations between `V400` and `V490` pending?** Follow the
-  [database upgrade notes](/admin/upgrade-to-rc10-database): check the free disk space, stop
+  [database upgrade notes](/admin/upgrade-to-1-0-database): check the free disk space, stop
   Apiome, back up, migrate, vacuum `versions`.
 - **Already past `V490`?** The locks are behind you. Run the
-  [bloat check](/admin/upgrade-to-rc10-database#check-for-bloat-afterwards) on `versions` once.
+  [bloat check](/admin/upgrade-to-1-0-database#check-for-bloat-afterwards) on `versions` once.
 
 ## Fixed
 

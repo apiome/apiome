@@ -224,6 +224,21 @@ test('closing an RC records its REST range from the last RC to the newest versio
   assert.equal(manifest.releases.length, 1, 'the input manifest is not mutated');
 });
 
+test('a numbered release keeps its whole name in the post, its address and the Unreleased check', () => {
+  const {manifest: next, release} = closeRelease(manifest, parseChangelog(CHANGELOG), {
+    name: '1.0',
+    ref: '1.0',
+    closed: '2027-01-15',
+  });
+  const notes = parseWhatsNew(WHATS_NEW.replace('08-2026 RC5', '1.0'));
+  const sources = {manifest: next, sections: parseChangelog(CHANGELOG), siteRoutes};
+  const post = renderReleasePost(release, notes, sources);
+  // Unquoted, YAML reads 1.0 as the number 1.
+  assert.match(post, /^---\nslug: "1\.0"\ntitle: "Apiome 1\.0"\n/);
+  assert.match(post, /1\.0 was released on 2027-01-15/);
+  assert.match(renderUnreleasedPost(notes, sources, new Date()), /have not been written/);
+});
+
 test('closing an RC twice, or with no new REST version, is refused', () => {
   const sections = parseChangelog(CHANGELOG);
   assert.throws(() => closeRelease(manifest, sections, {name: 'RC4', ref: 'RC4', closed: '2026-08-20'}), /already/);
