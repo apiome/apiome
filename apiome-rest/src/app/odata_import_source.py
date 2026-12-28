@@ -30,6 +30,7 @@ from .import_source import (
 )
 from .odata_csdl_json import is_csdl_json, parse_csdl_json
 from .odata_csdl_versions import detect_odata_version, format_key_for_version
+from .odata_csdl_xsd import load_csdl_xsd
 from .odata_discovery import discover_odata_service
 from .odata_parser import ODataDocument, ODataParseError, is_odata, parse_odata
 from .odata_validation import validate_odata_document
@@ -90,6 +91,10 @@ class ODataImportSource(ImportSource, register=True):
             if text is not None and is_odata(text):
                 return DetectionResult(confidence=0.85, format="odata", reason="`.edmx` file extension")
         return NO_MATCH
+
+    def prepare(self, text: str) -> None:
+        """Build the OASIS XML schemas a v4 CSDL XML document is validated against."""
+        load_csdl_xsd(text)
 
     def parse(self, raw: str, *, source_label: Optional[str] = None) -> ODataDocument:
         """Parse CSDL XML or CSDL JSON, then validate it (OASIS schemas, MFI-11.1; references and keys, MFI-11.4)."""

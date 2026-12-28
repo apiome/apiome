@@ -114,7 +114,7 @@ secrets). Every authenticated denial also appends a row to ``mcp_capability_deni
 
 **Key required (supersedes MTG-2.3's anonymous policy):** ``McpKeyRequiredMiddleware``
 (``catalog_key_gate.py``) refuses every request but ``ping`` (and a stdio ``initialize``) without a valid
-MCP API key, as JSON-RPC error ``-32001``. ``APIOME_MCP_ANONYMOUS_POLICY_TENANT_ID`` and the
+MCP API key, as JSON-RPC error ``-32001`` (an ``isError`` result on ``tools/call``). ``APIOME_MCP_ANONYMOUS_POLICY_TENANT_ID`` and the
 tenant's anonymous flags are no longer read. See
 **[docs/ANONYMOUS_CALL_POLICY.md](docs/ANONYMOUS_CALL_POLICY.md)**.
 
@@ -181,7 +181,7 @@ Tool implementations live in `src/apiome_mcp/server.py` and sibling `*_tool.py` 
 
 ## Authentication
 
-Every request but protocol `ping` must carry a valid MCP API key; the rest are refused with JSON-RPC error **`-32001`** (or **`-32603`** when the key cannot be verified, e.g. Postgres is down — the gate fails closed). On stdio the `initialize` handshake passes too: the host connects before it can send a key.
+Every request but protocol `ping` must carry a valid MCP API key; the rest are refused with JSON-RPC error **`-32001`** (or **`-32603`** when the key cannot be verified, e.g. Postgres is down — the gate fails closed). On `tools/call` the MCP SDK turns that error into an `isError: true` tool result: the client gets the message without the code, and the tool does not run. On stdio the `initialize` handshake passes too: the host connects before it can send a key.
 
 - **HTTP:** **`Authorization: Bearer <secret>`** on every request, `initialize` included (parsed by ASGI middleware). A missing or non-Bearer header is refused.
 - **stdio:** Set **`APIOME_MCP_API_KEY`** in the host's server config — stdio hosts such as Claude Desktop cannot attach a key to each request. It is read on stdio only, never over HTTP.
