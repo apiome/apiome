@@ -85,6 +85,15 @@ def test_mint_rejects_bad_input(secret: str, lifetime: int):
         auth.mint_session_jwt(secret, _ADA, "ada@example.com", lifetime_seconds=lifetime)
 
 
+def _tool_result(*texts: str, **extra) -> dict:
+    """A ``tools/call`` answer whose result is an error with these text blocks."""
+    content = [{"type": "text", "text": text} for text in texts]
+    return {"jsonrpc": "2.0", "id": 2, "result": {"content": content, "isError": True, **extra}}
+
+
+_KEY_REQUIRED = "MCP API key required: send Authorization: Bearer <api_key> over HTTP."
+
+
 @pytest.mark.parametrize(
     "status, body, refused",
     [
@@ -93,6 +102,13 @@ def test_mint_rejects_bad_input(secret: str, lifetime: int):
         (403, {"detail": "forbidden"}, True),
         (200, {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"items": []}}}, False),
         (200, {"jsonrpc": "2.0", "id": 2, "result": {"isError": True, "content": []}}, False),
+        # The MCP SDK answers a refused tools/call with an error result, not a JSON-RPC error.
+        (200, _tool_result(_KEY_REQUIRED), True),
+        (200, _tool_result("Error calling tool 'project.list'"), False),
+        (200, _tool_result(_KEY_REQUIRED, "and some data"), False),
+        (200, _tool_result(_KEY_REQUIRED, structuredContent={"items": [1]}), False),
+        (200, _tool_result(_KEY_REQUIRED, isError=False), False),
+        (500, _tool_result(_KEY_REQUIRED), False),
         (200, {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "bad params"}}, False),
         (500, {"jsonrpc": "2.0", "id": 2, "error": {"code": -32001, "message": "x"}}, False),
         (200, None, False),
