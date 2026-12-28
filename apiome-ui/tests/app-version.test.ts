@@ -25,12 +25,12 @@ describe('app-version', () => {
 
   test('an unstamped build shows the release and the semver', () => {
     const { APP_VERSION_BADGE, APP_RELEASE } = load();
-    expect(APP_RELEASE).toBe('1.0');
-    expect(APP_VERSION_BADGE).toBe(`1.0 (v${packageJson.version})`);
+    expect(APP_RELEASE).toBe('1.0.1');
+    expect(APP_VERSION_BADGE).toBe(`1.0.1 (v${packageJson.version})`);
   });
 
   test('a blank build label still reads as unstamped', () => {
-    expect(load('   ').APP_VERSION_BADGE).toBe(`1.0 (v${packageJson.version})`);
+    expect(load('   ').APP_VERSION_BADGE).toBe(`1.0.1 (v${packageJson.version})`);
   });
 
   test('a CI build label wins', () => {
