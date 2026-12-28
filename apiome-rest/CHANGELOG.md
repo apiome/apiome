@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.990.1] - 2026-12-28
+
+### Fixed
+- **The server starts when `AUTH_CONFIG_ENC_ACTIVE_KEY_ID` is blank.** OpenAPI 1.802.1.
+  - Compose passes an unset variable as an empty string. With `AUTH_CONFIG_ENC_KEY` set, that stopped
+    the API, the worker and the scheduler at startup.
+  - A blank value now means "not set", as the backup key check already reads it.
+
 ## [1.990.0] - 2026-12-27
 
 ### Removed
