@@ -52,6 +52,7 @@ from .draft_bindings import (
     RELEASE_REASON_REPOSITORY_REMOVED,
     STATUS_APPLIED as STATUS_BINDING_APPLIED,
 )
+from .plan_limits import claim_room
 from .jsonschema_generator import generate_class_jsonschema_spec
 from .linked_account_token_crypto import is_sealed, unseal_token
 from .lint_evidence import (
@@ -444,8 +445,10 @@ DEFAULT_FREE_MAX_USERS_PER_TENANT = 5
 # JSON omits the key or stores a non-numeric value. They mirror the Free tier
 # seeded by V195 and raised by V508 (#8116), and the apiome-ui enforcement
 # defaults (``entitlement-limits-from-license-seats.ts``): 5 projects (the
-# sample and API Library items not counted), unlimited versions (-1), no AI.
+# sample not counted) and, counted on their own, 5 API Library items (V518,
+# #8118), unlimited versions (-1), no AI.
 DEFAULT_FREE_MAX_PROJECTS = 5
+DEFAULT_FREE_MAX_LIBRARY_ITEMS = 5
 DEFAULT_FREE_MAX_VERSIONS = -1
 DEFAULT_FREE_MAX_AI_REQUESTS = 0
 
@@ -2917,8 +2920,8 @@ class Database:
         cursor.execute(
             """
             INSERT INTO apiome.user_entitlements
-                (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-            SELECT %s::uuid, l.license_type, %s, %s, %s, l.id
+                (user_id, plan_code, max_tenants, max_projects, max_library_items, max_versions, license_id)
+            SELECT %s::uuid, l.license_type, %s, %s, %s, %s, l.id
             FROM apiome.licenses l
             WHERE l.name = 'Free' AND l.license_type = 'free'
             LIMIT 1
@@ -2928,6 +2931,7 @@ class Database:
                 user_id,
                 DEFAULT_FREE_MAX_TENANTS,
                 DEFAULT_FREE_MAX_PROJECTS,
+                DEFAULT_FREE_MAX_LIBRARY_ITEMS,
                 DEFAULT_FREE_MAX_VERSIONS,
             ),
         )
@@ -10504,6 +10508,12 @@ class Database:
         non-publishable catalog item (an OpenAPI-worthy non-OpenAPI import, routed here by MFI-23.7).
         The flag is write-once — a database trigger rejects any later change — so a catalog item can
         never be promoted to a publishable Project except via the MFI-EPIC-22 convert flow.
+
+        Every project and library item this service adds is added here, so the plan's limits are
+        checked here, in the same transaction (#8118).
+
+        Raises:
+            PlanLimitReached: ``creator_id``'s plan has no room for another of this kind.
         """
         import json
         query = """
@@ -10516,19 +10526,15 @@ class Database:
         """
         metadata_json = json.dumps(metadata) if metadata else '{}'
 
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    query,
-                    (tenant_id, creator_id, name, description, slug.lower(), metadata_json, publishable)
-                )
-                result = cursor.fetchone()
-                conn.commit()
-                return result
-        except Exception as e:
-            conn.rollback()
-            raise e
+        def work(cursor: Any) -> Dict[str, Any]:
+            claim_room(cursor, tenant_id=tenant_id, user_id=creator_id, library_item=not publishable)
+            cursor.execute(
+                query,
+                (tenant_id, creator_id, name, description, slug.lower(), metadata_json, publishable)
+            )
+            return cursor.fetchone()
+
+        return self._guarded_tx(work)
 
     def update_project(
         self,
@@ -10787,25 +10793,49 @@ class Database:
             conn.rollback()
             raise e
 
-    def restore_project(self, project_id: str, tenant_id: str) -> bool:
-        """Clear soft-delete on a project, restoring its pre-delete enabled state."""
-        query = """
-            UPDATE apiome.projects
-            SET deleted_at = NULL,
-                enabled = COALESCE(pre_delete_enabled, TRUE),
-                pre_delete_enabled = NULL,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND tenant_id = %s AND deleted_at IS NOT NULL
+    def restore_project(self, project_id: str, tenant_id: str, user_id: Optional[str] = None) -> bool:
+        """Clear soft-delete on a project or library item, restoring its pre-delete enabled state.
+
+        A restored row counts toward the plan again, so it needs room like a new one (#8118);
+        otherwise deleting, adding and restoring would pass any limit. The sample is never counted.
+
+        Args:
+            project_id: The deleted project or library item.
+            tenant_id: Its tenant.
+            user_id: The person restoring it, whose plan applies.
+
+        Returns:
+            ``True`` when it was restored, ``False`` when it is not a deleted row of the tenant.
+
+        Raises:
+            PlanLimitReached: The plan has no room for it. It stays in Deleted.
         """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (project_id, tenant_id))
-                conn.commit()
-                return cursor.rowcount > 0
-        except Exception as e:
-            conn.rollback()
-            raise e
+
+        def work(cursor: Any) -> Optional[bool]:
+            cursor.execute(
+                "SELECT publishable, is_sample FROM apiome.projects "
+                "WHERE id = %s AND tenant_id = %s AND deleted_at IS NOT NULL FOR UPDATE",
+                (project_id, tenant_id),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                return None
+            if not row["is_sample"]:
+                claim_room(cursor, tenant_id=tenant_id, user_id=user_id, library_item=not row["publishable"])
+            cursor.execute(
+                """
+                UPDATE apiome.projects
+                SET deleted_at = NULL,
+                    enabled = COALESCE(pre_delete_enabled, TRUE),
+                    pre_delete_enabled = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND tenant_id = %s AND deleted_at IS NOT NULL
+                """,
+                (project_id, tenant_id),
+            )
+            return True
+
+        return bool(self._guarded_tx(work))
 
     # ==================== Version CRUD Operations ====================
 

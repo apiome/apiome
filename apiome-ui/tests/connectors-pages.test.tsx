@@ -641,6 +641,19 @@ describe('Refresh runs ledger', () => {
     expect(screen.getByTestId('refresh-runs-shown')).toHaveTextContent(/^Showing the newest 2 runs\.$/);
   });
 
+  it('names the APIs the plan left out of a run, and the limit (#8118)', async () => {
+    const reason = 'You have 5 API Library items, and your free plan allows 5.';
+    const run = {
+      ...RUNS.find((r) => r.id === 'r-conn')!,
+      summary: { imported: 1, candidates: 2, planLimit: 1, planLimitItems: [{ remoteId: 'mail', name: 'Mail', reason }] },
+    };
+    routes.push((url) => (url.startsWith('/api/refresh-runs') ? { body: { runs: [run], total: 1 } } : undefined));
+    render(<RefreshRunsLedger />);
+    const row = await screen.findByTestId('refresh-run-r-conn');
+    expect(within(row).getByText('Imported 1 of 2, 1 left out by the plan')).toBeInTheDocument();
+    expect(within(row).getByTestId('refresh-run-plan-left-out')).toHaveTextContent(`Not imported: Mail. ${reason}`);
+  });
+
   it('says when there are no runs', async () => {
     routes.push((url) => (url.startsWith('/api/refresh-runs') ? { body: { runs: [], total: 0 } } : undefined));
     render(<RefreshRunsLedger connectorId="c1" />);

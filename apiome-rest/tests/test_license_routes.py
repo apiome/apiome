@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from app.auth import validate_authentication
 from app.database import (
     DEFAULT_FREE_MAX_AI_REQUESTS,
+    DEFAULT_FREE_MAX_LIBRARY_ITEMS,
     DEFAULT_FREE_MAX_PROJECTS,
     DEFAULT_FREE_MAX_USERS_PER_TENANT,
     DEFAULT_FREE_MAX_VERSIONS,
@@ -52,6 +53,7 @@ _LICENSE_INFO = {
         "max_tenants": 5,
         "max_users_per_tenant": 25,
         "max_projects": 10,
+        "max_library_items": 12,
         "max_versions": 50,
         "max_ai_requests": 1000,
     },
@@ -213,6 +215,7 @@ def test_license_surface_returns_plan_seats_and_features():
     # Quotas reflect the stored seats keys (#64), not the Free defaults.
     assert body["quotas"] == {
         "max_projects": 10,
+        "max_library_items": 12,
         "max_versions": 50,
         "max_ai_requests": 1000,
     }
@@ -260,10 +263,12 @@ def test_unlicensed_tenant_reports_free_default_quotas():
     assert r.status_code == 200
     assert r.json()["quotas"] == {
         "max_projects": DEFAULT_FREE_MAX_PROJECTS,
+        "max_library_items": DEFAULT_FREE_MAX_LIBRARY_ITEMS,
         "max_versions": DEFAULT_FREE_MAX_VERSIONS,
         "max_ai_requests": DEFAULT_FREE_MAX_AI_REQUESTS,
     }
     assert r.json()["quotas"]["max_projects"] == 5
+    assert r.json()["quotas"]["max_library_items"] == 5
     assert r.json()["quotas"]["max_versions"] == -1
 
 
@@ -277,7 +282,12 @@ def test_negative_quota_is_reported_as_unlimited():
     with patch("app.license_routes.db") as rdb, patch("app.license_capacity.db") as ldb:
         r = _get_license(rdb, ldb, info=info)
     assert r.status_code == 200
-    assert r.json()["quotas"] == {"max_projects": -1, "max_versions": -1, "max_ai_requests": -1}
+    assert r.json()["quotas"] == {
+        "max_projects": -1,
+        "max_library_items": -1,  # not stored on this plan: as many as projects (#8118)
+        "max_versions": -1,
+        "max_ai_requests": -1,
+    }
 
 
 def test_partial_seats_fills_only_missing_quota_keys_with_defaults():
@@ -289,6 +299,7 @@ def test_partial_seats_fills_only_missing_quota_keys_with_defaults():
     assert r.status_code == 200
     assert r.json()["quotas"] == {
         "max_projects": 7,
+        "max_library_items": 7,  # as many as projects (#8118)
         "max_versions": DEFAULT_FREE_MAX_VERSIONS,
         "max_ai_requests": DEFAULT_FREE_MAX_AI_REQUESTS,
     }

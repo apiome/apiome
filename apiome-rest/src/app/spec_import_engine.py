@@ -51,6 +51,7 @@ from .import_source_pipeline import (
     run_adapter_import_job,
 )
 from .intake_streaming import cleanup_intake_tempfile
+from .plan_limits import PendingAdditions, PlanLimitReached, refuse_import_without_room
 from .removed_formats import RemovedFormatError, removed_format_for_import
 from .job_contract import JobState, PayloadTooLargeError
 from .keyset_pagination import encode_time_id_cursor
@@ -1351,6 +1352,7 @@ async def _submit_import(
     bytes_in: Optional[int],
     filename: Optional[str],
     content_type: Optional[str],
+    pending: Optional[PendingAdditions] = None,
 ) -> SpecImportJobAccepted:
     """Hand one import to the job queue and write its first poll payload.
 
@@ -1367,6 +1369,7 @@ async def _submit_import(
         bytes_in: The document's size, for the job metrics.
         filename: Upload filename, when known.
         content_type: Upload content type, when known.
+        pending: What earlier items of the same batch will add (:mod:`app.plan_limits`).
 
     Returns:
         The accepted job's id and the path to poll it on.
@@ -1374,14 +1377,27 @@ async def _submit_import(
     Raises:
         HTTPException: 413 when the request's metadata is too large to queue or the document is
             larger than the document store accepts; 503 when the document store fails; 422 when
-            the request names a removed format (``FORMAT_REMOVED``).
+            the request names a removed format (``FORMAT_REMOVED``); 403 when the plan has no room
+            for the project or library item it would add (``PLAN_LIMIT_REACHED``).
     """
     refuse_removed_format_import(metadata, filename)
+    metadata_json = json.loads(metadata.model_dump_json())
+    try:
+        await asyncio.to_thread(
+            refuse_import_without_room,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            metadata=metadata_json,
+            filename=filename,
+            pending=pending,
+        )
+    except PlanLimitReached as exc:
+        raise exc.as_http_exception() from exc
     payload: Dict[str, Any] = {
         "tenant_slug": tenant_slug,
         "tenant_id": tenant_id,
         "user_id": user_id,
-        "metadata": json.loads(metadata.model_dump_json()),
+        "metadata": metadata_json,
         "filename": filename,
         "content_type": content_type,
         "correlation_id": _current_correlation_id(""),
@@ -1430,6 +1446,8 @@ async def schedule_spec_import(
     tenant_id: str,
     user_id: str,
     body: SpecImportStartJsonRequest,
+    *,
+    pending: Optional[PendingAdditions] = None,
 ) -> SpecImportJobAccepted:
     """Accept a JSON+base64 import and queue it for a worker.
 
@@ -1438,12 +1456,15 @@ async def schedule_spec_import(
         tenant_id: Id of the importing tenant; the project target is authorized against it.
         user_id: The acting user, recorded as the creator of what the import writes.
         body: The validated start request.
+        pending: What earlier items of the same batch will add, so that a batch is held to the
+            plan although none of its items is written yet (#8118).
 
     Returns:
         The accepted job's id and the path to poll it on.
 
     Raises:
         HTTPException: The request names an existing project it may not append to (BLK-1.1);
+            403 when the plan has no room for what it would add (``PLAN_LIMIT_REACHED``);
             422 when ``document_base64`` is not base64.
     """
     metadata = await _resolve_project_target(body.metadata, tenant_id=tenant_id)
@@ -1460,6 +1481,7 @@ async def schedule_spec_import(
         bytes_in=len(document),
         filename=body.filename,
         content_type=body.content_type,
+        pending=pending,
     )
 
 

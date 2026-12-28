@@ -48,6 +48,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
 from typing import Any, Dict, List, Optional, Protocol
 
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .canonical_model import CanonicalApi, Server
@@ -792,6 +793,7 @@ class SpecImportCommitter:
             SpecImportStartMetadata,
             SpecImportVersionTarget,
         )
+        from .plan_limits import PLAN_LIMIT_REACHED
         from .spec_import_engine import get_spec_import_status, schedule_spec_import
 
         name, base_slug, description = _converted_project_identity(source)
@@ -822,7 +824,14 @@ class SpecImportCommitter:
             content_type="application/json",
         )
 
-        accepted = await schedule_spec_import(tenant_slug, tenant_id, user_id or "", body)
+        try:
+            accepted = await schedule_spec_import(tenant_slug, tenant_id, user_id or "", body)
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            if detail.get("code") != PLAN_LIMIT_REACHED:
+                raise
+            # The plan has no room for the Project (#8118): nothing was written.
+            raise ConversionError(str(detail["message"]), status_code=exc.status_code) from exc
         job_id = accepted.job_id
 
         waited = 0.0

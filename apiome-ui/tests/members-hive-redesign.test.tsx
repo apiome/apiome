@@ -241,7 +241,7 @@ function mockApi(options: MockOptions = {}): RecordedCall[] {
       return ok({
         plan: { name: 'Team', type: 'paid' },
         seats,
-        quotas: { max_projects: 1, max_versions: 3, max_ai_requests: 0 },
+        quotas: { max_projects: 1, max_library_items: 1, max_versions: 3, max_ai_requests: 0 },
         features: [],
       });
     }
@@ -903,7 +903,7 @@ describe('the docs fixtures', () => {
         return ok({
           plan: { name: 'Team', type: 'paid' },
           seats: DOCS_SEATS,
-          quotas: { max_projects: 25, max_versions: 250, max_ai_requests: 0 },
+          quotas: { max_projects: 25, max_library_items: 25, max_versions: 250, max_ai_requests: 0 },
           features: [],
         });
       }
@@ -1323,7 +1323,7 @@ describe('the docs fixtures for the CSV import', () => {
         return ok({
           plan: { name: 'Team', type: 'paid' },
           seats: DOCS_SEATS,
-          quotas: { max_projects: 25, max_versions: 250, max_ai_requests: 0 },
+          quotas: { max_projects: 25, max_library_items: 25, max_versions: 250, max_ai_requests: 0 },
           features: [],
         });
       }

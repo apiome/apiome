@@ -78,6 +78,6 @@ describe("Free plan migration (#8116)", () => {
 
   it("gives the dev seed's Free licence the same limits", async () => {
     const seed = await fs.readFile(path.join(SEED_DIR, "004_license.sql"), "utf8");
-    expect(seed).toContain('"max_projects":5,"max_versions":-1');
+    expect(seed).toMatch(/"max_projects":5,.*"max_versions":-1/);
   });
 });

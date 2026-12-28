@@ -147,7 +147,8 @@ def run_outcome(run: dict[str, Any]) -> str:
         run: A ledger row or a sync answer.
 
     Returns:
-        For example ``Imported 2 of 5``, ``Unchanged (5 checked)`` or ``Failed: auth (HTTP 401)``.
+        For example ``Imported 2 of 5``, ``Unchanged (5 checked)`` or ``Failed: auth (HTTP 401)``;
+        ``, 3 left out by the plan`` follows when the plan had no room for some APIs.
     """
     status = run.get("status")
     if status == "failed":
@@ -160,9 +161,30 @@ def run_outcome(run: dict[str, Any]) -> str:
     summary = run.get("summary") or {}
     imported = int(summary.get("imported") or 0)
     candidates = int(summary.get("candidates") or 0)
-    if imported:
-        return f"Imported {imported} of {candidates}"
+    left_out = int(summary.get("planLimit") or 0)
+    rest = f", {left_out} left out by the plan" if left_out else ""
+    if imported or left_out:
+        return f"Imported {imported} of {candidates}{rest}"
     return f"Unchanged ({candidates} checked)" if candidates else "Nothing to sync"
+
+
+def plan_left_out(run: dict[str, Any]) -> list[str]:
+    """Name what a sync left out because the plan has no room for more library items.
+
+    Args:
+        run: The finished run.
+
+    Returns:
+        The reason, then one line per API; empty when nothing was left out.
+    """
+    summary = run.get("summary") or {}
+    items = [item for item in summary.get("planLimitItems") or [] if isinstance(item, dict)]
+    if not items:
+        return []
+    lines = [str(items[0].get("reason") or "The plan has no room for more library items.")]
+    lines += [f"  not imported: {item.get('name') or item.get('remoteId')}" for item in items]
+    more = int(summary.get("planLimit") or 0) - len(items)
+    return [*lines, f"  and {more} more"] if more > 0 else lines
 
 
 def connector_rows(connectors: list[dict[str, Any]]) -> list[dict[str, Any]]:

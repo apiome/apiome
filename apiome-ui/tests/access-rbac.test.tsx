@@ -226,7 +226,7 @@ describe('MembersClient — license/seat alignment (OLO-6.3)', () => {
     return jsonResponse({
       plan: { name: 'Free', type: 'free' },
       seats,
-      quotas: { max_projects: 1, max_versions: 3, max_ai_requests: 0 },
+      quotas: { max_projects: 1, max_library_items: 1, max_versions: 3, max_ai_requests: 0 },
       features: [],
     });
   }

@@ -126,6 +126,7 @@ from .payload_analysis import (
     unavailable_document,
 )
 from .payload_analyzer import analyze_import
+from .plan_limits import PlanLimitReached
 from .quality_rank_telemetry import observe_import_commit
 from .schema_validation import (
     IMPORT_CONTAINER_KEYS,
@@ -2425,6 +2426,15 @@ async def run_adapter_import_job(
                     ),
                 )
             _phase_timing("persist", phase_started)
+        except PlanLimitReached as exc:
+            # The last place went to another import after this one was queued (#8118).
+            _phase_timing("persist", phase_started, outcome="failed")
+            state.event(exc.code, exc.message, level="error", context={"error_code": exc.code})
+            return state.snapshot(
+                state="failed",
+                percent=_PCT_LINTED,
+                error=build_job_error(exc.code, exc.message, correlation_id=correlation_id),
+            )
         except Exception as exc:  # noqa: BLE001 - surface a persistence fault as a failed job
             _phase_timing("persist", phase_started, outcome="failed")
             logger.exception("adapter import persistence failed job=%s", job_id)

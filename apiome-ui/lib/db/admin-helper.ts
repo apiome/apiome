@@ -1300,9 +1300,9 @@ export async function updateLicense(
       const lim = entitlementLimitsFromLicenseSeats(updates.seats);
       await connectionPool.query(
         `UPDATE apiome.user_entitlements
-         SET max_tenants = $1, max_projects = $2, max_versions = $3
-         WHERE license_id = $4`,
-        [lim.max_tenants, lim.max_projects, lim.max_versions, licenseId]
+         SET max_tenants = $1, max_projects = $2, max_library_items = $3, max_versions = $4
+         WHERE license_id = $5`,
+        [lim.max_tenants, lim.max_projects, lim.max_library_items, lim.max_versions, licenseId]
       );
     }
 
@@ -1766,19 +1766,21 @@ export async function assignLicenseToUser(userId: string, licenseId: string) {
     const lim = entitlementLimitsFromLicenseSeats(licenseResult.rows[0].seats);
 
     await connectionPool.query(
-      `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_library_items, max_versions, license_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (user_id) DO UPDATE
          SET license_id   = EXCLUDED.license_id,
              plan_code    = EXCLUDED.plan_code,
              max_tenants  = EXCLUDED.max_tenants,
              max_projects = EXCLUDED.max_projects,
+             max_library_items = EXCLUDED.max_library_items,
              max_versions = EXCLUDED.max_versions`,
       [
         userId,
         licenseResult.rows[0].license_type,
         lim.max_tenants,
         lim.max_projects,
+        lim.max_library_items,
         lim.max_versions,
         licenseId,
       ]
@@ -1802,13 +1804,14 @@ export async function removeUserLicense(userId: string) {
   try {
     await connectionPool.query(
       `UPDATE apiome.user_entitlements
-       SET license_id = NULL, plan_code = $2, max_tenants = $3, max_projects = $4, max_versions = $5
+       SET license_id = NULL, plan_code = $2, max_tenants = $3, max_projects = $4, max_library_items = $5, max_versions = $6
        WHERE user_id = $1`,
       [
         userId,
         FREE_PLAN_CODE,
         FREE_ENTITLEMENT_LIMITS.max_tenants,
         FREE_ENTITLEMENT_LIMITS.max_projects,
+        FREE_ENTITLEMENT_LIMITS.max_library_items,
         FREE_ENTITLEMENT_LIMITS.max_versions,
       ]
     );

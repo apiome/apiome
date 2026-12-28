@@ -10,6 +10,7 @@ export type UserEntitlementRow = {
   plan_code: string;
   max_tenants: number;
   max_projects: number;
+  max_library_items: number;
   max_versions: number;
 };
 
@@ -25,6 +26,7 @@ export const ENTITLEMENTS_SQL = `SELECT
        ue.plan_code,
        ue.max_tenants,
        ue.max_projects,
+       ue.max_library_items,
        ue.max_versions,
        ue.license_id,
        l.id AS live_license_id,
@@ -39,8 +41,9 @@ function freeEntitlements(): UserEntitlementRow {
 }
 
 /**
- * The one source of a user's plan limits (RCU-5, #7809), read by every limit check: projects,
- * versions and tenants.
+ * The one source of a user's plan limits (RCU-5, #7809), read by the version and
+ * tenant checks. Projects and API Library items are decided by `apiome.plan_item_room` in the
+ * database, which resolves the plan by the same rules ({@link getPlanBlockMessageForNewProject}).
  *
  * - No `user_entitlements` row: the Free plan (never "no limit").
  * - An assigned license that is disabled (`licenses.enabled = false`): the Free plan; a disabled
@@ -53,7 +56,7 @@ function freeEntitlements(): UserEntitlementRow {
  *
  * @param userId The `apiome.users.id`.
  * @param client The transaction client, or the pool when omitted.
- * @returns The plan code and the three limits, never null.
+ * @returns The plan code and the limits, never null.
  */
 export async function getEntitlements(userId: string, client?: Queryable): Promise<UserEntitlementRow> {
   const db = client ?? connectionPool;
@@ -63,6 +66,7 @@ export async function getEntitlements(userId: string, client?: Queryable): Promi
         plan_code: string;
         max_tenants: number;
         max_projects: number;
+        max_library_items: number;
         max_versions: number;
         license_id?: string | null;
         live_license_id?: string | null;
@@ -82,6 +86,7 @@ export async function getEntitlements(userId: string, client?: Queryable): Promi
     plan_code: row.plan_code,
     max_tenants: Number(row.max_tenants),
     max_projects: Number(row.max_projects),
+    max_library_items: Number(row.max_library_items),
     max_versions: Number(row.max_versions),
   };
 }
@@ -111,8 +116,8 @@ export async function getMaxTenantsForUser(userId: string): Promise<number> {
 export async function insertFreeTierEntitlements(userId: string, client?: Queryable): Promise<void> {
   const db = client ?? connectionPool;
   await db.query(
-    `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-     SELECT $1, l.license_type, $2, $3, $4, l.id
+    `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_library_items, max_versions, license_id)
+     SELECT $1, l.license_type, $2, $3, $4, $5, l.id
      FROM apiome.licenses l
      WHERE l.name = 'Free' AND l.license_type = 'free'
      LIMIT 1
@@ -121,21 +126,18 @@ export async function insertFreeTierEntitlements(userId: string, client?: Querya
       userId,
       FREE_ENTITLEMENT_LIMITS.max_tenants,
       FREE_ENTITLEMENT_LIMITS.max_projects,
+      FREE_ENTITLEMENT_LIMITS.max_library_items,
       FREE_ENTITLEMENT_LIMITS.max_versions,
     ]
   );
 }
 
 /**
- * The projects a user's plan counts (#8116): live, publishable projects of the tenants the user
- * belongs to. The sample project (`is_sample`, V508) and API Library items (`publishable = false`,
- * V138) count toward no project limit. One row per project.
+ * The plan's answer about one more project or API Library item (V518, #8118): workspace, user,
+ * whether it is a library item, and whether to hold the room until the transaction ends.
  */
-const COUNTED_PROJECTS_FROM = `FROM apiome.projects p
-     INNER JOIN apiome.tenant_users tu ON tu.tenant_id = p.tenant_id AND tu.user_id = $1
-     WHERE p.deleted_at IS NULL
-       AND p.publishable
-       AND NOT p.is_sample`;
+export const PLAN_ITEM_ROOM_SQL =
+  'SELECT plan_code, used, allowed, has_room FROM apiome.plan_item_room($1::uuid, $2::uuid, $3, $4)';
 
 /**
  * The live versions of one project, unless that project is the sample (#8116). A version limit
@@ -147,18 +149,9 @@ const COUNTED_VERSIONS_FROM = `FROM apiome.versions v
        AND v.deleted_at IS NULL`;
 
 /**
- * Whether the user already has `$2 + 1` or more counted projects. `OFFSET $2 LIMIT 1` answers
- * after reading at most `$2 + 1` rows, where a count reads every one (DBP-1.9, #7192).
+ * Whether the project `$1` already has `$2 + 1` or more counted versions. `OFFSET $2 LIMIT 1`
+ * answers after reading at most `$2 + 1` rows, where a count reads every one (DBP-1.9, #7192).
  */
-export const PROJECTS_AT_LIMIT_SQL = `SELECT 1
-     ${COUNTED_PROJECTS_FROM}
-     OFFSET $2 LIMIT 1`;
-
-/** The number of counted projects, read only to word a refusal. */
-export const PROJECTS_COUNT_SQL = `SELECT COUNT(*)::int AS used
-     ${COUNTED_PROJECTS_FROM}`;
-
-/** As {@link PROJECTS_AT_LIMIT_SQL}, for the versions of the project `$1`. */
 export const VERSIONS_AT_LIMIT_SQL = `SELECT 1
      ${COUNTED_VERSIONS_FROM}
      OFFSET $2 LIMIT 1`;
@@ -166,39 +159,6 @@ export const VERSIONS_AT_LIMIT_SQL = `SELECT 1
 /** The number of counted versions of the project `$1`, read only to word a refusal. */
 export const VERSIONS_COUNT_SQL = `SELECT COUNT(*)::int AS used
      ${COUNTED_VERSIONS_FROM}`;
-
-/**
- * Whether there are already at least `max` counted rows of a kind (projects or versions).
- *
- * A user is a member of a tenant once, so each project is read once. A project or version staged
- * by an import awaiting approval is not live and does not count until accepted.
- *
- * @param sql {@link PROJECTS_AT_LIMIT_SQL} or {@link VERSIONS_AT_LIMIT_SQL}.
- * @param scopeId The user (projects) or the project (versions).
- * @param max The plan's limit (0 or more).
- * @param client The transaction client, or the pool when omitted.
- * @returns True when another one would exceed the plan.
- */
-async function atLimit(sql: string, scopeId: string, max: number, client?: Queryable): Promise<boolean> {
-  if (max <= 0) return true;
-  const db = client ?? connectionPool;
-  const result = await db.query(sql, [scopeId, max - 1]);
-  return (result.rows?.length ?? 0) > 0;
-}
-
-/**
- * How many counted rows there are, for the wording of a refusal.
- *
- * @param sql {@link PROJECTS_COUNT_SQL} or {@link VERSIONS_COUNT_SQL}.
- * @param scopeId The user (projects) or the project (versions).
- * @param client The transaction client, or the pool when omitted.
- * @returns The count, 0 when the query returns nothing.
- */
-async function countUsed(sql: string, scopeId: string, client?: Queryable): Promise<number> {
-  const db = client ?? connectionPool;
-  const result = await db.query(sql, [scopeId]);
-  return Number(result?.rows?.[0]?.used ?? 0);
-}
 
 /**
  * Word a count for a refusal: "1 project", "5 projects".
@@ -211,24 +171,49 @@ function counted(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
 }
 
+/** What would be added, for {@link getPlanBlockMessageForNewProject}. */
+export type NewPlanItem = {
+  /** The workspace it is added to. */
+  tenantId: string;
+  /** An API Library item rather than a project. */
+  libraryItem?: boolean;
+  /**
+   * Hold the room until the caller's transaction ends, so two imports at one moment cannot both
+   * take the last place. Pass it, with that transaction's client, where the row is added or made
+   * visible; leave it out only to look (an import staged for approval claims when it is accepted).
+   */
+  claim?: boolean;
+};
+
 /**
- * Whether the user's plan has room for another project (#8116). The sample project and API Library
- * items are not counted.
+ * Whether the user's plan has room for another project or API Library item (#8116, #8118).
  *
- * @param userId The user who would own the new project.
- * @param client The transaction client, or the pool when omitted.
- * @returns Null when there is room; otherwise the refusal: how many projects are used, how many
- *   the plan allows, and what to do.
+ * `apiome.plan_item_room` decides, for this app and for apiome-rest alike. The two kinds are
+ * counted on their own, and the sample project is not counted. apiome-rest words the refusal the
+ * same (`app/plan_limits.py`).
+ *
+ * @param userId The user adding it, whose plan applies.
+ * @param item What would be added.
+ * @param client The transaction client; required with `claim`. The pool when omitted.
+ * @returns Null when there is room; otherwise the refusal: how many are used, how many the plan
+ *   allows, and what to do.
  */
-export async function getPlanBlockMessageForNewProject(userId: string, client?: Queryable): Promise<string | null> {
-  const ent = await getEntitlements(userId, client);
-  if (isUnlimitedLimit(ent.max_projects)) return null;
-  if (!(await atLimit(PROJECTS_AT_LIMIT_SQL, userId, ent.max_projects, client))) return null;
-  const used = await countUsed(PROJECTS_COUNT_SQL, userId, client);
+export async function getPlanBlockMessageForNewProject(
+  userId: string,
+  item: NewPlanItem,
+  client?: Queryable,
+): Promise<string | null> {
+  if (item.claim && !client) throw new Error('A plan claim needs the transaction that adds the row.');
+  const libraryItem = item.libraryItem === true;
+  const db = client ?? connectionPool;
+  const result = await db.query(PLAN_ITEM_ROOM_SQL, [item.tenantId, userId, libraryItem, item.claim === true]);
+  const room = result.rows[0] as { plan_code: string; used: number | null; allowed: number; has_room: boolean };
+  if (room.has_room) return null;
+  const used = Number(room.used ?? 0);
   return (
-    `You have ${counted(used, 'project')}, and your ${ent.plan_code} plan allows ${ent.max_projects}. ` +
-    'The sample project and API Library items are not counted. ' +
-    'Delete a project you no longer need, or upgrade your plan, to add another.'
+    `You have ${counted(used, libraryItem ? 'API Library item' : 'project')}, and your ${room.plan_code} plan allows ${room.allowed}. ` +
+    (libraryItem ? 'Projects are not counted. ' : 'The sample project and API Library items are not counted. ') +
+    `Delete a ${libraryItem ? 'library item' : 'project'} you no longer need, or upgrade your plan, to add another.`
   );
 }
 
@@ -250,8 +235,12 @@ export async function getPlanBlockMessageForNewVersion(
 ): Promise<string | null> {
   const ent = await getEntitlements(userId, client);
   if (isUnlimitedLimit(ent.max_versions)) return null;
-  if (!(await atLimit(VERSIONS_AT_LIMIT_SQL, projectId, ent.max_versions, client))) return null;
-  const used = await countUsed(VERSIONS_COUNT_SQL, projectId, client);
+  const db = client ?? connectionPool;
+  if (ent.max_versions > 0) {
+    const last = await db.query(VERSIONS_AT_LIMIT_SQL, [projectId, ent.max_versions - 1]);
+    if (!last.rows?.length) return null;
+  }
+  const used = Number((await db.query(VERSIONS_COUNT_SQL, [projectId]))?.rows?.[0]?.used ?? 0);
   return (
     `This project has ${counted(used, 'version')}, and your ${ent.plan_code} plan allows ${ent.max_versions} per project. ` +
     'Delete a version you no longer need, or upgrade your plan, to add another.'

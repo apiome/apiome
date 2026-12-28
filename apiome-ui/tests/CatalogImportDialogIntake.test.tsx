@@ -247,6 +247,50 @@ describe('CatalogImportDialog — URL + paste intake (MFI-26.2)', () => {
     expect(starts).toHaveLength(0);
   });
 
+  it('shows which limit refused the sixth library item (#8118)', async () => {
+    const refusal =
+      'You have 5 API Library items, and your free plan allows 5. Projects are not counted. ' +
+      'Delete a library item you no longer need, or upgrade your plan, to add another. ' +
+      'Everything you have stays, and you can still add new versions to it.';
+    global.fetch = jest.fn((input: unknown, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : String(input);
+      const method = (init?.method || 'GET').toUpperCase();
+      if (url.includes('/api/import/sources')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, sources: SOURCES }) });
+      }
+      if (url.includes('/api/import/detect')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(DETECTION) });
+      }
+      if (url.includes('/api/import/preflight')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, ...PREFLIGHT }) });
+      }
+      if (url.endsWith('/api/catalog/import') && method === 'POST') {
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          json: () => Promise.resolve({ success: false, error: refusal }),
+        });
+      }
+      return Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
+    }) as unknown as typeof fetch;
+
+    render(<CatalogImportDialog open onClose={jest.fn()} onSuccess={jest.fn()} />);
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith('/api/import/sources', expect.anything()),
+    );
+
+    fireEvent.click(screen.getByTestId('catalog-import-source-paste'));
+    fireEvent.change(screen.getByLabelText('Source content'), { target: { value: SDL } });
+    fireEvent.click(screen.getByRole('button', { name: /detect pasted source/i }));
+    await waitFor(() => expect(screen.getByText(/Auto-detected:/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    await waitFor(() => expect(screen.getByText(/kept verbatim/i)).toBeInTheDocument());
+    await confirmThroughQualityStep();
+
+    // Word for word: the refusal already says what to do, so no "try again" is added to it.
+    await waitFor(() => expect(screen.getByText(refusal)).toBeInTheDocument());
+  });
+
   it('surfaces taxonomy remediation when the import job fails (IXH-6.4)', async () => {
     const starts: StartCall[] = [];
     global.fetch = jest.fn((input: unknown, init?: RequestInit) => {

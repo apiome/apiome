@@ -58,7 +58,8 @@ def test_restore_returns_the_restored_project(db: MagicMock) -> None:
     response = _restore()
     assert response.status_code == 200, response.text
     assert response.json()["deleted_at"] is None
-    db.restore_project.assert_called_once_with("proj-1", "tenant-1")
+    # The person restoring it goes along: their plan has to have room for it (#8118).
+    db.restore_project.assert_called_once_with("proj-1", "tenant-1", "user-1")
 
 
 def test_restore_of_an_unknown_project_is_a_404(db: MagicMock) -> None:

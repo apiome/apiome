@@ -4,6 +4,7 @@
  */
 
 import { getPlanBlockMessageForNewProject, getPlanBlockMessageForNewVersion } from './plan-entitlements';
+import { withTransaction, type TransactionClient } from './with-transaction';
 import { bulkInsert } from './import-bulk';
 import {
   CLASS_COLUMNS,
@@ -64,8 +65,10 @@ function validateSlug(slug: string): string | null {
 }
 
 /**
- * Create a project within a transaction.
+ * Create a project for an import, when the plan has room for it.
  *
+ * @param client The import's client. With `pending` it is inside the import's transaction; without,
+ *   it is not in one (incremental mode commits as it goes), and the project is added in its own.
  * @param opts `pending` stages the project for an import awaiting approval (DBP-1.9, #7192): it is
  *   written with `deleted_at` set, so no reader shows it until the import is accepted
  *   (`lib/db/import-staging.ts`).
@@ -86,24 +89,30 @@ export async function createProjectTx(
     const slugError = validateSlug(slug.trim());
     if (slugError) return errorResponse(slugError);
 
-    const planErr = await getPlanBlockMessageForNewProject(creatorId, client);
-    if (planErr) return errorResponse(planErr);
+    const pending = opts?.pending === true;
+    const insert = async (tx: TransactionClient) => {
+      // A staged project does not count until it is accepted, so staging only looks (#8118).
+      const planErr = await getPlanBlockMessageForNewProject(creatorId, { tenantId, claim: !pending }, tx);
+      if (planErr) return errorResponse(planErr);
 
-    const result = await client.query(
-      `INSERT INTO apiome.projects (tenant_id, creator_id, name, description, slug, metadata, deleted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::boolean THEN CURRENT_TIMESTAMP END)
-       RETURNING ${columnList(PROJECT_COLUMNS)}`,
-      [
-        tenantId,
-        creatorId,
-        name.trim(),
-        description?.trim() || null,
-        slug.trim().toLowerCase(),
-        metadata ? JSON.stringify(metadata) : '{}',
-        opts?.pending === true,
-      ]
-    );
-    return successResponse({ project: result.rows[0] });
+      const result = await tx.query(
+        `INSERT INTO apiome.projects (tenant_id, creator_id, name, description, slug, metadata, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::boolean THEN CURRENT_TIMESTAMP END)
+         RETURNING ${columnList(PROJECT_COLUMNS)}`,
+        [
+          tenantId,
+          creatorId,
+          name.trim(),
+          description?.trim() || null,
+          slug.trim().toLowerCase(),
+          metadata ? JSON.stringify(metadata) : '{}',
+          pending,
+        ]
+      );
+      return successResponse({ project: result.rows[0] });
+    };
+    // The claim and the row must be one transaction: two imports at once take one last place once.
+    return pending ? await insert(client) : await withTransaction<string>(insert, client);
   } catch (error: any) {
     if (error.code === '23505') {
       return errorResponse(`A project with slug "${slug.trim().toLowerCase()}" already exists in this tenant`);

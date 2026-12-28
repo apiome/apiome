@@ -105,6 +105,7 @@ def _import_revision(
 
     Raises:
         SchemaRegistryError: ``schema-import-failed`` (422) when the pipeline does not complete.
+        PlanLimitReached: A subject's first import has no room for its library item (#8118).
     """
     from .catalog_import_jobs import run_catalog_import
     from .import_source import get_import_source

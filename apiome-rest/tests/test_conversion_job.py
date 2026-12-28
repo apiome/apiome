@@ -535,7 +535,7 @@ def _install_fake_import_engine(monkeypatch: pytest.MonkeyPatch, *, states: List
 
     captured: Dict[str, Any] = {}
 
-    async def _schedule(tenant_slug, tenant_id, user_id, body):  # noqa: ANN001
+    async def _schedule(tenant_slug, tenant_id, user_id, body, **_kwargs):  # noqa: ANN001
         captured["schedule"] = (tenant_slug, tenant_id, user_id, body)
         return types.SimpleNamespace(job_id="job-1")
 
@@ -594,6 +594,25 @@ async def test_spec_import_committer_passes_existing_project_on_reconvert(
     assert out.created_project is False
     _, _, _, body = captured["schedule"]
     assert body.metadata.existing_project_id == "p-1"
+
+
+async def test_spec_import_committer_says_which_plan_limit_was_reached(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A conversion the plan has no room for is refused with the plan's own sentence (#8118)."""
+    import app.spec_import_engine as engine
+    from app.plan_limits import PlanLimitReached
+
+    _install_fake_import_engine(monkeypatch, states=["completed"], result=None)
+
+    async def _full(*_args: Any, **_kwargs: Any) -> None:
+        raise PlanLimitReached("You have 5 projects, and your free plan allows 5.").as_http_exception()
+
+    monkeypatch.setattr(engine, "schedule_spec_import", _full)
+    with pytest.raises(ConversionError, match="your free plan allows 5") as refused:
+        await SpecImportCommitter(poll_interval=0.001, timeout=5.0).commit(
+            tenant_slug="acme", tenant_id="t", user_id="u", document={"openapi": "3.1.0"},
+            source=_source(), target_project_id=None, version_label="1.0.0",
+        )
+    assert refused.value.status_code == 403
 
 
 async def test_spec_import_committer_raises_on_failed_job(monkeypatch: pytest.MonkeyPatch) -> None:

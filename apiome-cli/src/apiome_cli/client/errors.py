@@ -145,6 +145,22 @@ def _format_version_lookup_details(details: dict[str, object]) -> str | None:
     return f"Looking for: {', '.join(parts)}"
 
 
+def _format_intake_refusal(status: int, detail: object) -> str | None:
+    """Word a refusal that carries its own way out (``message`` and ``remediation``).
+
+    An import that is refused before it starts answers like this, and so does adding a
+    project or library item the plan has no room for (``PLAN_LIMIT_REACHED``).
+    """
+    if not isinstance(detail, dict):
+        return None
+    message, remediation = detail.get("message"), detail.get("remediation")
+    if not (isinstance(message, str) and message):
+        return None
+    if not (isinstance(remediation, str) and remediation):
+        return None
+    return f"HTTP {status}: {message}\n  Hint: {remediation}"
+
+
 def format_api_error(response: httpx.Response) -> str:
     """Build a short human-readable message from an HTTP error response.
 
@@ -172,6 +188,9 @@ def format_api_error(response: httpx.Response) -> str:
             if response.status_code == 503:
                 return f"{base}\n  Hint: {_SERVICE_UNAVAILABLE_HINT}"
             return base
+        refusal = _format_intake_refusal(response.status_code, payload.get("detail"))
+        if refusal is not None:
+            return refusal
 
     base = f"HTTP {response.status_code}: {response.text.strip() or response.reason_phrase}"
     if response.status_code == 503:

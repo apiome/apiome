@@ -41,6 +41,7 @@ from . import schema_registry_store as store
 from .auth import api_key_from_basic, decode_jwt, validate_authentication
 from .database import db
 from .permissions import Action, Resource, enforce_permission
+from .plan_limits import PlanLimitReached
 from .registry_audit import (
     ACTION_SUBJECT_CONFIG,
     ACTION_SUBJECT_DELETE,
@@ -300,6 +301,13 @@ async def confluent_register(
         row = await asyncio.to_thread(
             register_schema, db, tenant_id=tenant_id, actor_id=actor_id, subject=subject, **args
         )
+    except PlanLimitReached as exc:
+        # A subject's first schema makes a library item, and the plan has no room for it (#8118).
+        await run_in_threadpool(
+            record_registry_audit,
+            db, auth_data, ACTION_SUBJECT_REGISTER, "failure", namespace=subject, detail={"code": exc.code}
+        )
+        raise ConfluentRegistryError(403, 40301, exc.message) from exc
     except SchemaRegistryError as exc:
         await run_in_threadpool(
             record_registry_audit,

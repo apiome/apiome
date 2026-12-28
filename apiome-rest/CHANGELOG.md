@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.988.0] - 2026-12-27
+
+### Fixed
+- **The server checks the plan's limits, library items included (REL-24, #8118).** OpenAPI 1.800.0.
+  - Projects and library items each have a limit, checked in the transaction that adds the row.
+  - A refusal is a `403` with the code `PLAN_LIMIT_REACHED`, before an import starts.
+  - A sync brings in what fits and names what it left out (`planLimit`, `planLimitItems`).
+
 ## [1.987.15] - 2026-12-27
 
 ### Fixed

@@ -16,15 +16,15 @@ tenants a person may own, and the **feature flags** it switches on. Every person
 The screen has four tabs — **Licenses**, **Feature Flags**, **Flag packages** and **Assignments** —
 each with its count. Feature flags and flag packages are covered on [Feature flags](./feature-flags.mdx).
 
-<Screenshot id="admin-licenses" alt="The Licenses tab: Free, Paid, Sponsor and a disabled Partner pilot plan, with Paid expanded to show its five feature flags and four seat limits" />
+<Screenshot id="admin-licenses" alt="The Licenses tab: Free, Paid, Sponsor and a disabled Partner pilot plan, with Paid expanded to show its five feature flags and five seat limits" />
 
 ## The plans a new installation has
 
 | Plan | Type | Seat limits | Feature flags |
 | --- | --- | --- | --- |
-| **Free** | free | `max_tenants` 1, `max_users_per_tenant` 5 | Schema Designer |
-| **Paid** | paid | `max_tenants` 5, `max_users_per_tenant` 25 | Schema Designer, API Paths, AI Assistant, Repositories, Primitives Type Registry |
-| **Sponsor** | sponsor | `max_tenants` 20, `max_users_per_tenant` 100 | the same as Paid |
+| **Free** | free | `max_tenants` 1, `max_users_per_tenant` 5, `max_projects` 5, `max_library_items` 5 | Schema Designer |
+| **Paid** | paid | `max_tenants` 5, `max_users_per_tenant` 25, `max_projects` 10, `max_library_items` 10 | Schema Designer, API Paths, AI Assistant, Repositories, Primitives Type Registry |
+| **Sponsor** | sponsor | `max_tenants` 20, `max_users_per_tenant` 100, `max_projects` -1, `max_library_items` -1 | the same as Paid |
 
 Each row shows the plan's name, type badge, description and seat limits; *disabled* marks a plan
 that cannot be assigned. A disabled plan also grants nothing to the people who already hold it:
@@ -41,6 +41,7 @@ accepts any custom key:
 | `max_tenants` | Tenant workspaces a person may own — checked when they create a workspace |
 | `max_users_per_tenant` | Members of a tenant on this plan — checked when someone is invited, when a suspended member is reinstated, and when a first-time person joins by [single sign-on](../workspace/workspace-sso.mdx#when-the-workspace-is-out-of-seats); pending invitations hold a seat, suspended members do not |
 | `max_projects` | Projects a person may have across their workspaces. The sample project and API Library items are not counted |
+| `max_library_items` | [API Library](../bring-in/api-library.mdx) items a person may have across their workspaces. Projects are not counted |
 | `max_versions` | Versions per project; each project's versions are counted on their own, and the sample project's not at all |
 | `max_ai_requests` | AI assistant requests; `0` is none and `-1` unlimited |
 | `usage_hourly_retention_days` | The most days the [usage index](../govern/runtime-usage.mdx) keeps hourly counters: Free 7, Paid 30, Sponsor 90. A workspace may [keep less](../govern/runtime-usage.mdx#keep-less), never more |
@@ -49,15 +50,17 @@ accepts any custom key:
 
 A negative value means unlimited (for the two `usage_*_retention_days` keys: keep forever); enter
 `-1`. `0` allows none. A key a plan leaves out falls back to Apiome's built-in default, which is the
-Free value: `max_tenants` 1, `max_projects` 5, `max_versions` -1 (unlimited). The built-in Paid and
+Free value: `max_tenants` 1, `max_projects` 5, `max_versions` -1 (unlimited). A plan without
+`max_library_items` allows as many library items as projects. The built-in Paid and
 Sponsor plans also have unlimited versions: `max_versions` stays available for an operator who wants
 a limit.
 
 Upgrading to this release moves the built-in Free plan from 1 project to 5 and every built-in plan
 to unlimited versions, on the plan and on the people who hold it. A value an operator changed is
-kept, and a person already over the new limit keeps every project.
+kept, and a person already over the new limit keeps every project. It also gives every plan, including
+the ones an operator made, a `max_library_items` equal to its `max_projects`.
 
-`max_tenants`, `max_projects` and `max_versions` are read from the person's plan. A person with no
+`max_tenants`, `max_projects`, `max_library_items` and `max_versions` are read from the person's plan. A person with no
 plan — an account from before plans, or one whose plan was removed — has the Free limits. Upgrading an installation adds the `usage_*` keys to the built-in Free, Paid and Sponsor plans,
 and keeps any value an operator already set.
 Operators can switch member-seat enforcement off without a redeploy by setting
@@ -70,6 +73,20 @@ owners are notified. Nothing is added past the limit.
 Lowering a retention limit takes effect at the next usage sweep, even for a workspace that set its
 own longer value earlier: the purge always uses the smaller of the plan's limit and the workspace's
 value.
+
+### When a plan is full
+
+The server checks `max_projects` and `max_library_items` wherever a project or library item is
+added: in the app, over the REST API, from the CLI, when an item is converted to a project, when one
+is restored from **Deleted**, and when an [API source](../bring-in/import-wizard.mdx#keep-a-url-library-item-up-to-date)
+or repository syncs. The plan that counts is the one of the person adding it; for a sync, the person
+who started it or who added the source.
+
+- **An import is refused before it starts**, and the message says which limit was reached.
+- **A sync brings in what fits.** Its run succeeds and names each item the plan had no room for. A
+  later run brings them in once there is room.
+- **Nothing is removed or locked.** An account over a limit keeps everything it has, and can still
+  add versions to all of it.
 
 ## Create or edit a plan
 
@@ -113,7 +130,10 @@ A workspace's own plan and seat use are shown to its administrators under **Lice
 Plans are edited only here. Workspace members read their tenant's plan, seat use and effective
 features with `GET /v1/tenants/{tenant_slug}/license` — see the
 [API reference](../reference/api-reference.md). An invitation refused for lack of seats answers
-`403` with the code `license-seats-exhausted`.
+`403` with the code `license-seats-exhausted`. A project or library item refused because the plan is
+full answers `403` with the code `PLAN_LIMIT_REACHED`, and a `message` naming the limit. The
+Confluent-compatible registry answers `403` with `error_code` `40301`. The licence's `quotas` hold
+both limits, `max_projects` and `max_library_items`.
 
 ## Where next
 

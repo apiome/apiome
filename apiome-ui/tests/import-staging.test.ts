@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globa
 const mockDb = {
   statements: [] as Array<{ sql: string; params: unknown[] }>,
   /** The staged version the lock query finds, or `null` when nothing is staged. */
-  staged: null as null | { project_id: string; import_pending: unknown },
+  staged: null as null | { project_id: string; tenant_id: string; import_pending: unknown },
   /** Versions the sweeper's lookup returns. */
   due: [] as string[],
   /** Version ids whose discard fails. */
@@ -42,6 +42,9 @@ jest.mock('../lib/db/db', () => {
     if (sql.includes('make_interval')) return { rows: mockDb.due.map((id) => ({ id })), rowCount: mockDb.due.length };
     if (sql.includes('FROM apiome.user_entitlements')) {
       return { rowCount: 1, rows: [{ plan_code: 'free', max_tenants: 1, max_projects: 1, max_versions: 3 }] };
+    }
+    if (sql.includes('apiome.plan_item_room')) {
+      return { rowCount: 1, rows: [{ plan_code: 'free', used: 1, allowed: 1, has_room: !mockDb.atLimit }] };
     }
     if (sql.includes('OFFSET $2 LIMIT 1')) return { rows: mockDb.atLimit ? [{ '?column?': 1 }] : [], rowCount: 0 };
     if (sql.includes('COUNT(*)::int AS used')) return { rows: [{ used: sql.includes('apiome.versions') ? 3 : 1 }], rowCount: 1 };
@@ -92,7 +95,7 @@ function sqls(): string[] {
 
 beforeEach(() => {
   mockDb.statements = [];
-  mockDb.staged = { project_id: 'proj-1', import_pending: MANIFEST };
+  mockDb.staged = { project_id: 'proj-1', tenant_id: 'tenant-1', import_pending: MANIFEST };
   mockDb.due = [];
   mockDb.failFor = new Set();
   mockDb.atLimit = false;

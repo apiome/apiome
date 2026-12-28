@@ -19,6 +19,7 @@ from app.import_source_pipeline import ImportRunArtifacts, build_job_error, run_
 from app.job_contract import MAX_RESULT_BYTES, JobState
 from app.job_handlers import MODE_PROCESS, ON_LIMIT_FAIL, NonRetryableJobError, default_registry
 from app.models import SpecImportJobResult, SpecImportJobStatus
+from app.plan_limits import PlanLimitReached
 
 _TENANT = "550e8400-e29b-41d4-a716-446655440000"
 _SDL = b"type Query { order(id: ID!): Order }\ntype Order { id: ID! total: Float }\n"
@@ -320,3 +321,34 @@ def test_a_dry_run_hands_back_the_same_model_and_fingerprint_as_the_pipeline():
     assert artifacts.fingerprint == direct.fingerprint
     assert artifacts.model == direct.model
     assert _only_job().payload["artifacts"] is True
+
+
+# -------------------------------------------------------------------------------------------------
+# The plan's limit (#8118)
+# -------------------------------------------------------------------------------------------------
+
+
+def test_an_import_the_plan_has_no_room_for_starts_no_job(pipeline, monkeypatch):
+    seen: List[Dict[str, Any]] = []
+
+    def _full(**kwargs: Any) -> None:
+        seen.append(kwargs)
+        raise PlanLimitReached("You have 5 API Library items, and your free plan allows 5.")
+
+    monkeypatch.setattr("app.plan_limits.refuse_import_without_room", _full)
+    with pytest.raises(PlanLimitReached, match="API Library items"):
+        cij.run_catalog_import("openapi", _payload(connector_source={"connector_id": "c-1"}))
+    assert pipeline.calls == []
+    assert not [job for job in job_submit.job_queue()._jobs.values() if job.kind == "import.catalog"]
+    # A gateway's OpenAPI document becomes a library item, not a project.
+    assert seen[0]["force_library"] is True and seen[0]["user_id"] == "user-1"
+
+
+def test_a_last_place_taken_while_the_job_waited_is_the_same_refusal(monkeypatch):
+    message = "You have 5 API Library items, and your free plan allows 5."
+    failed = SpecImportJobStatus(
+        job_id="j", state="failed", percent=90, error=build_job_error("PLAN_LIMIT_REACHED", message)
+    )
+    monkeypatch.setattr("app.import_source_pipeline.run_adapter_import_job", _Pipeline(failed))
+    with pytest.raises(PlanLimitReached, match="your free plan allows 5"):
+        cij.run_catalog_import("openapi", _payload())

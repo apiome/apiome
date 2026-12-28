@@ -454,13 +454,14 @@ export async function createProject(tenantId: string, creatorId: string, name: s
     const sessionUserId = access.userId;
     if (sessionUserId !== creatorId || access.tenantId !== tenantId) return errorResponse('Unauthorized');
 
-    const planErr = await getPlanBlockMessageForNewProject(sessionUserId);
-    if (planErr) return errorResponse(planErr);
-
-    const result = await connectionPool.query(
-      `INSERT INTO apiome.projects (tenant_id, creator_id, name, description, slug, metadata) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${columnList(PROJECT_COLUMNS)}`,
-      [tenantId, creatorId, name.trim(), description?.trim() || null, slug.trim().toLowerCase(), metadata ? JSON.stringify(metadata) : '{}']);
-    return successResponse({ project: result.rows[0] });
+    return await withTransaction<string>(async (client) => {
+      const planErr = await getPlanBlockMessageForNewProject(sessionUserId, { tenantId, claim: true }, client);
+      if (planErr) return rollbackWith(errorResponse(planErr));
+      const result = await client.query(
+        `INSERT INTO apiome.projects (tenant_id, creator_id, name, description, slug, metadata) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${columnList(PROJECT_COLUMNS)}`,
+        [tenantId, creatorId, name.trim(), description?.trim() || null, slug.trim().toLowerCase(), metadata ? JSON.stringify(metadata) : '{}']);
+      return successResponse({ project: result.rows[0] });
+    });
   } catch (error: any) {
     if (error.code === '23505') return errorResponse('A project with this slug already exists in this tenant');
     return errorResponse(error.message);
@@ -513,21 +514,43 @@ export async function deleteProject(projectId: string) {
   }
 }
 
+/**
+ * Restore a project or API Library item from Deleted.
+ *
+ * It counts toward the plan again, so it needs room like a new one (#8118); without room it stays
+ * in Deleted. The sample project is never counted.
+ *
+ * @param projectId The project or library item.
+ * @returns A JSON `{ success }` / `{ success: false, error }` response.
+ */
 export async function restoreProject(projectId: string) {
   try {
     // Restore is an edit, as apiome-rest's restore route enforces (projects:edit).
     const access = await authorizeProjectAction('edit', projectId);
     if (!access.ok) return errorResponse(access.error);
-    const result = await connectionPool.query(
-      // A project staged by an import awaiting approval also has deleted_at set (DBP-1.9, #7192):
-      // only accepting the import may make it visible, so it is not a project to restore.
-      `UPDATE apiome.projects p SET deleted_at = NULL, enabled = COALESCE(pre_delete_enabled, TRUE), pre_delete_enabled = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM apiome.versions sv WHERE sv.project_id = p.id AND sv.import_pending_at IS NOT NULL)`,
-      [projectId, access.tenantId]
-    );
-    if (!result.rowCount) {
-      return errorResponse('Project not found or not deleted');
-    }
-    return successResponse();
+    return await withTransaction<string>(async (client) => {
+      const found = await client.query(
+        // A project staged by an import awaiting approval also has deleted_at set (DBP-1.9, #7192):
+        // only accepting the import may make it visible, so it is not a project to restore.
+        `SELECT publishable, is_sample FROM apiome.projects p WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM apiome.versions sv WHERE sv.project_id = p.id AND sv.import_pending_at IS NOT NULL) FOR UPDATE`,
+        [projectId, access.tenantId]
+      );
+      const row = found.rows[0];
+      if (!row) return rollbackWith(errorResponse('Project not found or not deleted'));
+      const planErr = row.is_sample
+        ? null
+        : await getPlanBlockMessageForNewProject(
+            access.userId,
+            { tenantId: access.tenantId, libraryItem: row.publishable === false, claim: true },
+            client
+          );
+      if (planErr) return rollbackWith(errorResponse(planErr));
+      await client.query(
+        `UPDATE apiome.projects SET deleted_at = NULL, enabled = COALESCE(pre_delete_enabled, TRUE), pre_delete_enabled = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+        [projectId]
+      );
+      return successResponse();
+    });
   } catch (error: any) {
     return errorResponse(error.message);
   }
@@ -2012,7 +2035,9 @@ export async function importProjectFromOpenAPI(
 
   // Everything but the paths, in one transaction.
   const writeProject = async (client: TransactionClient): Promise<{ projectId: string; versionId: string }> => {
-    // 1. Create project
+    // 1. Create project, when the plan has room for it
+    const planErr = await getPlanBlockMessageForNewProject(creatorId, { tenantId, claim: true }, client);
+    if (planErr) throw new Error(planErr);
     const projectResult = await client.query(
       `INSERT INTO apiome.projects (tenant_id, creator_id, name, description, slug)
        VALUES ($1, $2, $3, $4, $5)

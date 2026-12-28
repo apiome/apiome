@@ -4,13 +4,14 @@
  * The Free plan against a real PostgreSQL (REL-23, #8116): a new person on Free, whose first
  * workspace holds the Pet Store sample, can import. The sample and API Library items use up no
  * project, versions are unlimited, an operator's version limit is counted per project, and the
- * migration keeps a limit an operator changed.
+ * migration keeps a limit an operator changed. Projects and API Library items each have a limit of
+ * their own, on every write path of the app (REL-24, #8118).
  *
  * Sign-up is followed as the app does it: the Free entitlement row (`insertFreeTierEntitlements`,
  * which self sign-up calls), a workspace with its owner (the V183 trigger attaches the Free
  * licence), then `apiome.provision_sample_project`, which first-tenant provisioning calls.
  *
- * Skipped unless `PLAN_LIMITS_TEST_DATABASE_URL` names a migrated database (V508 or later;
+ * Skipped unless `PLAN_LIMITS_TEST_DATABASE_URL` names a migrated database (V518 or later;
  * required in CI):
  *
  *   createdb apiome_plan_limits
@@ -36,6 +37,12 @@ jest.mock('../lib/db/helper', () => ({
   getTenantById: jest.fn(),
 }));
 
+/** Who the project actions run as; set once the workspace exists. */
+const mockAccess = { ok: true, userId: '', tenantId: '' };
+jest.mock('../lib/db/project-access', () => ({
+  authorizeProjectAction: jest.fn(async () => mockAccess),
+}));
+
 const TENANT = randomUUID();
 const USER = randomUUID();
 const RUN = randomUUID().slice(0, 8);
@@ -52,6 +59,13 @@ const SIXTH_PROJECT_REFUSAL =
   'The sample project and API Library items are not counted. ' +
   'Delete a project you no longer need, or upgrade your plan, to add another.';
 
+/** The refusal for a sixth library item on Free. */
+const SIXTH_LIBRARY_ITEM_REFUSAL =
+  'You have 5 API Library items, and your free plan allows 5. ' +
+  'Projects are not counted. ' +
+  'Delete a library item you no longer need, or upgrade your plan, to add another.';
+
+type Actions = typeof import('../lib/db/helper');
 type Helper = typeof import('../lib/db/import-helper');
 type Plan = typeof import('../lib/db/plan-entitlements');
 type Transaction = typeof import('../lib/db/import-transaction');
@@ -84,6 +98,7 @@ function specification(title: string): Record<string, unknown> {
 }
 
 describeDb('the Free plan against PostgreSQL (#8116)', () => {
+  let actions: Actions;
   let helper: Helper;
   let plan: Plan;
   let tx: Transaction;
@@ -162,11 +177,13 @@ describeDb('the Free plan against PostgreSQL (#8116)', () => {
     jest.resetModules();
     /* eslint-disable @typescript-eslint/no-require-imports */
     helper = require('../lib/db/import-helper');
+    actions = jest.requireActual('../lib/db/helper');
     plan = require('../lib/db/plan-entitlements');
     tx = require('../lib/db/import-transaction');
     pool = require('../lib/db/db');
     /* eslint-enable @typescript-eslint/no-require-imports */
 
+    Object.assign(mockAccess, { userId: USER, tenantId: TENANT });
     // Sign-up: the account and its Free row.
     await pool.query(`INSERT INTO apiome.users (id, name, email, password) VALUES ($1, 'Plan test', $2, 'x')`, [
       USER,
@@ -213,6 +230,7 @@ describeDb('the Free plan against PostgreSQL (#8116)', () => {
       plan_code: 'free',
       max_tenants: 1,
       max_projects: 5,
+      max_library_items: 5,
       max_versions: -1,
     });
   });
@@ -241,7 +259,55 @@ describeDb('the Free plan against PostgreSQL (#8116)', () => {
 
     const sixth = await importProject(`plan-6-${RUN}`);
     expect(sixth.error).toContain(SIXTH_PROJECT_REFUSAL);
-    expect(await plan.getPlanBlockMessageForNewProject(USER)).toBe(SIXTH_PROJECT_REFUSAL);
+    expect(await plan.getPlanBlockMessageForNewProject(USER, { tenantId: TENANT })).toBe(SIXTH_PROJECT_REFUSAL);
+  });
+
+  test('the project form refuses the sixth project and adds nothing', async () => {
+    const refused = JSON.parse(await actions.createProject(TENANT, USER, 'Sixth', '', `plan-form-${RUN}`));
+    expect(refused).toMatchObject({ success: false, error: SIXTH_PROJECT_REFUSAL });
+    const { rows } = await pool.query('SELECT 1 FROM apiome.projects WHERE slug = $1', [`plan-form-${RUN}`]);
+    expect(rows).toHaveLength(0);
+  });
+
+  test('an incremental import of a sixth project is refused', async () => {
+    const client = await pool.connect();
+    try {
+      const refused = JSON.parse(await tx.createProjectTx(client as never, TENANT, USER, 'Sixth', '', `plan-inc-${RUN}`));
+      expect(refused).toMatchObject({ success: false, error: SIXTH_PROJECT_REFUSAL });
+    } finally {
+      client.release();
+    }
+  });
+
+  test('two projects added at one moment cannot both take the last place', async () => {
+    await pool.query('UPDATE apiome.projects SET deleted_at = now() WHERE id = $1', [imported[4]]);
+    const answers = (
+      await Promise.all(
+        [1, 2].map((n) => actions.createProject(TENANT, USER, `Race ${n}`, '', `plan-race-${n}-${RUN}`)),
+      )
+    ).map((answer) => JSON.parse(answer));
+    expect(answers.filter((answer) => answer.success)).toHaveLength(1);
+    expect(answers.find((answer) => !answer.success).error).toBe(SIXTH_PROJECT_REFUSAL);
+
+    // The deleted one stays in Deleted until there is room again.
+    expect(JSON.parse(await actions.restoreProject(imported[4])).error).toBe(SIXTH_PROJECT_REFUSAL);
+    const added = answers.find((answer) => answer.success).project.id;
+    await pool.query('UPDATE apiome.projects SET deleted_at = now() WHERE id = $1', [added]);
+    expect(JSON.parse(await actions.restoreProject(imported[4])).success).toBe(true);
+  });
+
+  test('library items have a limit of their own, and restoring one needs room', async () => {
+    const { rows } = await pool.query(
+      `INSERT INTO apiome.projects (tenant_id, creator_id, name, slug, publishable, deleted_at)
+       SELECT $1, $2, 'More ' || g, 'plan-more-' || g || '-' || $3::text, false, CASE WHEN g = 4 THEN now() END
+         FROM generate_series(1, 4) g RETURNING id::text AS id, deleted_at`,
+      [TENANT, USER, RUN],
+    );
+    const deleted = rows.find((row) => row.deleted_at !== null)!.id;
+    expect(JSON.parse(await actions.restoreProject(deleted)).error).toBe(SIXTH_LIBRARY_ITEM_REFUSAL);
+    expect(await plan.getPlanBlockMessageForNewProject(USER, { tenantId: TENANT, libraryItem: true })).toBe(
+      SIXTH_LIBRARY_ITEM_REFUSAL,
+    );
   });
 
   test('a project on Free takes a sixtieth version', async () => {
@@ -324,10 +390,11 @@ describeDb('the Free plan against PostgreSQL (#8116)', () => {
     const defaults = await pool.query(
       `SELECT column_name, column_default FROM information_schema.columns
         WHERE table_schema = 'apiome' AND table_name = 'user_entitlements'
-          AND column_name IN ('max_projects', 'max_versions')`,
+          AND column_name IN ('max_projects', 'max_library_items', 'max_versions')`,
     );
     const byName = Object.fromEntries(defaults.rows.map((r) => [r.column_name, String(r.column_default)]));
     expect(byName.max_projects).toBe('5');
+    expect(byName.max_library_items).toBe('5');
     // PostgreSQL shows a negative default as `'-1'::integer`.
     expect(byName.max_versions).toMatch(/^'?-1'?(::integer)?$/);
 
@@ -335,6 +402,7 @@ describeDb('the Free plan against PostgreSQL (#8116)', () => {
       (FREE_LICENSE_SUMMARY.limits as { label: string; value: string }[]).map((l) => [l.label, l.value]),
     );
     expect(card.Projects).toBe('5');
+    expect(card['API Library items']).toBe('5');
     expect(card['API versions per project']).toBe('Unlimited');
   });
 });

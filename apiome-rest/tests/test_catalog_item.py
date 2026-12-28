@@ -34,7 +34,8 @@ def _db_with_mock_connect(returning_row):
     """
     db = Database()
     cursor = MagicMock()
-    cursor.fetchone.return_value = returning_row
+    # The first read is the plan's answer (#8118): an unlimited plan here.
+    cursor.fetchone.side_effect = [{"plan_code": "paid", "used": None, "allowed": -1, "has_room": True}, returning_row]
     conn = MagicMock()
     conn.cursor.return_value.__enter__.return_value = cursor
     db.connect = MagicMock(return_value=conn)

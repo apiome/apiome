@@ -212,8 +212,8 @@ export default function OauthSignupClient({ token, emailHint, provider }: OauthS
           className="mt-5"
           data-testid="oauth-signup-plan"
         >
-          <span className="font-semibold">Free plan</span> — Includes 1 organization, 1 project,
-          and up to 3 versions. You can upgrade anytime.
+          <span className="font-semibold">Free plan</span> — Includes 1 organization, 5
+          projects and 5 API Library items. You can upgrade anytime.
         </Alert>
 
         {/* `role="alert"`, so a rejected sign-up interrupts rather than waiting to be found. */}

@@ -15,10 +15,11 @@ function cardLimits(): Record<string, string> {
 }
 
 describe('the Free plan card', () => {
-  it('shows 5 projects and unlimited versions per project', () => {
+  it('shows 5 projects, 5 API Library items (#8118) and unlimited versions per project', () => {
     expect(cardLimits()).toEqual({
       Tenants: '1',
       Projects: '5',
+      'API Library items': '5',
       'API versions per project': 'Unlimited',
     });
   });
@@ -27,6 +28,7 @@ describe('the Free plan card', () => {
     expect(cardLimits()).toEqual({
       Tenants: String(FREE_ENTITLEMENT_LIMITS.max_tenants),
       Projects: formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_projects),
+      'API Library items': formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_library_items),
       'API versions per project': formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_versions),
     });
   });

@@ -50,6 +50,7 @@ from .openapi_project_tags import (
 )
 from .auth import validate_authentication, get_authenticated_user_id
 from .permissions import enforce_permission, Resource, Action
+from .plan_limits import PlanLimitReached
 from .reserved_names import PROJECT_SLUG, taken_message
 
 router = APIRouter(prefix="/v1/projects", tags=["projects"])
@@ -655,7 +656,12 @@ def get_project_by_slug(
     return ProjectSchema(**project)
 
 
-@router.post("/{tenant_slug}")
+@router.post(
+    "/{tenant_slug}",
+    responses={
+        403: {"description": "Not allowed, or the plan has no room for another project (`PLAN_LIMIT_REACHED`)."}
+    },
+)
 def create_project(
     tenant_slug: str,
     request: ProjectCreateRequest,
@@ -733,6 +739,8 @@ def create_project(
         )
 
         return ProjectSchema(**project)
+    except PlanLimitReached:
+        raise  # 403, answered by the handler in app.main (#8118)
     except Exception as e:
         # Check for unique constraint violation
         if "unique constraint" in str(e).lower() or "23505" in str(e):
@@ -988,13 +996,21 @@ def delete_project(
     return {"message": f"Project '{existing['name']}' deleted successfully", "permanent": False}
 
 
-@router.post("/{tenant_slug}/{project_id}/restore")
+@router.post(
+    "/{tenant_slug}/{project_id}/restore",
+    responses={
+        403: {"description": "Not allowed, or the plan has no room for it (`PLAN_LIMIT_REACHED`); it stays deleted."}
+    },
+)
 def restore_project(
     tenant_slug: str,
     project_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication)
 ) -> ProjectSchema:
-    """Restore a soft-deleted project (clears deleted_at, sets enabled)."""
+    """Restore a soft-deleted project (clears deleted_at, sets enabled).
+
+    A restored project counts toward the plan again, so it is refused while the plan has no room.
+    """
     enforce_permission(db, auth_data, Resource.PROJECTS, Action.EDIT)
     row = db.get_project_core(
         project_id, auth_data['tenant_id'], include_deleted=True
@@ -1010,7 +1026,9 @@ def restore_project(
             detail="Project is not deleted",
         )
 
-    restored = db.restore_project(project_id, auth_data['tenant_id'])
+    restored = db.restore_project(
+        project_id, auth_data['tenant_id'], get_authenticated_user_id(auth_data)
+    )
     if not restored:
         raise HTTPException(
             status_code=409,

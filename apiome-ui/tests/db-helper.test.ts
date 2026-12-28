@@ -536,26 +536,25 @@ describe('Database Helper - Project Functions', () => {
   test('restoreProject should restore pre-delete enabled state', async () => {
     const { restoreProject } = await import('../lib/db/helper');
 
-    mockQuery.mockResolvedValue({ rowCount: 1 });
+    mockQuery.mockResolvedValue({ rowCount: 1, rows: [{ publishable: true, is_sample: false }] });
 
     const result = await restoreProject('proj-1');
     const parsed = JSON.parse(result);
 
     expect(parsed.success).toBe(true);
-    expect(mockQuery).toHaveBeenCalledWith(
-      expect.stringContaining('deleted_at = NULL'),
-      ['proj-1', 'tenant-1']
-    );
+    // Found, and locked, in the caller's workspace before it is restored.
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), ['proj-1', 'tenant-1']);
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('deleted_at = NULL'), ['proj-1']);
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining('COALESCE(pre_delete_enabled, TRUE)'),
-      ['proj-1', 'tenant-1']
+      ['proj-1']
     );
   });
 
   test('restoreProject should error when no deleted row matches', async () => {
     const { restoreProject } = await import('../lib/db/helper');
 
-    mockQuery.mockResolvedValue({ rowCount: 0 });
+    mockQuery.mockResolvedValue({ rowCount: 0, rows: [] });
 
     const result = await restoreProject('proj-missing');
     const parsed = JSON.parse(result);

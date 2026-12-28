@@ -158,7 +158,7 @@ describe('OAuth sign-up — what the card says', () => {
 
     const plan = screen.getByTestId('oauth-signup-plan');
     expect(plan).toHaveTextContent(
-      'Free plan — Includes 1 organization, 1 project, and up to 3 versions. You can upgrade anytime.'
+      'Free plan — Includes 1 organization, 5 projects and 5 API Library items. You can upgrade anytime.'
     );
     // A note, not an alert: it is standing information about the account being made.
     expect(plan).toHaveAttribute('role', 'note');

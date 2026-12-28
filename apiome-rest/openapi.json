@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.799.15",
+    "version": "1.800.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -16816,6 +16816,9 @@
               }
             }
           },
+          "403": {
+            "description": "Not allowed, or the plan has no room for another project (`PLAN_LIMIT_REACHED`)."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -18296,7 +18299,7 @@
           "projects"
         ],
         "summary": "Restore Project",
-        "description": "Restore a soft-deleted project (clears deleted_at, sets enabled).",
+        "description": "Restore a soft-deleted project (clears deleted_at, sets enabled).\n\nA restored project counts toward the plan again, so it is refused while the plan has no room.",
         "operationId": "restore_project_v1_projects__tenant_slug___project_id__restore_post",
         "parameters": [
           {
@@ -18373,6 +18376,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Not allowed, or the plan has no room for it (`PLAN_LIMIT_REACHED`); it stays deleted."
           },
           "422": {
             "description": "Validation Error",
@@ -228277,6 +228283,12 @@
             "description": "Projects the plan allows (-1 = unlimited, Free default 5). The sample project and API Library items are not counted.",
             "example": 1
           },
+          "max_library_items": {
+            "type": "integer",
+            "title": "Max Library Items",
+            "description": "API Library items the plan allows (-1 = unlimited, Free default 5). Projects are not counted.",
+            "example": 1
+          },
           "max_versions": {
             "type": "integer",
             "title": "Max Versions",
@@ -228293,11 +228305,12 @@
         "type": "object",
         "required": [
           "max_projects",
+          "max_library_items",
           "max_versions",
           "max_ai_requests"
         ],
         "title": "LicenseQuotasSchema",
-        "description": "The plan quota limits stored on the license (#64).\n\nValues are the tenant's effective limits from its license ``seats`` JSON,\nfalling back to the Free-tier defaults when unlicensed. ``-1`` means\nunlimited (Sponsor tier). Storage/reporting only \u2014 project and version\nquotas are enforced by apiome-ui on the write paths; the AI cap has no\nusage meter yet."
+        "description": "The plan quota limits stored on the license (#64).\n\nValues are the tenant's effective limits from its license ``seats`` JSON,\nfalling back to the Free-tier defaults when unlicensed. ``-1`` means\nunlimited (Sponsor tier). Projects and library items are limited wherever\none is added, by the plan of the person adding it; versions by apiome-ui on its\nwrite paths; the AI cap has no usage meter yet."
       },
       "LicenseSeatsSchema": {
         "properties": {

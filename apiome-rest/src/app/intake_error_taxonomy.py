@@ -356,6 +356,12 @@ INTAKE_ERROR_TAXONOMY: Dict[str, IntakeErrorDescriptor] = {
             "lint grade. Fix the findings the pre-flight report ranks first and import "
             "again, or ask someone with a permitted role to record a waiver.",
         ),
+        _d(
+            "PLAN_LIMIT_REACHED",
+            IntakeErrorCategory.POLICY,
+            False,
+            "Everything you have stays, and you can still add new versions to it.",
+        ),
         # --- internal: our fault -------------------------------------------------
         _d(
             "INTERNAL_ADAPTER_FAULT",

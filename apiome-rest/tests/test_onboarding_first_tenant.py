@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import validate_session_credentials
 from app.database import (
+    DEFAULT_FREE_MAX_LIBRARY_ITEMS,
     DEFAULT_FREE_MAX_PROJECTS,
     DEFAULT_FREE_MAX_TENANTS,
     DEFAULT_FREE_MAX_VERSIONS,
@@ -273,6 +274,7 @@ def test_tx_gives_the_new_account_the_free_limits():
         _USER_ID,
         DEFAULT_FREE_MAX_TENANTS,
         DEFAULT_FREE_MAX_PROJECTS,
+        DEFAULT_FREE_MAX_LIBRARY_ITEMS,
         DEFAULT_FREE_MAX_VERSIONS,
     )
 

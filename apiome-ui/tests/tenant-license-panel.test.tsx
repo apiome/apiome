@@ -30,7 +30,7 @@ jest.mock('sonner', () => ({
 const LICENSE: TenantLicenseResponse = {
   plan: { name: 'Team', type: 'paid' },
   seats: { used: 3, max: 10 },
-  quotas: { max_projects: 10, max_versions: 50, max_ai_requests: 1000 },
+  quotas: { max_projects: 10, max_library_items: 12, max_versions: 50, max_ai_requests: 1000 },
   features: [
     {
       name: 'designer',
@@ -158,6 +158,8 @@ describe('TenantLicensePanel', () => {
     expect(await screen.findByText('Plan limits')).toBeInTheDocument();
     expect(screen.getByText('Projects')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument();
+    expect(screen.getByText('API Library items')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('Versions per project')).toBeInTheDocument();
     expect(screen.getByText('50')).toBeInTheDocument();
     expect(screen.getByText('AI assistant requests')).toBeInTheDocument();
@@ -167,13 +169,13 @@ describe('TenantLicensePanel', () => {
   it('shows Unlimited for negative quotas and "Not included" for a zero AI cap', async () => {
     mockFetchSuccess({
       ...LICENSE,
-      quotas: { max_projects: -1, max_versions: -1, max_ai_requests: 0 },
+      quotas: { max_projects: -1, max_library_items: -1, max_versions: -1, max_ai_requests: 0 },
     });
     renderExpanded();
 
     await screen.findByText('Plan limits');
-    // Both unlimited quotas render the same copy.
-    expect(screen.getAllByText('Unlimited')).toHaveLength(2);
+    // All unlimited quotas render the same copy.
+    expect(screen.getAllByText('Unlimited')).toHaveLength(3);
     expect(screen.getByText('Not included')).toBeInTheDocument();
   });
 

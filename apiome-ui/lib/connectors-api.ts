@@ -240,7 +240,8 @@ export async function listRefreshRuns(
  * A run's one-line outcome, for the ledger and the sync toast.
  *
  * @param run - A ledger row or a sync answer.
- * @returns For example "Imported 3 of 5", "Unchanged", or the error class and status.
+ * @returns For example "Imported 3 of 5", "Unchanged", or the error class and status; ", 2 left out
+ *   by the plan" follows when the plan had no room for some APIs (#8118).
  */
 export function runOutcome(run: Pick<RefreshRun, 'status' | 'summary' | 'errorClass' | 'httpStatus' | 'source'>): string {
   if (run.status === 'failed') {
@@ -252,6 +253,23 @@ export function runOutcome(run: Pick<RefreshRun, 'status' | 'summary' | 'errorCl
   const summary = run.summary ?? {};
   const imported = Number(summary.imported ?? 0);
   const candidates = Number(summary.candidates ?? 0);
-  if (imported > 0) return `Imported ${imported} of ${candidates}`;
+  const leftOut = Number(summary.planLimit ?? 0);
+  const rest = leftOut > 0 ? `, ${leftOut} left out by the plan` : '';
+  if (imported > 0 || leftOut > 0) return `Imported ${imported} of ${candidates}${rest}`;
   return candidates > 0 ? `Unchanged (${candidates} checked)` : 'Nothing to sync';
+}
+
+/**
+ * What a sync left out because the plan has no room for more library items (#8118).
+ *
+ * @param run - A ledger row or a sync answer.
+ * @returns The names and the limit that was reached, or null when nothing was left out.
+ */
+export function planLeftOut(run: Pick<RefreshRun, 'summary'>): string | null {
+  const listed = run.summary?.planLimitItems;
+  if (!Array.isArray(listed) || listed.length === 0) return null;
+  const items = listed as Array<{ remoteId?: string; name?: string | null; reason?: string }>;
+  const names = items.map((item) => item.name || item.remoteId).join(', ');
+  const more = Number(run.summary?.planLimit ?? 0) - items.length;
+  return `Not imported: ${names}${more > 0 ? ` and ${more} more` : ''}. ${items[0].reason ?? ''}`.trim();
 }
