@@ -34,6 +34,7 @@ from app.catalog_connectors import CODE_KIND_UNSUPPORTED, CODE_SYNC_RUNNING, Con
 from app.config import settings
 from app.mcp_credential_crypto import seal_credential_payload
 from app.models import SpecImportJobError, SpecImportJobResult, SpecImportJobStatus
+from app.plan_limits import PlanLimitReached
 from app.refresh_source import FetchedDocument, RefreshCandidate, RefreshSourceError
 from app.repository_quota_window import METRIC_FILES_DEFERRED, METRIC_POLLS
 
@@ -253,6 +254,56 @@ def test_a_partial_failure_is_a_success_that_counts_the_failures(store, db, impo
     assert result.status == "succeeded"
     assert result.summary["imported"] == 1 and result.summary["failed"] == 1
     assert (result.error_class, result.http_status) == ("rate-limited", 429)
+
+
+class _FullLibrary(_Importer):
+    """An importer whose plan has room for ``room`` new library items (#8118)."""
+
+    reason = "You have 5 API Library items, and your free plan allows 5."
+
+    def __init__(self, room: int) -> None:
+        super().__init__()
+        self.room = room
+
+    def __call__(self, connector, candidate, document, item_row, actor_id):
+        if not item_row.get("project_id"):
+            if self.room == 0:
+                raise PlanLimitReached(self.reason)
+            self.room -= 1
+        return super().__call__(connector, candidate, document, item_row, actor_id)
+
+
+def test_a_sync_that_meets_the_plan_limit_brings_in_what_fits_and_names_the_rest(store, db, connector):
+    FakeGatewaySource.inventory = [_api("orders"), _api("billing"), _api("users"), _api("mail")]
+    result = _run(db, connector, _FullLibrary(room=2))
+    assert result.status == "succeeded" and result.error_class is None
+    assert result.summary["imported"] == 2 and result.summary["failed"] == 0
+    assert result.summary["planLimit"] == 2
+    assert result.summary["planLimitItems"] == [
+        {"remoteId": "users", "name": "Users", "reason": _FullLibrary.reason},
+        {"remoteId": "mail", "name": "Mail", "reason": _FullLibrary.reason},
+    ]
+    assert FakeGatewaySource.fetched == ["orders", "billing", "users"]  # nothing fetched once it is full
+    assert store.runs[result.run_id]["run_summary"]["planLimitItems"]
+    assert store.connectors[connector["id"]]["status"] == "active"
+
+
+def test_a_full_plan_still_updates_the_items_the_sync_already_has(store, db, connector):
+    FakeGatewaySource.inventory = [_api("orders", "r1", _T1)]
+    _run(db, connector, _FullLibrary(room=1))
+    FakeGatewaySource.inventory = [_api("billing"), _api("orders", "r2", _T2)]
+    FakeGatewaySource.documents["orders"] = b'{"openapi": "3.0.3", "info": {"version": "2"}}'
+    result = _run(db, connector, _FullLibrary(room=0))
+    assert result.summary["imported"] == 1 and result.summary["planLimit"] == 1
+    assert store.item(connector["id"], "orders")["imported_revision"] == "r2"
+
+
+def test_an_api_the_plan_left_out_is_imported_once_there_is_room(store, db, connector):
+    FakeGatewaySource.inventory = [_api("orders")]
+    _run(db, connector, _FullLibrary(room=0))
+    assert not store.item(connector["id"], "orders").get("project_id")
+    result = _run(db, connector, _FullLibrary(room=1))
+    assert result.summary["imported"] == 1 and "planLimit" not in result.summary
 
 
 def test_every_import_refused_is_a_failed_run(store, db, importer, connector):

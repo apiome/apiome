@@ -32,6 +32,7 @@ from app.auth import (
     acceptable_scopes_for_request,
 )
 from app.main import app
+from app.plan_limits import PlanLimitReached
 from app.schema_registry import SchemaRegistryError
 from app.schema_registry_confluent_routes import (
     CONFLUENT_MEDIA_TYPE,
@@ -128,6 +129,18 @@ def reg() -> Iterator[Registry]:
 
 
 client = TestClient(app)
+
+
+def test_a_first_schema_the_plan_has_no_room_for_is_refused_in_confluents_shape(reg: Registry) -> None:
+    """A new subject adds a library item, so the plan's limit applies (#8118)."""
+    message = "You have 5 API Library items, and your free plan allows 5."
+    with patch("app.plan_limits.refuse_import_without_room", side_effect=PlanLimitReached(message)):
+        answer = client.post(
+            f"{BASE}/subjects/orders-value/versions", json={"schema": ORDER}, headers=_basic()
+        )
+    assert answer.status_code == 403
+    assert answer.json() == {"error_code": 40301, "message": message}
+    assert reg.audit[-1]["outcome"] == "failure"
 
 
 def _post(path: str, body: Any, **headers: str):

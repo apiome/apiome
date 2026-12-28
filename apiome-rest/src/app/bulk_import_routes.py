@@ -105,6 +105,7 @@ from .models import (
     SpecImportVersionTarget,
 )
 from .permissions import Action, Resource, enforce_permission
+from .plan_limits import PendingAdditions
 from .removed_formats import RemovedFormatError, removed_format_for, removed_format_for_filename
 from .spec_import_engine import (
     get_spec_import_status as engine_get_spec_import_status,
@@ -1548,6 +1549,8 @@ async def start_bulk_import(
     selected += [(key, None) for key in overrides if key not in chosen]
 
     items: List[BulkImportStartItem] = []
+    # What the items accepted so far will add, so the batch as a whole stays within the plan (#8118).
+    pending: PendingAdditions = set()
     for key, group in selected:
         items.append(
             await _start_bulk_item(
@@ -1562,6 +1565,7 @@ async def start_bulk_import(
                 resolved=resolved_by_key.get(key),
                 override=overrides.get(key),
                 reconciler=reconciler,
+                pending=pending,
             )
         )
 
@@ -1594,6 +1598,7 @@ async def _start_bulk_item(
     resolved: Optional[ItemResolution] = None,
     override: Optional[ItemOverride] = None,
     reconciler: Optional[ProjectReconciler] = None,
+    pending: Optional[PendingAdditions] = None,
 ) -> BulkImportStartItem:
     """Gate, target and schedule one item, converting any refusal into a failed row.
 
@@ -1616,6 +1621,7 @@ async def _start_bulk_item(
         override: The reviewer's per-item decision, when one was sent (BLK-1.3).
         reconciler: The batch's reconciler, used to read the target project's existing
             version labels when deriving the version to create.
+        pending: What the batch's earlier items will add (:mod:`app.plan_limits`).
 
     Returns:
         The item's start result — ``accepted`` with a job id, or ``failed`` with a
@@ -1730,9 +1736,9 @@ async def _start_bulk_item(
         filename=filename,
     )
     try:
-        accepted = await schedule_spec_import(tenant_slug, tenant_id, user_id, request)
+        accepted = await schedule_spec_import(tenant_slug, tenant_id, user_id, request, pending=pending)
     except HTTPException as exc:
-        # BLK-1.1 refuses a target it cannot honour by raising. For one import that is the
+        # BLK-1.1 refuses a target it cannot honour by raising, and so does a full plan. For one import that is the
         # response; for a batch it is one row.
         row.error = _target_refusal(exc)
         return row

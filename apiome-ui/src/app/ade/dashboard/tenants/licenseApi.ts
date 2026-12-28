@@ -26,6 +26,8 @@ export interface TenantLicenseSeats {
 export interface TenantLicenseQuotas {
   /** Projects the plan allows (-1 = unlimited, Free default 5; the sample and API Library items are not counted). */
   max_projects: number;
+  /** API Library items the plan allows (-1 = unlimited, Free default 5; projects are not counted). */
+  max_library_items: number;
   /** Versions per project the plan allows (-1 = unlimited, the default on every plan). */
   max_versions: number;
   /** AI-assistant requests the plan allows (-1 = unlimited, 0 = none, Free default 0). */

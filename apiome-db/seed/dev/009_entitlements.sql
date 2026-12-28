@@ -64,12 +64,13 @@ ON CONFLICT (tenant_id) DO UPDATE
 -- asymmetry 2). Deriving them here is what keeps the seed from being the place those two
 -- views of the same plan first disagree.
 
-INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
+INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_library_items, max_versions, license_id)
 SELECT
   u.id,
   l.license_type,
   COALESCE((l.seats ->> 'max_tenants')::int,  1),
   COALESCE((l.seats ->> 'max_projects')::int, 5),
+  COALESCE((l.seats ->> 'max_library_items')::int, (l.seats ->> 'max_projects')::int, 5),
   COALESCE((l.seats ->> 'max_versions')::int, -1),
   l.id
 FROM apiome.users u

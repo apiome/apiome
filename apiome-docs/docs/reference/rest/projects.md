@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.15**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.800.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `projects` · 21 operations
 
@@ -118,6 +118,7 @@ Request body for create project.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for create project. | `application/json` [`ProjectSchema`](#schema-projectschema) |
+| 403 | Not allowed, or the plan has no room for another project (`PLAN_LIMIT_REACHED`). | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/projects/{tenant_slug}/by-slug/{project_slug}` {#get-project-by-slug-v1-projects-tenant-slug-by-slug-project-slug-get}
@@ -713,6 +714,8 @@ Operation id: `unpin_project_v1_projects__tenant_slug___project_id__pin_delete`
 
 Restore a soft-deleted project (clears deleted_at, sets enabled).
 
+A restored project counts toward the plan again, so it is refused while the plan has no room.
+
 Operation id: `restore_project_v1_projects__tenant_slug___project_id__restore_post`
 
 **Parameters**
@@ -729,6 +732,7 @@ Operation id: `restore_project_v1_projects__tenant_slug___project_id__restore_po
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for restore project. | `application/json` [`ProjectSchema`](#schema-projectschema) |
+| 403 | Not allowed, or the plan has no room for it (`PLAN_LIMIT_REACHED`); it stays deleted. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/projects/{tenant_slug}/{project_id}/views` {#record-project-view-v1-projects-tenant-slug-project-id-views-post}

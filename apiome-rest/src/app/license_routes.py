@@ -12,10 +12,11 @@ one call:
   the same helpers the enforcement guard uses (``license_capacity.member_seat_limit``
   and ``Database.count_member_seats_in_use``), so the surface always reports
   exactly what enforcement enforces.
-* **Quotas** — the plan's stored project / versions-per-project / AI-request limits
-  (#64, #8116), read from the license ``seats`` JSON via ``license_capacity.license_quotas``
-  (Free defaults when unlicensed; ``-1`` = unlimited). Project and version quotas
-  are enforced by apiome-ui on the write paths; the AI cap is stored/reported only.
+* **Quotas** — the plan's stored project / library-item / versions-per-project /
+  AI-request limits (#64, #8116, #8118), read from the license ``seats`` JSON via ``license_capacity.license_quotas``
+  (Free defaults when unlicensed; ``-1`` = unlimited). Projects and library
+  items are limited wherever one is added (``app.plan_limits``); versions by apiome-ui on
+  its write paths; the AI cap is stored/reported only.
 * **Features** — the V097 composition: the license's bundled flags
   (``license_feature_flags``) unioned with per-tenant overrides
   (``tenant_feature_flags``). An override beats the license default; a flag whose
@@ -71,9 +72,9 @@ class LicenseQuotasSchema(BaseModel):
 
     Values are the tenant's effective limits from its license ``seats`` JSON,
     falling back to the Free-tier defaults when unlicensed. ``-1`` means
-    unlimited (Sponsor tier). Storage/reporting only — project and version
-    quotas are enforced by apiome-ui on the write paths; the AI cap has no
-    usage meter yet.
+    unlimited (Sponsor tier). Projects and library items are limited wherever
+    one is added, by the plan of the person adding it; versions by apiome-ui on its
+    write paths; the AI cap has no usage meter yet.
     """
 
     max_projects: int = Field(
@@ -81,6 +82,12 @@ class LicenseQuotasSchema(BaseModel):
         description=(
             "Projects the plan allows (-1 = unlimited, Free default 5). The sample project and "
             "API Library items are not counted."
+        ),
+    )
+    max_library_items: int = Field(
+        ...,
+        description=(
+            "API Library items the plan allows (-1 = unlimited, Free default 5). Projects are not counted."
         ),
     )
     max_versions: int = Field(

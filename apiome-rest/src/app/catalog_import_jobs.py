@@ -80,6 +80,10 @@ IMPORT_CATALOG = JobKind("import.catalog", max_attempts=1)
 #: check that names no tenant).
 PLATFORM_DOCUMENT_OWNER = "platform"
 
+#: Payload blocks whose import always lands in the API Library, OpenAPI included (the pipeline
+#: re-routes them, :func:`app.import_routing.force_catalog_routing`).
+_LIBRARY_ONLY_SOURCES = ("connector_source", "refresh_source", "migration_source")
+
 #: Pauses between reads of the job row while a caller waits: quick at first, then every second.
 _WAIT_STEPS = (0.05, 0.1, 0.2, 0.5, 1.0)
 
@@ -310,9 +314,15 @@ def run_catalog_import(
         The import's final :class:`~app.models.SpecImportJobStatus` — ``completed``, ``failed`` or
         ``canceled`` — exactly what the pipeline returned, or a ``failed`` one built here when the
         job could not be submitted, failed, or did not finish in time.
+
+    Raises:
+        PlanLimitReached: The import would add a library item (or project) the plan of its
+            ``user_id`` has no room for (#8118): refused before the job is submitted, or by the
+            worker when another import took the last place meanwhile.
     """
     from .document_store import DocumentStoreError, DocumentTooLarge
     from .job_submit import stash_job_document, submit_job
+    from .plan_limits import PLAN_LIMIT_REACHED, PlanLimitReached, refuse_import_without_room
 
     label = str(payload.get("rest_job_id") or "")
     tenant_id = str(payload.get("tenant_id") or "") or None
@@ -321,6 +331,14 @@ def run_catalog_import(
     except (binascii.Error, ValueError):
         return _failed(label, "The document to import is not valid base64.")
     pipeline = {key: value for key, value in payload.items() if key != "document_base64"}
+    if tenant_id:
+        refuse_import_without_room(
+            tenant_id=tenant_id,
+            user_id=str(payload.get("user_id") or "") or None,
+            metadata=payload.get("metadata") or {},
+            filename=payload.get("filename"),
+            force_library=any(isinstance(payload.get(key), dict) for key in _LIBRARY_ONLY_SOURCES),
+        )
     try:
         document = stash_job_document(tenant_id or PLATFORM_DOCUMENT_OWNER, raw)
         job = submit_job(
@@ -344,7 +362,10 @@ def run_catalog_import(
         return _failed(label, "The import job is gone from the queue.")
     if finished.state not in TERMINAL_STATES:
         return _cancel_after_timeout(job.id, label, seconds, artifacts, adapter_key)
-    return _status_of(finished, label, artifacts, adapter_key)
+    status = _status_of(finished, label, artifacts, adapter_key)
+    if status.error is not None and status.error.code == PLAN_LIMIT_REACHED:
+        raise PlanLimitReached(status.error.message)
+    return status
 
 
 def _cancel_settle_seconds() -> float:

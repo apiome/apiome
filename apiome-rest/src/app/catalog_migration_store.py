@@ -70,6 +70,7 @@ from .database import db
 from .declared_dependencies import DeclaredReference, backstage_name, promote_unresolved, replace_declared
 from .entity_owner_store import record_suggestions_on_cursor
 from .entity_owners import owner_envelope_join, owner_ref_from_value
+from .plan_limits import PlanLimitReached
 from .reserved_names import CATALOG_COMPONENT_SLUG, TEAM_SLUG, taken_message
 from .revision_deprecation import is_uuid_string
 from .team_store import insert_team
@@ -629,6 +630,9 @@ def record_backstage_catalog(
                         "digest": digest,
                     }
                 )
+            except PlanLimitReached as exc:
+                # What fits is imported; the report names each API that was left out, and why (#8118).
+                parsed.unmapped.append(UnmappedField(api.external_ref, "spec.definition", f"not imported: {exc}"))
             except Exception as exc:  # noqa: BLE001 - one bad definition must not stop the rest
                 parsed.unmapped.append(
                     UnmappedField(api.external_ref, "spec.definition", f"not imported: {str(exc)[:160]}")

@@ -8,7 +8,7 @@ import { Alert } from '@/app/components/ui/Alert';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { connectorKindLabel } from '@lib/connector-kinds';
-import { listRefreshRuns, runOutcome, type RefreshRun } from '@lib/connectors-api';
+import { listRefreshRuns, planLeftOut, runOutcome, type RefreshRun } from '@lib/connectors-api';
 import { formatTotal } from '@lib/cursor-pages';
 import { useCursorPages } from '@/app/hooks/useCursorPages';
 
@@ -144,6 +144,11 @@ export function RefreshRunsLedger({
                   </td>
                   <td>
                     {runOutcome(run)}
+                    {planLeftOut(run) ? (
+                      <span className="hive-meta" data-testid="refresh-run-plan-left-out">
+                        {planLeftOut(run)}
+                      </span>
+                    ) : null}
                     {run.errorMessage ? <span className="hive-meta">{run.errorMessage}</span> : null}
                   </td>
                   <td className="cnx-mono">{run.startedAt ? new Date(run.startedAt).toLocaleString() : '—'}</td>

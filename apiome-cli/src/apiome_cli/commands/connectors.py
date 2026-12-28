@@ -38,6 +38,7 @@ from apiome_cli.client.connectors import (
     parse_scope,
     read_credentials,
     refusal,
+    plan_left_out,
     run_outcome,
     run_rows,
     sync_exit_code,
@@ -439,6 +440,8 @@ def sync_connector(
         typer.echo(f"Run {run.get('id')}: {run_outcome(run)}.")
         if run.get("status") == "failed" and run.get("errorMessage"):
             typer.echo(str(run["errorMessage"]), err=True)
+        for line in plan_left_out(run):
+            typer.echo(line, err=True)
     raise typer.Exit(sync_exit_code(run) if wait else EXIT_SUCCESS)
 
 

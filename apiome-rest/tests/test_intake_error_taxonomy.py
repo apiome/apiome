@@ -48,6 +48,8 @@ SHIPPED_CODES = {
     # Added by BLK-1.3 (#5525): the batch apply cannot honour what it was asked for.
     "TARGET_PLAN_STALE",
     "TARGET_DECISION_REQUIRED",
+    # Added by #8118: the plan has no room for another project or library item.
+    "PLAN_LIMIT_REACHED",
 }
 
 

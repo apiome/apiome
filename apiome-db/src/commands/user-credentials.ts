@@ -77,8 +77,8 @@ export async function revokeUserSessions(client: pg.Client, userId: string): Pro
 }
 
 /**
- * Give the user the Free plan (1 workspace, 5 projects, unlimited versions; #8116), as self sign-up does (`insertFreeTierEntitlements`,
- * apiome-ui/lib/db/oauth-signup.ts). A user who already holds an entitlement keeps it.
+ * Give the user the Free plan (1 workspace, 5 projects, 5 API Library items, unlimited versions; #8116,
+ * #8118), as self sign-up does (`insertFreeTierEntitlements`, apiome-ui/lib/db/plan-entitlements.ts). A user who already holds an entitlement keeps it.
  *
  * @param client - the connection (inside the caller's transaction).
  * @param userId - the user's id (UUID).
@@ -87,8 +87,8 @@ export async function revokeUserSessions(client: pg.Client, userId: string): Pro
  */
 export async function grantFreeTierEntitlement(client: pg.Client, userId: string): Promise<boolean> {
   const res = await client.query(
-    `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-     SELECT $1, l.license_type, 1, 5, -1, l.id
+    `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_library_items, max_versions, license_id)
+     SELECT $1, l.license_type, 1, 5, 5, -1, l.id
      FROM apiome.licenses l
      WHERE l.name = 'Free' AND l.license_type = 'free'
      LIMIT 1

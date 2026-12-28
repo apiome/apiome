@@ -40,6 +40,7 @@ from .auth import validate_authentication
 from .config import settings
 from .database import (
     DEFAULT_FREE_MAX_AI_REQUESTS,
+    DEFAULT_FREE_MAX_LIBRARY_ITEMS,
     DEFAULT_FREE_MAX_PROJECTS,
     DEFAULT_FREE_MAX_USERS_PER_TENANT,
     DEFAULT_FREE_MAX_VERSIONS,
@@ -58,6 +59,7 @@ LICENSE_SEATS_EXHAUSTED_CODE = "license-seats-exhausted"
 # (``entitlement-limits-from-license-seats.ts``).
 _QUOTA_DEFAULTS: Dict[str, int] = {
     "max_projects": DEFAULT_FREE_MAX_PROJECTS,
+    "max_library_items": DEFAULT_FREE_MAX_LIBRARY_ITEMS,
     "max_versions": DEFAULT_FREE_MAX_VERSIONS,
     "max_ai_requests": DEFAULT_FREE_MAX_AI_REQUESTS,
 }
@@ -105,9 +107,11 @@ def license_quotas(tenant_id: str) -> Dict[str, int]:
     """Resolve a tenant's stored plan quotas from its attached license (#64).
 
     Reads the same ``seats`` JSON the seat guard uses and projects the quota
-    keys #64 stores on the license — ``max_projects``, ``max_versions`` and
-    ``max_ai_requests``. A tenant with no license row (or a malformed value)
-    falls back to the Free-tier defaults, mirroring ``member_seat_limit``.
+    keys #64 stores on the license — ``max_projects``, ``max_library_items``
+    (#8118), ``max_versions`` and ``max_ai_requests``. A tenant with no license row (or a malformed value)
+    falls back to the Free-tier defaults, mirroring ``member_seat_limit``. A plan
+    that names no ``max_library_items`` allows as many as projects, as
+    ``apiome.plan_item_room`` reads it.
 
     Args:
         tenant_id: Canonical UUID string of the tenant.
@@ -117,7 +121,9 @@ def license_quotas(tenant_id: str) -> Dict[str, int]:
         ``-1`` for unlimited, or the Free default when unset.
     """
     seats = db.get_tenant_license_seats(tenant_id) or {}
-    return {key: _quota_from_seats(seats, key, default) for key, default in _QUOTA_DEFAULTS.items()}
+    quotas = {key: _quota_from_seats(seats, key, default) for key, default in _QUOTA_DEFAULTS.items()}
+    quotas["max_library_items"] = _quota_from_seats(seats, "max_library_items", quotas["max_projects"])
+    return quotas
 
 
 def member_seats_free(tenant_id: str) -> int:

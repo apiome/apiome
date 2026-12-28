@@ -42,6 +42,9 @@ jest.mock('../lib/db/db', () => {
       mockPool.inserted[bulk[1]] = (mockPool.inserted[bulk[1]] ?? 0) + rows.length;
       return { rows: text.includes('RETURNING id') ? rows.map((r) => ({ id: r.id })) : [], rowCount: rows.length };
     }
+    if (text.includes('apiome.plan_item_room')) {
+      return { rows: [{ plan_code: 'free', used: 0, allowed: 5, has_room: true }], rowCount: 1 };
+    }
     if (text.includes('INSERT INTO apiome.projects')) return { rows: [{ id: 'proj-1' }], rowCount: 1 };
     // The staged-project check (#7871): the project this import just wrote, still hidden.
     if (text.includes('p.deleted_at IS NOT NULL')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
@@ -54,7 +57,7 @@ jest.mock('../lib/db/db', () => {
       return { rows: [], rowCount: 1 };
     }
     if (text.includes('FOR UPDATE')) {
-      const rows = mockPool.staged ? [{ project_id: 'proj-1', import_pending: mockPool.manifest }] : [];
+      const rows = mockPool.staged ? [{ project_id: 'proj-1', tenant_id: 'tenant-1', import_pending: mockPool.manifest }] : [];
       return { rows, rowCount: rows.length };
     }
     if (text.includes('SET deleted_at = NULL, import_pending_at = NULL') || text.startsWith('DELETE FROM apiome.versions')) {

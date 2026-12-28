@@ -122,6 +122,7 @@ const SEAT_LIMIT_PRESETS: { key: string; description: string }[] = [
   { key: 'max_tenants', description: 'Maximum tenant workspaces (-1 = unlimited)' },
   { key: 'max_users_per_tenant', description: 'Maximum users allowed per tenant' },
   { key: 'max_projects', description: 'Maximum projects; the sample and API Library items are not counted (-1 = unlimited)' },
+  { key: 'max_library_items', description: 'Maximum API Library items; projects are not counted (-1 = unlimited)' },
   { key: 'max_versions', description: 'Maximum versions per project (-1 = unlimited)' },
   { key: 'max_ai_requests', description: 'Maximum AI assistant requests (0 = none, -1 = unlimited)' },
 ];

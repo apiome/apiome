@@ -4,10 +4,10 @@
  *
  * The values mirror what provisioning actually grants: the free-tier
  * entitlements seeded by `insertFreeTierEntitlements` (`FREE_ENTITLEMENT_LIMITS`
- * — 1 tenant, 5 projects, unlimited versions; #8116) plus the curated sample
- * project, which counts toward no limit. Once the
- * license REST surface lands (OLO-5.4, `GET /v1/tenants/{slug}/license`) this
- * constant should be replaced by live plan data.
+ * — 1 tenant, 5 projects, 5 API Library items, unlimited versions; #8116, #8118) plus the
+ * curated sample project, which counts toward no limit. Once the license REST surface
+ * lands (OLO-5.4, `GET /v1/tenants/{slug}/license`) this constant should be replaced by
+ * live plan data.
  */
 
 import { FREE_ENTITLEMENT_LIMITS, isUnlimitedLimit } from '../db/entitlement-limits-from-license-seats';
@@ -50,6 +50,7 @@ export const FREE_LICENSE_SUMMARY: FreeLicenseSummary = {
   limits: [
     { label: 'Tenants', value: String(FREE_ENTITLEMENT_LIMITS.max_tenants) },
     { label: 'Projects', value: formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_projects) },
+    { label: 'API Library items', value: formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_library_items) },
     { label: 'API versions per project', value: formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_versions) },
   ],
   includes: [

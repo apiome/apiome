@@ -196,6 +196,7 @@ from .pact_webhook_delivery_routes import router as pact_webhook_delivery_router
 from .pacticipant_contract_source_routes import router as pacticipant_contract_source_router
 from .pacticipant_routes import router as pacticipant_router
 from .paths_routes import router as paths_router
+from .plan_limits import PlanLimitReached
 from .portal_auth_routes import router as portal_auth_router
 from .postman_convert_routes import router as postman_convert_router
 from .pr_back_routes import router as pr_back_router
@@ -332,7 +333,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.799.15",
+    version="1.800.0",
 )
 
 
@@ -429,6 +430,12 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
         request_id=_request_id_of(request),
     )
     return JSONResponse(status_code=exc.status_code, content=envelope, headers=getattr(exc, "headers", None))
+
+
+@app.exception_handler(PlanLimitReached)
+async def plan_limit_handler(request: Request, exc: PlanLimitReached) -> JSONResponse:
+    """Answer ``403`` when the plan has no room for the project or library item (#8118)."""
+    return await http_exception_handler(request, exc.as_http_exception())
 
 
 @app.exception_handler(RequestValidationError)

@@ -214,7 +214,7 @@ def scheduled(monkeypatch) -> List[Dict[str, Any]]:
     """Capture every job the batch would start, without running a worker."""
     started: List[Dict[str, Any]] = []
 
-    async def _schedule(tenant_slug, tenant_id, user_id, body):
+    async def _schedule(tenant_slug, tenant_id, user_id, body, *, pending=None):
         started.append(
             {
                 "tenant_slug": tenant_slug,
@@ -1310,7 +1310,7 @@ def test_a_target_the_importer_refuses_fails_only_its_own_row(monkeypatch, catal
     _seed_orders_project(catalog)
     started: List[str] = []
 
-    async def _schedule(tenant_slug, tenant_id, user_id, body):
+    async def _schedule(tenant_slug, tenant_id, user_id, body, *, pending=None):
         if body.metadata.project.project_id:
             raise HTTPException(
                 status_code=409,

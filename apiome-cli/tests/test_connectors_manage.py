@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 
 from apiome_cli.client.connectors import (
     parse_scope,
+    plan_left_out,
     read_credentials,
     refusal,
     run_outcome,
@@ -85,6 +86,21 @@ def _refused(code: str, message: str, status: int) -> httpx.Response:
     )
 
 
+def test_sync_names_what_the_plan_left_out(httpx_mock: HTTPXMock) -> None:
+    """A sync that meets the plan's limit says so and still succeeds (#8118)."""
+    reason = "You have 5 API Library items, and your free plan allows 5."
+    names = [{"remoteId": n.lower(), "name": n, "reason": reason} for n in ("Users", "Mail")]
+    run = _run(summary={"imported": 2, "candidates": 5, "planLimit": 3, "planLimitItems": names})
+    httpx_mock.add_response(url=f"{_CONNECTORS}/c1/sync", method="POST", json=run)
+    result = runner.invoke(app, ["api-sources", "sync", "c1", "--wait"])
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "Imported 2 of 5, 3 left out by the plan" in result.output
+    assert reason in result.output
+    assert "not imported: Users" in result.output and "not imported: Mail" in result.output
+    assert "and 1 more" in result.output
+    assert plan_left_out(_run()) == []
+
+
 # --- helpers ---------------------------------------------------------------------------
 
 
@@ -135,6 +151,9 @@ def test_outcomes_and_exit_codes() -> None:
         "Failed: auth (HTTP 401)"
     )
     assert run_outcome({"source": "git", "status": "succeeded"}) == "Refreshed"
+    assert run_outcome(_run(summary={"imported": 0, "candidates": 4, "planLimit": 4})) == (
+        "Imported 0 of 4, 4 left out by the plan"
+    )
     assert sync_exit_code(_run()) == EXIT_SUCCESS
     assert sync_exit_code(_run("failed")) == EXIT_SYNC_FAILED
     assert schedule_label(None) == "default"

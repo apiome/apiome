@@ -108,16 +108,17 @@ export async function listRepositorySourcesTx(
  * @param client A client inside a transaction.
  * @param versionId The version.
  * @param skipLocked Leave a version another session is deciding on (the sweeper passes true).
- * @returns The project and manifest, or `null` when the version is not staged (already accepted,
+ * @returns The project, its workspace and the manifest, or `null` when the version is not staged (already accepted,
  *   discarded or swept) or is locked and `skipLocked` is set.
  */
 async function lockStagedVersionTx(
   client: BulkQueryable,
   versionId: string,
   skipLocked: boolean,
-): Promise<{ projectId: string; manifest: StagedImportManifest } | null> {
+): Promise<{ projectId: string; tenantId: string; manifest: StagedImportManifest } | null> {
   const result = await client.query(
-    `SELECT project_id::text AS project_id, import_pending
+    `SELECT project_id::text AS project_id, import_pending,
+            (SELECT p.tenant_id::text FROM apiome.projects p WHERE p.id = project_id) AS tenant_id
        FROM apiome.versions
       WHERE id = $1 AND import_pending_at IS NOT NULL
         FOR UPDATE${skipLocked ? ' SKIP LOCKED' : ''}`,
@@ -128,6 +129,7 @@ async function lockStagedVersionTx(
   const raw = typeof row.import_pending === 'string' ? JSON.parse(row.import_pending) : row.import_pending;
   return {
     projectId: String(row.project_id),
+    tenantId: String(row.tenant_id),
     manifest: {
       jobId: String(raw?.jobId ?? ''),
       projectCreated: raw?.projectCreated === true,
@@ -168,7 +170,9 @@ export async function acceptStagedImportTx(
   const staged = await lockStagedVersionTx(client, versionId, false);
   if (!staged) return { ok: false, error: STAGED_IMPORT_GONE_MESSAGE };
   const planError =
-    (staged.manifest.projectCreated ? await getPlanBlockMessageForNewProject(userId, client) : null) ??
+    (staged.manifest.projectCreated
+      ? await getPlanBlockMessageForNewProject(userId, { tenantId: staged.tenantId, claim: true }, client)
+      : null) ??
     (await getPlanBlockMessageForNewVersion(userId, staged.projectId, client));
   if (planError) return { ok: false, error: planError };
   await client.query(

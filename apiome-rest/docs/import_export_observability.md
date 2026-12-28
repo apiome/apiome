@@ -50,7 +50,7 @@ recording API has no parameter through which one could arrive.
 - **adapter (import)**: the registered import-source keys (`available_import_sources()`).
 - **target (export)**: the registered emit format keys (`available_emit_formats()`); a
   submitted alias (`openapi`) is normalized to its canonical key (`openapi-3.1`).
-- **failure code**: the intake taxonomy (29 codes, `app/intake_error_taxonomy.py`) for
+- **failure code**: the intake taxonomy (37 codes, `app/intake_error_taxonomy.py`) for
   imports; the delivery taxonomy (14 codes, `app/delivery_error_taxonomy.py`) for exports.
 
 A defensive cap (`MAX_KEYS_PER_FAMILY = 512`) folds pathological growth into `other` even if

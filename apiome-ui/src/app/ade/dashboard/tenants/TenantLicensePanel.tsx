@@ -38,6 +38,7 @@ import {
   FolderKanban,
   GaugeCircle,
   GitBranch,
+  Library,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -127,7 +128,7 @@ function QuotaRow({
   );
 }
 
-/** Stored plan quota limits card: projects / versions / AI (#64). */
+/** Stored plan quota limits card: projects / library items / versions / AI (#64, #8118). */
 function PlanLimits({ quotas }: { quotas: TenantLicenseQuotas }) {
   return (
     <div className="tnt-card">
@@ -137,7 +138,8 @@ function PlanLimits({ quotas }: { quotas: TenantLicenseQuotas }) {
           Plan limits
         </p>
         <p className="mt-0.5 text-xs text-fg-muted">
-          What your plan allows. The sample project and API Library items are not counted.
+          What your plan allows. Projects and API Library items are counted
+          separately, and the sample project is not counted.
         </p>
       </div>
       <ul className="tnt-card__body">
@@ -145,6 +147,11 @@ function PlanLimits({ quotas }: { quotas: TenantLicenseQuotas }) {
           icon={<FolderKanban className="size-[var(--icon-dense)] text-fg-subtle" aria-hidden />}
           label="Projects"
           value={formatQuotaLimit(quotas.max_projects)}
+        />
+        <QuotaRow
+          icon={<Library className="size-[var(--icon-dense)] text-fg-subtle" aria-hidden />}
+          label="API Library items"
+          value={formatQuotaLimit(quotas.max_library_items)}
         />
         <QuotaRow
           icon={<GitBranch className="size-[var(--icon-dense)] text-fg-subtle" aria-hidden />}

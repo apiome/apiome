@@ -1,0 +1,27 @@
+---
+slug: plan-limits-on-the-server
+title: "Plan limits hold everywhere, library items included"
+description: "The server checks a plan's limits on projects and API Library items, however they are added."
+authors: [apiome]
+---
+
+**Plans.** Only the app checked how many projects a plan allows, so the REST API, the CLI and API Library imports went
+past it. Now the server checks, and library items have a limit of their own. (#8118)
+
+{/* truncate */}
+
+- **As many library items as projects.** Free allows five of each, Paid ten of each, and Sponsor has no limit. Neither
+  uses up the other. An operator can change either: the new key is [`max_library_items`](/admin/licenses#seat-limits).
+- **An import with no room is refused before it starts,** and the message says which limit was reached. Over the REST
+  API that is a `403` with the code `PLAN_LIMIT_REACHED`.
+- **A sync brings in what fits.** Its run names each item it left out, in the app and in `apiome api-sources sync`.
+- **Restoring from Deleted** needs room too.
+- **Your limits** are under **License & plan** in the workspace's settings, and in the licence's `quotas` over the API.
+
+## Upgrading
+
+- **Nothing you have is removed or locked.** An account over a limit keeps everything, and can still add new versions to
+  all of it.
+- **Run the migrations.** Each plan, including ones you made, gets a `max_library_items` equal to its `max_projects`.
+  Change it under **Licenses** if you want another number.
+- apiome-rest 1.988.0, apiome-ui 0.798.0, apiome-cli 0.206.0, apiome-db 0.343.0.

@@ -492,6 +492,9 @@ item you import from a URL later is picked up on the API source's next run. Only
 URLs are checked, from Apiome's server, and addresses on a private network are refused, as for every
 URL Apiome fetches.
 
+When [your plan](./api-library-and-projects.mdx#what-your-plan-allows) has no room for a new item, a
+run leaves it out and names it under the run. Items you already have are still updated.
+
 Each check is a run of the API source, so it shows with every other refresh run. List them with
 `apiome api-sources runs <connector-id>` (`apiome api-sources list` gives the id), or check at once
 with `apiome api-sources sync <connector-id>` — see the [CLI reference](../reference/cli/api-sources.md).

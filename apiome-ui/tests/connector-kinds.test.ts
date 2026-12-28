@@ -14,7 +14,7 @@ import {
   missingFields,
   scopeToValues,
 } from '../lib/connector-kinds';
-import { runOutcome } from '../lib/connectors-api';
+import { planLeftOut, runOutcome } from '../lib/connectors-api';
 
 describe('connector kinds', () => {
   it('covers every REST kind once', () => {
@@ -150,5 +150,18 @@ describe('connector kinds', () => {
       'Failed: auth (HTTP 401)'
     );
     expect(runOutcome({ ...base, source: 'git', status: 'succeeded', summary: {} })).toBe('Refreshed');
+  });
+
+  it('names what the plan left out of a run, and why (#8118)', () => {
+    const reason = 'You have 5 API Library items, and your free plan allows 5.';
+    const run = {
+      errorClass: null, httpStatus: null, source: 'connector' as const, status: 'succeeded' as const,
+      summary: { imported: 0, candidates: 3, planLimit: 3, planLimitItems: [
+        { remoteId: 'orders', name: 'Orders', reason }, { remoteId: 'mail', name: null, reason },
+      ] },
+    };
+    expect(runOutcome(run)).toBe('Imported 0 of 3, 3 left out by the plan');
+    expect(planLeftOut(run)).toBe(`Not imported: Orders, mail and 1 more. ${reason}`);
+    expect(planLeftOut({ summary: { imported: 2 } })).toBeNull();
   });
 });

@@ -272,7 +272,7 @@ R25.1, R25.2 and R25.3 are built early: they are in the table of Epic 17.
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 138 | ⬜ [#8118](https://github.com/apiome/apiome/issues/8118) | M | R25.4 · rest · ui · db | N | The API checks no plan limit, and library items have none: check both on the server, wherever one is created (REL-24). After #8116. |
+| 138 | ✅ [#8118](https://github.com/apiome/apiome/issues/8118) | M | R25.4 · rest · ui · db | N | The API checks no plan limit, and library items have none: check both on the server, wherever one is created (REL-24). After #8116. |
 
 > **Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
 

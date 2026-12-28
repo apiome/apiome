@@ -24,6 +24,21 @@ pasted into **Import to API Library** is not imported there: the **Detect & rout
 *Routing decision → Projects*, and **“Open Projects”** takes you to **Import** on the Projects page
 ([Import to API Library](./import-wizard.mdx#import-to-api-library)).
 
+## What your plan allows
+
+A plan has one limit for projects and one for library items, and neither uses up the other. On the
+Free plan you can have five of each; the sample project is not counted. New versions of something you
+already have never count.
+
+When there is no room, the import is refused before it starts, in the app, over the REST API and from
+the CLI. The message says which limit you reached. Delete something of that kind, or ask your operator
+to upgrade your plan. [Converting](./convert-to-openapi.md) a library item adds a project, so it needs
+room for one.
+
+An API source or repository that syncs more than fits brings in what it can, then lists what it left
+out. See your limits under **License & plan** in
+[Tenants & the manage drawer](../workspace/tenants.mdx#license--plan).
+
 ## The same document reads the same either way
 
 An OpenAPI 3.2 or Arazzo document that lands in the API Library is read the same way as one imported

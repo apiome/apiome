@@ -1200,7 +1200,7 @@ describe('the docs fixtures', () => {
         return respond({
           plan: { name: 'Team', type: 'paid' },
           seats: { used: 9, max: 10 },
-          quotas: { max_projects: 25, max_versions: -1, max_ai_requests: 5000 },
+          quotas: { max_projects: 25, max_library_items: 25, max_versions: -1, max_ai_requests: 5000 },
           features: [
             { name: 'designer', label: 'API Designer', description: 'Visual OpenAPI editing in Studio.', is_preview: false, enabled: true, source: 'license' },
             { name: 'mcp-governance', label: 'MCP governance', description: 'Tenant MCP policy, per-key capabilities and history.', is_preview: false, enabled: true, source: 'license' },

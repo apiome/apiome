@@ -60,6 +60,12 @@ one API found in several places (an Apigee proxy deployed to ``test`` and ``prod
 separate inventory rows, each with its own environment and remote revision, but they import into
 one catalog item. A revision another row already imported is linked, not imported twice.
 
+**The plan's limit** (#8118). A new API needs room for a library item on the plan of the person the
+sync imports for. Once there is none, the run still updates the items it already has, adds no more,
+and says what it left out: ``summary.planLimit`` counts the APIs, ``summary.planLimitItems`` names
+them (at most :data:`DISCOVERED_ITEMS_MAX`) with the reason. They are not failures, and a later run
+tries them again.
+
 **Sources that sync items themselves** (CDG-4.4). A source with ``sync_item(db, candidate, row,
 actor_id) -> ItemSyncOutcome`` takes over the fetch-and-import step for each fresh candidate: the
 ``mcp-registry`` source (:mod:`app.mcp_registry_connector_source`) turns a registry server into an
@@ -101,6 +107,7 @@ from .catalog_connectors import (
     revision_label,
 )
 from .crawl_budget import CrawlBudgetExceededError
+from .plan_limits import PlanLimitReached
 from .refresh_source import (
     ERROR_CLASS_UNEXPECTED,
     FetchedDocument,
@@ -422,6 +429,7 @@ def import_document_as_catalog_item(
 
     Raises:
         ConnectorImportError: When the import kind is unknown or the pipeline fails.
+        PlanLimitReached: When the API is new and the plan has no room for another library item.
     """
     from .catalog_import_jobs import run_catalog_import
     from .database import db
@@ -641,6 +649,51 @@ def _sync_item_with_source(
             {"remoteId": candidate.remote_id, "name": candidate.name, "reason": outcome.discovered_reason}
         )
     return outcome
+
+
+def _note_plan_limit(summary: Dict[str, Any], candidate: RefreshCandidate, reason: str) -> None:
+    """Record on the run that the plan had no room for ``candidate`` (#8118).
+
+    Args:
+        summary: The run summary, extended in place.
+        candidate: The API that was left out.
+        reason: The refusal, naming the limit.
+    """
+    summary["planLimit"] = int(summary.get("planLimit", 0)) + 1
+    listed = summary.setdefault("planLimitItems", [])
+    if len(listed) < DISCOVERED_ITEMS_MAX:
+        listed.append({"remoteId": candidate.remote_id, "name": candidate.name, "reason": reason})
+
+
+def _shared_item_row(
+    rows: Mapping[str, Mapping[str, Any]], row: Mapping[str, Any], candidate: RefreshCandidate
+) -> Optional[Mapping[str, Any]]:
+    """Another inventory row whose library item this new candidate shares (CDG-1.5), if any.
+
+    Rows that are one API in several environments (the same ``deployment.catalogKey``) share one
+    library item.
+
+    Args:
+        rows: The connector item rows by remote id.
+        row: The candidate's own row.
+        candidate: The candidate.
+
+    Returns:
+        The other row, or ``None`` when ``row`` has an item already or nothing shares one with it.
+    """
+    catalog_key = (candidate.deployment or {}).get("catalogKey")
+    if not catalog_key or row.get("project_id"):
+        return None
+    return next(
+        (
+            other
+            for other in rows.values()
+            if other is not row
+            and other.get("project_id")
+            and (other.get("deployment") or {}).get("catalogKey") == catalog_key
+        ),
+        None,
+    )
 
 
 def _after_import(db: Any, source: Any, candidate: RefreshCandidate, project_id: str, summary: Dict[str, Any]) -> None:
@@ -883,6 +936,8 @@ def run_connector_sync(
     # Candidates this run brought up to date (imported, or re-anchored on identical content).
     settled = 0
     failures: List[tuple] = []
+    # Why the plan has no room for another library item, once an import of this run was refused.
+    plan_refusal: Optional[str] = None
     new_rows: List[Dict[str, Any]] = []
     only = set(only_remote_ids) if only_remote_ids is not None else None
     if only is not None:
@@ -960,6 +1015,10 @@ def run_connector_sync(
                         deferred = True
                         summary["deferred"] += 1
                         continue
+                    except PlanLimitReached as exc:
+                        deferred = True  # not settled: a later run tries it again
+                        _note_plan_limit(summary, candidate, exc.message)
+                        continue
                     except RefreshSourceError as exc:
                         failures.append((exc.error_class, exc.http_status, str(exc)))
                         summary["failed"] += 1
@@ -977,6 +1036,12 @@ def run_connector_sync(
                     if outcome.project_id:
                         rows[candidate.remote_id]["project_id"] = outcome.project_id
                     settled += 1
+                    continue
+                sibling = _shared_item_row(rows, row, candidate)
+                if plan_refusal is not None and not row.get("project_id") and sibling is None:
+                    # No room for a new item: do not fetch a document that cannot be added.
+                    deferred = True
+                    _note_plan_limit(summary, candidate, plan_refusal)
                     continue
                 try:
                     document = source.fetch(candidate)
@@ -1002,23 +1067,15 @@ def run_connector_sync(
                     settled += 1
                     _after_import(db, source, candidate, str(row["project_id"]), summary)
                     continue
-                catalog_key = (candidate.deployment or {}).get("catalogKey")
-                if catalog_key and not row.get("project_id"):
-                    # CDG-1.5: rows that are one API in several environments share one catalog item.
-                    sibling = next(
-                        (
-                            other
-                            for other in rows.values()
-                            if other is not row
-                            and other.get("project_id")
-                            and (other.get("deployment") or {}).get("catalogKey") == catalog_key
-                        ),
-                        None,
-                    )
-                    if sibling is not None:
-                        row = {**row, "project_id": sibling["project_id"]}
+                if sibling is not None:
+                    row = {**row, "project_id": sibling["project_id"]}
                 try:
                     project_id = importer(connector, candidate, document, row, actor_id)
+                except PlanLimitReached as exc:
+                    deferred = True
+                    plan_refusal = exc.message
+                    _note_plan_limit(summary, candidate, exc.message)
+                    continue
                 except Exception as exc:  # noqa: BLE001 - one bad document must not end the run
                     failures.append((ERROR_CLASS_IMPORT_FAILED, None, str(exc)))
                     summary["failed"] += 1

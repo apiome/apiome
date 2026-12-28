@@ -41,7 +41,6 @@ Hard. Once people have imported their APIs in this shape, another shape means mo
 ## What doesn't match yet
 
 - Free allows one project, and the sample uses it; library items use up projects; versions are limited: [#8116](https://github.com/apiome/apiome/issues/8116).
-- The API checks no limit, and library items have none: [#8118](https://github.com/apiome/apiome/issues/8118).
 - A REST or CLI import of an OpenAPI file that already has a project makes a second one.
 - An Arazzo file becomes a project when it is imported from Home or Projects, but a library item when it comes with its API files through the CLI or REST.
 

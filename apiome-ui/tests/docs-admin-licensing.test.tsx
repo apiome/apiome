@@ -130,16 +130,16 @@ const EVERY_SEEDED = ['ff-designer', 'ff-paths', 'ff-ai', 'ff-repos', 'ff-regist
 const LICENSES = [
   {
     id: 'lic-free', name: 'Free', description: 'Default free-tier plan with basic schema designer access.', license_type: 'free',
-    seats: { max_tenants: 1, max_users_per_tenant: 5 }, enabled: true, feature_flags: [ref('ff-designer')],
+    seats: { max_tenants: 1, max_users_per_tenant: 5, max_projects: 5, max_library_items: 5 }, enabled: true, feature_flags: [ref('ff-designer')],
   },
   {
     id: 'lic-paid', name: 'Paid', description: 'Standard paid plan — Designer, Paths, AI Assistant and Repositories included.', license_type: 'paid',
-    seats: { max_tenants: 5, max_users_per_tenant: 25, max_projects: 100, max_ai_requests: 2000 }, enabled: true,
+    seats: { max_tenants: 5, max_users_per_tenant: 25, max_projects: 10, max_library_items: 10, max_ai_requests: 2000 }, enabled: true,
     feature_flags: EVERY_SEEDED,
   },
   {
     id: 'lic-sponsor', name: 'Sponsor', description: 'Sponsor plan — all features, elevated tenant and user limits.', license_type: 'sponsor',
-    seats: { max_tenants: 20, max_users_per_tenant: 100, max_ai_requests: -1 }, enabled: true, feature_flags: EVERY_SEEDED,
+    seats: { max_tenants: 20, max_users_per_tenant: 100, max_projects: -1, max_library_items: -1, max_ai_requests: -1 }, enabled: true, feature_flags: EVERY_SEEDED,
   },
   {
     id: 'lic-pilot', name: 'Partner pilot', description: 'Ninety-day pilot for Northwind partners.', license_type: 'paid',
