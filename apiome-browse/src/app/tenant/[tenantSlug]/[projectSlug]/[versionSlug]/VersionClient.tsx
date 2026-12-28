@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppShell } from '../../../../components/AppShell';
 import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { EntityHeader } from '../../../../components/EntityHeader';
+import { ReportLink } from '../../../../components/ReportLink';
 import { SpecSidebar } from '../../../../components/SpecSidebar';
 import { SpecViewer, type SpecFormat } from '../../../../components/SpecViewer';
 import { TryItAccessProvider, type TryItAccess } from '../../../../components/tryit/TryItAccess';
@@ -79,6 +80,8 @@ interface VersionClientProps {
   mockBaseUrl: string | null;
   /** The relay token and custom-host switch for this page's Try It panels (RCB-3, #7582). */
   tryItAccess: TryItAccess;
+  /** The **Report this API** link (`reportHref()`); null when the site has no contact address. */
+  reportHref: string | null;
 }
 
 export function VersionClient({
@@ -91,6 +94,7 @@ export function VersionClient({
   restApiBaseUrl,
   mockBaseUrl,
   tryItAccess,
+  reportHref,
 }: VersionClientProps) {
   // The changelog with its entries, once the Changes tab has fetched them (DBP-1.27).
   const [loadedChangelog, setLoadedChangelog] = useState<PublicVersionChangelogRow | null>(null);
@@ -296,6 +300,7 @@ export function VersionClient({
               )}
             </>
           }
+          actions={reportHref && <ReportLink href={reportHref} />}
           // BDX-2.2: counts, grade and SDK; the mock badge, Published and Format cells say the rest.
           facts={pickCardFacts(version)}
           factsOmit={['mock', 'updated', 'format']}

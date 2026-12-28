@@ -229,6 +229,31 @@ A convenience alias for the rest of this runbook:
 alias dc='docker compose -f docker-compose.yml -f docker-compose.prod.yml'
 ```
 
+### 3.4 The contact address and the legal pages
+
+People who use a public service must be able to read its terms and its privacy policy, and to report a problem. Apiome
+ships none of these pages, so write them first. Then set, in the environment of **apiome-ui** (`apiome-ui/.env`):
+
+```env
+APIOME_TERMS_URL=https://example.com/terms
+APIOME_PRIVACY_URL=https://example.com/privacy
+APIOME_CONTACT_EMAIL=security@example.com
+```
+
+Give **Browse** the same `APIOME_CONTACT_EMAIL`: in the root `.env` with the `browse` profile, or in its own environment
+file (§4.8). Restart both after a change; no new image is needed.
+
+| Setting | What it does | Without it |
+|---|---|---|
+| `APIOME_TERMS_URL`, `APIOME_PRIVACY_URL` | The links under the sign-in and sign-up forms | The link is left out, and nothing says so |
+| `APIOME_CONTACT_EMAIL` | `/.well-known/security.txt` on both sites, and **Report this API** on Browse's project and version pages | `security.txt` answers `404`, and there is no link |
+
+- **The contact address is public.** Use a shared mailbox that somebody reads every day.
+- **The privacy policy says how to ask for erasure:** by e-mail to that address, from the address of the account.
+
+`deploy/check_ui.py` (§4.7) and `deploy/check_browse.py` (§4.8) fail when one of these is missing. What to do with a
+report or a request for erasure: `apiome-docs/docs/admin/reports-and-erasure.mdx`.
+
 ---
 
 ## 4. First deploy (staged, with the gated migration)
@@ -273,6 +298,15 @@ curl -fsS https://$DEPLOY_API_DOMAIN/readyz && echo              # DB-checked re
 curl -fsS https://$DEPLOY_MCP_DOMAIN/health && echo              # MCP health
 curl -fsS -o /dev/null -w "%{http_code}\n" https://$DEPLOY_STUDIO_DOMAIN/  # Studio (expect 307/200)
 ```
+
+The web app, from any machine with Python 3 and this repository, at the address people sign in at:
+
+```bash
+python3 deploy/check_ui.py https://app.example.com
+```
+
+It exits `0` when the sign-in page links to the terms and the privacy policy and `security.txt` names an address, and `1`
+when one is missing. A `FAILED` line names the setting to look at (§3.4). It changes nothing.
 
 Browse has a check of its own: §4.8.
 
@@ -365,6 +399,7 @@ path. "Profile" says what the Compose service does; on its own, Browse gets them
 | `NEXT_PUBLIC_REST_API_BASE_URL` | **Yes** | REST as visitors' browsers reach it, with `/v1`: `https://api.example.com/v1`. Browse exits at start without it. | From `DEPLOY_API_DOMAIN` |
 | `BROWSE_PUBLIC_URL` | **Yes** | The address visitors open, origin plus base path: `https://browse.example.com`. Without it, portal sign-in, sign-out and feedback answer `403`, and feeds have no absolute links. | From `DEPLOY_BROWSE_DOMAIN` |
 | `DATABASE_URL` | **Yes** | `postgresql://apiome_browse_ro:<password>@<host>:5432/apiome`. Add no `options` parameter: it would turn off the read-only session. | From `APIOME_BROWSE_DB_PASSWORD` |
+| `APIOME_CONTACT_EMAIL` | **Yes** | Where visitors report a problem (§3.4). Without it, project and version pages have no **Report this API** link, and `security.txt` answers `404`. | From `.env` |
 | `APIOME_MOCK_PUBLIC_BASE_URL` | With a mock | The mock as visitors reach it. Without it, Browse shows no mock and Try It refuses requests to it. | From `DEPLOY_MOCK_DOMAIN` |
 | `APIOME_MOCK_CLIENT_ADDRESS_SECRET` | With a mock | The same value as on REST and the mock (§3). Without it, all Try It visitors share one limit. | From `.env` |
 | `APIOME_REST_INTERNAL_BASE_URL` | No | REST as Browse's own server reaches it. Unset: the public address. | `http://rest:8000/v1` |
@@ -413,6 +448,7 @@ Put the settings in `/root/.env.browse` on its host, readable by root only, one 
 ```env
 NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1
 BROWSE_PUBLIC_URL=https://browse.example.com
+APIOME_CONTACT_EMAIL=security@example.com
 APIOME_MOCK_PUBLIC_BASE_URL=https://mock.example.com
 APIOME_MOCK_CLIENT_ADDRESS_SECRET=<the same as on REST and the mock>
 DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
@@ -452,7 +488,7 @@ python3 deploy/check_browse.py https://browse.example.com <organization>/<projec
 ```
 
 It prints one line each for the health routes, the home page, a version page, search, Try It, the changelog feed,
-`llms.txt` and the portal, and exits `0` when none failed. It changes nothing. A `FAILED` line names the setting to look at:
+`llms.txt`, the portal, `security.txt` and the report link, and exits `0` when none failed. It changes nothing. A `FAILED` line names the setting to look at:
 
 | Line | Usual cause |
 |---|---|
@@ -461,6 +497,7 @@ It prints one line each for the health routes, the home page, a version page, se
 | `Version page` | `NEXT_PUBLIC_REST_API_BASE_URL` is wrong, or REST does not allow Browse's origin. |
 | `Try It` | The mock's address is wrong, or two instances have different `BROWSE_TRY_IT_TOKEN_SECRET` values. |
 | `Changelog feed`, `llms.txt`, `Portal` | `BROWSE_PUBLIC_URL` is not exactly the address visitors open. |
+| `security.txt`, `Report link` | `APIOME_CONTACT_EMAIL` is not set, or is not one plain e-mail address (§3.4). |
 
 Then look at Browse's log since the start. It must have no `The database role "…" can write` line and no
 `BROWSE_PUBLIC_URL` line.
@@ -814,6 +851,7 @@ point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BAC
 | Apply migrations | `dc --profile migrate run --rm migrate` |
 | Bring up the stack | `dc up -d` |
 | Status / health | `dc ps` · `curl https://$DEPLOY_API_DOMAIN/readyz` |
+| Check the web app | `python3 deploy/check_ui.py https://app.example.com` |
 | Check Browse | `python3 deploy/check_browse.py https://browse.example.com <organization>/<project>/<version>` |
 | Manual backup | `dc --profile ops run --rm backup full` |
 | Check the encryption keys | `dc --profile ops run --rm --entrypoint node backup dist/cli.js backup keys` |

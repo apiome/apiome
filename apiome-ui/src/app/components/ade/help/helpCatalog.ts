@@ -2789,6 +2789,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['purge', 'cleanup', 'expiry', 'batch', 'webhook payload', 'export runs', 'signup'],
   },
   {
+    id: 'reports-and-erasure',
+    title: 'Reports and erasure requests',
+    summary: 'Set a contact address, handle a reported API, hide a workspace and erase a person\'s data.',
+    page: 'apiome-docs/docs/admin/reports-and-erasure.mdx',
+    section: 'reference',
+    keywords: ['security.txt', 'abuse', 'takedown', 'gdpr', 'privacy', 'delete my data', 'leaked secret'],
+  },
+  {
     id: 'document-store',
     title: 'Document store',
     summary:

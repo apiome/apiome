@@ -105,8 +105,9 @@ this release. To keep them, raise `APIOME_TENANT_PURGE_GRACE_DAYS` before you up
 
 ### Deleted users
 
-A deleted user's row stays, without the email address, phone number and sign-ins, so that a project
-still has its creator: see [Delete an account](./users.mdx#delete-an-account).
+A deleted user's row stays, without the phone number and sign-ins, so that a project still has its creator: see
+[Delete an account](./users.mdx#delete-an-account). It keeps the person's name and, in `deleted_email`, their old address,
+until you [clear them](./reports-and-erasure.mdx#answer-a-request-for-erasure).
 
 ### Finished webhook deliveries keep no body and no token
 

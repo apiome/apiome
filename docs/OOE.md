@@ -252,7 +252,7 @@ Done when tests prove every night that Apiome works as a whole, and the people w
 | 134 | ✅ [#8105](https://github.com/apiome/apiome/issues/8105) | M | R22.3 · rest · db · ci | Y | The three nightly speed checks are always red, so a slowdown would go unseen: set honest budgets, and fix what is really slow (REL-15). After #8082. |
 | 135 | ✅ [#8107](https://github.com/apiome/apiome/issues/8107) | M | R22.5 · db · mcp · mock | N | MCP and the mock connect to the database as the superuser: give each its own role with only the rights it needs (REL-17). After #8096. The second slice of #7788. **Needs you:** the roles' passwords in production. |
 | 136 | ✅ [#8109](https://github.com/apiome/apiome/issues/8109) | S | R22.7 · docs · db | Y | The backup guide never says to keep the application's encryption keys, without which a restored database can't read its stored credentials (REL-19). |
-| 137 | ⬜ [#8110](https://github.com/apiome/apiome/issues/8110) | S | R22.8 · docs · browse · ui | Y | There is no way to report a security problem or a bad public API: `SECURITY.md`, a report link on Browse, and the legal pages set in production (REL-20). **Needs you:** the contact address, and turning on private vulnerability reporting. |
+| 137 | ✅ [#8110](https://github.com/apiome/apiome/issues/8110) | S | R22.8 · docs · browse · ui | Y | There is no way to report a security problem or a bad public API: `SECURITY.md`, a report link on Browse, and the legal pages set in production (REL-20). **Needs you:** the contact address, and turning on private vulnerability reporting. |
 
 > **Checkpoint:** The golden path, the sign-in journey and the speed checks pass every night; stopping a service raises an alert; a restore on a new host can read its stored credentials.
 

@@ -14,6 +14,7 @@ What each failure means: docs/runbooks/PRODUCTION_DEPLOY.md, section 4.8.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import sys
@@ -21,7 +22,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Callable
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 #: A host no deployment has. Sent as X-Forwarded-Host, it must appear in no answer.
 FORGED_HOST = "forged-host.invalid"
@@ -72,23 +73,19 @@ def send(url: str, headers: dict[str, str] | None = None, body: bytes | None = N
         raise Failed(f"no answer from {url}: {error}") from error
 
 
-class Site:
-    """The deployment under check."""
+class App:
+    """A web app under check: Browse, or the UI (check_ui.py)."""
 
-    def __init__(self, base: str, version: str) -> None:
+    def __init__(self, base: str) -> None:
         """
         :param base: The address visitors open, base path included.
-        :param version: ``organization/project/version``.
         """
         self.base = base.rstrip("/")
         parts = urlsplit(self.base)
         self.origin = f"{parts.scheme}://{parts.netloc}"
-        self.tenant, self.project, self.version = version.split("/")
-        self.project_path = f"/tenant/{quote(self.tenant)}/{quote(self.project)}"
-        self.version_path = f"{self.project_path}/{quote(self.version)}"
 
     def get(self, path: str, headers: dict[str, str] | None = None) -> str:
-        """The body at a path of the site.
+        """The body at a path of the app.
 
         :raises Failed: When the answer is not 200.
         """
@@ -96,6 +93,20 @@ class Site:
         if answer.status != 200:
             raise Failed(f"{path} answered {answer.status}, not 200")
         return answer.body
+
+
+class Site(App):
+    """The Browse deployment under check."""
+
+    def __init__(self, base: str, version: str) -> None:
+        """
+        :param base: The address visitors open, base path included.
+        :param version: ``organization/project/version``.
+        """
+        super().__init__(base)
+        self.tenant, self.project, self.version = version.split("/")
+        self.project_path = f"/tenant/{quote(self.tenant)}/{quote(self.project)}"
+        self.version_path = f"{self.project_path}/{quote(self.version)}"
 
     def page_setting(self, name: str) -> str | None:
         """A value the version page gives to the browser, such as ``restApiBaseUrl``; None when it has none."""
@@ -198,6 +209,29 @@ def check_portal(site: Site) -> str:
     return "posts are accepted from this site only"
 
 
+def check_security_txt(app: App) -> str:
+    """``security.txt`` answers and names an address (#8110)."""
+    path = "/.well-known/security.txt"
+    answer = send(app.base + path)
+    if answer.status == 404:
+        raise Failed(f"{path} answered 404: set APIOME_CONTACT_EMAIL to a plain e-mail address")
+    contact = re.search(r"^Contact: mailto:(\S+)$", answer.body, re.M)
+    if answer.status != 200 or not contact or not re.search(r"^Expires: \S+$", answer.body, re.M):
+        raise Failed(f"{path} answered {answer.status} without a Contact and an Expires line")
+    return f"names {contact[1]}"
+
+
+def check_report_links(site: Site) -> str:
+    """The project and version pages have a **Report this API** link that names the page (#8110)."""
+    for path in (site.project_path, site.version_path):
+        links = [unquote(html.unescape(link)) for link in re.findall(r'href="(mailto:[^"]*)"', site.get(path))]
+        if not links:
+            raise Failed(f"{path} has no report link: set APIOME_CONTACT_EMAIL to a plain e-mail address")
+        if not any(f"Page: {site.base}{path}\r\n" in link for link in links):
+            raise Failed(f"the report link of {path} does not name {site.base}{path}: check BROWSE_PUBLIC_URL")
+    return "the project and version pages have one"
+
+
 #: Every check, in the order it runs.
 CHECKS: list[tuple[str, Callable[[Site], str]]] = [
     ("Health", check_probes),
@@ -208,17 +242,20 @@ CHECKS: list[tuple[str, Callable[[Site], str]]] = [
     ("Changelog feed", check_feed),
     ("llms.txt", check_llms),
     ("Portal", check_portal),
+    ("security.txt", check_security_txt),
+    ("Report link", check_report_links),
 ]
 
 
-def run(site: Site) -> bool:
-    """Run every check and print its result.
+def run(site: App, checks: list[tuple[str, Callable[..., str]]]) -> bool:
+    """Run the checks and print each result.
 
     :param site: The deployment.
+    :param checks: Each check's name, and the function that is given the deployment.
     :returns: True when no check failed.
     """
     passed = True
-    for name, check in CHECKS:
+    for name, check in checks:
         try:
             result, detail = "ok", check(site)
         except Skipped as why:
@@ -243,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"not an http(s) address: {args.url}")
     if not re.fullmatch(r"[^/\s]+/[^/\s]+/[^/\s]+", args.version):
         parser.error(f"not organization/project/version: {args.version}")
-    return 0 if run(Site(args.url, args.version)) else 1
+    return 0 if run(Site(args.url, args.version), CHECKS) else 1
 
 
 if __name__ == "__main__":

@@ -138,7 +138,10 @@ name, the address and the hashed password of the sign-up.
 The sign-in and sign-up pages end with *By signing in (creating an account), you agree to our
 Terms of Service and Privacy Policy* — but only for the pages your installation has. Set
 `APIOME_TERMS_URL` and `APIOME_PRIVACY_URL` in `apiome-ui/.env` to their `https://` addresses;
-with neither set the line is left out, rather than linking to nothing.
+with neither set the line is left out, rather than linking to nothing. After a deploy,
+`python3 deploy/check_ui.py https://app.example.com` fails when one of the two links is missing.
+
+Your privacy policy should also say [how to ask for erasure](./reports-and-erasure.mdx#answer-a-request-for-erasure).
 
 ## Two-factor codes by email and text message
 

@@ -7,6 +7,7 @@ name: Deploy Proxy
 #
 # `deploy/tests/test_check_browse.py` tests the check that runs after a Browse deploy (REL-10, #8098), and
 # that every setting Browse's code reads is in the runbook and in the Compose service.
+# `deploy/tests/test_check_ui.py` tests the check that runs after a UI deploy (REL-20, #8110).
 #
 # Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
 
@@ -86,6 +87,9 @@ jobs:
 
       - name: Browse deploy check tests
         run: python3 -m unittest -v deploy/tests/test_check_browse.py
+
+      - name: UI deploy check tests
+        run: python3 -m unittest -v deploy/tests/test_check_ui.py
 
       # Browse is off without its profile, and has the public address with it.
       - name: Compose configuration

@@ -109,6 +109,14 @@ as soon as the page has loaded.
 **Best grade** puts A before F, and the higher score first within a grade. Projects that have not
 been scored come last.
 
+## Report an API {#report-an-api}
+
+Is a password or key visible in a public API, is it somebody else's, or is it offensive? **Click “Report this API”** in the
+header of the project or version page. It opens an e-mail to the people who run the site, with the page's address filled
+in. Say what is wrong and send it. Do not copy a leaked secret into the e-mail.
+
+No link? The site's operator has not [set an address](../admin/reports-and-erasure.mdx#set-the-address).
+
 ## The API changelog
 
 Each project has a **Changelog** page (`/tenant/<org>/<project>/changelog`) that lists the classified

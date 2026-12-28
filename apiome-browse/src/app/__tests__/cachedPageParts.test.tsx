@@ -151,6 +151,7 @@ describe('the version page', () => {
       restApiBaseUrl="http://localhost:8000/v1"
       mockBaseUrl={null}
       tryItAccess={{ relayToken: null, customHosts: false }}
+      reportHref={null}
     />
   );
 

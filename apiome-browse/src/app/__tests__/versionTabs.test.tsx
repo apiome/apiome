@@ -89,6 +89,7 @@ async function open(search: string, wrap: (page: ReactNode) => ReactNode = (page
             restApiBaseUrl={REST}
             mockBaseUrl={MOCK}
             tryItAccess={{ relayToken: null, customHosts: false }}
+            reportHref={null}
           />
         </ThemeProvider>
       )

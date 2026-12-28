@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { loadVersionPage } from '../../../../../../lib/db/routeLoaders';
+import { reportHref } from '../../../../../../lib/contact';
 import { buildMockBaseUrl } from '../../../../../../lib/mock/mockUrl';
 import { publicConfig } from '../../../../../../lib/publicConfig';
 import { readTryItRelaySettings } from '../../../../../../lib/tryit/relayGuard';
@@ -56,6 +57,7 @@ export default async function VersionPage({
       restApiBaseUrl={restApiBaseUrl}
       mockBaseUrl={mockBaseUrl}
       tryItAccess={tryItAccess}
+      reportHref={reportHref(`/tenant/${tenantSlug}/${projectSlug}/${versionSlug}`)}
     />
   );
 }

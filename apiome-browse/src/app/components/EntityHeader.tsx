@@ -82,8 +82,9 @@ export function EntityHeader({
 }: EntityHeaderProps) {
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-4 min-w-0">
+      {/* The actions take a line of their own when the title would be left with less than its basis. */}
+      <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-4 sm:flex-1 sm:basis-96">
           <div
             className={`hex flex h-14 w-14 shrink-0 items-center justify-center ${monogramTone[variant]}`}
             aria-hidden="true"
@@ -113,7 +114,7 @@ export function EntityHeader({
           </div>
         </div>
         {actions && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">{actions}</div>
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>
         )}
       </div>
 

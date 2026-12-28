@@ -1552,6 +1552,7 @@ use [rate limits](#rate-limits) and rules in your proxy.
 | Production deployment (`docs/runbooks/PRODUCTION_DEPLOY.md`) | Promote the Compose stack to an HTTPS deployment with gated migrations and a rollback |
 | Backup and disaster recovery (`docs/runbooks/BACKUP_AND_DR.md`) | Take, verify and restore backups, set up and check point-in-time recovery, and run DR drills |
 | Data leak (`docs/runbooks/DATA_LEAK.md`) | Close Apiome, save the evidence and answer the reporter in the first hour |
+| [Reports and erasure requests](./reports-and-erasure.mdx) | Handle a report about a public API, hide a workspace, and erase a person's data |
 | Private beta triage (`docs/runbooks/BETA_TRIAGE.md`) | Triage feedback and incidents from beta and dogfood users |
 | [Watch and run the job queue](./watch-the-job-queue.mdx#runbook) | Drain the workers before a deploy, replay failed jobs, pause a noisy tenant, a schedule or a kind, and answer a queue alert |
 
@@ -1883,8 +1884,8 @@ site reads the database directly, so a new one can fail on an old schema.
 python3 deploy/check_browse.py https://browse.example.com acme-corp/orders-api/1.1.0
 ```
 
-It checks the health routes, the home page, a version page, search, Try It, the changelog feed, `llms.txt` and
-the portal. It prints a line for each, names the setting to look at when one fails, and changes nothing. The exit
+It checks the health routes, the home page, a version page, search, Try It, the changelog feed, `llms.txt`,
+the portal, `security.txt` and the report link. It prints a line for each, names the setting to look at when one fails, and changes nothing. The exit
 status is `0` when none failed.
 
 **The proxy must replace `X-Forwarded-For`**, not append to what the caller sent, because the site
@@ -1900,6 +1901,7 @@ rest is read when the site starts:
 | --- | --- | --- |
 | `NEXT_PUBLIC_REST_API_BASE_URL` | When the site runs | **Required.** The REST API as visitors' browsers reach it, ending in `/v1`, such as `https://api.example.com/v1`. The pages give it to the browser, which loads specifications, exports, SDKs and badges from it. |
 | `BROWSE_PUBLIC_URL` | When the site runs | **Set it in production.** The address visitors open. See [Browse site public address](#browse-site-public-address). |
+| `APIOME_CONTACT_EMAIL` | When the site runs | **Set it in production.** Where visitors report a problem: the **Report this API** link and `security.txt`. See [Reports and erasure requests](./reports-and-erasure.mdx#set-the-address). |
 | `APIOME_REST_INTERNAL_BASE_URL` | When the site runs | The REST API as the browse site's own server reaches it, such as `http://rest:8000/v1`. Unset uses the address above. |
 | `APIOME_MOCK_PUBLIC_BASE_URL` | When the site runs | The mock server as visitors reach it. Unset means the site has no mock. |
 | `BROWSE_CSP_CONNECT_SRC` | When the site runs | More origins for the [content security policy](#browse-site-security-headers). |
