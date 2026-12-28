@@ -28,7 +28,7 @@ from apiome_mcp.agent_access import (
 )
 from apiome_mcp.catalog_key_gate import MCP_KEY_REJECTED_CODE, McpKeyRequiredMiddleware
 from apiome_mcp.http_app import build_http_app
-from apiome_mcp.mcp_auth import McpAuthContext
+from apiome_mcp.mcp_auth import MCP_KEY_REQUIRED_MESSAGE, McpAuthContext
 
 SECRET = "ak_" + "d4" * 32
 AUTH = {"Authorization": f"Bearer {SECRET}"}
@@ -145,6 +145,24 @@ def test_initialize_needs_a_valid_key(path: str, code: int, headers: dict[str, s
         body = _body(await client.post(path, json=_initialize(), headers=headers))
         assert body["error"]["code"] == code
         assert "result" not in body
+
+    _run(check)
+
+
+def test_a_tool_call_without_a_key_gets_the_key_required_result() -> None:
+    """The answer on the wire, which the golden path recognises (``scripts/golden_path/golden_path_auth.py``).
+
+    The MCP SDK turns the gate's error into an error result on ``tools/call``: the message, no code.
+    """
+
+    async def check(client: httpx.AsyncClient) -> None:
+        call = _message("tools/call", {"name": "probe", "arguments": {}})
+        body = _body(await client.post("/mcp", json=call))
+        assert "error" not in body
+        assert body["result"] == {"content": [{"type": "text", "text": MCP_KEY_REQUIRED_MESSAGE}], "isError": True}
+        assert MCP_KEY_REQUIRED_MESSAGE.startswith("MCP API key required:")
+        served = _body(await client.post("/mcp", json=call, headers=AUTH))
+        assert served["result"]["isError"] is False
 
     _run(check)
 
