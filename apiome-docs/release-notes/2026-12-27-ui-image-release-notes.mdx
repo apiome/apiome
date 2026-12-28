@@ -1,0 +1,16 @@
+---
+slug: ui-image-release-notes
+title: "What's new has its notes again in the Docker image"
+description: "The rule that keeps notes out of the web app's image also left out the file that What's new shows."
+authors: [apiome]
+---
+
+**Reliability.** In an image of the web app built since 24 December, **What's new** and *Recently shipped* on the launcher
+could not find their notes.
+
+{/* truncate */}
+
+- **The cause.** `apiome-ui/Dockerfile.dockerignore` left out every Markdown file, and the app serves the notes from
+  `public/WHATS_NEW.md`.
+- **The fix.** Only the notes beside the app's `package.json` are left out, and a test keeps it so.
+- apiome-ui 0.801.1.
