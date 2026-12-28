@@ -90,7 +90,6 @@ export default function DependentsCard({ dependents, identity }: DependentsCardP
             href={href}
             data-testid={`dependent-link-${index}`}
             title={`View details for ${name}`}
-            aria-label={`View details for ${name}`}
             className="prm-ref-link mono"
           >
             {label}

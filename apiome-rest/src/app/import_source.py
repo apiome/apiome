@@ -706,6 +706,21 @@ class ImportSource(ABC):
         """
         raise NotImplementedError
 
+    def prepare(self, text: str) -> None:
+        """Load the fixed reference data (a vendored schema, say) that parsing ``text`` will use.
+
+        The pipeline calls this before the parse stage, outside its time and memory limits: those
+        bound what a *document* costs, and loading our own files is not the document's cost.
+
+        Must depend on ``text`` only to decide *whether* the data is needed (a cheap check, not a
+        parse), keep the data for later calls, and never raise on a bad document. The default
+        does nothing.
+
+        Args:
+            text: The document, or a fileset's root document.
+        """
+        _ = text
+
     @abstractmethod
     def parse(self, raw: str, *, source_label: Optional[str] = None) -> Any:
         """Parse raw source text into this format's native parse tree.

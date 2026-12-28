@@ -132,7 +132,6 @@ function DropFile({
         className={small ? 'ppub-drop ppc-drop--small' : 'ppub-drop'}
         role="button"
         tabIndex={0}
-        aria-label={`${title}, or press Enter to browse`}
         onClick={() => input.current?.click()}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {

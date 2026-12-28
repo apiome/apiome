@@ -123,9 +123,9 @@ describe('ExportSourcePicker', () => {
     const calls = mockFetch(OK);
     const { container } = render(<ExportSourcePicker />);
     const list = await screen.findByTestId('export-source-catalog');
-    expect(within(list).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Export library item Ledger Graph',
-      'Export library item Orders RPC',
+    expect(within(list).getAllByRole('button').map((b) => b.querySelector('.xstd-pick__name')?.textContent)).toEqual([
+      'Ledger Graph',
+      'Orders RPC',
     ]);
     expect(within(list).getByText('GraphQL')).toBeInTheDocument();
     expect(calls).toEqual(['/api/catalog']); // projects are read only when their tab opens
@@ -134,7 +134,7 @@ describe('ExportSourcePicker', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search library items' }), { target: { value: 'nothing' } });
     expect(screen.getByTestId('export-source-catalog-empty')).toHaveTextContent('No library item matches “nothing”.');
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search library items' }), { target: { value: 'orders' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Export library item Orders RPC' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Orders RPC/ }));
     expect(mockPush).toHaveBeenCalledWith(catalogSourceHref(CATALOG[0]));
   });
 
@@ -147,14 +147,14 @@ describe('ExportSourcePicker', () => {
     expect(within(projects).getAllByRole('button')).toHaveLength(1); // Orders RPC (a catalog item) is not here
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
 
-    fireEvent.click(within(projects).getByRole('button', { name: 'Choose a version of Pets API' }));
+    fireEvent.click(within(projects).getByRole('button', { name: /^Pets API/ }));
     const versions = await screen.findByTestId('export-source-versions');
     expect(within(versions).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Latest version',
       '1.1.0',
       '1.0.0Published',
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Export Pets API version 1.0.0' }));
+    fireEvent.click(screen.getByRole('button', { name: /^1\.0\.0/ }));
     expect(mockPush).toHaveBeenLastCalledWith(projectSourceHref(PROJECTS[0], VERSIONS[0]));
     fireEvent.click(screen.getByRole('button', { name: 'Export the latest version of Pets API' }));
     expect(mockPush).toHaveBeenLastCalledWith(projectSourceHref(PROJECTS[0], null));
@@ -206,7 +206,7 @@ describe('ExportSourcePicker with the keyboard alone (X3)', () => {
 
     await tabTo(user, screen.getByRole('searchbox', { name: 'Search library items' }));
     await user.keyboard('orders');
-    await tabTo(user, screen.getByRole('button', { name: 'Export library item Orders RPC' }));
+    await tabTo(user, screen.getByRole('button', { name: /^Orders RPC/ }));
     await user.keyboard('{Enter}');
     expect(mockPush).toHaveBeenCalledWith(catalogSourceHref(CATALOG[0]));
   });
@@ -221,9 +221,9 @@ describe('ExportSourcePicker with the keyboard alone (X3)', () => {
     await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true');
 
-    await tabTo(user, await screen.findByRole('button', { name: 'Choose a version of Pets API' }));
+    await tabTo(user, await screen.findByRole('button', { name: /^Pets API/ }));
     await user.keyboard('{Enter}');
-    await tabTo(user, await screen.findByRole('button', { name: 'Export Pets API version 1.1.0' }));
+    await tabTo(user, await screen.findByRole('button', { name: /^1\.1\.0/ }));
     await user.keyboard(' ');
     expect(mockPush).toHaveBeenLastCalledWith(projectSourceHref(PROJECTS[0], VERSIONS[1]));
 
@@ -247,7 +247,7 @@ describe('ExportSourcePicker with the keyboard alone (X3)', () => {
     writeA11yFixture('export-source-picker', liveMarkup(container.firstElementChild as Element));
 
     openTab('Projects');
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose a version of Pets API' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Pets API/ }));
     await screen.findByTestId('export-source-versions');
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
     writeA11yFixture('export-source-picker-versions', liveMarkup(container.firstElementChild as Element));

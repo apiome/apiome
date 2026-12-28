@@ -222,7 +222,7 @@ describe('launcher — the top row', () => {
     renderLauncher();
 
     const actions = Array.from(screen.getByRole('banner').querySelectorAll('a, button'))
-      .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label'));
+      .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.querySelector('.sr-only')?.textContent);
     expect(actions).toEqual([
       'Apiome home',
       'launch-whats-new',

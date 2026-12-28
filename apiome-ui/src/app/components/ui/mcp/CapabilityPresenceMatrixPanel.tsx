@@ -137,9 +137,8 @@ function ColumnHeader({
   onSelect: () => void;
 }) {
   const date = mcpMatrixColumnDateLabel(column);
-  const intent = `${mcpMatrixColumnLabel(column)} · ${date}${
-    isCurrent ? ' (current)' : ''
-  } — open this snapshot's diff`;
+  // It begins with the text on the button, so what someone reads out loud finds it (WCAG 2.5.3).
+  const intent = `${mcpMatrixColumnLabel(column)}${isCurrent ? ' current' : ''} · ${date} — open this snapshot's diff`;
   return (
     <th scope="col" className="px-1 py-2 text-center align-bottom">
       <button
@@ -153,7 +152,7 @@ function ColumnHeader({
             : 'text-fg-muted'
         }`}
       >
-        {mcpMatrixColumnLabel(column)}
+        {mcpMatrixColumnLabel(column)}{' '}
         {isCurrent ? (
           <span className="mt-0.5 text-2xs font-normal uppercase tracking-wider text-fg-muted">
             current

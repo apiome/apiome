@@ -1,0 +1,18 @@
+---
+slug: sign-in-loads-once
+title: "Apiome 1.0.1: signing in opens the app once, not twice"
+description: "The page after sign-in was requested twice, and the second request cancelled the first."
+authors: [apiome]
+---
+
+**Signing in.** After you signed in, the browser asked for the next page twice and threw the first answer away.
+
+{/* truncate */}
+
+### Fixed
+
+- **One page load after signing in** with a password, a provider or single sign-on.
+- **The nightly sign-in check** knows the **Protect your account** step that a new organization's setup ends with.
+
+This is part of **Apiome 1.0.1**, the first bug-fix release of 1.0. The launcher, the user menu and **Help & docs**
+read `1.0.1 (v0.801.3)`. apiome-ui 0.801.3.

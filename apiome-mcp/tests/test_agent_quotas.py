@@ -73,6 +73,16 @@ def _run(coro: Any) -> Any:
     return asyncio.run(coro)
 
 
+@pytest.fixture
+def stopped_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the real clock, for tests that pass their own times and make a caps read fail.
+
+    The guard adds the real time a failed read took to its retry delay. Logging the failure is part of
+    that time, and on a busy machine it is longer than the margins these tests use.
+    """
+    monkeypatch.setattr(agent_quotas.time, "monotonic", lambda: 100.0)
+
+
 # ============================================================================
 # Database reads
 # ============================================================================
@@ -352,6 +362,7 @@ def test_unreadable_caps_fall_back_to_the_last_known_then_free() -> None:
     assert _run(guard.limits_for(object(), _TENANT, 11.0)).license_type == "sponsor"  # type: ignore[arg-type]
 
 
+@pytest.mark.usefixtures("stopped_clock")
 def test_one_failed_first_caps_read_does_not_pin_a_paying_tenant_to_free() -> None:
     """RCM-15 (#7646): the stand-in for unreadable caps is not cached like a real read."""
     paid = AgentQuotaLimits(rps=None, daily_calls=100_000, license_type="paid")
@@ -372,6 +383,7 @@ def test_unread_caps_keep_the_free_rps_limit_and_skip_the_daily_check() -> None:
     assert sources.count_reads == 0
 
 
+@pytest.mark.usefixtures("stopped_clock")
 @pytest.mark.parametrize(("limits_ttl", "retry_at"), [(60.0, 2.0), (0.5, 0.5)])
 def test_a_failed_caps_read_is_retried_after_at_most_two_seconds(limits_ttl: float, retry_at: float) -> None:
     guard, sources = _guard(AgentQuotaLimits(rps=None, daily_calls=None), limits_ttl=limits_ttl)

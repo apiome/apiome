@@ -222,7 +222,10 @@ describe('the Dependencies panel', () => {
     expect(within(plot).getByRole('group')).toHaveAccessibleName(
       'Dependency graph of Petstore: 3 depend on it, it depends on 2'
     );
-    expect(within(plot).getByRole('link', { name: 'Consumer Batch: Batch consumes Petstore (stale)' })).toBeInTheDocument();
+    // A browser names an SVG link by its <title>; jsdom's name library reads the drawn text instead.
+    expect(within(plot).getByRole('link', { name: /Batch \(stale\)$/ }).querySelector('title')).toHaveTextContent(
+      'Consumer Batch: Batch consumes Petstore (stale)',
+    );
     const expand = screen.getByTestId(`graph-expand-${id(1)}`);
     expect(expand).toHaveAttribute('aria-pressed', 'false');
     await act(async () => {

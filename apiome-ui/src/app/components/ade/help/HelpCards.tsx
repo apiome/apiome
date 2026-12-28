@@ -104,7 +104,6 @@ function HelpGridCard({ card, onGetStarted }: { card: HelpCard; onGetStarted: ()
       <button
         type="button"
         disabled
-        aria-label={`${card.title} (coming soon)`}
         className={cn(cardClass(false), 'help-card--soon')}
         {...shared}
       >

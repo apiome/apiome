@@ -27,7 +27,7 @@ import { NO_TENANT_LABEL, SUPPORT_ISSUE_URL, supportDetails, type HelpCard } fro
  *
  * One button for both identifiers, not one each: a support report needs the pair, and copying
  * them together is what stops half of it arriving. The confirmation swaps the glyph **and**
- * the accessible name (`Copy support details` → `Copied support details`), so it is never
+ * the accessible name (`Copy details for support` → `Copied details for support`), so it is never
  * colour-and-shape alone — the same treatment the profile page's id tiles use.
  */
 
@@ -112,7 +112,7 @@ export default function HelpSupportCard({ card, tenantId, buildLabel }: HelpSupp
           variant="outline"
           size="sm"
           onClick={handleCopy}
-          aria-label={copied ? 'Copied support details' : 'Copy support details'}
+          aria-label={copied ? 'Copied details for support' : 'Copy details for support'}
           data-testid="help-support-copy"
         >
           {copied ? <Check className="text-ok" aria-hidden /> : <Copy aria-hidden />}

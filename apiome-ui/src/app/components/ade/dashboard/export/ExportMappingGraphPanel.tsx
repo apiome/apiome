@@ -622,7 +622,6 @@ export function ExportMappingGraphPanel({
                   data-dimmed={overlay ? dimmed : undefined}
                   role="button"
                   tabIndex={index === graphFocusIndex ? 0 : -1}
-                  aria-label={labelFor(entry)}
                   aria-pressed={isSelected}
                   ref={(el) => {
                     if (el) nodeRefs.current.set(entry.key, el);
@@ -643,6 +642,7 @@ export function ExportMappingGraphPanel({
                   onKeyDown={(event) => handleNodeKeyDown(event, index)}
                   className={cn('cursor-pointer outline-none', dimmed && 'xstd-fov-dimmed')}
                 >
+                  <title>{labelFor(entry)}</title>
                   {/* Visible keyboard-focus outline (WCAG 2.4.7) — outline-none removes the UA's. */}
                   {focusedNodeKey === entry.key && (
                     <ProjectionFocusRing placed={placed} testId="export-mapping-focus-ring" />

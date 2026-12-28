@@ -463,7 +463,7 @@ function AccessUrlCell({ version, copied, onCopy }: AccessUrlCellProps) {
       type="button"
       className="pub-url"
       data-copied={copied || undefined}
-      aria-label={`Copy access URL for ${publishedRowLabel(version)}`}
+      aria-label={`${label}: copy access URL for ${publishedRowLabel(version)}`}
       title={label}
       data-testid={`published-access-url-${version.id}`}
       onClick={onCopy}

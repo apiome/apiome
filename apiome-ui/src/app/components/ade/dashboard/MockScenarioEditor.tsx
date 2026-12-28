@@ -588,7 +588,7 @@ function ChaosBlockFields({ draft, onChange, ariaPrefix }: ChaosBlockFieldsProps
           })
         }
         className="self-start"
-        aria-label={`Add ${ariaPrefix.toLowerCase()} route override`}
+        aria-label={`Add route override to ${ariaPrefix.toLowerCase()}`}
       >
         <Plus className="h-3.5 w-3.5" /> Add route override
       </Button>
@@ -1172,7 +1172,7 @@ export function MockScenarioEditor({
                       })
                     }
                     className="self-start"
-                    aria-label={`Add scenario ${scenarioIndex + 1} chaos`}
+                    aria-label={`Add scenario chaos to scenario ${scenarioIndex + 1}`}
                   >
                     <Plus className="h-3.5 w-3.5" /> Add scenario chaos
                   </Button>

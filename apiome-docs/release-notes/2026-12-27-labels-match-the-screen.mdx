@@ -1,0 +1,20 @@
+---
+slug: labels-match-the-screen
+title: "Controls are called what they say on the screen"
+description: "About 25 buttons, links and cards had a hidden name that did not contain their visible text. Voice control could not find them, and the accessibility checks failed on main."
+authors: [apiome]
+---
+
+**Accessibility.** Someone who uses voice control says the words they see. On about 25 controls that did not work: a hidden
+label replaced the visible text with other words (WCAG 2.5.3, *Label in Name*).
+
+{/* truncate */}
+
+- **Cards and links** on the launcher, in the MCP library, in the Export studio's source list and on a primitive's page are
+  named by their own text. A screen reader now also reads an MCP server's grade, health and version count.
+- **Buttons** begin with the text they show: *Insert token into binding 1*, not *Insert a token into binding 1*.
+- **Graph nodes** in the dependency graph, the workflow graph and the export maps keep their full sentence as their name,
+  and show it when you point at them.
+- **Why now.** axe-core 4.14, which came with the dependency updates of 26 December, checks this rule by default, so *Apiome
+  UI Accessibility* and *Apiome UI Signed-out E2E* failed on `main`. No rule was turned off and no test skipped.
+- apiome-ui 0.801.4.

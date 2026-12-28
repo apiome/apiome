@@ -278,16 +278,6 @@ export function launcherComingNext(
   return [...unshipped, ...LAUNCHER_COMING_NEXT];
 }
 
-/**
- * The accessible name of a tile.
- *
- * @param name The product name.
- * @returns The `aria-label` to put on the tile, e.g. `Open Control Panel`.
- */
-export function launcherItemLabel(name: string): string {
-  return `Open ${name}`;
-}
-
 /** How long ago a "last opened" time may be and still be worth printing: a year. */
 const LAST_OPENED_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 

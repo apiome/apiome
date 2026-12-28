@@ -41,7 +41,7 @@ test('home: the launcher names its regions, its h1 and every application', async
       - heading "Your API specification workspace" [level=1]
       - region "Applications":
         - heading "Applications" [level=2]
-        - link "Open Control Panel"
+        - link /Control Panel/
       - region "Resources":
         - heading "Resources" [level=2]
   `);
