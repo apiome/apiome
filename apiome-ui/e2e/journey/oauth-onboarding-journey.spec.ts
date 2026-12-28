@@ -570,7 +570,19 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
   });
 
   test('14. a stale session of a passwordless account cannot turn 2FA off', async ({ page }) => {
-    // Riley is signed in from test 13. Make that sign-in look half an hour old.
+    const signInWithCode = async () => {
+      await page.context().clearCookies();
+      await setMockPersona(rileyOnGithub());
+      await startLogin(page, 'github');
+      await page.waitForURL(/\/login\/2fa/, { timeout: 60_000 });
+      await page.getByTestId('two-factor-totp-code').fill(generateTotp(oauthTfaSecret));
+      await page.getByTestId('two-factor-submit').click();
+      await page.waitForURL(/\/ade/, { timeout: 60_000 });
+    };
+
+    // Each test starts in a new browser context, so test 13's session is not here: sign in, then
+    // make that sign-in look half an hour old.
+    await signInWithCode();
     expect(await ageSessions(RILEY_EMAIL, 30)).toBeGreaterThan(0);
 
     const refused = await postAuthApi(page, AUTH_API.twoFactorDisable, {});
@@ -579,13 +591,7 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
     expect((await getTwoFactorState(RILEY_EMAIL)).enabled).toBe(true);
 
     // Signing in with the provider again — and passing the second step — makes the session fresh.
-    await page.context().clearCookies();
-    await setMockPersona(rileyOnGithub());
-    await startLogin(page, 'github');
-    await page.waitForURL(/\/login\/2fa/, { timeout: 60_000 });
-    await page.getByTestId('two-factor-totp-code').fill(generateTotp(oauthTfaSecret));
-    await page.getByTestId('two-factor-submit').click();
-    await page.waitForURL(/\/ade/, { timeout: 60_000 });
+    await signInWithCode();
 
     const allowed = await postAuthApi(page, AUTH_API.twoFactorDisable, {});
     await expectAuthOk(allowed, 'two-factor/disable (fresh passwordless session)');
