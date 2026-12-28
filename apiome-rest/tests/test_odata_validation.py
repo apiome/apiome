@@ -589,6 +589,8 @@ def test_only_a_v4_xml_document_builds_the_xml_schemas(monkeypatch):
     adapter.prepare((_EXAMPLES / "odata" / "07-csdl-json-trippin.json").read_text(encoding="utf-8"))
     adapter.prepare(_LEGACY_CORPUS[0].read_text(encoding="utf-8"))
     adapter.prepare("not a document")
+    # Refused by the parser before validation, so it must not cost a schema build.
+    adapter.prepare((_EXAMPLES / "odata" / "adversarial" / "01-external-dtd-entity.xml").read_text(encoding="utf-8"))
     assert built == []
     adapter.prepare((_EXAMPLES / "odata" / "01-northwind.edmx").read_text(encoding="utf-8"))
     assert built == [True]
