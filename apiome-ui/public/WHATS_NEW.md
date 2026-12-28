@@ -1,4 +1,4 @@
-# Apiome 1.0
+# Apiome 1.0.1
 
 We continue to improve the platform based on your feedback with improvements and new features!
 
@@ -6,7 +6,7 @@ We continue to improve the platform based on your feedback with improvements and
 
 ## Features/Improvements
 
-- **This release is Apiome 1.0** — the version on the launcher, in the user menu and on **Help & docs** now reads `1.0 (v…)`: the release first, then the build. The releases after it are 1.1, 1.2 and so on. Everything listed here is part of 1.0; earlier notes are under **Full release notes**
+- **This release is Apiome 1.0.1** — the first bug-fix release of 1.0; what it fixes comes first under **Bug Fixes**. The version on the launcher, in the user menu and on **Help & docs** reads `1.0.1 (v…)`: the release first, then the build. The next release with new features is 1.1. Everything else listed here came with 1.0; earlier notes are under **Full release notes**
 - **Agent access is read-only** — under **MCP → Agent access**, an agent can no longer be given an operation of your API that writes. **Write operations that were switched on are off now, so agent calls to them stop working.** They stay in the list, marked **Not available**; there is no confirmation and no switch any more, and it is the same for **Production** and **Mock**. Read operations, agent keys, limits and usage work as before. Apiome goes by the method (`GET`, `HEAD` and GraphQL queries read), so an API whose `GET` changes something is not made safe by this. See **Agent access** in the docs
 - **AI agents only read through MCP** — an agent connected through Apiome's MCP server can no longer start a contract run or record a deployment: `contract_run_start` and `pact.record_deployment` are gone, and so are their switches in **Contracts → Settings** and **Pacts → Settings → Agents**. A chat bot can be talked into doing harm and a valid key has to be obeyed, so MCP offers nothing harmful to obey. Agents still check payloads, read contracts, runs and pacts, and ask can-i-deploy. People and pipelines start runs and record deployments with REST and the CLI as before. Give an agent an MCP key and no other key. See **Agent access** in the docs
 - **Recording mock calls needs an API key** — a call tagged `X-Mock-Capture` is now recorded only when it also sends an API key of the workspace in `X-Api-Key`, so a stranger can no longer write into a consumer's capture session or use up the workspace's sessions. Any other tagged call is still answered, with `X-Mock-Capture: refused; reason=not-allowed`. A private capture URL works without a key, as before. To let a network you control record without a key, list it on **Pacts → Settings → Mock capture**, or with `apiome pact capture-settings set --allow <CIDR>`.
@@ -181,6 +181,10 @@ We continue to improve the platform based on your feedback with improvements and
 - **Pacts: the Pacts workspace is complete** — every Pact Broker screen now lives under **Pacts** in the rail: **Pacticipants**, **Pact detail**, the **Network diagram**, **Verification**, **Matrix**, **Can I deploy?**, **Webhooks** and **Environments**, plus publishing a pact straight from the **Import Pact file** dialog. A new **The Pacts workspace** post in the release notes ties them together, and **Pact Broker overview** in the docs now has a map of every screen and how to reach it
 
 ## Bug Fixes
+
+- **1.0.1: signing in opens the app once, not twice** — after signing in with a password, a provider or single sign-on, the browser asked for the next page twice and threw the first answer away. It now loads once.
+
+- **1.0.1: a Compose install starts with only an encryption key set** — with `AUTH_CONFIG_ENC_KEY` set and the optional `AUTH_CONFIG_ENC_ACTIVE_KEY_ID` left out, the REST API, its worker and its scheduler stopped at startup. A blank id now means "not set".
 
 - **Dependencies upgraded past their known advisories** — Next.js is now 16.5.3, which closes the remote-code-execution advisories in its image optimizer and `next/og`, and `handlebars`, PyJWT, Starlette (through FastAPI 0.136) and the other flagged packages are on fixed versions. The REST image now installs the Python versions in `uv.lock` and the UI image the versions in `yarn.lock`, so each image ships what the tests ran against. The few advisories left open, each with the reason Apiome cannot reach it, are listed in `docs/security/DEPENDENCY_ADVISORIES.md`
 
