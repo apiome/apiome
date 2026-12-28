@@ -169,6 +169,15 @@ describe('apiome-browse image context', () => {
     expect(rules.indexOf('**/.env*')).toBeGreaterThan(rules.indexOf('!apiome-browse/**'));
     expect(rules.filter((rule) => rule.startsWith('!') && rule.includes('.env'))).toEqual([]);
   });
+
+  it('sends the changelog.md route: no Markdown rule reaches below the package root', () => {
+    // A `*.md` rule matches folders too, and `changelog.md/` is a route folder.
+    expect(
+      existsSync(path.join(BROWSE_ROOT, 'src/app/tenant/[tenantSlug]/[projectSlug]/changelog.md/route.ts')),
+    ).toBe(true);
+    const rules = dockerignore.split('\n').filter((line) => line && !line.startsWith('#'));
+    expect(rules.filter((rule) => rule.endsWith('.md'))).toEqual(['apiome-browse/*.md']);
+  });
 });
 
 describe('apiome-browse lockfiles', () => {

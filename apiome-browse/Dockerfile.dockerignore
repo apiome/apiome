@@ -48,4 +48,5 @@ apiome-browse/Dockerfile.dockerignore
 apiome-browse/.dockerignore
 apiome-browse/docker-compose.yml
 apiome-browse/*.sh
-apiome-browse/**/*.md
+# The notes beside the manifest only: `**/*.md` would also drop the route folder changelog.md/.
+apiome-browse/*.md
