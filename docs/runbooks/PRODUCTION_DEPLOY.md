@@ -737,7 +737,7 @@ the newest version. Remove the old version only once it reports `tokens_resealed
 These scripts rewrite `versions` and other large tables and hold them locked until each script ends,
 so requests stall for that long. Apiome's own production has already run them; this is for an
 installation that has not. Why, how long, and the disk space to keep free:
-`apiome-docs/docs/admin/upgrade-to-rc10-database.mdx`.
+`apiome-docs/docs/admin/upgrade-to-1-0-database.mdx`.
 
 ```bash
 cd /opt/apiome

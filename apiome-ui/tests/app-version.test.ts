@@ -1,5 +1,5 @@
 /**
- * The build badge (`lib/app-version.ts`): an unstamped build names its release candidate.
+ * The build badge (`lib/app-version.ts`): an unstamped build names its release.
  */
 import packageJson from '../package.json';
 
@@ -23,14 +23,14 @@ describe('app-version', () => {
     return mod!;
   }
 
-  test('an unstamped build shows the semver and RC10', () => {
-    const { APP_VERSION_BADGE, APP_RELEASE_CANDIDATE } = load();
-    expect(APP_RELEASE_CANDIDATE).toBe('RC10');
-    expect(APP_VERSION_BADGE).toBe(`v${packageJson.version} RC10`);
+  test('an unstamped build shows the release and the semver', () => {
+    const { APP_VERSION_BADGE, APP_RELEASE } = load();
+    expect(APP_RELEASE).toBe('1.0');
+    expect(APP_VERSION_BADGE).toBe(`1.0 (v${packageJson.version})`);
   });
 
   test('a blank build label still reads as unstamped', () => {
-    expect(load('   ').APP_VERSION_BADGE).toBe(`v${packageJson.version} RC10`);
+    expect(load('   ').APP_VERSION_BADGE).toBe(`1.0 (v${packageJson.version})`);
   });
 
   test('a CI build label wins', () => {

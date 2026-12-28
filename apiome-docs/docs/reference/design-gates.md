@@ -5,7 +5,7 @@ sidebar_position: 13.5
 tags: [content, reference]
 ---
 
-The quiet pass (RC6) made `apiome-ui` calmer. Honey is back to being a brand colour, page headers
+The quiet pass made `apiome-ui` calmer. Honey is back to being a brand colour, page headers
 are short, a page has one banner, and the data starts near the top of the screen. The **design
 gates** are the tests that keep it that way. Each one turns a rule in `docs/mockups/DESIGN.md`
 into a check that fails a pull request. Epic 13 (#5596) built them, together with the design

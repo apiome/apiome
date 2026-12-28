@@ -1042,7 +1042,7 @@ the work. [Specification imports](#specification-imports), [API Library imports]
 round-trips](#conversions-and-round-trips), large and live [contract
 runs](./background-jobs.mdx#how-a-contract-run-runs) and [pact commit
 statuses](./background-jobs.mdx#how-a-commit-status-is-sent) run in the worker too: the API only
-queues them. RC10
+queues them. Apiome 1.0
 moves all of it under one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker
@@ -1446,7 +1446,7 @@ API](./background-jobs.mdx#the-job-api)). Every job — whatever its kind — is
 
 | Setting | Default | Means |
 | --- | --- | --- |
-| `APIOME_JOB_SUBMIT_WAIT_SECONDS` | `2` | How long a job-creating request waits for its job before it answers `202`. `0` answers `202` at once, as before RC10. A caller can ask for another wait with `Prefer: wait=N` |
+| `APIOME_JOB_SUBMIT_WAIT_SECONDS` | `2` | How long a job-creating request waits for its job before it answers `202`. `0` answers `202` at once, as before 1.0. A caller can ask for another wait with `Prefer: wait=N` |
 | `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS` | `10` | The longest wait a caller's `Prefer: wait=N` gets |
 | `APIOME_JOB_POLL_RETRY_AFTER_SECONDS` | `2` | The `Retry-After` on a `202` and on a status read of an unfinished job: how long clients wait before they poll again |
 
@@ -2245,7 +2245,7 @@ that migration drops and builds it again.
 
 :::warning Upgrading across `V400` to `V490`
 Building indexes ahead of time does not avoid the long locks of these migrations. Upgrade in a
-maintenance window: see [Upgrade notes — database (RC10)](./upgrade-to-rc10-database.mdx).
+maintenance window: see [Upgrade notes — database (1.0)](./upgrade-to-1-0-database.mdx).
 :::
 
 Each `apiome-db` migration runs in one transaction, so an index it creates blocks writes to that

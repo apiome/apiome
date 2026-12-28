@@ -1,21 +1,21 @@
 name: Apiome Release Notes
 
-# When an RC is tagged (`RC6`), write its release-notes post for the documentation site and open
+# When a release is tagged (`1.0`), write its release-notes post for the documentation site and open
 # a pull request with it (DOCS-1.12, #5629). `scripts/gen-release-notes.ts --close` records the
-# RC in `apiome-docs/release-notes/releases.json` — its REST versions run from the previous RC to
+# release in `apiome-docs/release-notes/releases.json` — its REST versions run from the previous release to
 # the newest `apiome-rest/CHANGELOG.md` entry at the tag — and merges those changelog sections
-# with the app's What's new at the tag into `apiome-docs/release-notes/rc6.md`.
+# with the app's What's new at the tag into `apiome-docs/release-notes/1.0.md`.
 #
 # The rolling "Unreleased" post needs no workflow: the docs build regenerates it from `main`.
 
 on:
   push:
-    tags: [ 'RC*' ]
+    tags: [ '[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+' ]
   # Re-run for an existing tag, e.g. after a failed run.
   workflow_dispatch:
     inputs:
       release:
-        description: 'RC tag to close, e.g. RC6'
+        description: 'Release tag to write the post for, e.g. 1.0'
         required: true
 
 permissions:
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   post:
-    name: Write the RC's release notes
+    name: Write the release's release notes
     runs-on: self-hosted
     timeout-minutes: 20
     # Opens a pull request with the regenerated files: the only job that writes (#7676).
@@ -52,7 +52,7 @@ jobs:
           node-version: lts/*
 
       # The milestone of the same name links "every issue in this release"; none is fine.
-      - name: Find the RC's milestone
+      - name: Find the release's milestone
         id: milestone
         env:
           GH_TOKEN: ${{ github.token }}

@@ -5,7 +5,7 @@ sidebar_position: 12
 tags: [content]
 ---
 
-The API Library to project journey is one Playwright test that walks the whole path RC6 ships, through
+The API Library to project journey is one Playwright test that walks the whole path a user takes, through
 the real app, REST API and database. Each screen has its own unit tests; this one notices when a
 change to one screen breaks the hand-off to the next. RC6-H1
 (#6208) added it.
@@ -67,7 +67,7 @@ A second test in the same workflow walks the export path from import to download
 | 5 | API Library → tick three items → **Export 3…** | One GraphQL batch job downloads `export-batch.zip`; its manifest lists all three items as completed |
 
 It runs with no preview override (`NEXT_PUBLIC_APIOME_PREVIEW_FEATURES` empty): the Export studio
-is released in RC7, so the journey exercises it as users get it. The value follows the release gate
+is released, so the journey exercises it as users get it. The value follows the release gate
 by itself, and a unit test fails if the workflow builds with a different one.
 
 To run it locally, from `apiome-ui/`:

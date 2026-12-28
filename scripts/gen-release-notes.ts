@@ -1,30 +1,30 @@
 #!/usr/bin/env node
 /**
- * Release notes for the documentation site, one post per RC (DOCS-1.12, #5629).
+ * Release notes for the documentation site, one post per release (DOCS-1.12, #5629).
  *
  * Release information lives in two files that never meet: the REST API's Keep-a-Changelog
  * file (`apiome-rest/CHANGELOG.md`, one section per REST version) and the app's What's new
- * feed (`apiome-ui/public/WHATS_NEW.md`, one document per RC). This script merges them by
+ * feed (`apiome-ui/public/WHATS_NEW.md`, one document per release). This script merges them by
  * release into `apiome-docs/release-notes/<release>.md` — blog posts of the Docusaurus site —
  * Issue references (`#1234`) stay plain text, and a link to a repository file that is not a
  * page of the site keeps its text and loses its link: the docs never link to GitHub.
  *
- * Which REST versions belong to which RC is recorded in `apiome-docs/release-notes/releases.json`
- * (`restAfter` < version ≤ `restThrough`), as is the git ref the RC's What's new is read from.
+ * Which REST versions belong to which release is recorded in `apiome-docs/release-notes/releases.json`
+ * (`restAfter` < version ≤ `restThrough`), as is the git ref the release's What's new is read from.
  *
  * Usage (Node ≥ 22.18 runs this file directly; no build step):
  *
  *   node scripts/gen-release-notes.ts
- *       Write the rolling `unreleased.md`: every REST version after the last closed RC, plus the
- *       What's new for the RC in progress. Runs before every docs build, so the page always
+ *       Write the rolling `unreleased.md`: every REST version after the last closed release, plus the
+ *       What's new for the release in progress. Runs before every docs build, so the page always
  *       matches `main`. The file is generated and not committed.
  *
- *   node scripts/gen-release-notes.ts --close RC6 [--ref RC6] [--milestone 6] [--date 2026-10-31]
- *       Close an RC: record it in `releases.json` (its REST range ends at the newest changelog
- *       version) and write its post, `rc6.md`. Run on tag by `.github/workflows/apiome-release-notes.yml`.
+ *   node scripts/gen-release-notes.ts --close 1.0 [--ref 1.0] [--milestone 6] [--date 2027-01-15]
+ *       Close a release: record it in `releases.json` (its REST range ends at the newest changelog
+ *       version) and write its post, `1.0.md`. Run on tag by `.github/workflows/apiome-release-notes.yml`.
  *
  *   node scripts/gen-release-notes.ts --release RC4
- *       Re-render the post of an RC already in `releases.json` (reads What's new from git).
+ *       Re-render the post of a release already in `releases.json` (reads What's new from git).
  */
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -43,22 +43,22 @@ export const PATHS = {
   docsDir: 'apiome-docs/docs',
 } as const;
 
-/** File name of the rolling post for work not yet in a closed RC. */
+/** File name of the rolling post for work not yet in a closed release. */
 export const UNRELEASED_FILE = 'unreleased.md';
 
-/** One closed RC, as recorded in `releases.json`. */
+/** One closed release, as recorded in `releases.json`. */
 export interface Release {
-  /** The RC's name, which is also its milestone title and its tag, e.g. `RC4`. */
+  /** The release's name, which is also its milestone title and its tag, e.g. `1.0`. */
   name: string;
   /** GitHub milestone number, recorded for maintainers. The posts never link to it. */
   milestone?: number;
-  /** The day the RC closed (`YYYY-MM-DD`); the post's date. */
+  /** The day the release closed (`YYYY-MM-DD`); the post's date. */
   closed: string;
-  /** The last REST version of the previous RC (exclusive lower bound). */
+  /** The last REST version of the previous release (exclusive lower bound). */
   restAfter: string;
-  /** The last REST version in this RC (inclusive upper bound). */
+  /** The last REST version in this release (inclusive upper bound). */
   restThrough: string;
-  /** Git ref (tag or commit) at which this RC's `WHATS_NEW.md` is read. */
+  /** Git ref (tag or commit) at which this release's `WHATS_NEW.md` is read. */
   whatsNewRef: string;
 }
 
@@ -66,7 +66,7 @@ export interface Release {
 export interface Manifest {
   /** GitHub repository URL, recorded for maintainers. The posts never link to GitHub. */
   repository: string;
-  /** Closed RCs, oldest first. */
+  /** Closed releases, oldest first. */
   releases: Release[];
 }
 
@@ -82,7 +82,7 @@ export interface ChangelogSection {
 
 /** The parts of a What's new document a post uses. */
 export interface WhatsNew {
-  /** The `# …` title, e.g. `Apiome 08-2026 RC5`. */
+  /** The `# …` title, e.g. `Apiome 1.0`. */
   title: string;
   /** From the first `## ` section up to the `---` rule that ends the notes. */
   body: string;
@@ -180,7 +180,7 @@ export function sectionsInRange(
 /**
  * Pull the notes out of a What's new document.
  *
- * The feed opens with a `# Apiome <month> <RC>` title and an intro paragraph, and closes with
+ * The feed opens with a `# Apiome <release>` title and an intro paragraph, and closes with
  * links to videos and a feedback section after a `---` rule. Only the sections in between —
  * *Features/Improvements*, *Bug Fixes* — are release notes.
  *
@@ -384,7 +384,8 @@ export function renderPost(input: PostInput): string {
   const quote = (value: string) => JSON.stringify(value);
   const parts: string[] = [
     '---',
-    `slug: ${input.slug}`,
+    // Quoted when it is a number (`1.0`): YAML would read it as 1, and the post would move.
+    `slug: ${/^[\d.]+$/.test(input.slug) ? JSON.stringify(input.slug) : input.slug}`,
     `title: ${quote(input.title)}`,
     `description: ${quote(input.description)}`,
     `date: ${input.date}`,
@@ -441,9 +442,9 @@ export interface Sources {
 }
 
 /**
- * Build the post of a closed RC.
+ * Build the post of a closed release.
  *
- * @param release The RC, from the manifest.
+ * @param release The release, from the manifest.
  * @param whatsNew Its What's new, read at `release.whatsNewRef`.
  * @param sources Manifest, changelog and site routes.
  * @returns The post's contents.
@@ -456,7 +457,7 @@ export function renderReleasePost(release: Release, whatsNew: WhatsNew | null, s
     title: `Apiome ${release.name}`,
     description: `Everything in Apiome ${release.name}: the app's What's new and the REST API changes.`,
     date: release.closed,
-    intro: `${release.name} closed on ${release.closed}. It brings the app notes below and ${restSpan(rest)}.`,
+    intro: `${release.name} ${/^RC/.test(release.name) ? 'closed' : 'was released'} on ${release.closed}. It brings the app notes below and ${restSpan(rest)}.`,
     whatsNew,
     rest,
     whatsNewLinks: {sourceDir: path.posix.dirname(PATHS.whatsNew), repository, siteRoutes: sources.siteRoutes},
@@ -465,10 +466,10 @@ export function renderReleasePost(release: Release, whatsNew: WhatsNew | null, s
 }
 
 /**
- * Build the rolling post for everything after the last closed RC.
+ * Build the rolling post for everything after the last closed release.
  *
- * The current What's new is included unless its title names an RC that has already closed
- * (the gap between tagging an RC and starting the next one's notes).
+ * The current What's new is included unless its title names a release that has already closed
+ * (the gap between tagging a release and starting the next one's notes).
  *
  * @param whatsNew The current What's new.
  * @param sources Manifest, changelog and site routes.
@@ -499,13 +500,13 @@ export function renderUnreleasedPost(whatsNew: WhatsNew | null, sources: Sources
 }
 
 /**
- * Record a newly closed RC: its REST range runs from the previous RC to the newest version.
+ * Record a newly closed release: its REST range runs from the previous one to the newest version.
  *
  * @param manifest The manifest to extend (not mutated).
- * @param sections The changelog at the RC's tag.
- * @param options The RC's name, git ref, milestone number and close date.
+ * @param sections The changelog at the release's tag.
+ * @param options The release's name, git ref, milestone number and close date.
  * @returns The new manifest and the release that was added.
- * @throws When the RC is already recorded, or the changelog has no version past the last RC.
+ * @throws When the release is already recorded, or the changelog has no version past the last one.
  */
 export function closeRelease(
   manifest: Manifest,
@@ -560,7 +561,7 @@ export function parseArgs(argv: string[]): Record<string, string> {
   for (let i = 0; i < argv.length; i += 2) {
     const name = argv[i].replace(/^--/, '');
     if (!known.has(name) || argv[i + 1] === undefined) {
-      throw new Error(`usage: gen-release-notes.ts [--close RC6 [--ref RC6] [--milestone 6] [--date YYYY-MM-DD]] [--release RC4]`);
+      throw new Error(`usage: gen-release-notes.ts [--close 1.0 [--ref 1.0] [--milestone 6] [--date YYYY-MM-DD]] [--release 1.0]`);
     }
     args[name] = argv[i + 1];
   }

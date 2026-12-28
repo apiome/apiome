@@ -42,8 +42,8 @@ on every change to `apiome-ui/`. It needs no database and no session:
 
 ### API Library, Projects and Versions
 
-RC6 releases API Library, Projects and Versions, so the gate holds every one of their screens and
-dialogs with no exceptions (RC6-H2, #6209):
+The gate holds every screen and dialog of API Library, Projects and Versions with no
+exceptions (RC6-H2, #6209):
 
 | Surface | Ledger entry | Fixtures |
 | --- | --- | --- |
