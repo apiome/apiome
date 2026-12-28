@@ -17,15 +17,26 @@ import sys
 import threading
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "acme-corp/orders-api/1.1.0"
 PROJECT = "/tenant/acme-corp/orders-api"
+SECURITY_TXT = "Contact: mailto:security@example.com\nExpires: 2027-06-01T00:00:00.000Z\n"
 
 _spec = importlib.util.spec_from_file_location("check_browse", ROOT / "deploy" / "check_browse.py")
 check_browse = importlib.util.module_from_spec(_spec)
 sys.modules["check_browse"] = check_browse
 _spec.loader.exec_module(check_browse)
+
+
+def report_link(page: str) -> str:
+    """A **Report this API** link as Browse renders it.
+
+    :param page: The address the e-mail names.
+    """
+    body = quote(f"Page: {page}\r\n\r\nWhat is wrong with it?\r\n", safe="")
+    return f'<a href="mailto:security@example.com?subject=Report&amp;body={body}">Report this API</a>'
 
 
 class Browse(http.server.BaseHTTPRequestHandler):
@@ -40,7 +51,11 @@ class Browse(http.server.BaseHTTPRequestHandler):
             settings = json.dumps({
                 "restApiBaseUrl": f"{base}/v1", "mockBaseUrl": self.server.mock, "relayToken": "token",
             }, separators=(",", ":"))
-            return 200, {}, f"<script>push([1,{json.dumps(settings)}])</script>"
+            return 200, {}, report_link(base + path) + f"<script>push([1,{json.dumps(settings)}])</script>"
+        if path == PROJECT:
+            return 200, {}, report_link(base + path)
+        if path == "/.well-known/security.txt":
+            return 200, {}, SECURITY_TXT
         if path == f"/v1/schema/{VERSION}":
             return 200, {"Access-Control-Allow-Origin": self.headers["Origin"]}, "{}"
         if path == "/search?q=orders-api":
@@ -143,6 +158,18 @@ class CheckTests(unittest.TestCase):
     def test_a_portal_with_the_wrong_public_address_fails(self) -> None:
         self.server.faults["/portal/sign-out"] = (403, {}, "Forbidden")
         self.assert_fails("Portal", "BROWSE_PUBLIC_URL")
+
+    def test_a_site_without_a_contact_address_fails(self) -> None:
+        self.server.faults["/.well-known/security.txt"] = (404, {}, "no contact address")
+        self.assert_fails("security.txt", "APIOME_CONTACT_EMAIL")
+        self.server.faults = {"/.well-known/security.txt": (200, {}, "<html>Sign in</html>")}
+        self.assert_fails("security.txt", "without a Contact")
+
+    def test_a_page_without_its_report_link_fails(self) -> None:
+        self.server.faults[PROJECT] = (200, {}, "<h1>Orders</h1>")
+        self.assert_fails("Report link", "APIOME_CONTACT_EMAIL")
+        self.server.faults[PROJECT] = (200, {}, report_link(PROJECT))
+        self.assert_fails("Report link", "BROWSE_PUBLIC_URL")
 
     def test_a_site_that_does_not_answer_fails_every_check(self) -> None:
         output = io.StringIO()

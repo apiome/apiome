@@ -8,6 +8,7 @@ import { EntityHeader } from '../../../components/EntityHeader';
 import { VersionTimeline } from '../../../components/VersionTimeline';
 import { IntentLink } from '../../../components/IntentLink';
 import { useNow } from '../../../components/NowProvider';
+import { ReportLink } from '../../../components/ReportLink';
 import { PactBadges } from './PactBadges';
 import type { Severity } from '../../../../../lib/changelog/types';
 import { pickCardFacts, type CardFacts } from '../../../../../lib/cardFacts';
@@ -46,6 +47,8 @@ interface ProjectClientProps {
   projectSlug: string;
   /** The REST root browsers reach, from the server (`publicConfig()`). */
   restApiBaseUrl: string;
+  /** The **Report this API** link (`reportHref()`); null when the site has no contact address. */
+  reportHref: string | null;
 }
 
 export function ProjectClient({
@@ -56,6 +59,7 @@ export function ProjectClient({
   tenantSlug,
   projectSlug,
   restApiBaseUrl,
+  reportHref,
 }: ProjectClientProps) {
   const now = useNow();
   const latest = versions[0];
@@ -190,6 +194,7 @@ export function ProjectClient({
                 </svg>
                 JSON Feed
               </a>
+              <ReportLink href={reportHref} />
             </>
           }
         />

@@ -147,8 +147,9 @@ is released too, so any account can add it.
 
 `apiome-db users delete <email>` on the server does the same.
 
-What the person created stays, and so does an empty row for the account, so that a project still has
-its creator. `apiome-db users delete <email> --hard` removes that row too. It works only for an account
+What the person created stays, and so does a row for the account, with their name and old address, so that a project
+still has its creator. When the person asks to be erased, clear that row too: see
+[Answer a request for erasure](./reports-and-erasure.mdx#answer-a-request-for-erasure). `apiome-db users delete <email> --hard` removes that row too. It works only for an account
 that nothing refers to, such as one created by mistake. For any other it names the tables that refer
 to the account and deletes nothing.
 

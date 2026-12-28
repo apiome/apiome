@@ -9,7 +9,12 @@
 3. Describe the problem, the version, and the steps to reproduce it. Say whether you saw it on apiome.app or on a copy that you
    host yourself.
 
+No GitHub account? Write to [ksuenobu@fastmail.com](mailto:ksuenobu@fastmail.com) instead, with the same details.
+
 Test with your own account and your own data only. If you come across somebody else's data, stop, and say so in the report.
+
+**A public API that should not be public,** such as one with a leaked secret, is not a fault in Apiome. Use **Report this
+API** on its page, which writes to the people who run that site.
 
 ## What we promise
 
@@ -29,6 +34,10 @@ Apiome cannot be reached through it and an expiry date, in
 [.github/dependency-allowlist.toml](.github/dependency-allowlist.toml). A check on pull requests and every night
 enforces it; see [docs/security/DEPENDENCY_ADVISORIES.md](docs/security/DEPENDENCY_ADVISORIES.md).
 
-## Which versions are fixed
+## Supported versions
 
-The service that we host, and the latest release. If you host Apiome yourself, upgrade to the latest release to get a fix.
+| Version | Gets security fixes |
+|---------|---------------------|
+| The service that we host | Yes |
+| The latest release | Yes |
+| Any older release | No: upgrade to the latest release |

@@ -148,6 +148,7 @@ describe('a version page that leaves the Specification tab while it loads', () =
         restApiBaseUrl={REST}
         mockBaseUrl={null}
         tryItAccess={{ relayToken: null, customHosts: false }}
+        reportHref={null}
       />
     );
   };

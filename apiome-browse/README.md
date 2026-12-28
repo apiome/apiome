@@ -84,6 +84,9 @@ NEXT_PUBLIC_BASE_PATH=
 # Example: BROWSE_PUBLIC_URL=https://browse.example.com
 BROWSE_PUBLIC_URL=
 
+# Where visitors report a problem (optional; set it in production). See "Contact address" below.
+APIOME_CONTACT_EMAIL=
+
 # Extra origins the browser may connect to, besides this site and the REST and mock origins
 # (optional; the content security policy's connect-src).
 BROWSE_CSP_CONNECT_SRC=
@@ -187,6 +190,13 @@ the address the request was sent to is used.
 Never build a URL from `request.url`, `request.nextUrl` or `Host`: a client can send any host, and behind a
 proxy they hold an internal address (RCB-9, #7588). Use `siteRoot()` or `publicOrigin()`, and `seeOther()`
 (`src/app/portal/seeOther.ts`) for a redirect, whose `Location` is relative.
+
+### Contact address
+
+`APIOME_CONTACT_EMAIL` is where visitors report a problem (`lib/contact.ts`). With it, `/.well-known/security.txt`
+names the address, and project and version pages have a **Report this API** link that opens an e-mail with the page's
+address filled in. Without it, or when it is not one plain e-mail address, there is no link and the file answers `404`.
+It is read at runtime. apiome-ui serves the same file from the same setting.
 
 ### Development
 

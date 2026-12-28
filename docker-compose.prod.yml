@@ -298,6 +298,8 @@ services:
       DATABASE_URL: postgresql://apiome_browse_ro:${APIOME_BROWSE_DB_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-apiome}
       # Must match `rest` and `mock`; empty makes all Try It visitors share one limit (#7736).
       APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-}
+      # Where visitors report a problem (runbook §3.4). Without it Browse has no report link.
+      APIOME_CONTACT_EMAIL: ${APIOME_CONTACT_EMAIL:-}
       # Limits and tuning: given to the container only when .env sets them (runbook §4.8).
       APIOME_TRUSTED_PROXY_HOPS:
       BROWSE_CACHE_TTL_SECONDS:

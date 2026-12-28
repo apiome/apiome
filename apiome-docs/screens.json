@@ -2599,6 +2599,19 @@
       ]
     },
     {
+      "id": "browse-report-link",
+      "app": "browse",
+      "route": "/tenant/acme-corp/orders-api/1.1.0",
+      "waitFor": "[data-testid=\"report-link\"]",
+      "clip": { "x": 0, "y": 0, "width": 1440, "height": 420 },
+      "data": "signed-out",
+      "sources": [
+        "apiome-browse/src/app/components/ReportLink.tsx",
+        "apiome-browse/src/app/components/EntityHeader.tsx",
+        "apiome-browse/src/app/globals.css"
+      ]
+    },
+    {
       "id": "browse-feedback-tab",
       "app": "browse",
       "route": "/tenant/acme-corp/petstore-sample/1.0.0?tab=feedback",

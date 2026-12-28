@@ -1,0 +1,26 @@
+---
+slug: report-an-api
+title: "Report a public API, and a security.txt"
+description: "Browse has a Report this API link, both sites serve security.txt, and a check finds missing legal links."
+authors: [apiome]
+---
+
+**Browse and the web app.** A visitor who saw a leaked secret or somebody else's API on Browse had nobody to
+tell. Set one address, and people can write to you. (#8110)
+
+{/* truncate */}
+
+- **Report this API** is in the header of every project and version page on Browse. It opens an e-mail to you with the
+  page's address filled in.
+- **`/.well-known/security.txt`** on the web app and on Browse names the same address.
+- **A new deploy check,** `deploy/check_ui.py`, fails when the sign-in page has no link to your terms or your privacy
+  policy. `deploy/check_browse.py` now checks the report link and `security.txt`.
+- **A new guide,** [Reports and erasure requests](/admin/reports-and-erasure), says how to handle a report, hide a
+  workspace and erase a person's data.
+
+## Upgrading
+
+- **Set `APIOME_CONTACT_EMAIL`** to the same address on the web app and on Browse. Without it there is no link and no
+  file, and both checks fail.
+- **Set `APIOME_TERMS_URL` and `APIOME_PRIVACY_URL`** on the web app, if you have not.
+- apiome-ui 0.797.0, apiome-browse 0.76.0.

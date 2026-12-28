@@ -1,0 +1,122 @@
+---
+title: Reports and erasure requests
+description: "Give people an address to write to, handle a report about a public API, and erase a person's data."
+sidebar_position: 5.5
+tags: [admin, operations, browse, security]
+---
+
+People outside your installation write to you for three reasons: a security problem, a public API that should not
+be public, or their own data. This page is for whoever reads that mailbox.
+
+## Set the address
+
+Set `APIOME_CONTACT_EMAIL` to a mailbox that somebody reads every day. Give the **web app** (`apiome-ui/.env`) and the
+**browse site** the same value, then restart both. In the production Compose stack, the browse site takes it from `.env`.
+
+```env
+APIOME_CONTACT_EMAIL=security@example.com
+```
+
+| Where | What appears |
+| --- | --- |
+| Web app and browse site | `/.well-known/security.txt`, the file security researchers look for, with your address |
+| Browse site | A **Report this API** link in the header of every project and version page. It opens an e-mail to you with the page's address filled in |
+
+- **The address is public.** Use a shared mailbox, not somebody's own.
+- **Without it,** or with anything but one plain e-mail address, there is no link, and `security.txt` answers `404`.
+- Project and version pages are cached, so the link can take
+  [a few minutes](./operating-apiome.mdx#how-long-a-public-page-is-cached) to appear or change.
+- A browse site under a sub-path serves `/browse/.well-known/security.txt`. Researchers look at the root of the host, so
+  have your proxy answer there too.
+
+<Screenshot id="browse-report-link" alt="A version page on Browse, with the Report this API link at the right of its header" />
+
+The sign-in page's links to your terms and privacy policy are
+[set separately](./auth-providers.mdx#terms-and-privacy-links). To check all of it after a deploy:
+
+```bash
+python3 deploy/check_ui.py https://app.example.com
+python3 deploy/check_browse.py https://browse.example.com acme-corp/orders-api/1.1.0
+```
+
+## Handle a report about a public API
+
+1. **Answer the sender** the same day: you have the report, and you will look.
+2. **Open the page** named in the e-mail. The address holds the workspace, the project and the version:
+   `/tenant/<workspace>/<project>/<version>`. Open only addresses on your own browse site, and no attachments.
+3. **Decide what it is:**
+
+   | What you see | What to do |
+   | --- | --- |
+   | A password, key or token | [Hide the workspace](#hide-a-workspace) now. Tell its administrators to **replace the secret**: hiding the page does not make it safe again |
+   | Somebody's personal data | Hide the workspace now, then tell its administrators what to remove |
+   | Somebody else's API, or something offensive or illegal | Hide the workspace if the report is plausible, then ask its administrators for their side |
+   | One workspace can read another's private data | That is a leak, not a bad API. Follow `docs/runbooks/DATA_LEAK.md` |
+   | A fault in Apiome itself | Report it privately, as the [security policy](https://github.com/apiome/apiome/blob/main/SECURITY.md) says |
+   | Nothing wrong | Leave it |
+
+4. **Write to the workspace's administrators.** [Tenants](./admin-tenants.mdx) in the admin console lists them, with an
+   **Admin** badge.
+5. **Tell the sender what you decided,** and why.
+
+If only one version is at fault and an administrator of the workspace answers quickly, they can
+[unpublish it](../ship/published.mdx) themselves, and nothing else has to be hidden.
+
+## Hide a workspace
+
+1. **Sign in to the [admin console](./admin-console.mdx)** and choose **Tenants**.
+2. Open the workspace's **⋮** menu and **click “Disable Tenant”**.
+3. **Restart the browse site** to take its pages down at once. Otherwise they can stay up for
+   [about six minutes](./admin-tenants.mdx#disabled-tenants-in-browse). Purge your CDN too, if you have one.
+4. **Check it:** the address in the report answers *Not found*.
+
+Nothing is deleted. The workspace's API keys and MCP keys also stop working while it is disabled. **Enable Tenant** brings
+everything back once the problem is gone.
+
+## Answer a request for erasure
+
+Your privacy policy should say how to ask: name the address above, and say that the request must come from the e-mail
+address of the account. Apiome does not come with a privacy policy, so that page is yours to write.
+
+**Disabling an account erases nothing.** It keeps every detail, so that the account can be enabled again.
+
+1. **Check who asks.** The request must come from the account's own e-mail address. If it does not, write to that address
+   and ask. Somebody else may want the account gone.
+2. **Ask about their workspaces.** Deleting a person leaves their workspaces and projects as they are. A workspace
+   that is only theirs is [deleted separately](./admin-tenants.mdx#delete-and-restore-a-tenant), and purged after 30 days.
+   If they are the only administrator of one that others use, make somebody else an administrator first.
+3. **Delete the account:** [Users](./users.mdx#delete-an-account), then **Delete User**. This removes their
+   sign-ins, sessions, phone number, memberships and license.
+4. **Clear what is left.** Deleting keeps a row with their name and their old address. In `psql`, as the owner of the
+   database:
+
+   ```sql
+   UPDATE apiome.users
+      SET name = 'Deleted user', deleted_email = NULL, password = ''
+    WHERE deleted_at IS NOT NULL AND lower(deleted_email) = lower('person@example.com');
+   ```
+
+   It should say `UPDATE 1`, or more if they had several accounts with that address. `UPDATE 0` means that the account is
+   not deleted yet, or the address is wrong.
+5. **Write down the date and the account's id,** not the address.
+6. **Answer the person:** what is gone, and what is kept.
+
+**What is kept, and why:**
+
+| Kept | For how long |
+| --- | --- |
+| History entries, such as the [access audit](../govern/access-audit.mdx), can name the person by e-mail address. The access audit is a chain of hashes, so never edit it: a changed entry breaks the chain | Until the workspace is purged |
+| What they created in a workspace, such as projects and versions | Until the workspace deletes it |
+| Backups made before the deletion | Until they are [pruned](./operating-apiome.mdx#runbooks). After restoring one, repeat steps 3 and 4 for the ids you wrote down |
+| Logs of your proxy and containers | As long as you keep them |
+
+:::caution This is not legal advice
+Laws such as the GDPR set a deadline, usually one month, and say what you may keep. Ask a lawyer when the person
+objects to what is kept.
+:::
+
+## Where next
+
+- [Tenants](./admin-tenants.mdx) and [Users](./users.mdx) in the admin console
+- [Data retention](./data-retention.mdx): what Apiome deletes by itself
+- [Operating Apiome](./operating-apiome.mdx#runbooks): the runbooks
