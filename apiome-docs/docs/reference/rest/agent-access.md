@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.801.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.802.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `agent-access` · 26 operations
 
@@ -263,7 +263,7 @@ Operation id: `get_agent_key_usage_route_v1_tenants__tenant_slug__agent_keys__ke
 
 **List agent toolsets**
 
-An agent toolset is Agent Access for one published version: which of its operations AI agents may call as MCP tools. Reads (`GET`/`HEAD`, GraphQL queries) are exposed by default; write operations are opt-in, one at a time, with an explicit confirmation.
+An agent toolset is Agent Access for one published version: which of its operations AI agents may call as MCP tools. Only reads (`GET`/`HEAD`, GraphQL queries) can be exposed; a write operation is listed with `writeOp: true` and is never available to agents.
 
 Newest first, with tool counts. `versionId` narrows the list to one version's toolset.
 
@@ -293,9 +293,9 @@ Operation id: `list_agent_toolsets_route_v1_tenants__tenant_slug__agent_toolsets
 
 **Create an agent toolset for a published version**
 
-An agent toolset is Agent Access for one published version: which of its operations AI agents may call as MCP tools. Reads (`GET`/`HEAD`, GraphQL queries) are exposed by default; write operations are opt-in, one at a time, with an explicit confirmation.
+An agent toolset is Agent Access for one published version: which of its operations AI agents may call as MCP tools. Only reads (`GET`/`HEAD`, GraphQL queries) can be exposed; a write operation is listed with `writeOp: true` and is never available to agents.
 
-Creates the toolset for `versionId`, which must be a published, undeleted version in this tenant, and seeds one tool per callable operation: reads enabled (deprecated ones excepted), write operations disabled. `target` is `prod` (default) or `mock`; `enabled` defaults to `true`.
+Creates the toolset for `versionId`, which must be a published, undeleted version in this tenant, and seeds one tool per callable operation: reads enabled (deprecated ones excepted), write operations never. `target` is `prod` (default) or `mock`; `enabled` defaults to `true`.
 
 Requires `api_keys:create`. Audited as `agent.toolset.create`.
 
@@ -593,7 +593,7 @@ Operation id: `export_agent_toolset_server_json_route_v1_tenants__tenant_slug__a
 
 **List an agent toolset's tools**
 
-One row per callable operation of the toolset's version, ordered by operation key: the MCP tool name, whether it is a write op, and whether it is exposed.
+One row per callable operation of the toolset's version, ordered by operation key: the MCP tool name, whether it is a write op (never exposed), and whether it is exposed.
 
 Requires `api_keys:view`.
 
@@ -620,7 +620,7 @@ Operation id: `list_agent_toolset_tools_route_v1_tenants__tenant_slug__agent_too
 
 **Enable or disable one tool**
 
-Set `enabled` on one tool. **Enabling a write operation requires `confirmWriteOp: true`**; without it the request is refused with `agent-toolset-write-op-unconfirmed` and nothing changes. The confirmation is recorded on the tool (`writeConfirmedBy`, `writeConfirmedAt`) and cleared when the tool is disabled, so re-enabling needs a fresh one.
+Set `enabled` on one tool. **A write operation can't be enabled**: agents only read, so the request is refused with `agent-toolset-write-op-refused` and nothing changes. Apiome goes by the method: `GET`, `HEAD` and GraphQL queries are reads, everything else is a write.
 
 Requires `api_keys:edit`. Audited as `agent.toolset.tool.update`.
 
@@ -648,7 +648,7 @@ Request body for enable or disable one tool.
 | --- | --- | --- |
 | 200 | Successful response for enable or disable one tool. | `application/json` [`AgentToolOut`](#schema-agenttoolout) |
 | 404 | No such tool in this tenant's agent toolset. | — |
-| 422 | A write operation was enabled without `confirmWriteOp: true`. | — |
+| 422 | The tool is a write operation, which can't be enabled. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/agent-toolsets/{toolset_id}/upstream-credentials` {#list-upstream-credentials-v1-tenants-tenant-slug-agent-toolsets-toolset-id-upstream-credentials-get}
 
@@ -966,10 +966,9 @@ Attributes:
     id: The tool row id (what the update route addresses).
     operation: The canonical operation key (``GET /pets/{id}``).
     tool_name: The MCP tool name agents see.
-    write_op: Whether the operation mutates. A write op is opt-in.
-    enabled: Whether agents may list and call it.
-    write_confirmed_at: When enabling this write op was confirmed (only while enabled).
-    write_confirmed_by: Who confirmed it.
+    write_op: Whether the operation is a write (not shown to be a read). A write op is never
+        available to agents.
+    enabled: Whether agents may list and call it. Always ``False`` for a write op.
     updated_at: When the row last changed.
     updated_by: Who last changed it.
 
@@ -980,8 +979,6 @@ Attributes:
 | `toolName` | string | yes | Tool Name. |
 | `writeOp` | boolean | yes | Write Op. |
 | `enabled` | boolean | yes | Whether the resource is active. |
-| `writeConfirmedAt` | string (date-time) or null | no | Write Confirmed At. |
-| `writeConfirmedBy` | string or null | no | Write Confirmed By. |
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `updatedBy` | string or null | no | Updated By. |
 
@@ -990,14 +987,12 @@ Attributes:
 Body of ``PATCH /v1/tenants/{t}/agent-toolsets/{id}/tools/{toolId}``.
 
 Attributes:
-    enabled: Expose the operation to agents, or stop exposing it.
-    confirm_write_op: Must be ``true`` to enable a write op. It is ignored when disabling,
-        and when enabling a read.
+    enabled: Expose a read operation to agents, or stop exposing it. A write op can't be
+        exposed.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `enabled` | boolean | yes | Whether the resource is active. |
-| `confirmWriteOp` | boolean | no | Confirm Write Op. |
 
 ### `AgentToolsetCreate` {#schema-agenttoolsetcreate}
 
@@ -1030,7 +1025,6 @@ A toolset with every tool row, ordered by operation key.
 | `descriptionEnrichment` | boolean | no | Description Enrichment. |
 | `toolCount` | integer | yes | Number of tool. |
 | `enabledToolCount` | integer | yes | Number of enabled tool. |
-| `enabledWriteOpCount` | integer | yes | Number of enabled write op. |
 | `createdAt` | string (date-time) | yes | Created At. |
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `createdBy` | string or null | no | Created By. |
@@ -1069,8 +1063,7 @@ Attributes:
     description_enrichment: Whether accepted description-enrichment proposals are served
         (AGX-1.3). ``False`` serves the spec-derived descriptions unchanged.
     tool_count: Callable operations in the version.
-    enabled_tool_count: How many of them are exposed.
-    enabled_write_op_count: How many exposed ones are write ops.
+    enabled_tool_count: How many of them are exposed. All of these only read.
     created_at: When it was created.
     updated_at: When its settings last changed.
     created_by: Who created it.
@@ -1088,7 +1081,6 @@ Attributes:
 | `descriptionEnrichment` | boolean | no | Description Enrichment. |
 | `toolCount` | integer | yes | Number of tool. |
 | `enabledToolCount` | integer | yes | Number of enabled tool. |
-| `enabledWriteOpCount` | integer | yes | Number of enabled write op. |
 | `createdAt` | string (date-time) | yes | Created At. |
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `createdBy` | string or null | no | Created By. |

@@ -1,7 +1,7 @@
 /**
  * The Agent access model — AGX-3.4 (#4540).
  *
- * Pure functions behind MCP → Agent access: payload parsing, the write-op confirmation rule,
+ * Pure functions behind MCP → Agent access: payload parsing, the toolset counts,
  * key-form validation and the request body, allowlist helpers, quota meters and the shapes the
  * usage charts draw.
  */
@@ -28,7 +28,6 @@ import {
   parseExpiryDays,
   parsePublishedVersionOptions,
   toggleName,
-  toolToggleNeedsConfirmation,
   toolsetLabel,
   topBars,
   usageAgentLabel,
@@ -50,8 +49,6 @@ const tool = (over: Partial<AgentTool> = {}): AgentTool => ({
   toolName: 'listPets',
   writeOp: false,
   enabled: true,
-  writeConfirmedAt: null,
-  writeConfirmedBy: null,
   ...over,
 });
 
@@ -64,7 +61,6 @@ const toolset = (tools: AgentTool[]): AgentToolsetDetail => ({
   target: 'prod',
   toolCount: tools.length,
   enabledToolCount: tools.filter((t) => t.enabled).length,
-  enabledWriteOpCount: tools.filter((t) => t.enabled && t.writeOp).length,
   createdAt: null,
   tools,
 });
@@ -91,7 +87,6 @@ describe('parsing', () => {
       target: 'staging',
       toolCount: 2,
       enabledToolCount: 1,
-      enabledWriteOpCount: 0,
       tools: [{ id: 't', operation: 'POST /pets', toolName: 'createPet', writeOp: true, enabled: false }],
     });
     expect(parsed.target).toBe('prod');
@@ -165,14 +160,6 @@ describe('parsing', () => {
 });
 
 describe('toolsets', () => {
-  test('only enabling a write op needs the confirmation', () => {
-    expect(toolToggleNeedsConfirmation(tool({ writeOp: true, enabled: false }), true)).toBe(true);
-    expect(toolToggleNeedsConfirmation(tool({ writeOp: true, enabled: true }), false)).toBe(false);
-    expect(toolToggleNeedsConfirmation(tool({ writeOp: false, enabled: false }), true)).toBe(false);
-    // Already on: re-asserting it is not a new exposure.
-    expect(toolToggleNeedsConfirmation(tool({ writeOp: true, enabled: true }), true)).toBe(false);
-  });
-
   test('versions that already have a toolset are not offered again', () => {
     const versions = [
       { id: 'v1', label: '1', projectId: 'p', projectName: 'P' },
@@ -188,12 +175,11 @@ describe('toolsets', () => {
     expect(toolsetLabel({ versionId: 'zz', versionLabel: null }, [])).toBe('Unknown version');
   });
 
-  test('a tool update recounts enabled tools and writes', () => {
-    const before = toolset([tool(), tool({ id: 't2', toolName: 'createPet', writeOp: true, enabled: false })]);
-    const after = withUpdatedTool(before, tool({ id: 't2', toolName: 'createPet', writeOp: true, enabled: true }));
+  test('a tool update recounts enabled tools', () => {
+    const before = toolset([tool(), tool({ id: 't2', toolName: 'getPet', enabled: false })]);
+    const after = withUpdatedTool(before, tool({ id: 't2', toolName: 'getPet', enabled: true }));
     expect(after.enabledToolCount).toBe(2);
-    expect(after.enabledWriteOpCount).toBe(1);
-    expect(before.enabledWriteOpCount).toBe(0);
+    expect(before.enabledToolCount).toBe(1);
   });
 });
 

@@ -36,7 +36,7 @@ export class AgentAccessError extends Error {
   /** The HTTP status (0 when the request never got an answer). */
   readonly status: number;
 
-  /** apiome-rest's stable refusal code, e.g. `agent-toolset-write-op-unconfirmed`. */
+  /** apiome-rest's stable refusal code, e.g. `agent-toolset-write-op-refused`. */
   readonly code: string | null;
 
   /**
@@ -106,7 +106,7 @@ export async function fetchToolset(toolsetId: string): Promise<AgentToolsetDetai
  *
  * @param versionId - The `versions.id`.
  * @param target - Where calls go.
- * @returns The seeded toolset (reads enabled, writes disabled).
+ * @returns The seeded toolset (reads enabled, writes never).
  */
 export async function createToolset(
   versionId: string,
@@ -143,24 +143,22 @@ export async function deleteToolset(toolsetId: string): Promise<void> {
 }
 
 /**
- * Enable or disable one tool.
+ * Enable or disable one tool. apiome-rest refuses to enable a write operation.
  *
  * @param toolsetId - The toolset.
  * @param toolId - The tool row.
  * @param enabled - The new state.
- * @param confirmWriteOp - The explicit confirmation a write op needs to be enabled.
  * @returns The tool after the change.
  */
 export async function setToolEnabled(
   toolsetId: string,
   toolId: string,
-  enabled: boolean,
-  confirmWriteOp = false
+  enabled: boolean
 ): Promise<AgentTool> {
   return parseAgentTool(
     await call(
       `/toolsets/${encodeURIComponent(toolsetId)}/tools/${encodeURIComponent(toolId)}`,
-      { method: 'PATCH', body: confirmWriteOp ? { enabled, confirmWriteOp } : { enabled } }
+      { method: 'PATCH', body: { enabled } }
     )
   );
 }

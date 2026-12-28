@@ -4,9 +4,8 @@
  *
  * Three apiome-rest surfaces meet on that screen:
  *
- * - **Toolsets** (AGX-1.2): Agent Access for one published version — which of its operations
- *   agents may call. Reads are exposed by default; each write operation is opt-in and needs an
- *   explicit confirmation (`confirmWriteOp: true`).
+ * - **Toolsets** (AGX-1.2): Agent Access for one published version — which of its read operations
+ *   agents may call. A write operation is listed and never available to agents (REL-26, #8129).
  * - **Agent keys** (AGX-3.1, 3.2): the credential an agent presents, bound to one toolset, limited
  *   to a tool allowlist, optionally expiring, with today's usage against the tier's caps.
  * - **Usage** (AGX-3.3 rollups): calls, errors and latency per day, per tool and per agent.
@@ -31,14 +30,10 @@ export interface AgentTool {
   operation: string;
   /** The MCP tool name agents see. */
   toolName: string;
-  /** Whether calling it can change data upstream. */
+  /** Whether it is a write (not shown to be a read), which agents can never call. */
   writeOp: boolean;
-  /** Whether agents may call it. */
+  /** Whether agents may call it; always `false` for a write. */
   enabled: boolean;
-  /** When a write op's exposure was confirmed, if it is enabled. */
-  writeConfirmedAt: string | null;
-  /** Who confirmed it. */
-  writeConfirmedBy: string | null;
 }
 
 /** A toolset's settings and tool counts. */
@@ -52,7 +47,6 @@ export interface AgentToolset {
   target: AgentToolsetTarget;
   toolCount: number;
   enabledToolCount: number;
-  enabledWriteOpCount: number;
   createdAt: string | null;
 }
 
@@ -166,8 +160,9 @@ export interface AgentKeyDraft {
 // Constants
 // ---------------------------------------------------------------------------------------------
 
-/** apiome-rest's refusal when a write op is enabled without `confirmWriteOp: true`. */
-export const CODE_WRITE_OP_UNCONFIRMED = 'agent-toolset-write-op-unconfirmed';
+/** Why the screen offers no switch for a write operation (REL-26, decision 0002). */
+export const WRITE_OPS_UNAVAILABLE_NOTE =
+  'Write operations are not available to agents: a chat bot can be talked into doing harm with a valid key, so agents only read.';
 
 /** The usage windows the range picker offers, in days. */
 export const USAGE_RANGES: readonly { days: number; label: string }[] = [
@@ -242,8 +237,6 @@ export function parseAgentTool(value: unknown): AgentTool {
     toolName: str(r.toolName) ?? '',
     writeOp: r.writeOp === true,
     enabled: r.enabled === true,
-    writeConfirmedAt: str(r.writeConfirmedAt),
-    writeConfirmedBy: str(r.writeConfirmedBy),
   };
 }
 
@@ -264,7 +257,6 @@ export function parseAgentToolset(value: unknown): AgentToolsetDetail {
     target: r.target === 'mock' ? 'mock' : 'prod',
     toolCount: num(r.toolCount),
     enabledToolCount: num(r.enabledToolCount),
-    enabledWriteOpCount: num(r.enabledWriteOpCount),
     createdAt: str(r.createdAt),
     tools: arr(r.tools).map(parseAgentTool),
   };
@@ -413,20 +405,6 @@ export function parsePublishedVersionOptions(value: unknown): PublishedVersionOp
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Whether moving a tool's switch needs the explicit write-op confirmation first.
- *
- * Only **enabling a write operation** does (AGX-1.2 policy). Disabling anything, or enabling a
- * read, is immediate.
- *
- * @param tool - The tool.
- * @param next - Where the switch was moved to.
- * @returns `true` when the confirmation dialog must be shown.
- */
-export function toolToggleNeedsConfirmation(tool: AgentTool, next: boolean): boolean {
-  return next && tool.writeOp && !tool.enabled;
-}
-
-/**
  * The published versions that have no toolset yet — the choices for "Enable Agent Access".
  *
  * @param versions - The tenant's published versions.
@@ -473,7 +451,6 @@ export function withUpdatedTool(
     ...toolset,
     tools,
     enabledToolCount: tools.filter((t) => t.enabled).length,
-    enabledWriteOpCount: tools.filter((t) => t.enabled && t.writeOp).length,
   };
 }
 

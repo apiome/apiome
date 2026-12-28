@@ -7,6 +7,12 @@ by :func:`app.mcp_tool_mapping.compile_mcp_tools` over the toolset's enabled ope
 That is what makes the names here the names the key's allowlist holds, and the descriptions the ones
 a reviewer accepted.
 
+**Reads only (REL-26, #8129).** No write operation is ever served, for ``prod`` and ``mock`` alike
+(``docs/decisions/0002-mcp-is-read-only.md``). The manifest leaves out rows flagged ``write_op``, and
+:func:`compile_served_toolset` judges every operation again from the version's own source
+(:func:`app.agent_operation_access.is_write_operation`), whatever the database says. A tool that is not
+served is neither listed nor callable, so this one place covers both.
+
 apiome-rest builds that view through its synchronous database layer. This module reads the same rows
 through the MCP pool and calls the same pure steps
 (:func:`app.catalog_conversion.build_conversion_source`,
@@ -41,6 +47,7 @@ from decimal import Decimal
 from typing import Any
 
 import structlog
+from app.agent_operation_access import is_write_operation
 from app.agent_tool_enrichment import apply_description_overrides, served_description_overrides
 from app.canonical_model import CanonicalApi, Operation
 from app.catalog_conversion import build_conversion_source
@@ -89,12 +96,9 @@ class ToolsetManifest:
         tenant_slug: The tenant slug (mock URL coordinate).
         project_slug: The project slug (mock URL coordinate).
         version_label: The version label (mock URL coordinate).
-        exposed: Enabled operation keys, sorted.
+        exposed: Enabled operation keys, sorted, without the ones flagged ``write_op``.
         overrides: Accepted descriptions served to agents (``{target_key: text}``).
         body_capture: The toolset's AGX-3.3 body-capture opt-in.
-        write_ops: Enabled operation keys whose AGX-1.2 ``write_op`` flag is set (the served
-            tools' MCP annotations, AGX-2.3). Not part of :meth:`fingerprint`: annotations are
-            applied when tools are served, not compiled.
         enabled_tools: Enabled tool names, sorted — what an agent key's allowlist is intersected
             with (AGX-3.1). Read in the manifest statement since DBP-1.21.
     """
@@ -109,7 +113,6 @@ class ToolsetManifest:
     exposed: tuple[str, ...] = ()
     overrides: Mapping[str, str] = field(default_factory=dict)
     body_capture: BodyCapturePolicy = field(default_factory=BodyCapturePolicy)
-    write_ops: frozenset[str] = frozenset()
     enabled_tools: tuple[str, ...] = ()
 
     def fingerprint(self) -> str:
@@ -175,19 +178,13 @@ _MANIFEST = """
            COALESCE(
                (SELECT array_agg(tt.operation_key ORDER BY tt.operation_key)
                 FROM apiome.agent_toolset_tools tt
-                WHERE tt.toolset_id = ts.id AND tt.enabled),
+                WHERE tt.toolset_id = ts.id AND tt.enabled AND NOT tt.write_op),
                ARRAY[]::text[]
            ) AS exposed,
            COALESCE(
-               (SELECT array_agg(tt.operation_key ORDER BY tt.operation_key)
-                FROM apiome.agent_toolset_tools tt
-                WHERE tt.toolset_id = ts.id AND tt.enabled AND tt.write_op),
-               ARRAY[]::text[]
-           ) AS write_ops,
-           COALESCE(
                (SELECT array_agg(tt.tool_name ORDER BY tt.tool_name)
                 FROM apiome.agent_toolset_tools tt
-                WHERE tt.toolset_id = ts.id AND tt.enabled),
+                WHERE tt.toolset_id = ts.id AND tt.enabled AND NOT tt.write_op),
                ARRAY[]::varchar[]
            ) AS enabled_tools,
            CASE WHEN ts.description_enrichment THEN COALESCE(
@@ -351,7 +348,6 @@ def _manifest_from_row(row: Mapping[str, Any] | None) -> ToolsetManifest | None:
         exposed=exposed,
         overrides=served_description_overrides(_accepted_rows(row.get("accepted")), exposed),
         body_capture=_capture_policy(row.get("body_capture_rate"), row.get("body_capture_until")),
-        write_ops=frozenset(str(key) for key in row.get("write_ops") or []),
         enabled_tools=tuple(str(name) for name in row.get("enabled_tools") or []),
     )
 
@@ -361,8 +357,26 @@ def _operations_by_key(api: CanonicalApi) -> dict[str, Operation]:
     return {operation.key: operation for service in api.services for operation in service.operations}
 
 
+def _readable(manifest: ToolsetManifest, operations: Mapping[str, Operation]) -> list[str]:
+    """The manifest's exposed operation keys without any write operation.
+
+    Args:
+        manifest: The toolset's manifest.
+        operations: The version's operations, by key.
+
+    Returns:
+        The keys to compile. A key the source does not have is kept: the compiler refuses it.
+    """
+    writes = [key for key in manifest.exposed if key in operations and is_write_operation(operations[key])]
+    if writes:
+        _log.warning("agent_toolset_write_operations_refused", toolset_id=manifest.toolset_id, operations=writes)
+    return [key for key in manifest.exposed if key not in writes]
+
+
 def compile_served_toolset(manifest: ToolsetManifest, item: Mapping[str, Any]) -> ServedToolset:
     """Rebuild the version's model from its captured source and compile the served toolset.
+
+    Only read operations are compiled, whatever the manifest exposes (:func:`_readable`).
 
     Pure (CPU only); :func:`load_served_toolset` runs it in a worker thread.
 
@@ -379,12 +393,14 @@ def compile_served_toolset(manifest: ToolsetManifest, item: Mapping[str, Any]) -
     """
     try:
         api = build_conversion_source(dict(item), source_version_id=manifest.version_id).api
-        compiled = compile_mcp_tools(apply_description_overrides(api, manifest.overrides), exposed=manifest.exposed)
+        operations = _operations_by_key(api)
+        compiled = compile_mcp_tools(
+            apply_description_overrides(api, manifest.overrides), exposed=_readable(manifest, operations)
+        )
     except (ImportSourceError, McpToolMappingError) as exc:
         raise ToolsetSourceUnavailableError(str(exc)) from exc
     except Exception as exc:  # ConversionError and anything a parser raises: fail closed.
         raise ToolsetSourceUnavailableError(f"the version's source could not be compiled: {exc}") from exc
-    operations = _operations_by_key(api)
     tools: dict[str, ServedTool] = {}
     for definition in compiled.tools:
         binding: OperationBinding | None

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.990.0] - 2026-12-27
+
+### Removed
+- **Agent access only reads: a write operation can't be enabled (REL-26, #8129).** OpenAPI 1.802.0.
+  - Enabling one is a `422` `agent-toolset-write-op-refused`; the ones that were on are off.
+  - Gone: `confirmWriteOp`, `writeConfirmedAt`, `writeConfirmedBy` and `enabledWriteOpCount`.
+
 ## [1.989.0] - 2026-12-27
 
 ### Removed

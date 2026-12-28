@@ -29,10 +29,9 @@ proposals as ``proposed``; only a person's ``accept`` makes ``/compiled`` serve 
 while the toolset's ``descriptionEnrichment`` is on. Without a configured copilot the pass only
 flags.
 
-**Safe by default.** A new toolset exposes only its version's read operations. A write op
-(``POST``/``PUT``/``PATCH``/``DELETE``…) is enabled one at a time, and only with
-``confirmWriteOp: true``. Without it the request is a ``422``
-``agent-toolset-write-op-unconfirmed``. Tool rows are seeded from the version and cannot be
+**Reads only (REL-26, #8129).** A toolset exposes only its version's read operations. A write op
+(``POST``/``PUT``/``PATCH``/``DELETE``…) is listed and can't be enabled: the request is a ``422``
+``agent-toolset-write-op-refused``. Tool rows are seeded from the version and cannot be
 added or removed one by one. Each represents an operation the version has.
 
 **Scoped by the authenticated tenant**, as on every ``/v1/tenants/{t}`` surface: the tenant in the
@@ -46,7 +45,7 @@ agent's access. Reading is ``api_keys:view``; create, update and delete are ``ap
 **Every change is audited** in the tenant's access audit, with metadata only:
 ``agent.toolset.create``, ``agent.toolset.update`` (before and after), ``agent.toolset.delete``
 and ``agent.toolset.tool.update``. The last records which operation, whether it is a write op,
-and enabled before/after; the audit row's actor and time answer "who enabled which write op, when".
+and enabled before/after; the audit row's actor and time answer "who exposed which operation, when".
 The enrichment pass adds ``agent.toolset.enrichment.run`` (what a run asked and stored) and
 ``agent.toolset.enrichment.review`` (which description, the decision before and after, and whether
 the reviewer edited the text).
@@ -153,8 +152,8 @@ _STATUS_BY_CODE = {
 
 _WHAT_IT_IS = (
     "An agent toolset is Agent Access for one published version: which of its operations AI "
-    "agents may call as MCP tools. Reads (`GET`/`HEAD`, GraphQL queries) are exposed by default; "
-    "write operations are opt-in, one at a time, with an explicit confirmation."
+    "agents may call as MCP tools. Only reads (`GET`/`HEAD`, GraphQL queries) can be exposed; a "
+    "write operation is listed with `writeOp: true` and is never available to agents."
 )
 
 
@@ -330,7 +329,7 @@ def list_agent_toolsets_route(
     description=(
         _WHAT_IT_IS + "\n\nCreates the toolset for `versionId`, which must be a published, "
         "undeleted version in this tenant, and seeds one tool per callable operation: reads "
-        "enabled (deprecated ones excepted), write operations disabled. `target` is `prod` "
+        "enabled (deprecated ones excepted), write operations never. `target` is `prod` "
         "(default) or `mock`; `enabled` defaults to `true`.\n\nRequires `api_keys:create`. "
         "Audited as `agent.toolset.create`."
     ),
@@ -516,7 +515,6 @@ def delete_agent_toolset_route(
             "versionId": removed.version_id,
             **_settings(removed),
             "enabledToolCount": removed.enabled_tool_count,
-            "enabledWriteOpCount": removed.enabled_write_op_count,
         },
     )
     return Response(status_code=204)
@@ -528,7 +526,7 @@ def delete_agent_toolset_route(
     summary="List an agent toolset's tools",
     description=(
         "One row per callable operation of the toolset's version, ordered by operation key: the "
-        "MCP tool name, whether it is a write op, and whether it is exposed.\n\n"
+        "MCP tool name, whether it is a write op (never exposed), and whether it is exposed.\n\n"
         "Requires `api_keys:view`."
     ),
     responses={404: {"description": "No such agent toolset in this tenant."}},
@@ -565,16 +563,14 @@ def list_agent_toolset_tools_route(
     response_model=AgentToolOut,
     summary="Enable or disable one tool",
     description=(
-        "Set `enabled` on one tool. **Enabling a write operation requires "
-        "`confirmWriteOp: true`**; without it the request is refused with "
-        "`agent-toolset-write-op-unconfirmed` and nothing changes. The confirmation is recorded "
-        "on the tool (`writeConfirmedBy`, `writeConfirmedAt`) and cleared when the tool is "
-        "disabled, so re-enabling needs a fresh one.\n\nRequires `api_keys:edit`. Audited as "
-        "`agent.toolset.tool.update`."
+        "Set `enabled` on one tool. **A write operation can't be enabled**: agents only read, so the "
+        "request is refused with `agent-toolset-write-op-refused` and nothing changes. Apiome goes by "
+        "the method: `GET`, `HEAD` and GraphQL queries are reads, everything else is a write."
+        "\n\nRequires `api_keys:edit`. Audited as `agent.toolset.tool.update`."
     ),
     responses={
         404: {"description": "No such tool in this tenant's agent toolset."},
-        422: {"description": "A write operation was enabled without `confirmWriteOp: true`."},
+        422: {"description": "The tool is a write operation, which can't be enabled."},
     },
 )
 def update_agent_toolset_tool_route(
@@ -590,15 +586,15 @@ def update_agent_toolset_tool_route(
         tenant_slug: The tenant in the URL.
         toolset_id: The toolset.
         tool_id: The tool row.
-        body: The new state and the write-op confirmation.
+        body: The new state.
         auth_data: The authenticated principal.
 
     Returns:
         The tool after the change.
 
     Raises:
-        HTTPException: 403 without ``api_keys:edit``; 404 when the tool does not exist; 422 for an
-            unconfirmed write op.
+        HTTPException: 403 without ``api_keys:edit``; 404 when the tool does not exist; 422 when
+            enabling a write op.
     """
     actor_id = enforce_permission(db, auth_data, Resource.API_KEYS, Action.EDIT)
     _ = tenant_slug

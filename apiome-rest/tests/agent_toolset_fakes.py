@@ -7,10 +7,9 @@ enough that a curation bug shows up here too:
 * every read and write is scoped by tenant, so another tenant's toolset or version is invisible;
 * a version has at most one toolset (``agent_toolsets_version_uq``), so a second insert returns
   ``None`` and writes nothing;
-* :meth:`FakeToolsetStore.set_agent_toolset_tool_enabled` refuses (returns ``None``) to enable an
-  unconfirmed write op, as its ``WHERE`` does. It stamps the confirmation when enabling a write op
-  and clears it when disabling, and :meth:`FakeToolsetStore._check` enforces V270's
-  ``agent_toolset_tools_write_confirmed_ck`` on every stored row;
+* :meth:`FakeToolsetStore.set_agent_toolset_tool_enabled` refuses (returns ``None``) to enable a
+  write op, as its ``WHERE`` does, and :meth:`FakeToolsetStore._check` enforces V520's
+  ``agent_toolset_tools_read_only_ck`` on every stored row;
 * toolset rows carry the version coordinates and tool counts ``_AGENT_TOOLSET_COLUMNS`` returns;
 * every call is logged in :attr:`FakeToolsetStore.calls`.
 
@@ -108,10 +107,9 @@ class FakeToolsetStore:
 
     @staticmethod
     def _check(tool: Mapping[str, Any]) -> None:
-        """V270's ``agent_toolset_tools_write_confirmed_ck``."""
-        live_write = tool["write_op"] and tool["enabled"]
-        assert live_write == (tool["write_confirmed_at"] is not None), (
-            "agent_toolset_tools_write_confirmed_ck violated",
+        """V520's ``agent_toolset_tools_read_only_ck``."""
+        assert not (tool["write_op"] and tool["enabled"]), (
+            "agent_toolset_tools_read_only_ck violated",
             tool,
         )
 
@@ -130,9 +128,6 @@ class FakeToolsetStore:
             "version_label": version["version_label"],
             "tool_count": len(rows),
             "enabled_tool_count": sum(1 for tool in rows if tool["enabled"]),
-            "enabled_write_op_count": sum(
-                1 for tool in rows if tool["enabled"] and tool["write_op"]
-            ),
         }
 
     # -- accessors -------------------------------------------------------------------------
@@ -212,8 +207,6 @@ class FakeToolsetStore:
                 "tool_name": seed["tool_name"],
                 "write_op": bool(seed["write_op"]),
                 "enabled": bool(seed["enabled"]),
-                "write_confirmed_by": None,
-                "write_confirmed_at": None,
                 "updated_by": actor_id,
                 "created_at": now,
                 "updated_at": now,
@@ -284,23 +277,15 @@ class FakeToolsetStore:
         tool_id: str,
         *,
         enabled: bool,
-        confirm_write_op: bool,
         actor_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         self.calls.append("set_agent_toolset_tool_enabled")
         if self.get_agent_toolset_tool(tenant_id, toolset_id, tool_id) is None:
             return None
         tool = self.tools[str(tool_id)]
-        if enabled and tool["write_op"] and not confirm_write_op:
+        if enabled and tool["write_op"]:
             return None
-        confirmed = enabled and tool["write_op"]
-        tool.update(
-            enabled=enabled,
-            write_confirmed_by=actor_id if confirmed else None,
-            write_confirmed_at=_now() if confirmed else None,
-            updated_by=actor_id,
-            updated_at=_now(),
-        )
+        tool.update(enabled=enabled, updated_by=actor_id, updated_at=_now())
         self._check(tool)
         return dict(tool)
 

@@ -1,0 +1,38 @@
+---
+slug: agent-access-only-reads
+title: "Agent access is read-only"
+description: "An AI agent can no longer be given an operation of your API that writes. Calls to the ones switched on stop working."
+authors: [apiome]
+---
+
+**Agent access.** An agent can call only the read operations of your API. **If you had switched a write operation on, it is
+off now, and agent calls to it stop working.** (#8129)
+
+{/* truncate */}
+
+- **Write operations are listed as Not available,** with the reason. The switch and the **Let agents call a write
+  operation?** dialog are gone.
+- **It is the same for Production and Mock.**
+- **Every tool an agent is offered is marked read-only,** so an MCP host no longer has a reason to ask before a call.
+- **Read operations, agent keys, limits and usage work as before.**
+
+Why: a chat bot can be talked into doing harm, and its request arrives with a valid key, which has to be obeyed. So Agent
+access offers nothing harmful to obey. This is a principle, not a missing feature.
+
+**One limit:** Apiome goes by the method. `GET`, `HEAD` and GraphQL queries are reads, everything else is a write. An API
+whose `GET` changes something is not made safe by this: switch that operation off. See
+[Why agents only read](/bring-in/agent-access#why-agents-only-read).
+
+## Upgrading
+
+- **An agent that called a write operation** now gets the answer for a tool that does not exist. Let your own
+  application call your API for it instead.
+- **An agent key that allows only write operations** can call nothing. Edit its allowlist, or revoke it.
+- **A script that sends `confirmWriteOp`** must stop: it is refused with a `422`. Enabling a write operation is refused with
+  the code `agent-toolset-write-op-refused`.
+- **A script that reads toolsets** no longer finds `enabledWriteOpCount`, `writeConfirmedAt` and `writeConfirmedBy`.
+- **The `digest` in an exported `server.json`** changes for a toolset that had a write operation on.
+- **Run the migration, then upgrade REST, the app and MCP right after it.** It switches the write operations off and drops
+  the two confirmation columns, so the previous REST version cannot read toolsets once it has run. Who confirmed what
+  stays in the access audit.
+- apiome-mcp 0.26.0, apiome-rest 1.990.0, apiome-ui 0.800.0, apiome-db 0.345.0.

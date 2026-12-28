@@ -152,7 +152,7 @@ golden or a stored tool is not MCP-valid. Regenerate with
 **agent keys** (``api_keys`` rows with ``kind = 'agent'``, minted by apiome-rest's
 ``/v1/tenants/{t}/agent-keys``) on every request of the *agent* surface. It then narrows
 ``tools/list`` and ``tools/call`` to the toolset's enabled tools ∩ the key's allowlist. A
-non-permitted call is indistinguishable from an unknown tool, and a revoked or expired key is
+non-permitted call is indistinguishable from an unknown tool, a write operation is never served (#8129), and a revoked or expired key is
 refused on its next request with a coded MCP error. It is for the AGX runtime only; the API Library
 server never mounts it. The enabled tools come from AGX-1.2 (#4530) toolset curation, and an
 unavailable toolset fails closed. See

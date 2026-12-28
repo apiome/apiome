@@ -6,13 +6,12 @@ on. A **toolset** (``apiome.agent_toolsets``, V270) is a tenant's curated choice
 published version's operations its agents may call. Each callable operation has a **tool row**
 (``apiome.agent_toolset_tools``) recording whether it is exposed.
 
-**Safe by default: reads on, writes opt-in.** When a toolset is created, every callable operation
-of the version gets a row. Read operations are enabled (:func:`is_write_operation` is ``False``
-for HTTP ``GET``/``HEAD`` and GraphQL queries), except deprecated ones, which the AGX-1.1
-compiler's own default leaves out too. Every other operation is a **write op**: it starts
-disabled, and enabling it needs ``confirmWriteOp: true``. Without that the request is refused
-with ``agent-toolset-write-op-unconfirmed``. The confirmation is stamped on the row (who and
-when), and V270's CHECK makes an enabled but unconfirmed write op impossible to store.
+**Reads only (REL-26, #8129).** When a toolset is created, every callable operation of the version
+gets a row. Read operations are enabled (:func:`~app.agent_operation_access.is_write_operation` is
+``False`` for HTTP ``GET``/``HEAD`` and GraphQL queries), except deprecated ones, which the AGX-1.1
+compiler's own default leaves out too. Every other operation is a **write op**: its row says so and
+is never enabled. Enabling one is refused with ``agent-toolset-write-op-refused``, V520's CHECK
+makes an enabled write op impossible to store, and apiome-mcp serves none whatever the row says.
 
 **Tools are the compiler's tools.** Rows reference operations by canonical key (``GET /pets/{id}``),
 the reference :func:`app.mcp_tool_mapping.compile_mcp_tools` resolves, and record the compiled MCP
@@ -31,7 +30,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .canonical_model import CanonicalApi, Operation, OperationKind
+from .agent_operation_access import READ_HTTP_METHODS, is_write_operation
+from .canonical_model import CanonicalApi
 from .database import db
 from .export_source import ExportSourceError, load_export_source
 from .mcp_tool_mapping import McpToolMappingError, compile_mcp_tools
@@ -47,7 +47,7 @@ __all__ = [
     "CODE_TOOL_NOT_FOUND",
     "CODE_VERSION_NOT_FOUND",
     "CODE_VERSION_UNPUBLISHED",
-    "CODE_WRITE_OP_UNCONFIRMED",
+    "CODE_WRITE_OP_REFUSED",
     "DEFAULT_TARGET",
     "READ_HTTP_METHODS",
     "AgentToolOut",
@@ -74,9 +74,6 @@ __all__ = [
 #: The addressable shape of the toolset projections.
 AGENT_TOOLSET_SCHEMA_VERSION = "agx.agent-toolset.v1"
 
-#: HTTP methods that read. Every other method is a write op (opt-in).
-READ_HTTP_METHODS = frozenset({"GET", "HEAD"})
-
 #: Where tool calls go (V270 ``agent_toolsets_target_ck``; AGX-2.4 consumes it).
 ToolsetTarget = Literal["prod", "mock"]
 
@@ -91,7 +88,7 @@ CODE_TOOLSET_SOURCE_UNAVAILABLE = "agent-toolset-source-unavailable"
 CODE_TOOL_NOT_FOUND = "agent-toolset-tool-not-found"
 CODE_VERSION_NOT_FOUND = "agent-toolset-version-not-found"
 CODE_VERSION_UNPUBLISHED = "agent-toolset-version-unpublished"
-CODE_WRITE_OP_UNCONFIRMED = "agent-toolset-write-op-unconfirmed"
+CODE_WRITE_OP_REFUSED = "agent-toolset-write-op-refused"
 
 
 class AgentToolsetError(ValueError):
@@ -145,15 +142,13 @@ class AgentToolUpdate(BaseModel):
     """Body of ``PATCH /v1/tenants/{t}/agent-toolsets/{id}/tools/{toolId}``.
 
     Attributes:
-        enabled: Expose the operation to agents, or stop exposing it.
-        confirm_write_op: Must be ``true`` to enable a write op. It is ignored when disabling,
-            and when enabling a read.
+        enabled: Expose a read operation to agents, or stop exposing it. A write op can't be
+            exposed.
     """
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid")
 
     enabled: bool
-    confirm_write_op: bool = Field(default=False, alias="confirmWriteOp")
 
 
 class AgentToolOut(BaseModel):
@@ -163,10 +158,9 @@ class AgentToolOut(BaseModel):
         id: The tool row id (what the update route addresses).
         operation: The canonical operation key (``GET /pets/{id}``).
         tool_name: The MCP tool name agents see.
-        write_op: Whether the operation mutates. A write op is opt-in.
-        enabled: Whether agents may list and call it.
-        write_confirmed_at: When enabling this write op was confirmed (only while enabled).
-        write_confirmed_by: Who confirmed it.
+        write_op: Whether the operation is a write (not shown to be a read). A write op is never
+            available to agents.
+        enabled: Whether agents may list and call it. Always ``False`` for a write op.
         updated_at: When the row last changed.
         updated_by: Who last changed it.
     """
@@ -178,10 +172,6 @@ class AgentToolOut(BaseModel):
     tool_name: str = Field(serialization_alias="toolName")
     write_op: bool = Field(serialization_alias="writeOp")
     enabled: bool
-    write_confirmed_at: Optional[datetime] = Field(
-        default=None, serialization_alias="writeConfirmedAt"
-    )
-    write_confirmed_by: Optional[str] = Field(default=None, serialization_alias="writeConfirmedBy")
     updated_at: Optional[datetime] = Field(default=None, serialization_alias="updatedAt")
     updated_by: Optional[str] = Field(default=None, serialization_alias="updatedBy")
 
@@ -200,8 +190,7 @@ class AgentToolsetOut(BaseModel):
         description_enrichment: Whether accepted description-enrichment proposals are served
             (AGX-1.3). ``False`` serves the spec-derived descriptions unchanged.
         tool_count: Callable operations in the version.
-        enabled_tool_count: How many of them are exposed.
-        enabled_write_op_count: How many exposed ones are write ops.
+        enabled_tool_count: How many of them are exposed. All of these only read.
         created_at: When it was created.
         updated_at: When its settings last changed.
         created_by: Who created it.
@@ -224,7 +213,6 @@ class AgentToolsetOut(BaseModel):
     )
     tool_count: int = Field(serialization_alias="toolCount")
     enabled_tool_count: int = Field(serialization_alias="enabledToolCount")
-    enabled_write_op_count: int = Field(serialization_alias="enabledWriteOpCount")
     created_at: datetime = Field(serialization_alias="createdAt")
     updated_at: Optional[datetime] = Field(default=None, serialization_alias="updatedAt")
     created_by: Optional[str] = Field(default=None, serialization_alias="createdBy")
@@ -243,8 +231,8 @@ class ToolSeed(BaseModel):
     Attributes:
         operation_key: The canonical operation key.
         tool_name: The compiled MCP tool name.
-        write_op: Whether the operation mutates.
-        enabled: The safe default: a non-deprecated read is on, everything else is off.
+        write_op: Whether the operation is a write.
+        enabled: A non-deprecated read is on. A deprecated one is off, and so is every write.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -253,24 +241,6 @@ class ToolSeed(BaseModel):
     tool_name: str
     write_op: bool
     enabled: bool
-
-
-def is_write_operation(operation: Operation) -> bool:
-    """Classify an operation for the safe-by-default policy.
-
-    An operation with an HTTP method is a read only for ``GET`` and ``HEAD``. Without one, only a
-    GraphQL ``query`` is a read. Anything that cannot be shown to be a read counts as a write, so
-    an unknown verb or an RPC method is opt-in rather than exposed.
-
-    Args:
-        operation: A canonical operation.
-
-    Returns:
-        ``True`` when the operation must be opted into.
-    """
-    if operation.http_method:
-        return operation.http_method.strip().upper() not in READ_HTTP_METHODS
-    return operation.kind != OperationKind.QUERY
 
 
 def seed_tools(api: CanonicalApi) -> List[ToolSeed]:
@@ -345,7 +315,6 @@ def _toolset_out(row: Mapping[str, Any]) -> AgentToolsetOut:
         description_enrichment=bool(row.get("description_enrichment", True)),
         tool_count=_count(row.get("tool_count")),
         enabled_tool_count=_count(row.get("enabled_tool_count")),
-        enabled_write_op_count=_count(row.get("enabled_write_op_count")),
         created_at=row["created_at"],
         updated_at=row.get("updated_at"),
         created_by=row.get("created_by"),
@@ -361,8 +330,6 @@ def _tool_out(row: Mapping[str, Any]) -> AgentToolOut:
         tool_name=str(row["tool_name"]),
         write_op=bool(row["write_op"]),
         enabled=bool(row["enabled"]),
-        write_confirmed_at=row.get("write_confirmed_at"),
-        write_confirmed_by=row.get("write_confirmed_by"),
         updated_at=row.get("updated_at"),
         updated_by=row.get("updated_by"),
     )
@@ -379,7 +346,7 @@ def create_agent_toolset(
     *,
     actor_id: Optional[str] = None,
 ) -> AgentToolsetDetail:
-    """Create a toolset for a published version, seeded safe by default.
+    """Create a toolset for a published version, seeded with its read operations on.
 
     Args:
         tenant_id: The caller's tenant.
@@ -557,38 +524,35 @@ def update_agent_toolset_tool(
     *,
     actor_id: Optional[str] = None,
 ) -> Tuple[AgentToolOut, AgentToolOut]:
-    """Enable or disable one tool. Enabling a write op requires ``confirmWriteOp``.
+    """Enable or disable one tool. A write op can't be enabled.
 
     Args:
         tenant_id: The caller's tenant.
         toolset_id: The toolset.
         tool_id: The tool row.
-        body: The new state and the write-op confirmation.
-        actor_id: The user changing it (also recorded as the confirmer of a write op).
+        body: The new state.
+        actor_id: The user changing it.
 
     Returns:
         ``(before, after)``, so the caller can audit the change.
 
     Raises:
         AgentToolsetError: ``agent-toolset-tool-not-found`` when the tenant's toolset has no such
-            tool; ``agent-toolset-write-op-unconfirmed`` when enabling a write op without
-            ``confirmWriteOp: true``.
+            tool; ``agent-toolset-write-op-refused`` when enabling a write op.
     """
     current = db.get_agent_toolset_tool(tenant_id, toolset_id, tool_id)
     if current is None:
         raise AgentToolsetError(CODE_TOOL_NOT_FOUND, "no such tool in this agent toolset")
-    if body.enabled and current.get("write_op") and not body.confirm_write_op:
+    if body.enabled and current.get("write_op"):
         raise AgentToolsetError(
-            CODE_WRITE_OP_UNCONFIRMED,
-            f"{current['operation_key']} is a write operation; enabling it requires "
-            "confirmWriteOp: true",
+            CODE_WRITE_OP_REFUSED,
+            f"{current['operation_key']} is a write operation; agents can only call read operations",
         )
     row = db.set_agent_toolset_tool_enabled(
         tenant_id,
         toolset_id,
         tool_id,
         enabled=body.enabled,
-        confirm_write_op=body.confirm_write_op,
         actor_id=actor_id,
     )
     if row is None:
@@ -605,8 +569,7 @@ def audit_tool_detail(before: AgentToolOut, after: AgentToolOut) -> Dict[str, An
         after: The row after it.
 
     Returns:
-        The operation, tool name, write-op flag, enabled before/after and, for an enabled write
-        op, when its confirmation was given.
+        The operation, tool name, write-op flag and enabled before/after.
     """
     return {
         "operation": after.operation,
@@ -614,7 +577,4 @@ def audit_tool_detail(before: AgentToolOut, after: AgentToolOut) -> Dict[str, An
         "writeOp": after.write_op,
         "enabledBefore": before.enabled,
         "enabledAfter": after.enabled,
-        "writeConfirmedAt": (
-            after.write_confirmed_at.isoformat() if after.write_confirmed_at else None
-        ),
     }

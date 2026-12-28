@@ -7,7 +7,6 @@
     "access_audit.access_audit_actor_id_fkey": "users-reference",
     "agent_toolset_enrichments.agent_toolset_enrichments_reviewed_by_fkey": "users-reference",
     "agent_toolset_tools.agent_toolset_tools_updated_by_fkey": "users-reference",
-    "agent_toolset_tools.agent_toolset_tools_write_confirmed_by_fkey": "users-reference",
     "agent_toolsets.agent_toolsets_created_by_fkey": "users-reference",
     "agent_toolsets.agent_toolsets_updated_by_fkey": "users-reference",
     "api_artifacts.api_artifacts_creator_id_fkey": "users-reference",

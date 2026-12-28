@@ -7,14 +7,16 @@ may call as MCP tools.
 
 - **One toolset per version.** It can only be created for a published, undeleted version of a
   project in the caller's tenant.
-- **Safe by default: reads on, writes opt-in.** When the toolset is created, every callable
-  operation gets a tool row. Reads (`GET`, `HEAD`, GraphQL queries) are enabled, except deprecated
-  ones. Every other operation is a **write op** and starts disabled. That includes
-  `POST`/`PUT`/`PATCH`/`DELETE`, unknown verbs, and RPC methods, which cannot be shown to be reads.
-- **Enabling a write op needs an explicit confirmation**: `confirmWriteOp: true`. The confirmation
-  is stamped on the tool row (`writeConfirmedBy`, `writeConfirmedAt`) and cleared when the tool is
-  disabled, so re-enabling needs a fresh one. A database CHECK makes an enabled but unconfirmed
-  write op impossible to store, even through direct SQL.
+- **Reads only (REL-26, #8129).** When the toolset is created, every callable operation gets a tool
+  row. Reads (`GET`, `HEAD`, GraphQL queries) are enabled, except deprecated ones. Every other
+  operation is a **write op**. That includes `POST`/`PUT`/`PATCH`/`DELETE`, unknown verbs, and RPC
+  methods, which cannot be shown to be reads.
+- **A write op can never be enabled**, for `prod` or `mock`, and nothing switches that off
+  ([decision 0002](../../docs/decisions/0002-mcp-is-read-only.md)). Three layers hold it: the route
+  refuses with `agent-toolset-write-op-refused`; the CHECK `agent_toolset_tools_read_only_ck` (V520)
+  refuses direct SQL; and apiome-mcp judges each operation again from the version's source, so it
+  serves none whatever the row says. All of it goes by the method: an API whose `GET` changes
+  something is not made safe by this.
 - **`target`** is `prod` (default) or `mock`: where AGX-2.1 sends tool calls (AGX-2.4 mock-target
   mode, `apiome_mcp.mock_target`).
 - **`descriptionEnrichment`** (default on) serves the description-enrichment proposals a person has
@@ -25,8 +27,10 @@ may call as MCP tools.
 
 | Piece | What it owns |
 | --- | --- |
-| `apiome-db/scripts/V270__agent_toolsets_agx_1_2.sql` | `agent_toolsets`, `agent_toolset_tools`, the write-confirmation CHECK, and the AGX-2.2 / AGX-3.1 foreign keys |
-| `app.agent_toolsets` | Read/write classification, safe-by-default seeding, create / list / get / update / delete, tool enable/disable |
+| `apiome-db/scripts/V270__agent_toolsets_agx_1_2.sql` | `agent_toolsets`, `agent_toolset_tools`, and the AGX-2.2 / AGX-3.1 foreign keys |
+| `apiome-db/scripts/V520__agent_access_read_only_8129.sql` | Switched off the write ops that were on, dropped the confirmation columns, added the read-only CHECK |
+| `app.agent_operation_access` | Read/write classification (`is_write_operation`), shared with apiome-mcp |
+| `app.agent_toolsets` | Seeding, create / list / get / update / delete, tool enable/disable |
 | `app.agent_toolset_routes` | The REST surface (below), its access-audit rows, and `require_agent_toolset` (the route-level toolset check) |
 | `app.database` | The `*agent_toolset*` accessors |
 | `apiome_mcp.agent_access` (apiome-mcp) | `toolset_enabled_tools`, the MCP middleware's default source of a key's enabled tools |
@@ -52,7 +56,7 @@ only in Studio, cannot get a toolset: the create is a `422 agent-toolset-source-
 | `PATCH` | `/v1/tenants/{t}/agent-toolsets/{id}` (`enabled`, `target`, `descriptionEnrichment`) | `api_keys:edit` | `agent.toolset.update` (before/after) |
 | `DELETE` | `/v1/tenants/{t}/agent-toolsets/{id}` | `api_keys:delete` | `agent.toolset.delete` |
 | `GET` | `/v1/tenants/{t}/agent-toolsets/{id}/tools` | `api_keys:view` | — |
-| `PATCH` | `/v1/tenants/{t}/agent-toolsets/{id}/tools/{toolId}` (`enabled`, `confirmWriteOp`) | `api_keys:edit` | `agent.toolset.tool.update` |
+| `PATCH` | `/v1/tenants/{t}/agent-toolsets/{id}/tools/{toolId}` (`enabled`) | `api_keys:edit` | `agent.toolset.tool.update` |
 
 The enrichment routes (`…/{id}/enrichment`, `…/{id}/compiled`) are in
 [agent_toolset_enrichment.md](agent_toolset_enrichment.md).
@@ -62,9 +66,9 @@ There is **no new RBAC resource**. A toolset, its upstream credentials (AGX-2.2)
 and write is scoped by the caller's authenticated tenant. Tool rows are seeded from the version and
 are not created or deleted one at a time.
 
-`agent.toolset.tool.update` records the operation, tool name, `writeOp`, enabled before/after and
-the confirmation time. With the audit row's actor and timestamp, that answers "who enabled which
-write op, when".
+`agent.toolset.tool.update` records the operation, tool name, `writeOp` and enabled before/after.
+With the audit row's actor and timestamp, that answers "who exposed which operation, when". Rows from
+before V520 also hold `writeConfirmedAt`, when a write op was confirmed.
 
 | Refusal code | Status |
 | --- | --- |
@@ -73,24 +77,19 @@ write op, when".
 | `agent-toolset-exists` (the version already has one) | 409 |
 | `agent-toolset-source-unavailable` | 422 |
 | `agent-toolset-not-found` / `agent-toolset-tool-not-found` | 404 |
-| `agent-toolset-write-op-unconfirmed` | 422 |
+| `agent-toolset-write-op-refused` (enabling a write op) | 422 |
 | `agent-toolset-invalid` (a `PATCH` that changes nothing) | 422 |
 
 ```bash
-# Give a published version Agent Access: reads on, writes off.
+# Give a published version Agent Access: its reads are on.
 curl -sX POST "$APIOME/v1/tenants/acme/agent-toolsets" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"versionId": "<published versions.id>"}'
 
-# Enabling a DELETE without confirmation is refused (422)...
+# Switch one read off. The same call with "enabled": true is refused (422) for a DELETE.
 curl -sX PATCH "$APIOME/v1/tenants/acme/agent-toolsets/$TOOLSET/tools/$TOOL" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"enabled": true}'
-
-# ...and accepted with the explicit confirmation.
-curl -sX PATCH "$APIOME/v1/tenants/acme/agent-toolsets/$TOOLSET/tools/$TOOL" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"enabled": true, "confirmWriteOp": true}'
+  -d '{"enabled": false}'
 ```
 
 ## Deleting a toolset
@@ -117,8 +116,9 @@ with its allowlist.
 
 | File | Pins |
 | --- | --- |
-| `tests/test_agent_toolsets.py` | Classification, safe-by-default seeding (compiler names, deprecated reads off), create refusals, the write-op confirmation |
+| `tests/test_agent_toolsets.py` | Classification, seeding (compiler names, deprecated reads off), create refusals, the write-op refusal |
 | `tests/test_agent_toolset_routes.py` | Permissions, status mapping, tenant scoping, one audit row per change, both acceptance rules end to end |
 | `tests/test_agent_toolsets_migration.py`, `apiome-db/test/agent-toolsets.test.ts` | The V270 schema promises |
-| `tests/agent_toolset_fakes.py` | The in-memory store (enforces the write-confirmation CHECK) |
+| `tests/test_agent_access_read_only_db.py`, `apiome-db/test/agent-access-read-only.test.ts` | V520 on a live database (skipped without one), and its text |
+| `tests/agent_toolset_fakes.py` | The in-memory store (enforces the read-only CHECK) |
 | apiome-mcp `tests/test_agent_access.py` | The enabled-tools source and its fail-closed cases |

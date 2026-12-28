@@ -14,7 +14,8 @@ surface**. What an agent may use is
 permitted = toolset's enabled tools (AGX-1.2)  ∩  key's tool_allowlist
 ```
 
-and an agent cannot even *see* a tool outside that set.
+and an agent cannot even *see* a tool outside that set. A write operation is never in it: a toolset enables read
+operations only, and the runtime serves nothing else ([What is served](AGENT_INVOCATION_PROXY.md#what-is-served)).
 
 ```mermaid
 flowchart LR

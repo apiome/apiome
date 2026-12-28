@@ -39678,16 +39678,6 @@ tr:focus-within .pub-url__glyph {
   inline-size: 100%;
 }
 
-.agx-consequences {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding-inline-start: var(--space-5);
-  font-size: var(--fs-sm);
-  color: var(--fg);
-}
-
 /* The allowlist picker: a bounded, scrolling list so a toolset with hundreds of
    tools never pushes the dialog's footer off screen. */
 .agx-checklist {

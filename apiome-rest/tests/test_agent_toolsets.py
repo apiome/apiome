@@ -1,6 +1,6 @@
 """Agent toolset curation rules — AGX-1.2 (#4530).
 
-The safe-by-default policy, tested without HTTP: how an operation is classified as a read or a
+The reads-only policy, tested without HTTP: how an operation is classified as a read or a
 write op, how a new toolset is seeded from a version's canonical model (reads on, writes and
 deprecated operations off, names exactly as the AGX-1.1 compiler gives them), and the service
 functions' refusals over the in-memory :class:`~agent_toolset_fakes.FakeToolsetStore`.
@@ -12,6 +12,7 @@ from typing import Any, Dict
 
 import pytest
 from agent_toolset_fakes import FakeToolsetStore
+from pydantic import ValidationError
 
 import app.agent_toolsets as toolsets
 from app.agent_toolsets import (
@@ -22,7 +23,7 @@ from app.agent_toolsets import (
     CODE_TOOLSET_SOURCE_UNAVAILABLE,
     CODE_VERSION_NOT_FOUND,
     CODE_VERSION_UNPUBLISHED,
-    CODE_WRITE_OP_UNCONFIRMED,
+    CODE_WRITE_OP_REFUSED,
     AgentToolsetCreate,
     AgentToolsetError,
     AgentToolsetUpdate,
@@ -189,11 +190,9 @@ def test_a_new_toolset_exposes_only_read_operations(store) -> None:
     created = _create(store)
     assert created.enabled is True and created.target == "prod"
     assert created.tool_count == 8
-    assert created.enabled_write_op_count == 0
     exposed = [tool for tool in created.tools if tool.enabled]
     assert exposed and all(not tool.write_op for tool in exposed)
     assert created.enabled_tool_count == len(exposed) == 3
-    assert all(tool.write_confirmed_at is None for tool in created.tools)
 
 
 def test_create_honours_target_and_enabled(store) -> None:
@@ -240,66 +239,47 @@ def test_a_version_has_one_toolset(store) -> None:
 
 
 # ============================================================================
-# Tool updates — the write-op confirmation
+# Tool updates — reads only
 # ============================================================================
-def test_enabling_a_delete_without_confirmation_is_refused(store) -> None:
-    """Acceptance: enabling a DELETE needs the explicit write-op confirmation flag."""
+@pytest.mark.parametrize("operation", ["POST /pets", "PUT /pets/{id}", "PATCH /pets/{id}", "DELETE /pets/{id}"])
+def test_a_write_operation_cannot_be_enabled(store, operation) -> None:
+    """Acceptance (#8129): no API call exposes a write operation, and nothing is stored."""
     created = _create(store)
-    delete = _by_operation(created)["DELETE /pets/{id}"]
+    write = _by_operation(created)[operation]
     with pytest.raises(AgentToolsetError) as caught:
         update_agent_toolset_tool(
-            _TENANT, created.id, delete.id, AgentToolUpdate(enabled=True), actor_id=_ACTOR
+            _TENANT, created.id, write.id, AgentToolUpdate(enabled=True), actor_id=_ACTOR
         )
-    assert caught.value.code == CODE_WRITE_OP_UNCONFIRMED
-    assert "DELETE /pets/{id}" in str(caught.value)
-    assert store.tools[delete.id]["enabled"] is False
+    assert caught.value.code == CODE_WRITE_OP_REFUSED
+    assert operation in str(caught.value) and "only call read operations" in str(caught.value)
+    assert store.tools[write.id]["enabled"] is False
     assert "set_agent_toolset_tool_enabled" not in store.calls
 
 
-def test_enabling_a_delete_with_confirmation_stamps_who_and_when(store) -> None:
+def test_there_is_no_confirmation_to_give() -> None:
+    """The switch is gone from the body, not merely ignored."""
+    with pytest.raises(ValidationError):
+        AgentToolUpdate(enabled=True, confirmWriteOp=True)
+
+
+def test_disabling_a_write_operation_changes_nothing(store) -> None:
     created = _create(store)
     delete = _by_operation(created)["DELETE /pets/{id}"]
     before, after = update_agent_toolset_tool(
-        _TENANT,
-        created.id,
-        delete.id,
-        AgentToolUpdate(enabled=True, confirmWriteOp=True),
-        actor_id=_ACTOR,
-    )
-    assert (before.enabled, after.enabled) == (False, True)
-    assert after.write_confirmed_by == _ACTOR and after.write_confirmed_at is not None
-    assert get_agent_toolset(_TENANT, created.id).enabled_write_op_count == 1
-
-
-def test_disabling_a_write_op_clears_its_confirmation(store) -> None:
-    created = _create(store)
-    delete = _by_operation(created)["DELETE /pets/{id}"]
-    confirm = AgentToolUpdate(enabled=True, confirmWriteOp=True)
-    update_agent_toolset_tool(_TENANT, created.id, delete.id, confirm, actor_id=_ACTOR)
-    _, after = update_agent_toolset_tool(
         _TENANT, created.id, delete.id, AgentToolUpdate(enabled=False), actor_id=_ACTOR
     )
-    assert after.enabled is False and after.write_confirmed_at is None
-    with pytest.raises(AgentToolsetError):  # a fresh confirmation is needed again
-        update_agent_toolset_tool(_TENANT, created.id, delete.id, AgentToolUpdate(enabled=True))
+    assert (before.enabled, after.enabled) == (False, False)
 
 
-def test_reads_toggle_without_confirmation(store) -> None:
+def test_reads_toggle_deprecated_ones_included(store) -> None:
     created = _create(store)
     read = _by_operation(created)["GET /pets"]
     _, off = update_agent_toolset_tool(_TENANT, created.id, read.id, AgentToolUpdate(enabled=False))
     _, on = update_agent_toolset_tool(_TENANT, created.id, read.id, AgentToolUpdate(enabled=True))
     assert (off.enabled, on.enabled) == (False, True)
-    assert on.write_confirmed_at is None  # a read never carries a confirmation
-
-
-def test_confirmation_on_a_read_is_harmless(store) -> None:
-    created = _create(store)
     legacy = _by_operation(created)["GET /legacy"]
-    _, on = update_agent_toolset_tool(
-        _TENANT, created.id, legacy.id, AgentToolUpdate(enabled=True, confirmWriteOp=True)
-    )
-    assert on.enabled is True and on.write_confirmed_at is None
+    _, on = update_agent_toolset_tool(_TENANT, created.id, legacy.id, AgentToolUpdate(enabled=True))
+    assert on.enabled is True
 
 
 def test_a_tool_of_another_toolset_or_tenant_is_not_found(store) -> None:
@@ -314,16 +294,17 @@ def test_a_tool_of_another_toolset_or_tenant_is_not_found(store) -> None:
 
 def test_audit_detail_names_the_operation_and_the_change(store) -> None:
     created = _create(store)
-    delete = _by_operation(created)["DELETE /pets/{id}"]
+    read = _by_operation(created)["GET /pets"]
     before, after = update_agent_toolset_tool(
-        _TENANT, created.id, delete.id, AgentToolUpdate(enabled=True, confirmWriteOp=True)
+        _TENANT, created.id, read.id, AgentToolUpdate(enabled=False)
     )
-    detail = audit_tool_detail(before, after)
-    assert detail["operation"] == "DELETE /pets/{id}"
-    assert detail["toolName"] == delete.tool_name
-    assert detail["writeOp"] is True
-    assert (detail["enabledBefore"], detail["enabledAfter"]) == (False, True)
-    assert detail["writeConfirmedAt"] == after.write_confirmed_at.isoformat()
+    assert audit_tool_detail(before, after) == {
+        "operation": "GET /pets",
+        "toolName": read.tool_name,
+        "writeOp": False,
+        "enabledBefore": True,
+        "enabledAfter": False,
+    }
 
 
 # ============================================================================

@@ -17,9 +17,8 @@ import { Spinner } from '@/app/components/ui/Spinner';
 /**
  * One confirmation dialog for every Agent access decision — AGX-3.4 (#4540).
  *
- * Three decisions on the screen need one: exposing a **write operation** to agents (AGX-1.2's
- * explicit confirmation), **deleting a toolset** (which deletes its keys and credentials) and
- * **revoking a key**. They differ only in their words and their tone, so they share this.
+ * Two decisions on the screen need one: **deleting a toolset** (which deletes its keys and
+ * credentials) and **revoking a key**. They differ only in their words, so they share this.
  *
  * The confirm runs the write itself and keeps the dialog open on failure, with the message beside
  * the button that caused it; only a write that worked closes it.
@@ -31,8 +30,6 @@ export interface AgentConfirmDialogProps {
   open: boolean;
   /** Close it. Ignored while the write runs. */
   onOpenChange: (open: boolean) => void;
-  /** The tinted tile's tone, from the shared status vocabulary. */
-  tone: 'warn' | 'danger';
   /** The icon in the tile. */
   icon: React.ReactNode;
   /** The question. */
@@ -64,7 +61,6 @@ export interface AgentConfirmDialogProps {
 export default function AgentConfirmDialog({
   open,
   onOpenChange,
-  tone,
   icon,
   title,
   description,
@@ -100,7 +96,7 @@ export default function AgentConfirmDialog({
       <DialogContent data-testid={testId}>
         <DialogHeader>
           <DialogTitle className="agx-dialog-title">
-            <span className="tnt-icon-tile" data-tone={tone}>
+            <span className="tnt-icon-tile" data-tone="danger">
               {icon}
             </span>
             {title}
@@ -122,7 +118,7 @@ export default function AgentConfirmDialog({
             Cancel
           </Button>
           <Button
-            variant={tone === 'danger' ? 'danger' : 'primary'}
+            variant="danger"
             disabled={busy}
             data-testid={`${testId}-confirm`}
             onClick={() => void runConfirm()}

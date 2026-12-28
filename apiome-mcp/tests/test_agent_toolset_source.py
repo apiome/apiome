@@ -3,12 +3,14 @@
 * the tools are ``compile_mcp_tools`` over the enabled operations, with accepted descriptions in;
 * the compile runs once per manifest change (cache by fingerprint), so a target flip or a new
   capture window reuses it and an enabled tool or accepted description recompiles;
+* a write operation is never served, whatever the database says (REL-26, #8129);
 * a missing / disabled / unpublished toolset is ``None``; an unreadable source raises.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
 import pytest
@@ -19,9 +21,11 @@ from app.mcp_tool_mapping import compile_mcp_tools
 from agent_runtime_fakes import (
     ALL_OPERATIONS,
     ALL_TOOLS,
+    PETSTORE,
+    READ_OPERATIONS,
+    READ_TOOLS,
     TENANT_ID,
     TOOLSET_ID,
-    WRITE_OPERATIONS,
     AgentDb,
     manifest_row,
     source_item,
@@ -58,29 +62,51 @@ def test_the_manifest_carries_target_slugs_exposure_and_capture() -> None:
         "petstore",
         "1.0.0",
     )
-    assert manifest.exposed == ALL_OPERATIONS
+    assert manifest.exposed == READ_OPERATIONS
     assert manifest.body_capture.rate == 0.5
 
 
-def test_the_manifest_carries_the_write_op_flags() -> None:
-    db = AgentDb()
-    manifest = asyncio.run(load_toolset_manifest(db.pool(), TENANT_ID, TOOLSET_ID))  # type: ignore[arg-type]
-    assert manifest is not None
-    assert manifest.write_ops == frozenset(WRITE_OPERATIONS)
-
-
-def test_the_write_op_flags_do_not_change_the_compile_key() -> None:
-    db = AgentDb(manifest=manifest_row(write_ops=[]))
-    bare = asyncio.run(load_toolset_manifest(db.pool(), TENANT_ID, TOOLSET_ID))  # type: ignore[arg-type]
-    flagged = asyncio.run(load_toolset_manifest(AgentDb().pool(), TENANT_ID, TOOLSET_ID))  # type: ignore[arg-type]
-    assert bare is not None and flagged is not None
-    assert bare.write_ops == frozenset() and bare.fingerprint() == flagged.fingerprint()
-
-
-def test_the_manifest_sql_reads_only_enabled_write_ops() -> None:
+def test_every_statement_leaves_flagged_write_operations_out() -> None:
+    from apiome_mcp.agent_access import _TOOLSET_ENABLED_TOOLS
     from apiome_mcp.agent_toolset_source import _MANIFEST
 
-    assert "tt.enabled AND tt.write_op" in _MANIFEST and "AS write_ops" in _MANIFEST
+    for sql, reads in ((_MANIFEST, 2), (_TOOLSET_ENABLED_TOOLS, 1)):
+        assert sql.count("tt.enabled") == sql.count("tt.enabled AND NOT tt.write_op") == reads
+
+
+@pytest.mark.parametrize("target", ["prod", "mock"])
+def test_a_write_operation_is_not_served_whatever_the_database_says(target: str) -> None:
+    """The database calls every operation an enabled read; the version's own source decides."""
+    row = manifest_row(target=target, exposed=list(ALL_OPERATIONS), enabled_tools=sorted(ALL_TOOLS))
+    served, _ = _load(AgentDb(manifest=row), ServedToolsetCache())
+    assert served.manifest.target == target
+    assert set(served.tools) == READ_TOOLS
+    assert {tool.binding.method for tool in served.tools.values()} == {"GET"}
+
+
+@pytest.mark.parametrize(
+    ("method", "served_too"),
+    [
+        ("head", True),
+        ("post", False),
+        ("put", False),
+        ("patch", False),
+        ("delete", False),
+        ("options", False),
+        ("trace", False),
+    ],
+)
+def test_only_get_and_head_are_reads(method: str, served_too: bool) -> None:
+    document = json.loads(json.dumps(PETSTORE))
+    document["paths"]["/pets"][method] = {"operationId": "probe", "responses": {"200": {"description": "ok"}}}
+    row = manifest_row(exposed=["GET /pets", f"{method.upper()} /pets"])
+    served, _ = _load(AgentDb(manifest=row, source=source_item(document)), ServedToolsetCache())
+    assert set(served.tools) == ({"listPets", "probe"} if served_too else {"listPets"})
+
+
+def test_a_toolset_of_nothing_but_writes_serves_nothing() -> None:
+    served, _ = _load(AgentDb(manifest=manifest_row(exposed=["POST /pets"])), ServedToolsetCache())
+    assert dict(served.tools) == {}
 
 
 @pytest.mark.parametrize("manifest", [None, manifest_row(available=False)])
@@ -91,9 +117,9 @@ def test_an_unavailable_toolset_is_none(manifest: Any) -> None:
 
 def test_the_served_tools_match_the_rest_compiled_view() -> None:
     served, _ = _load(AgentDb(), ServedToolsetCache())
-    assert set(served.tools) == ALL_TOOLS
+    assert set(served.tools) == READ_TOOLS
     api = build_conversion_source(source_item()).api
-    expected = compile_mcp_tools(api, exposed=ALL_OPERATIONS).mcp_tools()
+    expected = compile_mcp_tools(api, exposed=READ_OPERATIONS).mcp_tools()
     assert [tool.definition.to_mcp() for tool in served.tools.values()] == expected
 
 

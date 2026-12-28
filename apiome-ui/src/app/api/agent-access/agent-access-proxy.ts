@@ -14,7 +14,7 @@
  * every read and `api_keys:create` / `edit` / `delete` on the writes. What this layer adds is
  * deciding the tenant from the session (never from the browser), keeping the signing secret on
  * the server, and passing apiome-rest's refusal **code** through — the toolset editor needs
- * `agent-toolset-write-op-unconfirmed` to tell a missing confirmation from any other failure.
+ * `agent-toolset-write-op-refused` to tell a write operation from any other failure.
  *
  * The agent-key create reply carries the key's one-time secret. It is forwarded as-is and never
  * logged: this module logs only unexpected exceptions, never a reply body.

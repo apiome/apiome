@@ -14,6 +14,8 @@ from typing import Any
 
 import pytest
 from app.canonical_model import ApiIdentity, ApiParadigm, CanonicalApi, Server, ServerVariable
+from app.catalog_conversion import build_conversion_source
+from app.mcp_tool_mapping import compile_mcp_tools
 
 from agent_runtime_fakes import PETSTORE, source_item
 from apiome_mcp.agent_request_builder import (
@@ -25,25 +27,19 @@ from apiome_mcp.agent_request_builder import (
     build_request,
     resolve_server_url,
 )
-from apiome_mcp.agent_toolset_source import ToolsetManifest, compile_served_toolset
 
 
-def _manifest(exposed: tuple[str, ...]) -> ToolsetManifest:
-    return ToolsetManifest(
-        toolset_id="t",
-        tenant_id="x",
-        version_id="v",
-        target="mock",
-        tenant_slug="acme",
-        project_slug="petstore",
-        version_label="1.0.0",
-        exposed=exposed,
-    )
-
-
-def _bindings(document: dict[str, Any], exposed: tuple[str, ...]) -> dict[str, OperationBinding]:
-    served = compile_served_toolset(_manifest(exposed), source_item(document))
-    return {name: tool.binding for name, tool in served.tools.items() if tool.binding is not None}
+def _bindings(
+    document: dict[str, Any], exposed: tuple[str, ...], *, source_format: str | None = None
+) -> dict[str, OperationBinding]:
+    """Bind operations by tool name. The builder binds any method; which ones agents get is decided before it."""
+    item = source_item(document)
+    if source_format is not None:
+        item["source_format"] = source_format
+    api = build_conversion_source(item, source_version_id="v").api
+    operations = {operation.key: operation for service in api.services for operation in service.operations}
+    tools = compile_mcp_tools(api, exposed=exposed).tools
+    return {tool.name: binding_for(api, operations[tool.operation]) for tool in tools}
 
 
 def _one(param: dict[str, Any], *, path: str = "/items", method: str = "get") -> OperationBinding:
@@ -255,11 +251,7 @@ def test_swagger_collection_formats_map_to_query_styles(collection_format: str, 
             }
         },
     }
-    item = source_item(document)
-    item["source_format"] = "swagger-2.0"
-    served = compile_served_toolset(_manifest(("GET /x",)), item)
-    binding = served.tools["op"].binding
-    assert binding is not None
+    binding = _bindings(document, ("GET /x",), source_format="swagger-2.0")["op"]
     assert build_request(binding, {"t": ["a", "b"]}).query == expected
 
 

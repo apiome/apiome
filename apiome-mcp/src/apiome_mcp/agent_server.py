@@ -13,7 +13,7 @@ The two never share a ``tools/list`` (``docs/AGX_COORDINATION.md``). This app ca
    narrows ``tools/list`` / ``tools/call`` to the permitted tools;
 3. :class:`~apiome_mcp.agent_quotas.AgentQuotaMiddleware` (AGX-3.2) — RPS and daily caps;
 4. :class:`AgentToolsetProvider` — serves the key's toolset, compiled per toolset
-   (:mod:`apiome_mcp.agent_toolset_source`), each tool an :class:`AgentTool` whose ``run`` is the
+   (:mod:`apiome_mcp.agent_toolset_source`, read operations only), each tool an :class:`AgentTool` whose ``run`` is the
    AGX-2.1 invocation proxy (:class:`~apiome_mcp.agent_invocation_proxy.InvocationProxy`).
 
 The tools are **per request**: one process serves every tenant's toolsets, and which tools exist
@@ -49,7 +49,7 @@ from apiome_mcp.agent_access import (
 )
 from apiome_mcp.agent_invocation_proxy import InvocationConfig, InvocationProxy
 from apiome_mcp.agent_quotas import AgentQuotaGuard, AgentQuotaMiddleware
-from apiome_mcp.agent_safety_rails import build_upstream_client, described_with_idempotency, tool_annotations
+from apiome_mcp.agent_safety_rails import READ_ONLY_ANNOTATIONS, build_upstream_client
 from apiome_mcp.agent_telemetry import telemetry_from_settings, trace_carrier
 from apiome_mcp.agent_toolset_source import (
     ServedTool,
@@ -139,17 +139,15 @@ class AgentTool(Tool):
         """The MCP tool for ``served``: its compiled name, description and ``inputSchema``.
 
         No ``outputSchema`` is declared (AGX-1.1): a declared one would oblige every result,
-        including errors, to conform. The MCP annotations and, for a write tool, the idempotency
-        note come from the AGX-1.2 ``write_op`` flag (AGX-2.3).
+        including errors, to conform. Every tool is marked read-only: a toolset holds no write
+        operation (REL-26, :func:`~apiome_mcp.agent_toolset_source.compile_served_toolset`).
         """
         definition = served.definition
-        write_op = definition.operation in toolset.manifest.write_ops
-        method = served.binding.method if served.binding is not None else None
         tool = cls(
             name=definition.name,
-            description=described_with_idempotency(definition.description, write_op=write_op, method=method),
+            description=definition.description,
             parameters=definition.input_schema,
-            annotations=tool_annotations(write_op=write_op, method=method),
+            annotations=READ_ONLY_ANNOTATIONS,
         )
         tool._toolset = toolset
         tool._served = served

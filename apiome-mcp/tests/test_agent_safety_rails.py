@@ -7,7 +7,7 @@
   and only a request marked mock-routed, to the mock root's exact origin, is exempt;
 * a blocked host is not retried; an unresolvable one is an ordinary connect error;
 * a request may use only its tool's method, and no method-override header naming another;
-* annotations follow the AGX-1.2 ``write_op`` flag, with an idempotency note on write tools.
+* the annotations every served tool carries say that it only reads.
 """
 
 from __future__ import annotations
@@ -22,17 +22,16 @@ import pytest
 
 from apiome_mcp.agent_safety_rails import (
     MOCK_ROUTE_EXTENSION,
+    READ_ONLY_ANNOTATIONS,
     GuardedNetworkBackend,
     MethodNotAllowedError,
     RequestTooLargeError,
     UpstreamBlockedError,
     build_upstream_client,
-    described_with_idempotency,
     enforce_declared_method,
     enforce_request_size,
     mock_route_extensions,
     system_resolver,
-    tool_annotations,
 )
 from apiome_mcp.agent_upstream_client import UpstreamCallPolicy, send_upstream
 
@@ -379,33 +378,11 @@ def test_the_request_cap_is_inclusive() -> None:
 # ============================================================================
 
 
-def test_a_read_tool_is_read_only() -> None:
-    hints = tool_annotations(write_op=False, method="GET")
+def test_the_one_set_of_annotations_says_read_only() -> None:
+    hints = READ_ONLY_ANNOTATIONS
     assert (hints.readOnlyHint, hints.destructiveHint, hints.idempotentHint, hints.openWorldHint) == (
         True,
         False,
         True,
         True,
     )
-
-
-@pytest.mark.parametrize(
-    ("method", "idempotent"), [("POST", False), ("PATCH", False), ("PUT", True), ("DELETE", True), (None, False)]
-)
-def test_a_write_tool_is_destructive_with_idempotency_from_its_method(method: str | None, idempotent: bool) -> None:
-    hints = tool_annotations(write_op=True, method=method)
-    assert (hints.readOnlyHint, hints.destructiveHint, hints.idempotentHint) == (False, True, idempotent)
-
-
-def test_read_descriptions_are_unchanged() -> None:
-    assert described_with_idempotency("List pets.", write_op=False, method="GET") == "List pets."
-    assert described_with_idempotency(None, write_op=False, method="GET") is None
-
-
-def test_write_descriptions_carry_an_idempotency_note() -> None:
-    post = described_with_idempotency("Create a pet.", write_op=True, method="POST")
-    assert post is not None and post.startswith("Create a pet.\n\nChanges data (POST). Not idempotent")
-    put = described_with_idempotency(None, write_op=True, method="put")
-    assert put is not None and put.startswith("Changes data (PUT). Idempotent")
-    rpc = described_with_idempotency(None, write_op=True, method=None)
-    assert rpc is not None and rpc.startswith("Changes data. Not idempotent")
