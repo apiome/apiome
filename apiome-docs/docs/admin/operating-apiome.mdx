@@ -367,7 +367,8 @@ The MCP server keeps no sessions over HTTP. Each request to `/mcp` (API Library)
 - **Any replica can answer any request.** A load balancer in front of several `apiome-mcp` instances
   needs no sticky routing.
 - **Every request carries its key**, the `initialize` handshake included. Without a valid key the
-  handshake is refused: JSON-RPC error `-32001` on `/mcp`, `-32010` on `/agent/mcp`. On `/mcp` only the protocol
+  handshake is refused: JSON-RPC error `-32001` on `/mcp`, `-32010` on `/agent/mcp`. A tool call
+  is refused with an error result (`isError: true`) that says why, without a code. On `/mcp` only the protocol
   `ping` needs no key.
 - **`GET` answers `405`.** The server never sends a message of its own accord, so there is no event stream
   to hold open.

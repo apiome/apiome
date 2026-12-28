@@ -30,6 +30,9 @@ DEV_JWT_SECRET_FALLBACK = "your-secret-key-here"
 #: (``apiome_mcp.catalog_key_gate.MCP_KEY_REJECTED_CODE``).
 MCP_KEY_REJECTED_CODE = -32001
 
+#: How the refusal of a call without a key starts (``apiome_mcp.mcp_auth.MCP_KEY_REQUIRED_MESSAGE``).
+MCP_KEY_REQUIRED_PREFIX = "MCP API key required:"
+
 
 def _b64url(raw: bytes) -> str:
     """Encode ``raw`` as unpadded base64url, as JWTs do."""
@@ -83,11 +86,12 @@ def mint_session_jwt(
 
 
 def is_mcp_key_refusal(status_code: int, body: Optional[Dict[str, Any]]) -> bool:
-    """Whether an MCP ``tools/call`` answer refuses the caller for want of a key.
+    """Whether an MCP answer refuses the caller for want of a key.
 
-    apiome-mcp answers with HTTP 200 and a JSON-RPC error (:data:`MCP_KEY_REJECTED_CODE`); an
-    HTTP 401 or 403 in front of it refuses too. A tool result, even one marked ``isError``, is not
-    a refusal: the tool ran.
+    apiome-mcp answers with HTTP 200 and a JSON-RPC error (:data:`MCP_KEY_REJECTED_CODE`), except
+    on ``tools/call``: there the MCP SDK turns the gate's error into an ``isError`` result whose
+    only content is the message (:data:`MCP_KEY_REQUIRED_PREFIX`). An HTTP 401 or 403 in front of
+    it refuses too. Any other tool result, ``isError`` or not, is not a refusal: the tool ran.
 
     Args:
         status_code: The HTTP status of the answer.
@@ -100,5 +104,17 @@ def is_mcp_key_refusal(status_code: int, body: Optional[Dict[str, Any]]) -> bool
         return True
     if status_code != 200 or not isinstance(body, dict):
         return False
+    if "result" in body:
+        return _is_key_required_result(body["result"])
     error = body.get("error")
-    return isinstance(error, dict) and error.get("code") == MCP_KEY_REJECTED_CODE and "result" not in body
+    return isinstance(error, dict) and error.get("code") == MCP_KEY_REJECTED_CODE
+
+
+def _is_key_required_result(result: Any) -> bool:
+    """Whether a ``tools/call`` result is the key gate's message and carries nothing else."""
+    if not isinstance(result, dict) or result.get("isError") is not True or result.get("structuredContent"):
+        return False
+    content = result.get("content")
+    if not isinstance(content, list) or len(content) != 1 or not isinstance(content[0], dict):
+        return False
+    return str(content[0].get("text", "")).startswith(MCP_KEY_REQUIRED_PREFIX)

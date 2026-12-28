@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.990.3] - 2026-12-28
+
+### Fixed
+- **The golden path recognises how MCP refuses a tool call without a key.** OpenAPI 1.802.3. Tests only.
+
 ## [1.990.2] - 2026-12-28
 
 ### Fixed
