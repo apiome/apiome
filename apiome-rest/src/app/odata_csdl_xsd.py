@@ -38,7 +38,7 @@ from .odata_csdl_schema import MAX_REPORTED_VIOLATIONS, CsdlViolation
 from .odata_csdl_versions import ODATA_V4_EDM_NS, ODATA_V4_EDMX_NS
 from .secure_xml import parse_xml
 
-__all__ = ["CSDL_XSD_DIR", "validate_csdl_xml"]
+__all__ = ["CSDL_XSD_DIR", "load_csdl_xsd", "validate_csdl_xml"]
 
 #: The vendored OASIS CSDL XML schemas.
 CSDL_XSD_DIR = Path(__file__).resolve().parent / "data" / "odata_csdl_xsd"
@@ -52,6 +52,16 @@ def _schema() -> xmlschema.XMLSchema10:
         locations={ODATA_V4_EDM_NS: str(CSDL_XSD_DIR / "edm.xsd")},
         allow="sandbox",
     )
+
+
+def load_csdl_xsd(xml_text: str) -> None:
+    """Build the OASIS schemas now if ``xml_text`` looks like v4 CSDL XML.
+
+    Building them takes seconds the first time in a process, whatever the document. Doing it here
+    keeps that out of the document's own parse budget (:meth:`app.import_source.ImportSource.prepare`).
+    """
+    if ODATA_V4_EDMX_NS in xml_text:
+        _schema()
 
 
 def _local(tag: str) -> str:

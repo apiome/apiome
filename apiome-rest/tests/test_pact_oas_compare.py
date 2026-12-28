@@ -26,6 +26,7 @@ from app.pact_oas_compare import (
     PactOasCompareError,
     compare_pact_to_oas,
 )
+from tests.time_budget import budget
 
 CORPUS = Path(__file__).parent / "golden" / "pact_oas_compare"
 CASES: List[Dict[str, Any]] = json.loads((CORPUS / "cases.json").read_text())
@@ -218,7 +219,7 @@ def test_one_megabyte_pact_compares_in_under_two_seconds() -> None:
 
     assert len(result.interactions) == len(interactions)
     assert result.verdict == "partial"
-    assert elapsed < 2.0, f"1 MB pact took {elapsed:.2f}s"
+    assert elapsed < budget(2.0), f"1 MB pact took {elapsed:.2f}s"
 
 
 # =============================================================================================

@@ -15,6 +15,7 @@ import pytest
 
 from app.lint_engine import lint_canonical_model
 from app.odata_csdl_json import csdl_xml_to_json
+from app import odata_csdl_xsd
 from app.odata_csdl_xsd import validate_csdl_xml
 from app.odata_import_source import ODataImportSource
 from app.odata_parser import parse_odata
@@ -579,3 +580,15 @@ def test_a_legacy_reference_is_outside_the_document_until_merged():
     broken = parse_odata(service.replace("Shared.Address", "Shared.Adress"), members=members)
     (issue,) = resolve_legacy_document(broken)
     assert issue.message.endswith("names `Shared.Adress`, which is not declared.")
+
+
+def test_only_a_v4_xml_document_builds_the_xml_schemas(monkeypatch):
+    built = []
+    monkeypatch.setattr(odata_csdl_xsd, "_schema", lambda: built.append(True))
+    adapter = ODataImportSource()
+    adapter.prepare((_EXAMPLES / "odata" / "07-csdl-json-trippin.json").read_text(encoding="utf-8"))
+    adapter.prepare(_LEGACY_CORPUS[0].read_text(encoding="utf-8"))
+    adapter.prepare("not a document")
+    assert built == []
+    adapter.prepare((_EXAMPLES / "odata" / "01-northwind.edmx").read_text(encoding="utf-8"))
+    assert built == [True]
