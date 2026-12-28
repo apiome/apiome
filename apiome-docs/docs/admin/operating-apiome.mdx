@@ -908,6 +908,10 @@ closed — without the key the secret is not stored, never stored unencrypted. T
 | `APIOME_BROKER_CREDENTIAL_ENCRYPTION_KEYS` | `apiome-rest` | SASL credentials of the Kafka clusters tenants bind their AsyncAPI mocks to ([Event mock brokers](../reference/mock-runtime/event-mock-brokers.md)) |
 | `APIOME_WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` | `apiome-rest` | Signing secrets of push and repository webhooks. A single key with no version |
 
+`AUTH_CONFIG_ENC_KEY` is one base64-encoded 32-byte key. `AUTH_CONFIG_ENC_ACTIVE_KEY_ID` names it, and is
+optional: leave it out, or blank, and the key is called `default`. You need it only when
+`AUTH_CONFIG_ENC_KEY` holds several keys as a JSON object, to say which one seals new secrets.
+
 Each `…_ENCRYPTION_KEYS` value is a JSON object that maps a key version to a base64-encoded
 32-byte key. Single-quote it in a `.env` file:
 

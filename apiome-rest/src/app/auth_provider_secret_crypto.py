@@ -151,6 +151,15 @@ def _decode_kek(b64: str, key_id: str) -> bytes:
     )
 
 
+def _configured_active_key_id() -> Optional[str]:
+    """The operator's ``AUTH_CONFIG_ENC_ACTIVE_KEY_ID``, or ``None`` when it is unset or blank.
+
+    Compose hands an unset variable to the container as an empty string
+    (``${AUTH_CONFIG_ENC_ACTIVE_KEY_ID:-}``), so a blank value means "not set", never an id.
+    """
+    return (settings.auth_config_enc_active_key_id or "").strip() or None
+
+
 def _load_key_map() -> Dict[str, bytes]:
     """Parse ``AUTH_CONFIG_ENC_KEY`` into ``{key_id: 32-byte KEK}`` (empty when unconfigured).
 
@@ -193,7 +202,7 @@ def _load_key_map() -> Dict[str, bytes]:
         return keys
 
     # Single bare base64 key. Sealed under the configured active id, or "default".
-    active = settings.auth_config_enc_active_key_id or _DEFAULT_KEY_ID
+    active = _configured_active_key_id() or _DEFAULT_KEY_ID
     return {active: _decode_kek(raw, active)}
 
 
@@ -208,7 +217,7 @@ def _active_key_id(keys: Mapping[str, bytes]) -> str:
         AuthConfigEncryptionError: If a configured active id is absent from the key map, or several
             ids are configured without one being chosen.
     """
-    configured = settings.auth_config_enc_active_key_id
+    configured = _configured_active_key_id()
     if configured is not None:
         if configured not in keys:
             raise AuthConfigEncryptionError(
