@@ -4693,10 +4693,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource/jetbrains-mono@npm:^5.3.1":
-  version: 5.3.1
-  resolution: "@fontsource/jetbrains-mono@npm:5.3.1"
-  checksum: 10c0/ba9178e35ab37bcae19d3b1ca97a062dadb5799ff249d6f3021eaa98c9b0bb35ca3f8733218cfca5902ca2f506a566c93f0f3fa9e2ee440319d465bc29626e21
+"@fontsource/jetbrains-mono@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/jetbrains-mono@npm:6.0.0"
+  checksum: 10c0/48539a1d914d3c45a55f8ac528d607830ce86f18dc1176846586f1354bb18a5ea831d254b2a15a0efac69353dedcc45eabae613cdbeea7d9ddbd5fe9e516a430
   languageName: node
   linkType: hard
 
@@ -11929,7 +11929,7 @@ __metadata:
     "@docusaurus/types": "npm:3.10.2"
     "@easyops-cn/docusaurus-search-local": "npm:^0.55.0"
     "@fontsource-variable/inter": "npm:^6.0.0"
-    "@fontsource/jetbrains-mono": "npm:^5.3.1"
+    "@fontsource/jetbrains-mono": "npm:^6.0.0"
     "@mdx-js/react": "npm:^3.0.0"
     "@playwright/test": "npm:^1.66.1"
     "@types/react": "npm:^19.3.4"
