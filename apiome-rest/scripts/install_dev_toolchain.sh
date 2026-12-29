@@ -351,7 +351,10 @@ pinned_version() {
 native_ok() {
   local bin="${TOOLS_BIN}/$1" probe="$2"
   [[ -x "$bin" ]] || return 1
-  "$bin" $probe 2>/dev/null | head -1 | grep -qF "$(pinned_version "$1")"
+  # Saved first: under pipefail, `tool | head -1` fails when head exits while the tool is still writing.
+  local reported
+  reported="$("$bin" $probe 2>/dev/null)" || return 1
+  [[ "${reported%%$'\n'*}" == *"$(pinned_version "$1")"* ]]
 }
 
 # Decompress bzip2 from stdin to stdout. dhall ships only .tar.bz2 and the CI runners have no

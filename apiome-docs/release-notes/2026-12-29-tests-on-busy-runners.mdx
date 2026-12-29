@@ -5,7 +5,7 @@ description: "Browser tests, the Pact Broker conformance suite, one REST test an
 authors: [apiome]
 ---
 
-**Maintenance.** Four checks went red now and then although nothing was wrong. Nothing you use changes.
+**Maintenance.** Some checks went red now and then although nothing was wrong. Nothing you use changes.
 
 {/* truncate */}
 
@@ -15,6 +15,8 @@ authors: [apiome]
   the tool's version.
 - **REST.** The test of the quality-rank series failed when it ran across midnight UTC.
 - **Mock.** Two tests of slow DNS servers measured time, so a busy machine could fail them. They no longer use a clock.
+- **Tool setup.** The script that installs the REST tests' tools could reject a tool it had just installed, when the
+  tool was slow to print its version.
 - **Temporary files.** The database, backup and Pact workflows, and three tests, no longer leave files in `/tmp` on
   the build machine. The Pact suite left about 12,000 there after every run, and they used up the number of files the
   disk can hold.
