@@ -110,7 +110,8 @@ jobs:
       - name: PostgreSQL client stand-ins and backup settings
         run: |
           set -euo pipefail
-          work="$(mktemp -d)"
+          # The runner empties this folder for every job; nothing empties /tmp.
+          work="$(mktemp -d -p "$RUNNER_TEMP")"
           mkdir "$work/bin" "$work/backups"
           for tool in pg_dump pg_restore; do
             # Rewrite the host port in --dbname to the container's own port; keep the database name

@@ -1,0 +1,26 @@
+---
+slug: tests-on-busy-runners
+title: "Tests that failed without a fault"
+description: "Browser tests, the Pact Broker conformance suite, one REST test and two mock tests no longer fail because of when or where they run."
+authors: [apiome]
+---
+
+**Maintenance.** Some checks went red now and then although nothing was wrong. Nothing you use changes.
+
+{/* truncate */}
+
+- **Browser tests.** The runners on one machine shared a browser, and one could replace it while another was testing.
+  Each now has its own. See [End-to-end tests](/admin/end-to-end-tests#when-they-run).
+- **Screen checks.** They put their own content into the sign-in page, sometimes before that page had finished starting,
+  and it then drew over them. They now wait for it.
+- **Pact Broker conformance.** On a runner that had to download the Pact CLI first, the download messages were read as
+  the tool's version.
+- **REST.** The test of the quality-rank series failed when it ran across midnight UTC.
+- **Mock.** Two tests of slow DNS servers measured time, so a busy machine could fail them. They no longer use a clock.
+- **Tool setup.** The script that installs the REST tests' tools could reject a tool it had just installed, when the
+  tool was slow to print its version.
+- **Temporary files.** The database, backup and Pact workflows, and three tests, no longer leave files in `/tmp` on
+  the build machine. The Pact suite left about 12,000 there after every run, and they used up the number of files the
+  disk can hold.
+
+apiome-rest 1.614.17, apiome-ui 0.801.8, apiome-browse 0.76.4, apiome-mock 0.29.3, apiome-db 0.345.2.

@@ -21,6 +21,7 @@ import { buildSignature, type ParitySignature } from '../signature';
 import { judgeFirstRow, scoreParity, type FirstRowVerdict, type ParityReport } from '../score';
 import { ALL_TOKENS, COLOUR_TOKENS } from '../tokens';
 import type { FirstRowBudget, ParityRoute, ParitySubject } from '../routes';
+import { openLoginPage } from '../../support/login-page';
 
 /** `docs/mockups/`, the read-only source of truth. */
 export const MOCKUP_ROOT = path.resolve(__dirname, '..', '..', '..', '..', 'docs', 'mockups');
@@ -156,8 +157,7 @@ export async function openApp(
   }
 
   const html = readFixture(subject.dir, subject.file);
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await openLoginPage(page);
   await mountFixtureMarkup(page, html, options.scopeWidth ?? PARITY_VIEWPORT.width);
   await pinAppearance(page, options.theme);
 }

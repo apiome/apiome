@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { openLoginPage } from './login-page';
 
 /** One axe run, typed from the AxeBuilder actually in use (its nested axe-core, not the hoisted one). */
 type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>;
@@ -103,8 +104,7 @@ export function readFixture(dir: string, file: string): string {
  * @param markup The fixture's HTML.
  */
 export async function mountMarkup(page: Page, markup: string): Promise<void> {
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await openLoginPage(page);
   await page.evaluate((html) => {
     document.body.innerHTML = `<main id="a11y-mount" style="min-height:100vh;background:var(--bg-canvas)">${html}</main>`;
   }, markup);

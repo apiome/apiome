@@ -100,7 +100,12 @@ jobs:
         working-directory: apiome-ui
 
       - name: Install Playwright Chromium
-        run: yarn playwright install chromium
+        # A folder of this runner's own. The runners of one machine share a home folder, and one that
+        # installs a browser replaces it under the tests of the others.
+        run: |
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TOOL_CACHE/ms-playwright"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+          yarn playwright install chromium
         working-directory: apiome-ui
 
       # The self-hosted runners do not all carry Chromium's system libraries (libatk and the

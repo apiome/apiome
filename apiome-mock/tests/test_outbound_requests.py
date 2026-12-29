@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -57,8 +58,25 @@ async def _capture_fetch(url: str, *, allow_private: bool = False, timeout: floa
 both_features = pytest.mark.parametrize("fetch", [_callback_fetch, _capture_fetch], ids=["callback", "capture"])
 
 
-def _answer_dns(monkeypatch: pytest.MonkeyPatch, *answers: str | None, delay: float = 0.0) -> list[str]:
-    """Make every lookup return the next of ``answers`` (the last one repeats) after ``delay``.
+class HeldLookups:
+    """Keeps DNS lookups waiting until the test releases them, so a test needs no clock to see who waits."""
+
+    def __init__(self) -> None:
+        self._event = threading.Event()
+        #: For each lookup that stopped waiting: whether the test released it, or it gave up.
+        self.ended: list[bool] = []
+
+    def wait(self) -> None:
+        """Wait for :meth:`release`. Gives up in the end, so a lookup on the event loop fails the test, not hangs it."""
+        self.ended.append(self._event.wait(10))
+
+    def release(self) -> None:
+        """Let every lookup answer."""
+        self._event.set()
+
+
+def _answer_dns(monkeypatch: pytest.MonkeyPatch, *answers: str | None, held: HeldLookups | None = None) -> list[str]:
+    """Make every lookup return the next of ``answers`` (the last one repeats), once ``held`` lets it.
 
     ``None`` is a lookup that fails.
 
@@ -70,7 +88,8 @@ def _answer_dns(monkeypatch: pytest.MonkeyPatch, *answers: str | None, delay: fl
     def _getaddrinfo(host: Any, port: Any, *args: Any, **kwargs: Any) -> list[Any]:
         name = host.decode() if isinstance(host, bytes) else host
         looked_up.append(name)
-        time.sleep(delay)
+        if held is not None:
+            held.wait()
         address = answers[min(len(looked_up), len(answers)) - 1]
         if address is None:
             raise socket.gaierror(socket.EAI_AGAIN, "temporary failure in name resolution")
@@ -131,21 +150,21 @@ async def _ok(writer: asyncio.StreamWriter) -> None:
 
 @both_features
 def test_a_slow_dns_server_does_not_stall_the_event_loop(monkeypatch: pytest.MonkeyPatch, fetch: Fetch) -> None:
-    _answer_dns(monkeypatch, PUBLIC_IP, delay=0.5)
+    held = HeldLookups()
+    looked_up = _answer_dns(monkeypatch, PUBLIC_IP, held=held)
     _refuse_connections(monkeypatch)
 
-    async def _run() -> float:
-        """The longest time the loop was unable to run another task during the request."""
-        request = asyncio.ensure_future(fetch("http://slow-dns.example/hook"))
-        longest = 0.0
-        while not request.done():
-            before = time.perf_counter()
+    async def _run() -> None:
+        """Release the lookup from the event loop, which only a loop that is not waiting for it can do."""
+        request = asyncio.ensure_future(fetch("http://slow-dns.example/hook", timeout=30.0))
+        while not looked_up and not request.done():
             await asyncio.sleep(0.01)
-            longest = max(longest, time.perf_counter() - before)
-        assert isinstance(request.exception(), TransportError | CaptureTransportError)
-        return longest
+        held.release()
+        with pytest.raises((TransportError, CaptureTransportError)):
+            await request
 
-    assert asyncio.run(_run()) < 0.3
+    asyncio.run(_run())
+    assert held.ended == [True]
 
 
 @both_features
@@ -161,16 +180,15 @@ def test_the_socket_opens_to_the_address_that_was_checked(monkeypatch: pytest.Mo
 
 @both_features
 def test_dns_time_counts_against_the_deadline(monkeypatch: pytest.MonkeyPatch, fetch: Fetch) -> None:
-    _answer_dns(monkeypatch, PUBLIC_IP, delay=0.6)
+    held = HeldLookups()
+    _answer_dns(monkeypatch, PUBLIC_IP, held=held)
     connected = _refuse_connections(monkeypatch)
-
-    async def _run() -> float:
-        started = time.perf_counter()
+    try:
         with pytest.raises((TransportError, CaptureTransportError)):
-            await fetch("http://slow-dns.example/hook", timeout=0.1)
-        return time.perf_counter() - started
-
-    assert asyncio.run(_run()) < 0.5
+            asyncio.run(fetch("http://slow-dns.example/hook", timeout=0.1))
+        assert held.ended == []  # the request gave up while the lookup was still waiting
+    finally:
+        held.release()
     assert connected == []
 
 

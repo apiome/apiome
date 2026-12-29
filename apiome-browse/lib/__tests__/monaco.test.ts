@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import monacoPackage from 'monaco-editor/package.json';
 import {
   configureSelfHostedMonaco,
@@ -17,6 +17,15 @@ import { findInNodeModules, monacoAssetRequest, readMonacoAsset } from '../monac
 
 const browseRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const componentsDir = path.join(browseRoot, 'src', 'app', 'components');
+
+const tempDirs: string[] = [];
+function tempDir(): string {
+  tempDirs.push(mkdtempSync(path.join(os.tmpdir(), 'browse-monaco-')));
+  return tempDirs.at(-1)!;
+}
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 describe('selfHostedMonaco', () => {
   it('names the installed monaco-editor version', () => {
@@ -86,12 +95,12 @@ describe('readMonacoAsset', () => {
   });
 
   it('returns null when no node_modules holds the editor', async () => {
-    const empty = mkdtempSync(path.join(os.tmpdir(), 'browse-monaco-'));
+    const empty = tempDir();
     expect(await findInNodeModules('monaco-editor/min/vs/loader.js', empty)).toBeNull();
   });
 
   it('finds the nearest node_modules walking up', async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'browse-monaco-'));
+    const root = tempDir();
     mkdirSync(path.join(root, 'node_modules', 'x'), { recursive: true });
     writeFileSync(path.join(root, 'node_modules', 'x', 'f.js'), '1');
     mkdirSync(path.join(root, 'app', 'sub'), { recursive: true });

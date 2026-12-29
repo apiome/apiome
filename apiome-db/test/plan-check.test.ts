@@ -183,6 +183,7 @@ describe("query lists", () => {
     await fs.writeFile(bad, "{");
     await expect(loadPlanCheckSpec(bad)).rejects.toThrow(/not JSON/);
     await expect(loadPlanCheckSpec(path.join(dir, "missing.json"))).rejects.toThrow(/Could not read/);
+    await fs.rm(dir, { recursive: true });
   });
 
   it("ships a valid hot-query list whose ids all resolve", async () => {
