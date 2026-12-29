@@ -1,0 +1,22 @@
+---
+slug: dependency-updates-2026-12-29
+title: "Dependency updates, and larger schema graphs in Browse"
+description: "The graph layout, font, test and type-checking libraries move to their current releases."
+authors: [apiome]
+---
+
+**Maintenance.** Ten more libraries are up to date, and Dependabot now opens its pull requests once a month.
+
+{/* truncate */}
+
+- **Browse.** The schema graph is laid out with dagre 3. A document with a schema named `constructor` or `toString`
+  no longer breaks it. Large graphs take a little more room, and schemas side by side can change places.
+- **Interface.** `@asyncapi/react-component` 3.3.6.
+- **REST API, CLI, MCP server and mock.** `python-dotenv` 1.2.5, and `regex` 2026.12.25 where it was older.
+- **Documentation.** The Inter font 6.
+- **For contributors.** jest-dom 8, jest-axe 11, and mypy 2.5 and new type stubs. Dependabot groups its updates: at
+  most two pull requests a month for one ecosystem. See
+  [Dependency updates](/admin/ci-workflow-security#dependency-updates).
+
+apiome-ui 0.801.7, apiome-browse 0.76.3, apiome-rest 1.614.16, apiome-mcp 0.26.4, apiome-mock 0.29.2,
+apiome-cli 0.206.1.

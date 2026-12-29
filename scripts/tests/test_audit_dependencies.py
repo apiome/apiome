@@ -246,8 +246,10 @@ class RepositoryTest(unittest.TestCase):
 
     def test_every_ecosystem_is_grouped(self) -> None:
         for ecosystem in ("npm", "uv", "docker"):
-            (group,) = self.updates[ecosystem]["groups"].values()
-            self.assertEqual(group["update-types"], ["minor", "patch"], ecosystem)
+            # Order counts: a package goes to the first group that takes it.
+            small, rest = self.updates[ecosystem]["groups"].values()
+            self.assertEqual(small, {"update-types": ["minor", "patch"]}, ecosystem)
+            self.assertEqual(rest, {"patterns": ["*"]}, ecosystem)
 
     def test_yarn_lock_is_the_only_npm_lockfile(self) -> None:
         self.assertEqual(self.folders("yarn.lock"), {"/."})

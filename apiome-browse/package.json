@@ -1,6 +1,6 @@
 {
   "name": "apiome-browse",
-  "version": "0.76.2",
+  "version": "0.76.3",
   "license": "Apache-2.0",
   "private": true,
   "scripts": {
@@ -22,7 +22,7 @@
     "docker:remove": "docker stop apiome-browse 2>/dev/null || true && docker rm apiome-browse"
   },
   "dependencies": {
-    "@dagrejs/dagre": "^1.0.4",
+    "@dagrejs/dagre": "^3.1.5",
     "@monaco-editor/react": "^4.7.0",
     "@types/pg": "^8.23.1",
     "@xyflow/react": "^12.10.2",

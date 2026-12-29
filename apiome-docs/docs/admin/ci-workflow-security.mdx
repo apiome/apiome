@@ -41,7 +41,7 @@ else. A cancelled build of a closed pull request is not a failure that blocks an
 request has no reader left. When several versions reach `main` quickly, an image is published for
 the newest waiting one, not for each.
 
-Dependabot opens a weekly pull request that moves the pinned SHAs and their tag comments, and others
+Dependabot opens a monthly pull request that moves the pinned SHAs and their tag comments, and others
 for the packages and base images: see [Dependency updates](#dependency-updates).
 
 ## The workflow guard
@@ -135,10 +135,15 @@ A warning that an entry *is no longer needed* means the advisory is gone: remove
 
 ### Dependency updates
 
-Dependabot (`.github/dependabot.yml`) opens pull requests every week for GitHub Actions, the Yarn
+Dependabot (`.github/dependabot.yml`) opens pull requests every month for GitHub Actions, the Yarn
 workspaces, the four Python packages and the Docker base images. The minor and patch updates of each
-come together in one pull request; a major update comes alone.
+come together in one pull request, and the major updates in a second one. Security updates do not
+wait for the month.
 
+- **Merge them together, not one after the other.** Each was tested against `main` alone, and two that
+  pass on their own can break `main` side by side. Put them on one branch and run the checks there.
+- **A major update breaks something:** leave it out, and add it to `ignore` with the reason if it needs
+  code of its own.
 - **Some packages are held back** under `ignore` in `.github/dependabot.yml`, each with the reason: the
   next version breaks the code. Move one by hand, together with the code it needs, and delete its entry.
 - **Python in the images stays on its minor version**; moving to the next one is a change made by hand.
