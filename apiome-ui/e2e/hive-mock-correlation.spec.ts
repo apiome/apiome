@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { openLoginPage } from './support/login-page';
 
 /**
  * The response correlation editor, measured in a browser (MSC-1.3, #5529).
@@ -64,8 +65,7 @@ const FIXTURE = path.join(__dirname, 'fixtures', 'hive-mock-correlation', 'corre
  */
 async function mount(page: Page): Promise<void> {
   const html = fs.readFileSync(FIXTURE, 'utf8');
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await openLoginPage(page);
   await page.evaluate((markup) => {
     document.body.innerHTML = `<main style="min-height:100vh;background:var(--bg-canvas);padding:1rem;display:flex;flex-direction:column">${markup}</main>`;
     document.body.style.margin = '0';

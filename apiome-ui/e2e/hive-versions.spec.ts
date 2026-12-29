@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { openLoginPage } from './support/login-page';
 
 /**
  * Versions, measured in a browser (HIVE-6.2, #5313).
@@ -80,8 +81,7 @@ function fixture(name: 'timeline' | 'menu' | 'new' | 'publish'): string {
  * @param name Which fixture.
  */
 async function mount(page: Page, name: 'timeline' | 'menu' | 'new' | 'publish'): Promise<void> {
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await openLoginPage(page);
   await page.evaluate(
     ({ html, overlay }) => {
       document.body.innerHTML = overlay

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 // WCAG 2.2 A/AA (adds `target-size`) — the shared gate tags of HIVE-10.2 (#5338).
 import { WCAG_TAGS } from './support/a11y';
+import { openLoginPage } from './support/login-page';
 
 /**
  * Roles, measured in a browser (HIVE-5.3, #5306).
@@ -335,8 +336,7 @@ const PAGE_MARKUP = `
  * @param markup What to draw.
  */
 async function mount(page: Page, markup: string): Promise<void> {
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await openLoginPage(page);
   await page.evaluate((body) => {
     document.body.innerHTML = `<main>${body}</main>`;
     document.body.style.margin = '0';

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { openLoginPage } from './support/login-page';
 
 /**
  * The dependency graph UI, measured in a browser (CDG-3.4, #5969).
@@ -29,8 +30,7 @@ function fixture(name: Fixture): string {
 }
 
 async function mount(page: Page, name: Fixture, theme: string | null = null): Promise<void> {
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await openLoginPage(page);
   await page.evaluate(
     ({ html, theme: next }) => {
       document.body.innerHTML = `<main style="min-height:100vh;background:var(--bg-canvas);padding:1rem">${html}</main>`;
