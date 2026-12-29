@@ -185,6 +185,8 @@ describe('mcpGraphToMermaid', () => {
     const graph = mcpInsightGraphFromPayload(graphPayload())!.graph;
     const src = mcpGraphToMermaid(graph, false)!;
     expect(src.startsWith('flowchart LR')).toBe(true);
+    // The drawing has a name for screen readers.
+    expect(src).toContain(`accTitle: Capability relationship graph: ${graph.node_count} nodes`);
     // A classDef per kind, using the light palette.
     expect(src).toContain(`classDef tool fill:${GRAPH_KIND_STYLES.tool.fillLight}`);
     expect(src).toContain('classDef prompt');

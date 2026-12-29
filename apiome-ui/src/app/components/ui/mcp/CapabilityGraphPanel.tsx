@@ -20,6 +20,7 @@ import { readHiveEditorPalette, toMonacoColor } from '@/app/components/ui/code/m
 import { EmptyState } from '@/app/components/ui/EmptyState';
 import {
   GRAPH_KIND_STYLES,
+  mcpGraphAltText,
   mcpGraphLegend,
   mcpGraphToMermaid,
   type McpCapabilityGraph,
@@ -178,7 +179,7 @@ export function CapabilityGraphPanel({ graph, loading, error }: Props) {
           <div
             className="flex min-w-fit justify-center [&_svg]:h-auto [&_svg]:max-w-none"
             role="img"
-            aria-label={`Capability relationship graph: ${graph.node_count} nodes and ${graph.edge_count} inferred relationships`}
+            aria-label={mcpGraphAltText(graph)}
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         </div>
