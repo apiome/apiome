@@ -9,6 +9,7 @@
 
 import { asyncApiViewerCsp } from '../lib/test-drive/asyncapi-viewer';
 import { testDriveVendorVersion } from '../lib/test-drive/vendor-assets';
+import packageJson from '../package.json';
 import { GET as page } from '../src/app/test-drive/asyncapi/route';
 import { GET as vendor } from '../src/app/test-drive/vendor/[asset]/route';
 
@@ -22,7 +23,9 @@ it('serves the AsyncAPI page with its policy', async () => {
   expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   const html = await response.text();
   expect(html).toContain(`asyncapi-react.standalone.js?v=${testDriveVendorVersion()}`);
-  expect(testDriveVendorVersion()).toMatch(/-3\.3\.5$/);
+  // A new renderer gets a new address, so no browser keeps the old one.
+  const renderer = packageJson.devDependencies['@asyncapi/react-component'];
+  expect(testDriveVendorVersion().split('-').pop()).toBe(renderer);
 });
 
 it('serves the renderer bundle and stylesheet', async () => {
