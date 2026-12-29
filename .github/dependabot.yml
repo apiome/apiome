@@ -29,9 +29,10 @@ updates:
     ignore:
       # Held back: these updates broke the build, lint or tests of apiome-ui and apiome-browse. Move
       # one by hand, together with the code it needs, then delete its line. Security updates still come.
-      # Focus return, tabs and selects behave differently.
+      # Focus return, tabs and selects behave differently. Patches are held too: they moved dialogs
+      # without selects, and two versions of the focus code in one page call each other without end.
       - dependency-name: '@radix-ui/*'
-        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch' ]
       # New rules report about 500 errors; eslint-plugin-react-hooks is pinned in package.json.
       - dependency-name: eslint-config-next
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
