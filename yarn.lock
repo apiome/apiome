@@ -412,9 +412,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@asyncapi/react-component@npm:3.3.5":
-  version: 3.3.5
-  resolution: "@asyncapi/react-component@npm:3.3.5"
+"@asyncapi/react-component@npm:3.3.6":
+  version: 3.3.6
+  resolution: "@asyncapi/react-component@npm:3.3.6"
   dependencies:
     "@asyncapi/avro-schema-parser": "npm:^3.1.0"
     "@asyncapi/converter": "npm:^2.0.2"
@@ -431,7 +431,7 @@ __metadata:
   peerDependencies:
     react: ">=18.0.0"
     react-dom: ">=18.0.0"
-  checksum: 10c0/311c7ef15b424eb40873929e9d2a307284ee6080000a5a7136fad1fc3b7eba5e316e8b8bae2ff4d078940460ef39fbc14d6d523af77fe651fa0b2ad214748167
+  checksum: 10c0/2c466a831322ba627ada999bf9cdddf64c81740264b3331906437b722d1b1be9fec26c8d8f966f2393bc186e91f2bf3fd08fca64a285008fb331ebe25c7944d5
   languageName: node
   linkType: hard
 
@@ -11943,7 +11943,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "apiome-ui@workspace:apiome-ui"
   dependencies:
-    "@asyncapi/react-component": "npm:3.3.5"
+    "@asyncapi/react-component": "npm:3.3.6"
     "@axe-core/playwright": "npm:^4.14.1"
     "@better-auth/core": "npm:1.7.32"
     "@better-auth/sso": "npm:1.7.32"

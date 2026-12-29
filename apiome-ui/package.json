@@ -100,7 +100,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@asyncapi/react-component": "3.3.5",
+    "@asyncapi/react-component": "3.3.6",
     "@axe-core/playwright": "^4.14.1",
     "@graphql-tools/mock": "10.1.6",
     "@jest/globals": "^30.5.2",
