@@ -2625,7 +2625,7 @@
     {
       "id": "browse-check-a-payload",
       "app": "browse",
-      "route": "/tenant/acme-corp/petstore/1.0.0#op-get-pets-petid-check",
+      "route": "/tenant/acme-corp/payments-api/1.0.0#op-post-payments-check",
       "waitFor": "[data-testid=\"check-payload-panel\"]",
       "data": "signed-out",
       "sources": [

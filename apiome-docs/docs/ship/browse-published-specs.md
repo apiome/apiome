@@ -403,7 +403,7 @@ nothing you type is stored.
 3. Under **Response (optional)**, **type the "Status"** (`200`), and the headers and body.
 4. **Click "Check"**.
 
-<Screenshot id="browse-check-a-payload" alt="Check a payload open on an operation of the Petstore: request and response fields, and the Check button" />
+<Screenshot id="browse-check-a-payload" alt="Check a payload open on an operation of the Payments API: request and response fields, and the Check button" />
 
 The result reads like the one on the workspace's [Check a payload](contracts/check-a-payload.mdx) page:
 **Passed**, **Failed** or **Not checked**, then each finding under its part of the exchange, with

@@ -198,6 +198,8 @@ async function startBrowse(): Promise<{child: ChildProcess; url: string}> {
     ...process.env,
     PORT: String(BROWSE_PORT),
     BROWSE_PUBLIC_URL: url,
+    // Without an address, Browse shows no **Report this API** link.
+    APIOME_CONTACT_EMAIL: 'security@example.com',
     APIOME_MOCK_PUBLIC_BASE_URL: process.env.APIOME_MOCK_URL ?? 'http://localhost:8775',
   };
   return startServer('apiome-browse', BROWSE_DIR, ['dev'], env, url, '/');
