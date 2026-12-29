@@ -271,6 +271,9 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
     await expect(page.getByTestId('free-license-summary')).toBeVisible();
     await page.getByRole('button', { name: 'Create organization' }).click();
 
+    // Two-factor is offered before the wizard ends, and can be skipped (TFA-1.4 #5658).
+    await expect(page.getByTestId('onboarding-step-security')).toBeVisible();
+    await page.getByTestId('onboarding-security-skip').click();
     await expect(page.getByTestId('onboarding-step-done')).toBeVisible();
 
     // "Go to your dashboard" activates the tenant via the session update. On Better Auth that update is
@@ -369,6 +372,9 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
         .getByRole('menuitemradio', { name: new RegExp(name) })
         .click();
       await expect(switcherButton(page)).toContainText(name);
+      // The row shows the new name at once; the menu closes when the switch is saved. Clicking the
+      // row before that closes the menu instead of opening it.
+      await expect(page.getByRole('menu', { name: 'Your workspaces' })).toHaveCount(0);
     };
 
     await selectTenant(WREN_ORG);
@@ -564,7 +570,19 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
   });
 
   test('14. a stale session of a passwordless account cannot turn 2FA off', async ({ page }) => {
-    // Riley is signed in from test 13. Make that sign-in look half an hour old.
+    const signInWithCode = async () => {
+      await page.context().clearCookies();
+      await setMockPersona(rileyOnGithub());
+      await startLogin(page, 'github');
+      await page.waitForURL(/\/login\/2fa/, { timeout: 60_000 });
+      await page.getByTestId('two-factor-totp-code').fill(generateTotp(oauthTfaSecret));
+      await page.getByTestId('two-factor-submit').click();
+      await page.waitForURL(/\/ade/, { timeout: 60_000 });
+    };
+
+    // Each test starts in a new browser context, so test 13's session is not here: sign in, then
+    // make that sign-in look half an hour old.
+    await signInWithCode();
     expect(await ageSessions(RILEY_EMAIL, 30)).toBeGreaterThan(0);
 
     const refused = await postAuthApi(page, AUTH_API.twoFactorDisable, {});
@@ -573,13 +591,7 @@ test.describe('OLO journey — login, invariants, onboarding, license, switcher'
     expect((await getTwoFactorState(RILEY_EMAIL)).enabled).toBe(true);
 
     // Signing in with the provider again — and passing the second step — makes the session fresh.
-    await page.context().clearCookies();
-    await setMockPersona(rileyOnGithub());
-    await startLogin(page, 'github');
-    await page.waitForURL(/\/login\/2fa/, { timeout: 60_000 });
-    await page.getByTestId('two-factor-totp-code').fill(generateTotp(oauthTfaSecret));
-    await page.getByTestId('two-factor-submit').click();
-    await page.waitForURL(/\/ade/, { timeout: 60_000 });
+    await signInWithCode();
 
     const allowed = await postAuthApi(page, AUTH_API.twoFactorDisable, {});
     await expectAuthOk(allowed, 'two-factor/disable (fresh passwordless session)');

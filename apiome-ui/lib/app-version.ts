@@ -29,14 +29,14 @@ export const APP_BUILD_LABEL: string | undefined =
   process.env.NEXT_PUBLIC_APP_BUILD_LABEL?.trim() || undefined;
 
 /**
- * The Apiome release this build belongs to: `1.0`, then `1.1`, `1.2` and so on. Bump it when work
- * on the next release starts. The packages keep their own version numbers.
+ * The Apiome release this build belongs to: `1.0`, `1.0.1` for its first bug-fix release, then `1.1`
+ * and so on. Bump it when work on the next release starts. The packages keep their own version numbers.
  */
-export const APP_RELEASE = '1.0';
+export const APP_RELEASE = '1.0.1';
 
 /**
  * What the reader sees: the CI stamp when there is one, otherwise the release and
- * the package version: `1.0 (v0.801.0)`.
+ * the package version: `1.0.1 (v0.801.3)`.
  *
  * The mockups print the older, unnumbered `RC` suffix (`docs/mockups/assets/hive.js`,
  * `v0.241.0 RC`).

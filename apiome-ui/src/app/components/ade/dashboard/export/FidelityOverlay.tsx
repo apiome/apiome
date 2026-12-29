@@ -427,7 +427,6 @@ export function FidelityTreemap({
               }}
               role="button"
               tabIndex={index === focus ? 0 : -1}
-              aria-label={tileAriaLabel(tile)}
               aria-pressed={selected}
               aria-disabled={tile.entity ? undefined : true}
               data-testid={`fidelity-treemap-tile-${tile.construct}`}
@@ -446,6 +445,7 @@ export function FidelityTreemap({
               onBlur={() => hover(null)}
               onKeyDown={(event) => handleKeyDown(event, index)}
             >
+              <title>{tileAriaLabel(tile)}</title>
               <rect
                 x={rect.x + 1}
                 y={rect.y + 1}

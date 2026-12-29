@@ -112,6 +112,12 @@ async function mount(page: Page, name: Fixture): Promise<void> {
   await page.evaluate((html) => {
     document.body.innerHTML = `<main style="min-height:100vh;background:var(--bg-canvas)">${html}</main>`;
     document.body.style.margin = '0';
+    // Freeze motion, as `hive-published.spec.ts` does: a theme change fades, and axe sampling
+    // mid-fade reports a `color-contrast` failure against a colour that is in neither theme.
+    const frozen = document.createElement('style');
+    frozen.id = 'e2e-frozen';
+    frozen.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}';
+    document.head.appendChild(frozen);
   }, fixture(name));
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
 }

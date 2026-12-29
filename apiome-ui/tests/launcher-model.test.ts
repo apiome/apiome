@@ -20,7 +20,6 @@ import {
   lastOpenedFooter,
   launcherApps,
   launcherComingNext,
-  launcherItemLabel,
   LAUNCHER_COMING_NEXT,
   LAUNCHER_RESOURCES,
   resolveLauncherTone,
@@ -117,12 +116,6 @@ describe('a commercial card’s hue', () => {
   it('resolves the host’s icon name, falling back rather than rendering nothing', () => {
     expect(commercialCardToApp(homeCard({ icon: 'Layers' })).icon).toBeTruthy();
     expect(commercialCardToApp(homeCard({ icon: 'NotAnIcon' })).icon).toBeTruthy();
-  });
-});
-
-describe('what a tile calls itself', () => {
-  it('offers to open the product', () => {
-    expect(launcherItemLabel('Control Panel')).toBe('Open Control Panel');
   });
 });
 

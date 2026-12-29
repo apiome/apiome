@@ -239,7 +239,7 @@ describe('the support card', () => {
     render(<HelpPage />);
     const copy = screen.getByTestId('help-support-copy');
 
-    expect(copy).toHaveAccessibleName('Copy support details');
+    expect(copy).toHaveAccessibleName('Copy details for support');
     fireEvent.click(copy);
 
     await waitFor(() => {
@@ -247,7 +247,7 @@ describe('the support card', () => {
     });
     await waitFor(() => {
       expect(screen.getByTestId('help-support-copy')).toHaveAccessibleName(
-        'Copied support details'
+        'Copied details for support'
       );
     });
   });
@@ -261,7 +261,7 @@ describe('the support card', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     // The values are still on screen, which is the fallback: nothing is thrown and nothing
     // claims to have been copied.
-    expect(screen.getByTestId('help-support-copy')).toHaveAccessibleName('Copy support details');
+    expect(screen.getByTestId('help-support-copy')).toHaveAccessibleName('Copy details for support');
     expect(screen.getByTestId('help-support-tenant')).toHaveTextContent(TENANT_ID);
   });
 
@@ -310,7 +310,7 @@ describe('the help cards', () => {
     const community = screen.getByTestId('help-card-community');
     expect(community.tagName).toBe('BUTTON');
     expect(community).toBeDisabled();
-    expect(community).toHaveAccessibleName('Community (coming soon)');
+    expect(community).toHaveAccessibleName(/^Community\s*Soon/);
     expect(within(community).getByText('Soon')).toBeInTheDocument();
   });
 });

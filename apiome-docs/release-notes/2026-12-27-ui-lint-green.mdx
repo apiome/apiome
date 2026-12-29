@@ -1,0 +1,15 @@
+---
+slug: ui-lint-green
+title: "The UI lint check passes again"
+description: "An outdated entry in the list of known lint findings made the Apiome UI workflow fail on main."
+authors: [apiome]
+---
+
+**Reliability.** The **Apiome UI** workflow failed at its lint step on `main`, although no rule was broken.
+
+{/* truncate */}
+
+- **The cause.** The list of known findings, `apiome-ui/eslint-suppressions.json`, allowed three in
+  `contracts-settings-model.test.ts`. One was fixed with the read-only MCP change (#8127), and ESLint fails when the list
+  allows more than it finds.
+- **The fix.** The list says two. No rule or test changed.

@@ -130,7 +130,7 @@ export function SchemaSuggestions({ test, profile, mode, ignore, waitingFor, onP
                     size="sm"
                     disabled={selection === null || chosen}
                     title={chosen ? 'This schema is chosen.' : selection === null ? 'The Schema list of this version does not have it.' : undefined}
-                    aria-label={chosen ? `${item.name} is chosen` : `Use ${item.name}`}
+                    aria-label={chosen ? `${item.name} is chosen` : `Use this schema: ${item.name}`}
                     onClick={() => selection && onPick(selection)}
                     data-testid="ctk-suggestion-use"
                   >

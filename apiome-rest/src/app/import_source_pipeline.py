@@ -2149,6 +2149,13 @@ async def run_adapter_import_job(
             intake.fileset is None
             and adapter.accepts_bytes(intake.raw_bytes, filename=stage_label)
         )
+        # Loading an adapter's own reference data is not the document's cost, so it is done
+        # before the stage's clock and memory tracker start.
+        prepare_text = intake.text
+        if intake.fileset is not None:
+            prepare_text = intake.fileset.members.get(intake.fileset.root or "")
+        if prepare_text is not None and not used_binary:
+            adapter.prepare(prepare_text)
         with stage_wall_clock("parse", limits=profile, source_label=stage_label):
             with stage_memory_tracker(limits=profile, source_label=stage_label):
                 if intake.fileset is not None:

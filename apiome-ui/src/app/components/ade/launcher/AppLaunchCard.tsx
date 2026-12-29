@@ -7,7 +7,7 @@ import { cardVariants } from '@/app/components/ui/Card';
 import { ICON_SIZE, ICON_STROKE_WIDTH } from '@/app/components/ui/iconSizes';
 import { cn } from '@lib/utils';
 
-import { launcherItemLabel, OPENS_IN_NEW_TAB, type LauncherApp } from './launcherModel';
+import { OPENS_IN_NEW_TAB, type LauncherApp } from './launcherModel';
 
 /**
  * One application tile on the `/ade` launcher (HIVE-4.5, #5299).
@@ -96,11 +96,11 @@ export default function AppLaunchCard({ app, footerLabel = app.footerLabel }: Ap
     'launch-tone launch-card',
     app.primary && 'launch-card--primary'
   );
+  // No `aria-label`: the card is named by its own text (WCAG 2.5.3).
   const shared = {
     className,
     'data-tone': app.tone,
     'data-testid': `launch-app-${app.id}`,
-    'aria-label': launcherItemLabel(app.name),
   };
 
   if (app.external) {

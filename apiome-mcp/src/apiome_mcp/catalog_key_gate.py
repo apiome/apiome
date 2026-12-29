@@ -18,8 +18,10 @@ runs the first-added middleware outermost — and has already verified the key, 
 called tool's tenant policy, in one statement (DBP-1.21); this gate then reuses that verification.
 On every other request this gate verifies the key.
 
-A refusal is a JSON-RPC error with code :data:`MCP_KEY_REJECTED_CODE`. A failure to verify
-(database unreachable, anything unexpected) fails closed.
+A refusal is a JSON-RPC error with code :data:`MCP_KEY_REJECTED_CODE`. On ``tools/call`` the MCP
+Python SDK turns any error into an ``isError: true`` tool result, so there a client gets the message
+without the code; the tool does not run. A failure to verify (database unreachable, anything
+unexpected) fails closed.
 """
 
 from __future__ import annotations
@@ -79,7 +81,7 @@ def _called_tool(context: MiddlewareContext[Any]) -> str | None:
 
 
 class McpKeyRequiredError(McpError):
-    """The request carried no usable MCP API key. FastMCP returns it as a JSON-RPC error."""
+    """The request carried no usable MCP API key. A JSON-RPC error, or an error result on ``tools/call``."""
 
     def __init__(self, message: str, *, code: int = MCP_KEY_REJECTED_CODE) -> None:
         super().__init__(mt.ErrorData(code=code, message=message))

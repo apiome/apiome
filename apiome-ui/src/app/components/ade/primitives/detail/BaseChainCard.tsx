@@ -77,7 +77,6 @@ export default function BaseChainCard({ chain, category }: BaseChainCardProps) {
                       href={href}
                       data-testid={`base-chain-link-${index}`}
                       title={baseChainNodeLabel(node)}
-                      aria-label={baseChainNodeLabel(node)}
                       className="pd-chain__label prm-ref-link mono"
                     >
                       {node.label}

@@ -613,14 +613,14 @@ function HeatmapCellButton({
       type="button"
       onClick={onSelect}
       aria-pressed={scoped}
-      aria-label={cellAriaLabel(cell, level)}
       data-testid={`fidelity-heatmap-cell-${cell.key}`}
       data-heat={level}
-      className="xstd-heat__cell"
+      className="xstd-heat__cell relative"
     >
-      <span className="flex items-baseline gap-1.5">
+      <span className="sr-only">{cellAriaLabel(cell, level)}</span>
+      <span aria-hidden className="flex items-baseline gap-1.5">
         <span className="xstd-heat__count">{cell.count}</span>
-        <span aria-hidden className="xstd-heat__glyph">
+        <span className="xstd-heat__glyph">
           {heat.glyph}
         </span>
       </span>

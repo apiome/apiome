@@ -165,9 +165,9 @@ export default function AdeHome({
       <header className="launch-row launch-top">
         <Link
           href={LAUNCHER_ROUTE}
-          aria-label="Apiome home"
-          className="no-underline hover:no-underline"
+          className="relative no-underline hover:no-underline"
         >
+          <span className="sr-only">Apiome home</span>
           <BrandMark variant="lockup" size={28} decorative priority />
         </Link>
         <div className="launch-top__actions">
@@ -200,16 +200,16 @@ export default function AdeHome({
           </Button>
           <Link
             href={navHref('profile')}
-            className="launch-account"
-            aria-label={accountMenuLabel(session?.user?.name)}
+            className="launch-account relative"
           >
+            <span className="sr-only">{accountMenuLabel(session?.user?.name)}</span>
             <Avatar
               size="sm"
               name={session?.user?.name}
               seed={session?.user?.email}
               src={session?.user?.image}
             />
-            <span className="launch-account__name">
+            <span className="launch-account__name" aria-hidden>
               {firstNameOf(session?.user?.name, ANONYMOUS_ACCOUNT_NAME)}
             </span>
           </Link>

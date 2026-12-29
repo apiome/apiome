@@ -9,7 +9,8 @@ its failure/cancel handling are covered without spawning a worker.
 from __future__ import annotations
 
 import base64
-from typing import Any, List, Optional
+from contextlib import contextmanager
+from typing import Any, Iterator, List, Optional
 from unittest.mock import patch
 
 from app.canonical_model import ApiIdentity, ApiParadigm, CanonicalApi
@@ -165,6 +166,38 @@ async def test_parse_error_yields_failed_status() -> None:
     final = await run_adapter_import_job(_ParseBoomSource(), _payload("x"))
     assert final.state == "failed"
     assert any(e.code == "PARSE_ERROR" and "cannot parse" in e.message for e in final.events)
+
+
+async def test_an_adapter_prepares_outside_the_parse_limits() -> None:
+    """Loading our own reference data is not charged to the document's time or memory budget."""
+    calls: List[str] = []
+
+    @contextmanager
+    def recorded(name: str) -> Iterator[None]:
+        calls.append(f"{name} starts")
+        yield
+        calls.append(f"{name} ends")
+
+    class _Preparing(_LintingSource):
+        key = "preparing"
+
+        def prepare(self, text: str) -> None:
+            calls.append(f"prepare {text}")
+
+        def parse(self, raw: str, *, source_label: Optional[str] = None) -> Any:
+            calls.append("parse")
+            return {"text": raw}
+
+    with (
+        patch("app.import_source_pipeline.stage_wall_clock", side_effect=lambda stage, **_: recorded(stage)),
+        patch("app.import_source_pipeline.stage_memory_tracker", side_effect=lambda **_: recorded("memory")),
+    ):
+        final = await run_adapter_import_job(_Preparing(), _payload("x"))
+
+    assert final.state == "completed"
+    at = calls.index("prepare x")
+    assert calls[at - 1].endswith("ends")
+    assert calls[at : at + 4] == ["prepare x", "parse starts", "memory starts", "parse"]
 
 
 async def test_parse_failure_times_the_failed_phase_and_carries_the_correlation_id() -> None:
