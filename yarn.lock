@@ -4686,10 +4686,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource-variable/inter@npm:^5.3.2":
-  version: 5.3.2
-  resolution: "@fontsource-variable/inter@npm:5.3.2"
-  checksum: 10c0/611eb8eb357bd8379c4ae65fa791876c22c1044c9516916a043bc1b99da1858b3b9082221c4bcbd8c186d6b88687f1cf93a0ed58c1216e5d145112995cf2e771
+"@fontsource-variable/inter@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/inter@npm:6.0.0"
+  checksum: 10c0/416730c2570e681b087e342d4ee2e33cc9e8c104d884e93955a55259cfbc702f3b8b89187056fadbfb57f5a62109ac6e557bec1131922abd041b2b3c8572ca04
   languageName: node
   linkType: hard
 
@@ -11906,7 +11906,7 @@ __metadata:
     "@docusaurus/tsconfig": "npm:3.10.2"
     "@docusaurus/types": "npm:3.10.2"
     "@easyops-cn/docusaurus-search-local": "npm:^0.55.0"
-    "@fontsource-variable/inter": "npm:^5.3.2"
+    "@fontsource-variable/inter": "npm:^6.0.0"
     "@fontsource/jetbrains-mono": "npm:^5.3.1"
     "@mdx-js/react": "npm:^3.0.0"
     "@playwright/test": "npm:^1.66.1"
