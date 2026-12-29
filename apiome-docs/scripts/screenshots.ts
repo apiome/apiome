@@ -21,7 +21,8 @@
  *   yarn docs:screenshots                         # every entry, against a running apiome-ui
  *   yarn docs:screenshots -- --id catalog         # one entry (repeat or comma-separate --id)
  *   yarn docs:screenshots -- --route /ade/dashboard/api-library
- *   yarn docs:screenshots -- --start-ui           # start an apiome-ui dev server for the run
+ *   yarn docs:screenshots -- --start-ui           # start an apiome-ui dev server for the run (and
+ *                                                 # apiome-browse, when an entry needs it)
  *   yarn docs:screenshots -- --start-ui --boot    # …and bring up and seed the golden-path stack first
  *   yarn docs:screenshots -- --fixtures-only      # ignore the stack even when it is up
  *
@@ -29,7 +30,7 @@
  *
  *   DOCS_UI_URL           apiome-ui to capture from (default http://localhost:3300; --ui-url wins)
  *   DOCS_BROWSE_URL       apiome-browse to capture `"app": "browse"` entries from (default
- *                         http://localhost:3001 — `yarn workspace apiome-browse dev`)
+ *                         http://localhost:3001, which `--start-ui` starts when nothing answers there)
  *   APIOME_REST_URL       REST API probed for the stack (default http://localhost:8000)
  *   DOCS_USER_EMAIL       seeded user (default ada@example.com)
  *   DOCS_USER_PASSWORD    seeded password (default apiome-dev)
@@ -54,6 +55,9 @@ const REPO_ROOT = path.resolve(SITE_DIR, '..');
 
 /** The app's workspace, started by `--start-ui`. */
 const UI_DIR = path.join(REPO_ROOT, 'apiome-ui');
+
+/** The public Browse app's workspace, started by `--start-ui` when an entry needs it. */
+const BROWSE_DIR = path.join(REPO_ROOT, 'apiome-browse');
 
 /** Port of the dev server `--start-ui` starts (the visual-parity harness uses the same). */
 const UI_PORT = 3300;
@@ -177,21 +181,62 @@ async function startUi(withStack: boolean): Promise<{child: ChildProcess; url: s
     env.APIOME_LOAD_DOTENV = '0';
     env.BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET ?? 'docs-screenshots-secret';
   }
-  console.log(`==> Starting apiome-ui on ${url}`);
-  const child = spawn('yarn', ['dev', '--port', String(UI_PORT)], {cwd: UI_DIR, env, stdio: 'ignore', detached: true});
-  if (!(await waitForUrl(`${url}/login`, 240_000))) {
-    stopUi(child);
-    throw new Error(`apiome-ui did not answer on ${url}/login`);
+  return startServer('apiome-ui', UI_DIR, ['dev', '--port', String(UI_PORT)], env, url, '/login');
+}
+
+/**
+ * Start an apiome-browse dev server for the run, against the golden-path stack.
+ *
+ * It reads the database and the REST URL from the environment or `apiome-browse/.env`, as
+ * `yarn workspace apiome-browse dev` does.
+ *
+ * @returns The child process and the URL it serves.
+ */
+async function startBrowse(): Promise<{child: ChildProcess; url: string}> {
+  const url = `http://localhost:${BROWSE_PORT}`;
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PORT: String(BROWSE_PORT),
+    BROWSE_PUBLIC_URL: url,
+    APIOME_MOCK_PUBLIC_BASE_URL: process.env.APIOME_MOCK_URL ?? 'http://localhost:8775',
+  };
+  return startServer('apiome-browse', BROWSE_DIR, ['dev'], env, url, '/');
+}
+
+/**
+ * Start one app's dev server and wait until it answers.
+ *
+ * @param name The app, for messages.
+ * @param cwd Its workspace.
+ * @param args The `yarn` arguments that start it.
+ * @param env Its environment.
+ * @param url The origin it serves.
+ * @param readyPath The path that answers once it is ready.
+ * @returns The child process (a process-group leader) and the URL.
+ */
+async function startServer(
+  name: string,
+  cwd: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  url: string,
+  readyPath: string,
+): Promise<{child: ChildProcess; url: string}> {
+  console.log(`==> Starting ${name} on ${url}`);
+  const child = spawn('yarn', args, {cwd, env, stdio: 'ignore', detached: true});
+  if (!(await waitForUrl(`${url}${readyPath}`, 240_000))) {
+    stopServer(child);
+    throw new Error(`${name} did not answer on ${url}${readyPath}`);
   }
   return {child, url};
 }
 
 /**
- * Stop a dev server started by {@link startUi}, with everything it spawned.
+ * Stop a dev server started by {@link startServer}, with everything it spawned.
  *
  * @param child The `yarn dev` process (a process-group leader).
  */
-function stopUi(child: ChildProcess): void {
+function stopServer(child: ChildProcess): void {
   if (child.pid === undefined) return;
   try {
     process.kill(-child.pid, 'SIGTERM');
@@ -337,6 +382,7 @@ async function main(): Promise<number> {
   };
 
   let ui: {child: ChildProcess; url: string} | undefined;
+  let browse: {child: ChildProcess; url: string} | undefined;
   let browser: Browser | undefined;
   const failed: string[] = [];
   try {
@@ -350,8 +396,13 @@ async function main(): Promise<number> {
 
     const browseURL = (process.env.DOCS_BROWSE_URL ?? `http://localhost:${BROWSE_PORT}`).replace(/\/+$/, '');
     if (jobs.some((job) => job.screen.app === 'browse') && !(await waitForUrl(browseURL, 0))) {
-      console.error(`apiome-browse is not answering on ${browseURL} — start it (yarn workspace apiome-browse dev).`);
-      return 1;
+      if (!args.startUi || process.env.DOCS_BROWSE_URL) {
+        console.error(
+          `apiome-browse is not answering on ${browseURL} — start it (yarn workspace apiome-browse dev), or pass --start-ui.`,
+        );
+        return 1;
+      }
+      browse = await startBrowse();
     }
 
     browser = await chromium.launch({executablePath: process.env.DOCS_CHROMIUM_PATH || undefined});
@@ -368,7 +419,8 @@ async function main(): Promise<number> {
     }
   } finally {
     await browser?.close();
-    if (ui) stopUi(ui.child);
+    if (ui) stopServer(ui.child);
+    if (browse) stopServer(browse.child);
   }
 
   for (const {id, reason} of skipped) console.error(`  - skipped ${id}: ${reason}`);

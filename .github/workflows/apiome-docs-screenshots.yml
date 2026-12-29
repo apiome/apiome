@@ -98,7 +98,7 @@ jobs:
         working-directory: apiome-cli
 
       # --boot runs scripts/golden_path/run.sh --keep; --start-ui serves apiome-ui on :3300
-      # against it. The run fails if any manifest entry is not captured in both themes.
+      # and apiome-browse on :3001 against it. The run fails if any manifest entry is not captured in both themes.
       - name: Capture every screenshot from the golden-path stack
         run: yarn docs:screenshots -- --boot --start-ui
 
