@@ -3602,15 +3602,15 @@ wheels = [
 
 [[package]]
 name = "types-grpcio-reflection"
-version = "1.0.0.20260508"
+version = "1.0.0.20261217"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "types-grpcio" },
     { name = "types-protobuf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bc/e9/110a5eea2fbce2bfff98c0e3159acdf5dd1757415d643dcb5651c07c5f25/types_grpcio_reflection-1.0.0.20260508.tar.gz", hash = "sha256:c346c7149093982f322f4374264800bb4f6ea6eed95e9e79427f1fef036bfaaf", size = 9162, upload-time = "2026-05-08T04:51:14.946Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/45/ff065e344acbf56134087b684920c38cc07d7c83ca716c3e481ac6870473/types_grpcio_reflection-1.0.0.20261217.tar.gz", hash = "sha256:2a06219213b79b93be8126471310e15409ca7ff066473a1c49a9ccc5ee44e702", size = 9391, upload-time = "2026-12-17T07:53:09.361Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/56/d8d952b168fda49d8582dba893956b93668bce87e090075b110caeadc431/types_grpcio_reflection-1.0.0.20260508-py3-none-any.whl", hash = "sha256:1f6eb27e9a6b19614f8bb2e7db409f3039099fb5f250a0f3c340fe973139ae0e", size = 11037, upload-time = "2026-05-08T04:51:14.12Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/15/fb3c9086063946fd1b0f800a2a6fa1d327a877481988933096765feb9270/types_grpcio_reflection-1.0.0.20261217-py3-none-any.whl", hash = "sha256:42922ea356710dfe410a2d12f402c402bde400b8fb852cd12abec619357186fd", size = 11144, upload-time = "2026-12-17T07:53:08.707Z" },
 ]
 
 [[package]]
