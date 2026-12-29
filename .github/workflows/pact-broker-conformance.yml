@@ -95,8 +95,8 @@ jobs:
       - name: Run the conformance suite
         env:
           CLIENTS: ${{ github.event.inputs.clients || 'cli,pact-js,pact-jvm' }}
-          # npm's and Gradle's downloads go here. The runner empties it for every job, so a run that is
-          # killed leaves nothing behind in /tmp.
+          # npm's and Gradle's downloads go here, not into the /tmp every runner shares. The suite deletes
+          # them itself: they can belong to a uid the runner may not delete.
           TMPDIR: ${{ runner.temp }}
         run: scripts/pact_conformance/run.sh --clients "$CLIENTS"
 

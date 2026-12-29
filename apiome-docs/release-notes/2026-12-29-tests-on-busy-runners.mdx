@@ -15,6 +15,7 @@ authors: [apiome]
   the tool's version.
 - **REST.** The test of the quality-rank series failed when it ran across midnight UTC.
 - **Temporary files.** The database, backup and Pact workflows, and three tests, no longer leave files in `/tmp` on
-  the build machine.
+  the build machine. The Pact suite left about 12,000 there after every run, and they used up the number of files the
+  disk can hold.
 
 apiome-rest 1.614.17, apiome-browse 0.76.4, apiome-db 0.345.2.

@@ -616,6 +616,25 @@ def open_to_container(work: Path, project: Path) -> None:
         path.chmod(0o777 if path.is_dir() else path.stat().st_mode | 0o666)
 
 
+def empty_work_dir(work: Path) -> None:
+    """Delete what the clients left in ``work``, from a container.
+
+    Where the Docker daemon remaps uids, npm's and Gradle's files belong to a uid the runner may not delete,
+    so ``TemporaryDirectory`` would leave thousands of them behind after every run. A container may delete
+    them. A failure is reported but does not fail the suite: it says nothing about the broker.
+    """
+    if not any(work.iterdir()):
+        return
+    try:
+        docker(["-v", f"{work}:/work", NODE_IMAGE, "find", "/work", "-mindepth", "1", "-delete"], label="clean up")
+        left = sum(1 for _ in work.iterdir())
+        if left:
+            raise ConformanceError(f"{left} entries left")
+        ok("temporary files removed")
+    except (ConformanceError, OSError, subprocess.SubprocessError) as exc:
+        print(f"  ! temporary files left in {work}: {exc}", file=sys.stderr, flush=True)
+
+
 def run_pact_js_suite(config: Config, work: Path) -> None:
     """pact-js: a PactV3 consumer test, CLI publish, the Rust-core ``Verifier`` publishing results."""
     step("pact-js consumer test (PactV3) → pact file")
@@ -752,13 +771,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     provider = start_provider(config.provider_port)
     try:
         with tempfile.TemporaryDirectory(prefix="pact-conformance-", ignore_cleanup_errors=True) as tmp:
-            step("Tracked client version")
-            check_client_version()
-            run_cli_suite(config)
-            if "pact-js" in config.clients:
-                run_pact_js_suite(config, Path(tmp))
-            if "pact-jvm" in config.clients:
-                run_pact_jvm_suite(config, Path(tmp))
+            try:
+                step("Tracked client version")
+                check_client_version()
+                run_cli_suite(config)
+                if "pact-js" in config.clients:
+                    run_pact_js_suite(config, Path(tmp))
+                if "pact-jvm" in config.clients:
+                    run_pact_jvm_suite(config, Path(tmp))
+            finally:
+                empty_work_dir(Path(tmp))
     except ConformanceError as exc:
         print(f"\n✗ {exc}", file=sys.stderr, flush=True)
         return 1

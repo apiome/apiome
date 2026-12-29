@@ -31,7 +31,9 @@ replace the browser another runner's tests are using. A new workflow that instal
 
 They share `/tmp` too, and nothing empties it. A workflow step that keeps files puts them under
 `$RUNNER_TEMP`, which the runner empties for every job. When many unrelated checks fail at once with *No
-space left on device*, look at `df -h /tmp` and `df -i /tmp` on that machine first.
+space left on device*, look at `df -h /tmp` and `df -i /tmp` on that machine first. `df -i` counts files: a disk with free gigabytes is
+still full when it can hold no more of them. Files a container wrote can belong to a user the runner may not delete, so
+a step that mounts a folder also empties it from a container.
 
 ## When a night fails
 
