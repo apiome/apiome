@@ -280,7 +280,8 @@ def docker(args: Sequence[str], *, expect: int = 0, label: str) -> str:
     Returns:
         The tool's combined output with ANSI colours removed.
     """
-    command = ["docker", "run", "--rm", "--network", "host", *args]
+    # --quiet: on a runner without the image, Docker's download messages would count as the tool's output.
+    command = ["docker", "run", "--quiet", "--rm", "--network", "host", *args]
     completed = subprocess.run(command, capture_output=True, text=True, timeout=1800)
     output = _ANSI.sub("", completed.stdout + completed.stderr)
     if completed.returncode != expect:

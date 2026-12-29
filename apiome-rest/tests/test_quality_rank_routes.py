@@ -20,8 +20,16 @@ client = TestClient(app)
 
 _JWT = {"tenant_id": "t1", "user_id": "u1", "email": "a@b.c"}
 
-# Relative to the wall clock so the requested window always contains these rows.
-NOW = datetime.now(timezone.utc).replace(microsecond=0)
+# The route reads this clock too (`_clock`), so a run that passes midnight UTC still ends its window
+# on the rows' day.
+NOW = datetime(2026, 7, 15, 12, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _clock():
+    with patch("app.lint_workspace_routes.datetime", wraps=datetime) as clock:
+        clock.now.return_value = NOW
+        yield
 
 
 @pytest.fixture(autouse=True)

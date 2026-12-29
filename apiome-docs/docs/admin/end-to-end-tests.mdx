@@ -25,6 +25,10 @@ exporting an item to another format.
 They run on a self-hosted runner and are not wired to pull requests, so neither is a required check.
 The 1.0 release gate points at their nightly runs.
 
+Several runners share one machine, and with it a home folder. Each keeps its own Playwright browser, in
+`ms-playwright` under its tool cache (`PLAYWRIGHT_BROWSERS_PATH`), so that installing one does not
+replace the browser another runner's tests are using. A new workflow that installs a browser does the same.
+
 ## When a night fails
 
 A failed night opens an issue titled *Nightly golden path failed* or *Nightly OLO journey failed*,

@@ -1,0 +1,18 @@
+---
+slug: tests-on-busy-runners
+title: "Three tests that failed without a fault"
+description: "Browser tests, the Pact Broker conformance suite and one REST test no longer fail because of when or where they run."
+authors: [apiome]
+---
+
+**Maintenance.** Three checks went red now and then although nothing was wrong. Nothing you use changes.
+
+{/* truncate */}
+
+- **Browser tests.** The runners on one machine shared a browser, and one could replace it while another was testing.
+  Each now has its own. See [End-to-end tests](/admin/end-to-end-tests#when-they-run).
+- **Pact Broker conformance.** On a runner that had to download the Pact CLI first, the download messages were read as
+  the tool's version.
+- **REST.** The test of the quality-rank series failed when it ran across midnight UTC.
+
+apiome-rest 1.614.17.
