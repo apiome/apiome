@@ -14,5 +14,7 @@ authors: [apiome]
 - **Pact Broker conformance.** On a runner that had to download the Pact CLI first, the download messages were read as
   the tool's version.
 - **REST.** The test of the quality-rank series failed when it ran across midnight UTC.
+- **Temporary files.** The database, backup and Pact workflows, and three tests, no longer leave files in `/tmp` on
+  the build machine.
 
-apiome-rest 1.614.17.
+apiome-rest 1.614.17, apiome-browse 0.76.4, apiome-db 0.345.2.

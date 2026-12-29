@@ -29,6 +29,10 @@ Several runners share one machine, and with it a home folder. Each keeps its own
 `ms-playwright` under its tool cache (`PLAYWRIGHT_BROWSERS_PATH`), so that installing one does not
 replace the browser another runner's tests are using. A new workflow that installs a browser does the same.
 
+They share `/tmp` too, and nothing empties it. A workflow step that keeps files puts them under
+`$RUNNER_TEMP`, which the runner empties for every job. When many unrelated checks fail at once with *No
+space left on device*, look at `df -h /tmp` and `df -i /tmp` on that machine first.
+
 ## When a night fails
 
 A failed night opens an issue titled *Nightly golden path failed* or *Nightly OLO journey failed*,

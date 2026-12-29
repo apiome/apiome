@@ -184,7 +184,8 @@ jobs:
       - name: Scheduled backup wrapper writes an artifact
         run: |
           set -euo pipefail
-          work="$(mktemp -d)"
+          # The runner empties this folder for every job; nothing empties /tmp.
+          work="$(mktemp -d -p "$RUNNER_TEMP")"
           mkdir "$work/backups"
           APIOME_DB_URL="$APIOME_DB_SCHEMA_TEST_URL" \
           APIOME_BACKUP_DIR="$work/backups" \

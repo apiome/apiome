@@ -10,7 +10,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { test } = require('node:test');
+const { after, test } = require('node:test');
 
 const ACTION_DIR = path.resolve(__dirname, '..');
 
@@ -103,6 +103,7 @@ const { spawn } = require('node:child_process');
  */
 function stubDocker() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mock-action-docker-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const log = path.join(dir, 'calls.log');
   fs.writeFileSync(
     path.join(dir, 'docker'),
