@@ -2003,12 +2003,11 @@
     {
       "id": "export-studio",
       "route": "/ade/dashboard/export/studio",
-      "waitFor": "[data-testid=\"export-studio\"]",
+      "waitFor": "#a11y-mount > *",
       "mask": [
         "time"
       ],
-      "data": "golden-path",
-      "fallback": "fixture:hive-export-studio/target-ready.html"
+      "data": "fixture:hive-export-studio/target-ready.html"
     },
     {
       "id": "export-studio-source",
