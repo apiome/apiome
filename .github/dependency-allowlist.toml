@@ -14,42 +14,6 @@
 
 [[accepted]]
 ecosystem = "npm"
-package = "better-auth"
-advisories = [
-  "GHSA-965c-763c-88jm",
-]
-expires = 2027-03-31
-reason = "OAuth state used as a Magic Link: needs the Magic Link plugin, which Apiome does not enable (apiome-ui/lib/auth/auth.ts)."
-
-[[accepted]]
-ecosystem = "npm"
-package = "better-auth"
-advisories = [
-  "GHSA-r4xp-prcw-77qf",
-]
-expires = 2027-03-31
-reason = "OAuth Proxy sign-in as another user: needs the OAuth Proxy plugin, which Apiome does not enable."
-
-[[accepted]]
-ecosystem = "npm"
-package = "better-auth"
-advisories = [
-  "GHSA-q84f-53jg-9ppm",
-]
-expires = 2027-03-31
-reason = "Device login approval: needs the device authorization plugin, which Apiome does not enable."
-
-[[accepted]]
-ecosystem = "npm"
-package = "better-auth"
-advisories = [
-  "GHSA-q747-mqgr-4gh7",
-]
-expires = 2027-03-31
-reason = "Phone numbers claimed before they are verified: the attack ends in a sign-in by phone. Apiome turns phone sign-in and phone password reset off (DISABLED_PHONE_NUMBER_PATHS), refuses any request outside the verify step that sets a phone number (phone-number-guard.ts), and builds no phone number into a provider profile (getUserInfo in better-auth-oauth-providers.ts)."
-
-[[accepted]]
-ecosystem = "npm"
 package = "domutils"
 advisories = [
   "GHSA-42h4-gpjh-8xhf",

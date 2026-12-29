@@ -31,7 +31,8 @@
  * called, so a procedure's body, its `TRPCError`s and the context its middleware derives are not
  * read at all.
  *
- * Each schema is serialized from Zod's introspectable `_def` tree (Zod 3), not from a type
+ * Each schema is serialized from Zod's introspectable `_def` tree (Zod 3, which the bundled Zod 4
+ * package serves as `zod/v3`), not from a type
  * checker: a Zod schema is a *value*, and only running the module produces it. A reference to
  * another exported schema — the root's, or one a sibling module exports — becomes a `$ref` to
  * its `$defs` entry, which is also how `z.lazy` recursion terminates.
@@ -265,7 +266,8 @@ function resolveRelative(files, fromName, specifier) {
  *   a runner that executes a task under a fresh time budget.
  */
 function evaluate(files, compiled, root, budgetMs, routers = false) {
-  const zod = require('zod');
+  // The Zod 3 API: the package itself is Zod 4, which keeps Zod 3 under this entry point.
+  const zod = require('zod/v3');
   const deadline = Date.now() + budgetMs;
   const context = vm.createContext(
     { console: { log() {}, warn() {}, error() {}, info() {}, debug() {} } },

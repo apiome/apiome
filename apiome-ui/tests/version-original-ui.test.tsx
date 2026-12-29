@@ -59,6 +59,9 @@ import {
   originalErrorMessage,
   versionOriginalHref,
 } from '../src/app/utils/version-original';
+import { installMessageChannel } from './message-channel';
+
+beforeAll(installMessageChannel);
 
 const PROJECT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const V1 = '11111111-1111-4111-8111-111111111111';

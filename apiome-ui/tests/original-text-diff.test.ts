@@ -4,8 +4,11 @@
  * the shared head/tail trim with rows proportional to the change, not to the file.
  */
 
-import { describe, expect, test } from '@jest/globals';
+import { beforeAll, describe, expect, test } from '@jest/globals';
 import { collapseContext, diffOriginals, splitLines } from '@/app/utils/original-text-diff';
+import { installMessageChannel } from './message-channel';
+
+beforeAll(installMessageChannel);
 
 describe('splitLines', () => {
   test('drops the final terminator and handles CRLF', () => {

@@ -231,7 +231,7 @@ BUNDLED_TOOLS: Tuple[BundledTool, ...] = (
     BundledTool(
         key="zod-schema-extractor",
         executable="zod-extract",
-        version="3.25.76",
+        version="4.6.6",
         description="Evaluates a module's exported Zod schemas (and, in routers mode, its tRPC "
         "routers) in a permission-locked, time-bounded sandbox → JSON Schema "
         "(`zod`, FMT-8.2; `@trpc/server`, FMT-8.3).",
