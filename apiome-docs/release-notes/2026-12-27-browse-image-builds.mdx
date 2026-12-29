@@ -1,0 +1,16 @@
+---
+slug: browse-image-builds
+title: "The Browse image builds again"
+description: "The rule that keeps notes out of the Browse image also left out the changelog.md route, so the image could not be built."
+authors: [apiome]
+---
+
+**Reliability.** The Browse image could not be built, so no change to Browse reached the registry.
+
+{/* truncate */}
+
+- **The cause.** `apiome-browse/Dockerfile.dockerignore` left out every path that ends in `.md`, to keep notes out of the
+  image. A project's changelog in Markdown is served by a route in a folder named `changelog.md`, so that was left out
+  too. Images built before a test imported the route were built without it, so `…/changelog.md` was not served.
+- **The fix.** Only the notes beside Browse's `package.json` are left out, and a test keeps it so.
+- apiome-browse 0.76.2.
