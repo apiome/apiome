@@ -1,6 +1,6 @@
 {
   "name": "apiome-docs",
-  "version": "0.746.13",
+  "version": "0.746.15",
   "license": "Apache-2.0",
   "private": true,
   "description": "The Apiome documentation site (Docusaurus).",
@@ -29,7 +29,7 @@
     "@docusaurus/theme-mermaid": "3.10.2",
     "@easyops-cn/docusaurus-search-local": "^0.55.0",
     "@fontsource-variable/inter": "^6.0.0",
-    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@mdx-js/react": "^3.0.0",
     "clsx": "^2.0.0",
     "prism-react-renderer": "^2.3.0",

@@ -108,7 +108,8 @@ export function CapabilityGraphPanel({ graph, loading, error }: Props) {
           // Edge labels sit on the card surface, not mermaid's grey (#585858 in dark fails contrast).
           themeVariables: { edgeLabelBackground: toMonacoColor(readHiveEditorPalette().surface) },
           securityLevel: 'strict',
-          fontFamily: 'var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+          // Mermaid ignores a family written with var(), so it gets the one the page resolved.
+          fontFamily: getComputedStyle(document.body).fontFamily,
         });
         mermaidSeq += 1;
         const { svg: rendered } = await mermaid.render(
