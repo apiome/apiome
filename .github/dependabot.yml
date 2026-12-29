@@ -1,5 +1,6 @@
-# Dependabot opens weekly update pull requests (#7676, REL-4 #8084). Minor and patch updates of one
-# ecosystem come together in one pull request; a major update comes alone, because it needs reading.
+# Dependabot opens monthly update pull requests (#7676, REL-4 #8084): at most two for one ecosystem,
+# one with the minor and patch updates and one with the major updates, which need reading. A package
+# goes to the first group that takes it, so the second group also gets versions that are not semver.
 # Actions are pinned to commit SHAs with the tag in a trailing comment: Dependabot moves both, so a
 # pin never goes stale by hand.
 #
@@ -13,7 +14,7 @@ updates:
       # Composite actions that use other actions.
       - /contract-action
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       actions:
         patterns: [ '*' ]
@@ -22,10 +23,12 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       npm-minor-and-patch:
         update-types: [ minor, patch ]
+      npm-major:
+        patterns: [ '*' ]
     ignore:
       # Held back: these updates broke the build, lint or tests of apiome-ui and apiome-browse. Move
       # one by hand, together with the code it needs, then delete its line. Security updates still come.
@@ -56,10 +59,12 @@ updates:
       - /apiome-mock
       - /apiome-rest
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       python-minor-and-patch:
         update-types: [ minor, patch ]
+      python-major:
+        patterns: [ '*' ]
     ignore:
       # Held back: a pyproject.toml caps each of these because the code does not work with the next
       # version, and Dependabot raises the cap. Lift a cap by hand, together with the code.
@@ -88,10 +93,12 @@ updates:
       - /apiome-ui
       - /diff-action
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       docker-minor-and-patch:
         update-types: [ minor, patch ]
+      docker-major:
+        patterns: [ '*' ]
     ignore:
       # Python 3.12 to 3.13 counts as minor, but it is a change of runtime: the tests and
       # requires-python move with it, by hand.
