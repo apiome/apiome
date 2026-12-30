@@ -1,0 +1,20 @@
+---
+slug: major-dependency-updates
+title: "New look for the MCP capability graph"
+description: "Major updates of the diagram, canvas and key-hashing libraries, with a clearer capability graph."
+authors: [apiome]
+---
+
+**Maintenance.** The libraries that draw diagrams and hash API keys move to their next major versions. Your keys,
+tokens and sign-ins keep working.
+
+{/* truncate */}
+
+- **MCP capability graph.** On an MCP server's Insight tab, lines now turn at right angles, their labels sit in
+  outlined boxes and the text in each box is darker, or lighter in the dark theme.
+- **Canvases.** The version history, the entity-relationship diagram and Browse's schema canvas use React Flow 13. They
+  look and move as before.
+- **API keys.** apiome-rest, apiome-mcp and apiome-mock use bcrypt 5. It checks every key stored so far. A key longer
+  than 72 bytes is refused; Apiome never issued one.
+
+apiome-rest 1.614.18, apiome-ui 0.801.9, apiome-browse 0.76.5, apiome-mcp 0.26.5, apiome-mock 0.29.4.

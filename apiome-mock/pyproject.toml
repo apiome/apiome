@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mock"
-version = "0.29.3"
+version = "0.29.4"
 description = "Objectified mock server runtime for Apiome (FastAPI)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,7 +18,7 @@ classifiers = [
 dependencies = [
     "apiome-mcp>=0.2.0",
     "apiome-rest>=1.0.53",
-    "bcrypt==4.2.0",
+    "bcrypt==5.1.0",
     "graphql-core>=3.2.3",
     "grpcio>=1.66.0",
     "grpcio-reflection>=1.66.0",
