@@ -1,6 +1,6 @@
 # Roadmap — Contracts: check your payloads against your spec (Contract Testing)
 
-> **Frozen on 2026-12-27 (owner).** Contract testing is frozen for release 1.1: nothing new is added, open faults are fixed, and the feature is proved end to end on a clean install with a guide that matches ([#8306](https://github.com/apiome/apiome/issues/8306), [OOE_1_1.md](OOE_1_1.md#epic-ctp-contract-testing-and-pacts-frozen-and-working)). This roadmap was already complete.
+> **Frozen on 2026-12-27 (owner).** Contract testing is frozen: nothing new is added. In release 1.2 its open faults are fixed, and the feature is proved end to end on a clean install with a guide that matches ([#8306](https://github.com/apiome/apiome/issues/8306), [OOE_1_2.md](OOE_1_2.md#epic-ctp-contract-testing-and-pacts-frozen-and-working)). This roadmap was already complete.
 
 _Drafted 2026-11-30 against `main` @ `4b663c12e` (plus branch `rename-contracts-to-pacts`). Release: **RC10** (see [`RC10_PLAN.md`](RC10_PLAN.md))._
 _Status: **complete 2026-12-02** — all nine epics are done (issues filed 2026-11-30, SCT-EPIC-9 on 2026-12-02). Companion roadmaps: [`ROADMAP_PACTFLOW_PARITY.md`](ROADMAP_PACTFLOW_PARITY.md) (the **Pacts** area) and [`ROADMAP_CONTRACT_AGREEMENTS.md`](ROADMAP_CONTRACT_AGREEMENTS.md)._

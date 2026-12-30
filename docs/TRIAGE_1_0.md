@@ -5,8 +5,8 @@ On 2026-12-22 every open finding of the hardening reviews that was not in the [o
 | Decision | Findings | Meaning | Label |
 | --- | --- | --- | --- |
 | **Fix for 1.0** | 29 | A security problem, lost data, a leak between workspaces, or a broken documented flow. In the order, as Epic 23, and #7600 in Epic 20. | `release:1.0` |
-| **First after 1.0** | 28 | A real fault that has a workaround or a small reach. Taken into 1.1 first. | `triage:deferred` |
-| **Taken into 1.1** | 22 | The faults of import, export, contract testing and pacts, moved from *After 1.0* on 2026-12-27. | `triage:deferred` |
+| **First after 1.0** | 28 | A real fault that has a workaround or a small reach. Built in 1.3; four of them in 1.2. | `triage:deferred` |
+| **Taken into 1.2** | 22 | The faults of import, export, contract testing and pacts, moved from *After 1.0* on 2026-12-27. | `triage:deferred` |
 | **After 1.0** | 135 | Speed, tidiness, tests, consistency. | `triage:deferred` |
 | **Closed** | 1 | No longer true, or replaced. | |
 
@@ -71,9 +71,9 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7700](https://github.com/apiome/apiome/issues/7700) `schema diff --exit-code` reports "identical" when anything outside paths and `components.schemas` changed (RCC-35)
 - [#7719](https://github.com/apiome/apiome/issues/7719) `primitives import` without `--yes` in CI writes nothing and exits 0 (RCC-54)
 
-## Taken into 1.1 on 2026-12-27
+## Taken into 1.2
 
-The owner's definition of a finished 1.1 (2026-12-27) puts import and export of the stable formats first, and freezes contract testing and pacts as fully working features. These 22 findings were *After 1.0* and are the faults of those four areas, so they are built in 1.1, in the first four epics of [the prepared order](OOE_1_1.md) with the tickets of [#8306](https://github.com/apiome/apiome/issues/8306). Speed and tidiness findings in the same areas stay below.
+The owner's definition of 2026-12-27 puts import and export of the stable formats first, and freezes contract testing and pacts as fully working features. These 22 findings were *After 1.0* and are the faults of those four areas, so they are built with that work, in the epics FMT, IMP, EXP and CTP of [its prepared order](OOE_1_2.md). The work was first planned for 1.1 and moved to release 1.2 on 2026-12-30, when 1.1 became the dashboards alone, with the tickets of [#8306](https://github.com/apiome/apiome/issues/8306). Speed and tidiness findings in the same areas stay below.
 
 **Import**
 

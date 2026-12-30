@@ -161,7 +161,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 
 ## Epic 21: Security and network
 
-Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else. Added 2026-12-21 after a review of the open security findings and the production network setup. [#8101](https://github.com/apiome/apiome/issues/8101) (one network, default privileges and no limits in the Compose stack) moved to 1.1 on 2026-12-25, not built.
+Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else. Added 2026-12-21 after a review of the open security findings and the production network setup. [#8101](https://github.com/apiome/apiome/issues/8101) (one network, default privileges and no limits in the Compose stack) moved to 1.1 on 2026-12-25, not built (in 1.3 since 2026-12-30).
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
@@ -258,7 +258,7 @@ Done when tests prove every night that Apiome works as a whole, and the people w
 
 ## Epic 24: The same quality history for everyone
 
-Done when everyone in a workspace sees the same quality history for an API, and can tell whether it is getting better or worse. Added 2026-12-22: the first ticket of *Quality over time*; its other eight stay in 1.2 ([NEXT_ROADMAPS.md](NEXT_ROADMAPS.md)).
+Done when everyone in a workspace sees the same quality history for an API, and can tell whether it is getting better or worse. Added 2026-12-22: the first ticket of *Quality over time*; its other eight stay in the *Quality over time* release, 1.4 since 2026-12-30 ([NEXT_ROADMAPS.md](NEXT_ROADMAPS.md)).
 
 Its ticket, #7923 (R24.1), is built early: it is in the table of Epic 17.
 
@@ -266,7 +266,7 @@ It is right when two people open the same API and see the same quality line, inc
 
 ## Epic 25: The first ten minutes
 
-Done when someone new, with nobody beside them, goes from importing an API to seeing what is wrong with it without being led somewhere else. Added 2026-12-22. The guided fix (#7928) and the timed first run (#7930) stay in 1.2.
+Done when someone new, with nobody beside them, goes from importing an API to seeing what is wrong with it without being led somewhere else. Added 2026-12-22. The guided fix (#7928) and the timed first run (#7930) stay in the *Quality over time* release (1.4 since 2026-12-30).
 
 R25.1, R25.2 and R25.3 are built early: they are in the table of Epic 17.
 
