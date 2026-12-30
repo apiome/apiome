@@ -24,6 +24,16 @@ reason = "Parses the docs site's own pages and CSS at build time (cheerio, css-s
 
 [[accepted]]
 ecosystem = "npm"
+package = "html-minifier-terser"
+advisories = [
+  "GHSA-8hjf-fpv2-qp3w",
+  "GHSA-fqqw-8w82-9whr",
+]
+expires = 2027-03-31
+reason = "Shrinks the docs site's own pages while it builds (@docusaurus/bundler, html-webpack-plugin). No visitor input reaches it, and nginx serves the result as plain files, with no template engine after it. No version is fixed yet."
+
+[[accepted]]
+ecosystem = "npm"
 package = "parse5"
 advisories = [
   "GHSA-wp8c-jm64-5g84",
