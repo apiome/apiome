@@ -38,6 +38,14 @@
     "mermaid@npm:>=11.6.0": "npm:12.3.0",
     "dompurify@npm:3.2.7": "npm:3.5.2",
     "dompurify@npm:3.4.17": "npm:3.5.2",
+    "minimatch@npm:^9.0.4": "npm:^9.0.9",
+    "sockjs/uuid": "^11.1.1",
+    "sockjs/websocket-driver": "^0.8.3",
+    "serialize-javascript": "^7.1.7",
+    "tinypool": "^2.2.0",
+    "cheerio/parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter/parse5": "^8.1.1",
+    "parse5-parser-stream/parse5": "^8.1.1",
     "eslint-plugin-react-hooks": "7.0.1"
   },
   "devDependencies": {
