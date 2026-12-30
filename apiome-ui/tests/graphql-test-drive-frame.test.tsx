@@ -35,6 +35,7 @@ describe('the GraphiQL page', () => {
     const csp = graphiqlViewerCsp();
     expect(csp).toContain("connect-src 'none'");
     expect(csp).toContain("script-src 'self';");
+    expect(csp).toContain('worker-src blob:');
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).toContain("frame-ancestors 'self'");
   });
@@ -44,7 +45,7 @@ describe('the GraphiQL page script', () => {
   type GraphiQLStubProps = {
     schema: unknown;
     defaultQuery: string;
-    response: string;
+    brand?: React.ReactNode;
     fetcher: (params: { query: string }) => Promise<unknown>;
     forcedTheme?: string;
     storage: { getItem(key: string): string | null };
@@ -54,6 +55,8 @@ describe('the GraphiQL page script', () => {
   const graphiqlRendered = jest.fn<(props: GraphiQLStubProps) => void>();
   const lastProps = () => graphiqlRendered.mock.calls.at(-1)?.[0] ?? null;
   let posted: Record<string, unknown>[];
+  /** What the stubbed response pane shows. */
+  let shownResponse = '';
 
   /** Load the page script into a fresh page, with GraphiQL stubbed out. */
   async function loadPage(hash = '') {
@@ -70,13 +73,20 @@ describe('the GraphiQL page script', () => {
     jest.doMock('graphiql', () => {
       function GraphiQL(props: GraphiQLStubProps) {
         graphiqlRendered(props);
-        return <div data-testid="graphiql-stub" data-theme={props.forcedTheme ?? 'system'}>{props.children}</div>;
+        return (
+          <div data-testid="graphiql-stub" data-theme={props.forcedTheme ?? 'system'}>
+            <div data-testid="graphiql-brand">{props.brand}</div>
+            {props.children}
+          </div>
+        );
       }
-      GraphiQL.Logo = function Logo({ children }: { children: React.ReactNode }) {
-        return <div data-testid="graphiql-logo">{children}</div>;
-      };
-      return { GraphiQL };
+      return { GraphiQL, HISTORY_PLUGIN: {}, QUERY_BUILDER_PLUGIN: {} };
     });
+    shownResponse = '';
+    const responseEditor = { getValue: () => shownResponse, setValue: (text: string) => void (shownResponse = text) };
+    jest.doMock('@graphiql/react', () => ({
+      useGraphiQL: (select: (state: unknown) => unknown) => select({ responseEditor }),
+    }));
     await act(async () => {
       await import('../lib/test-drive/graphiql-app');
     });
@@ -91,6 +101,7 @@ describe('the GraphiQL page script', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.dontMock('graphiql');
+    jest.dontMock('@graphiql/react');
   });
 
   it('posts ready, then draws GraphiQL over the schema and its mock', async () => {
@@ -100,13 +111,13 @@ describe('the GraphiQL page script', () => {
     expect(posted.at(-1)).toEqual({ type: 'apiome-test-drive:rendered' });
     // The script renders through its own (freshly loaded) React, so wait for the DOM rather than act.
     expect(await screen.findByTestId('graphiql-stub')).toHaveAttribute('data-theme', 'dark');
-    expect(screen.getByTestId('graphiql-logo')).toHaveTextContent('Mock data');
+    expect(screen.getByTestId('graphiql-brand')).toHaveTextContent('Mock data');
     expect(document.getElementById('test-drive-status')).not.toBeVisible();
     expect(lastProps()!.schema).toBeTruthy();
     expect(lastProps()!.defaultQuery).toContain('pets {\n    id\n    name\n  }');
     expect(lastProps()!.storage.getItem('graphiql:tabState')).toBeNull();
     // The example query arrives already answered with mock data.
-    expect(JSON.parse(lastProps()!.response)).toEqual({
+    expect(JSON.parse(shownResponse)).toEqual({
       data: { pets: [{ id: expect.stringMatching(/^id-/), name: 'Example text' }, { id: expect.stringMatching(/^id-/), name: 'Example text' }] },
     });
     const result = await lastProps()!.fetcher({ query: '{ pets { name } }' });

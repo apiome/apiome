@@ -6,8 +6,8 @@
  * storage, no access to the Studio). This module builds that page, served by
  * `src/app/test-drive/openapi/route.ts`:
  *
- * - the viewer's standalone bundle (`swagger-ui-dist` or Redoc's), self-hosted under
- *   `/test-drive/vendor/…` — nothing loads from a CDN;
+ * - the viewer's bundle, self-hosted: `swagger-ui-dist`'s under `/test-drive/vendor/…`, Redoc's built by
+ *   `scripts/build-test-drive.mjs` into `public/test-drive/redoc/` — nothing loads from a CDN;
  * - one inline bridge script, pinned in the Content-Security-Policy by its SHA-256 hash;
  * - a policy with **`connect-src 'none'`**: the page cannot make a network request of its own.
  *
@@ -36,13 +36,15 @@ export const TEST_DRIVE_VENDOR_PATH = '/test-drive/vendor';
 export const TEST_DRIVE_VENDOR_ASSETS: Readonly<Record<string, { file: string; contentType: string }>> = {
   'swagger-ui-bundle.js': { file: 'swagger-ui-dist/swagger-ui-bundle.js', contentType: 'text/javascript; charset=utf-8' },
   'swagger-ui.css': { file: 'swagger-ui-dist/swagger-ui.css', contentType: 'text/css; charset=utf-8' },
-  'redoc.standalone.js': { file: 'redoc/bundles/redoc.standalone.js', contentType: 'text/javascript; charset=utf-8' },
   'asyncapi-react.standalone.js': {
     file: '@asyncapi/react-component/browser/standalone/index.js',
     contentType: 'text/javascript; charset=utf-8',
   },
   'asyncapi-react.css': { file: '@asyncapi/react-component/styles/default.min.css', contentType: 'text/css; charset=utf-8' },
 };
+
+/** Redoc's bundle, under `public/` (and so its URL). */
+export const REDOC_BUNDLE_PATH = '/test-drive/redoc/redoc.js';
 
 /** The largest document the `#spec=` fragment feed accepts, in characters. */
 export const FRAGMENT_SPEC_MAX_CHARS = 64_000;
@@ -66,6 +68,8 @@ export const VIEWER_SCRIPT = `(function () {
   var tryOut = false;
   var nextId = 0;
   var pending = {};
+  var redocRoot = null;
+  var redocWatch = null;
 
   function post(type, extra) {
     var message = { type: PREFIX + type };
@@ -114,18 +118,36 @@ export const VIEWER_SCRIPT = `(function () {
     }
   }
 
+  // Redoc draws "Loading…" first and tells nobody when it is done: wait for the docs, or for the alert it
+  // draws in their place.
+  function watchRedoc() {
+    redocWatch = new MutationObserver(function () {
+      var failed = root.querySelector(':scope > [role="alert"]');
+      if (!failed && !root.querySelector('.redoc')) return;
+      redocWatch.disconnect();
+      if (failed) failed.hidden = true;
+      rendered(failed ? new Error(failed.textContent) : null);
+    });
+    redocWatch.observe(root, { childList: true, subtree: true });
+  }
+
   function render(spec, options) {
     tryOut = Boolean(options.tryOut);
+    if (redocWatch) redocWatch.disconnect();
+    if (redocRoot) redocRoot.unmount();
+    redocRoot = null;
     root.textContent = '';
     setStatus('Rendering…');
     try {
       if (viewer === 'redoc') {
-        window.Redoc.init(spec, {
+        watchRedoc();
+        redocRoot = window.Redoc.init(spec, {
           hideDownloadButtons: true,
-          nativeScrollbars: true,
-          expandResponses: '',
-          jsonSampleExpandLevel: options.large ? 1 : 2,
-        }, root, rendered);
+          jsonSamplesDepth: options.large ? 1 : 2,
+          // No usage reports to Redocly, and no buttons that hand the document to an AI assistant.
+          disableTelemetry: true,
+          navigation: { actions: { hide: true } },
+        }, root);
       } else {
         window.SwaggerUIBundle({
           domNode: root,
@@ -215,11 +237,12 @@ export function openApiViewerHtml(viewer: OpenApiViewerKind, version: string): s
   const vendor = (name: string) => `${TEST_DRIVE_VENDOR_PATH}/${name}?v=${encodeURIComponent(version)}`;
   const assets =
     viewer === 'redoc'
-      ? `<script src="${vendor('redoc.standalone.js')}"></script>`
+      ? `<script src="${REDOC_BUNDLE_PATH}?v=${encodeURIComponent(version)}"></script>`
       : `<link rel="stylesheet" href="${vendor('swagger-ui.css')}">\n<script src="${vendor('swagger-ui-bundle.js')}"></script>`;
   const title = viewer === 'redoc' ? 'ReDoc' : 'Swagger UI';
+  // Redoc follows this class; without one it follows the system, and the frame around it is always light.
   return `<!doctype html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -229,6 +252,8 @@ export function openApiViewerHtml(viewer: OpenApiViewerKind, version: string): s
   html, body { margin: 0; background: #fff; }
   #test-drive-status { margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; color: #4b5563; }
   #test-drive-status[hidden] { display: none; }
+  /* Redoc's credit names Redocly with a logo from its own server, which this page may not load. */
+  a[href*="redocly.com/redoc"] > p::after { content: ' Redocly'; }
 </style>
 </head>
 <body data-viewer="${viewer}">

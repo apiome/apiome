@@ -2229,7 +2229,7 @@
     {
       "id": "export-studio-graphql-test-drive",
       "route": "/ade/dashboard/export/studio",
-      "waitFor": "[data-testid=\"graphql-test-drive-frame\"] >> internal:control=enter-frame >> .graphiql-container .CodeMirror",
+      "waitFor": "[data-testid=\"graphql-test-drive-frame\"] >> internal:control=enter-frame >> .graphiql-container .monaco-editor .view-line",
       "data": "fixture:hive-a11y/export-studio-graphql-test-drive.html",
       "sources": [
         "apiome-ui/src/app/components/ade/dashboard/export/GraphQLTestDriveFrame.tsx",

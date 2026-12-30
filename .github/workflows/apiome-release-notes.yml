@@ -72,7 +72,7 @@ jobs:
           echo "file=apiome-docs/release-notes/${RELEASE,,}.md" >> "$GITHUB_OUTPUT"
 
       - name: Open a pull request with the post
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
         with:
           base: main
           branch: release-notes/${{ env.RELEASE }}

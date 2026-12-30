@@ -348,7 +348,9 @@ generated, read straight from the Studio: nothing is uploaded again.
 - **Try it out needs the mock server.** On the **Mock server** tab, **click "Start mock"**. Swagger UI
   then points the file's servers at the mock, and **Try it out** → **Execute** sends the request to it
   through Apiome. It sends the method and path; a request body is not passed on. Without a running
-  mock, **Try it out** is hidden. ReDoc never sends requests.
+  mock, **Try it out** is hidden. ReDoc never sends requests, nor usage reports to its maker.
+- **ReDoc opens with each tag closed.** **Click "+ Show"** under a tag, or the tag in the menu, to read
+  its operations.
 - **Large files open collapsed.** A file with more than 300 operations (or over 1 MB) opens with every
   section closed, so the page stays quick; open the tag you need.
 
@@ -364,7 +366,7 @@ up from the schema. No server is involved, so you can try the schema before anyt
    type, field and argument, with its description.
 2. **Write a query.** Type in the editor; **Ctrl+Space** suggests the fields, arguments and enum
    values the schema allows, and mistakes are underlined as you type.
-3. **Run it.** **Click the run button** (**Execute query**), or press **Ctrl+Enter**. The answer has the shape the schema
+3. **Run it.** **Click the run button** (**Run operation**), or press **Ctrl+Enter** (**⌘+Enter** on a Mac). The answer has the shape the schema
    promises: `ID`s like `id-1`, text as `Example text`, a real value of each enum, two items in each
    list, and custom scalars by their name (a `DateTime` gets a timestamp, a `UUID` a UUID). Ask the
    same question twice and you get the same answer.

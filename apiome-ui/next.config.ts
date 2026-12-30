@@ -36,7 +36,6 @@ const nextConfig: NextConfig = {
     '/test-drive/vendor/[asset]': [
       '../node_modules/swagger-ui-dist/swagger-ui-bundle.js',
       '../node_modules/swagger-ui-dist/swagger-ui.css',
-      '../node_modules/redoc/bundles/redoc.standalone.js',
       '../node_modules/@asyncapi/react-component/browser/standalone/index.js',
       '../node_modules/@asyncapi/react-component/styles/default.min.css',
     ],

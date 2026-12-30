@@ -15,5 +15,5 @@ it('serves the GraphiQL page with its policy', async () => {
   expect(response.headers.get('content-type')).toContain('text/html');
   expect(response.headers.get('referrer-policy')).toBe('no-referrer');
   expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-  expect(await response.text()).toMatch(/graphiql-test-drive\.js\?v=4\.1\.2-16\.15\.0/);
+  expect(await response.text()).toMatch(/graphiql-test-drive\.js\?v=6\.1\.2-16\.15\.0/);
 });

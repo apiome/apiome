@@ -12,6 +12,8 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
+import '@testing-library/jest-dom';
+
 import {
   FRAGMENT_SPEC_MAX_CHARS,
   openApiViewerCsp,
@@ -40,10 +42,10 @@ describe('the page and its policy', () => {
     const swagger = openApiViewerHtml('swagger-ui', '5-2');
     expect(swagger).toContain('/test-drive/vendor/swagger-ui-bundle.js?v=5-2');
     expect(swagger).toContain('/test-drive/vendor/swagger-ui.css?v=5-2');
-    expect(swagger).not.toContain('redoc.standalone.js');
+    expect(swagger).not.toContain('redoc.js');
     expect(swagger).toContain(`<script>${VIEWER_SCRIPT}</script>`);
     const redoc = openApiViewerHtml('redoc', '5-2');
-    expect(redoc).toContain('/test-drive/vendor/redoc.standalone.js?v=5-2');
+    expect(redoc).toContain('<script src="/test-drive/redoc/redoc.js?v=5-2"></script>');
     expect(redoc).not.toContain('swagger-ui');
     for (const html of [swagger, redoc]) expect(html).not.toMatch(/(src|href)="https?:/);
   });
@@ -96,15 +98,28 @@ function runBridge(viewer: 'swagger-ui' | 'redoc', hash = '') {
   window.history.replaceState(null, '', `/test-drive/openapi${hash}`);
   const posted: Posted[] = [];
   const swagger = jest.fn((config: Record<string, unknown>) => (config.onComplete as () => void)());
-  const redoc = { init: jest.fn((_spec: unknown, _opts: unknown, _el: unknown, done: (e?: unknown) => void) => done()) };
+  const redocRoot = { unmount: jest.fn() };
+  const redoc = {
+    init: jest.fn((spec: unknown, _options: unknown, element: HTMLElement) => {
+      const drawn = (spec as { openapi?: string }).openapi
+        ? '<div class="redoc"><h1>Pets</h1></div>'
+        : '<div role="alert">Failed to load API description: Unsupported specification</div>';
+      element.innerHTML = '<div>Loading...</div>';
+      setTimeout(() => (element.innerHTML = drawn));
+      return redocRoot;
+    }),
+  };
   const originalPost = window.postMessage;
   Object.assign(window, { SwaggerUIBundle: swagger, Redoc: redoc, Response: FakeResponse });
   window.postMessage = ((message: Posted) => posted.push(message)) as typeof window.postMessage;
   new Function(VIEWER_SCRIPT)();
   const send = (data: Posted, source: unknown = window) =>
     window.dispatchEvent(new MessageEvent('message', { data, source: source as Window }));
-  return { posted, swagger, redoc, send, restore: () => (window.postMessage = originalPost) };
+  return { posted, swagger, redoc, redocRoot, send, restore: () => (window.postMessage = originalPost) };
 }
+
+/** Wait for the stub ReDoc to draw and the page to notice. */
+const drawn = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('the bridge', () => {
   it('announces itself, then renders Swagger UI with no validator and Try it out off', () => {
@@ -125,12 +140,34 @@ describe('the bridge', () => {
     bridge.restore();
   });
 
-  it('renders ReDoc', () => {
+  it('renders ReDoc with no usage reports and no AI buttons, and says so once the docs are drawn', async () => {
     const bridge = runBridge('redoc');
     bridge.send({ type: 'apiome-test-drive:load', spec: SPEC });
-    expect(bridge.redoc.init).toHaveBeenCalledWith(SPEC, expect.objectContaining({ hideDownloadButtons: true }),
-      document.getElementById('test-drive-root'), expect.any(Function));
+    expect(bridge.redoc.init).toHaveBeenCalledWith(
+      SPEC,
+      expect.objectContaining({ hideDownloadButtons: true, disableTelemetry: true, navigation: { actions: { hide: true } } }),
+      document.getElementById('test-drive-root'),
+    );
+    // Bridges of earlier tests still listen, and answer at once; this one waits for ReDoc.
+    const before = bridge.posted.length;
+    await drawn();
+    expect(bridge.posted).toHaveLength(before + 1);
     expect(bridge.posted.at(-1)).toEqual({ type: 'apiome-test-drive:rendered' });
+    bridge.send({ type: 'apiome-test-drive:load', spec: SPEC });
+    expect(bridge.redocRoot.unmount).toHaveBeenCalledTimes(1);
+    await drawn();
+    bridge.restore();
+  });
+
+  it('reports a document ReDoc cannot draw', async () => {
+    const bridge = runBridge('redoc');
+    bridge.send({ type: 'apiome-test-drive:load', spec: { nothing: 1 } });
+    await drawn();
+    expect(bridge.posted.at(-1)).toEqual({
+      type: 'apiome-test-drive:error',
+      message: 'Failed to load API description: Unsupported specification',
+    });
+    expect(document.querySelector('[role="alert"]')).not.toBeVisible();
     bridge.restore();
   });
 

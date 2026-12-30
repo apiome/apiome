@@ -60,5 +60,6 @@ next-env.d.ts
 
 visual-regression.spec.ts-snapshots/
 
-# MFX-44.3: the GraphiQL test-drive bundle, built by scripts/build-test-drive-graphiql.mjs.
+# MFX-44.2, MFX-44.3: the ReDoc and GraphiQL test-drive bundles, built by scripts/build-test-drive.mjs.
 /public/test-drive/graphiql/
+/public/test-drive/redoc/
