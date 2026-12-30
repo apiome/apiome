@@ -1,6 +1,6 @@
 # Roadmap 12: Take your workspace with you
 
-Part of release **1.1** ([NEXT_ROADMAPS](../NEXT_ROADMAPS.md)). Written 2026-12-23. Its issues don't exist yet: create them with `/create-issues`. It is built once `/create-ooe` has put it in [`docs/OOE.md`](../OOE.md), which is refused while that file holds an open ticket.
+Part of release **1.3** ([NEXT_ROADMAPS](../NEXT_ROADMAPS.md); 1.1 until 2026-12-30, when 1.1 became the dashboards alone). Written 2026-12-23. Its issues don't exist yet: create them with `/create-issues`. It is built once `/create-ooe` has put it in [`docs/OOE.md`](../OOE.md), which is refused while that file holds an open ticket.
 
 ## Description
 
@@ -219,7 +219,7 @@ workspace.zip
 
 **Problem Statement.** A promise to give everything back is only as good as the last time it was tried.
 
-**Solution/Scope.** A nightly test starts two installations, fills one with a workspace that uses every group of 121.1, moves it to the other, exports it there as well, and compares the two archives. The release gate of 1.1 runs it on a clean deploy.
+**Solution/Scope.** A nightly test starts two installations, fills one with a workspace that uses every group of 121.1, moves it to the other, exports it there as well, and compares the two archives. The release gate of 1.3 runs it on a clean deploy.
 
 **Acceptance Criteria**
 

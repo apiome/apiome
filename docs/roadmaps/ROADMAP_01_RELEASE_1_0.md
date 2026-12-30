@@ -369,7 +369,7 @@ From a review on 2026-12-22 of what the order did not cover: the end-to-end test
 
 Done when everyone in a workspace sees the same quality history for an API, and can tell whether it is getting better or worse.
 
-The one exception to "nothing new" in 1.0, decided on 2026-12-22: people who were shown Apiome kept asking about scores and version history over time. The chart exists already; its history is kept in each person's browser, so two people can see different trends. The other eight tickets of *Quality over time* ([#7922](https://github.com/apiome/apiome/issues/7922)) stay in 1.2.
+The one exception to "nothing new" in 1.0, decided on 2026-12-22: people who were shown Apiome kept asking about scores and version history over time. The chart exists already; its history is kept in each person's browser, so two people can see different trends. The other eight tickets of *Quality over time* ([#7922](https://github.com/apiome/apiome/issues/7922)) stay in the *Quality over time* release (1.4 since 2026-12-30).
 
 | # | Issue | Key | Summary | Size | Parallel | Area |
 | --- | --- | --- | --- | --- | --- | --- |
