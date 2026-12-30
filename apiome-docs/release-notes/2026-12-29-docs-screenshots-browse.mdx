@@ -1,0 +1,21 @@
+---
+slug: docs-screenshots-browse
+title: "Docs screenshots of Browse are retaken every week"
+description: "The weekly screenshot run starts Browse itself, so it no longer stops before the first picture."
+authors: [apiome]
+---
+
+**Maintenance.** The weekly run that retakes the pictures in this documentation works again. Nothing you use changes.
+
+{/* truncate */}
+
+Some pictures show Browse, and the run did not start it, so it stopped before it took any. `yarn docs:screenshots --
+--start-ui` now starts Browse too when a picture needs it. See
+[Contribute to the docs](/admin/contribute-to-the-docs#where-the-pixels-come-from).
+
+The picture of the Export studio's **Target** step comes from a saved page, because the live page opens without an API.
+The picture of **Check a payload** on Browse now shows the Payments API from the demo data; the API it pointed at was in
+no demo data, so it could not be retaken.
+
+The [dependency audit](/admin/ci-workflow-security#dependency-advisories) accepts two new advisories for `html-minifier-terser`
+until 2027-03-31. It has no fixed version, and it only shrinks this site's own pages while the site builds.

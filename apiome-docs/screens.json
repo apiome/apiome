@@ -2003,12 +2003,11 @@
     {
       "id": "export-studio",
       "route": "/ade/dashboard/export/studio",
-      "waitFor": "[data-testid=\"export-studio\"]",
+      "waitFor": "#a11y-mount > *",
       "mask": [
         "time"
       ],
-      "data": "golden-path",
-      "fallback": "fixture:hive-export-studio/target-ready.html"
+      "data": "fixture:hive-export-studio/target-ready.html"
     },
     {
       "id": "export-studio-source",
@@ -2625,7 +2624,7 @@
     {
       "id": "browse-check-a-payload",
       "app": "browse",
-      "route": "/tenant/acme-corp/petstore/1.0.0#op-get-pets-petid-check",
+      "route": "/tenant/acme-corp/payments-api/1.0.0#op-post-payments-check",
       "waitFor": "[data-testid=\"check-payload-panel\"]",
       "data": "signed-out",
       "sources": [

@@ -463,7 +463,7 @@ export function planCapture(screens, {stackAvailable}) {
  * @property {string[]} ids - `--id` values.
  * @property {string[]} routes - `--route` values.
  * @property {string|undefined} uiUrl - `--ui-url`: an apiome-ui that is already running.
- * @property {boolean} startUi - `--start-ui`: start an apiome-ui dev server for the run.
+ * @property {boolean} startUi - `--start-ui`: start an apiome-ui dev server for the run, and apiome-browse when an entry needs it.
  * @property {boolean} boot - `--boot`: start the golden-path stack when it is not running.
  * @property {boolean} fixturesOnly - `--fixtures-only`: never use the stack, even when it is up.
  * @property {boolean} help - `--help`.

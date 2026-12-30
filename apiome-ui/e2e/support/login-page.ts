@@ -14,10 +14,10 @@ export async function openLoginPage(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(() => {
     // React's own marks: the root it was started on, and one on every element it has taken over.
-    const mark = (node: object, prefix: string) => Object.keys(node).find((key) => key.startsWith(prefix));
-    const rootMark = mark(document, '__reactContainer$');
+    // No named function in here: tsx, which runs the docs screenshots, wraps one in a helper the page lacks.
+    const rootMark = Object.keys(document).find((key) => key.startsWith('__reactContainer$'));
     const form = document.querySelector('form');
-    if (!rootMark || !form || !mark(form, '__reactFiber$')) return false;
+    if (!rootMark || !form || !Object.keys(form).some((key) => key.startsWith('__reactFiber$'))) return false;
     const { stateNode } = (document as unknown as Record<string, { stateNode: HydrationRoot }>)[rootMark];
     return stateNode.current.memoizedState?.isDehydrated === false;
   });
