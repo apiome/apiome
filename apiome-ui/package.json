@@ -130,7 +130,7 @@
     "jest": "^30.5.2",
     "jest-axe": "^11.0.0",
     "jest-environment-jsdom": "^30.5.2",
-    "redoc": "2.5.4",
+    "redoc": "3.4.2",
     "swagger-ui-dist": "5.36.0",
     "tailwindcss": "^4.3.5",
     "ts-jest": "^29.4.15",
