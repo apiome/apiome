@@ -36,6 +36,9 @@ updates:
       # without selects, and two versions of the focus code in one page call each other without end.
       - dependency-name: '@radix-ui/*'
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch' ]
+      # eslint-plugin-react, which eslint-config-next brings, supports 9 at most and crashes on 10.
+      - dependency-name: eslint
+        update-types: [ 'version-update:semver-major' ]
       # New rules report about 500 errors; eslint-plugin-react-hooks is pinned in package.json.
       - dependency-name: eslint-config-next
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]

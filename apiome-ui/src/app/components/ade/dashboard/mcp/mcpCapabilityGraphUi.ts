@@ -301,6 +301,11 @@ export function mcpGraphEdgeDisplayLabel(edge: McpGraphEdge): string {
   return `~ ${tail}`;
 }
 
+/** What the drawing is, in words, for a reader who cannot see it. */
+export function mcpGraphAltText(graph: McpCapabilityGraph): string {
+  return `Capability relationship graph: ${graph.node_count} nodes and ${graph.edge_count} inferred relationships`;
+}
+
 /**
  * Build a Mermaid `flowchart LR` source string for a capability graph, or `null` when the graph has
  * no nodes (the panel shows an empty state instead of an empty diagram).
@@ -316,7 +321,8 @@ export function mcpGraphEdgeDisplayLabel(edge: McpGraphEdge): string {
 export function mcpGraphToMermaid(graph: McpCapabilityGraph, dark = false): string | null {
   if (graph.nodes.length === 0) return null;
 
-  const lines: string[] = ['flowchart LR'];
+  // Mermaid marks its SVG as an image, and `accTitle` is what names it.
+  const lines: string[] = ['flowchart LR', `  accTitle: ${mcpGraphAltText(graph)}`];
 
   // One classDef per kind, so each node paints with its palette. Node text is the dark-mode "color".
   for (const kind of NODE_TYPES) {
