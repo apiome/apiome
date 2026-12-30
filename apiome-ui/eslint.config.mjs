@@ -19,7 +19,7 @@ const eslintConfig = defineConfig([
     // Import corpus fixtures: deliberately malformed by design, and never app code.
     // Also excluded from tsconfig.json, so `next build` does not type-check them.
     "examples/**",
-    // The GraphiQL test-drive bundle (MFX-44.3): built by scripts/build-test-drive-graphiql.mjs,
+    // The test-drive bundles (MFX-44.2, MFX-44.3): built by scripts/build-test-drive.mjs,
     // gitignored, minified third-party code.
     "public/test-drive/**",
   ]),

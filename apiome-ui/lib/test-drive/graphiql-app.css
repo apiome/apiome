@@ -17,7 +17,12 @@ body,
   display: none;
 }
 
-/* The "Mock data" label in GraphiQL's logo slot: answers are generated, not real. */
+/* There is no server address to show: every answer comes from this page. */
+.graphiql-top-bar .graphiql-top-bar-endpoint {
+  visibility: hidden;
+}
+
+/* The "Mock data" label in GraphiQL's brand slot: answers are generated, not real. */
 .test-drive-mock-label {
   display: inline-block;
   padding: 2px 8px;

@@ -7,7 +7,7 @@
  * that page, served by `src/app/test-drive/graphql/route.ts`:
  *
  * - one self-hosted bundle (React, GraphiQL, `graphql` and `@graphql-tools/mock`), built from
- *   `graphiql-app.tsx` by `scripts/build-test-drive-graphiql.mjs` into `public/test-drive/graphiql/`;
+ *   `graphiql-app.tsx` by `scripts/build-test-drive.mjs` into `public/test-drive/graphiql/`;
  * - **no inline script** at all, so the policy allows scripts from the app's own origin only;
  * - **`connect-src 'none'`**: queries run against mock resolvers inside the page, which cannot make a
  *   network request.
@@ -45,6 +45,8 @@ export function graphiqlViewerCsp(): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
+    // The editor's workers start from a blob, which loads our own worker script (see `graphiql-app.tsx`).
+    'worker-src blob:',
     "connect-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

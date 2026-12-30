@@ -342,7 +342,7 @@ start_ui() {
   local next
   next="$(node_resolve "$ROOT/apiome-ui" next/dist/bin/next)"
   # `yarn dev` builds the GraphiQL test-drive bundle first (apiome-ui/scripts/run.sh); so does this.
-  (cd "$ROOT/apiome-ui" && node scripts/build-test-drive-graphiql.mjs) >"$STATE_DIR/ui-prebuild.log" 2>&1 || {
+  (cd "$ROOT/apiome-ui" && node scripts/build-test-drive.mjs) >"$STATE_DIR/ui-prebuild.log" 2>&1 || {
     warn "the UI's GraphiQL bundle did not build. See .test-stack/$STACK_NAME/ui-prebuild.log."
     return 1
   }

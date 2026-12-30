@@ -2,20 +2,23 @@
  * The GraphiQL test-drive page's script — MFX-44.3 (#4369).
  *
  * Bundled with React, GraphiQL, `graphql` and `@graphql-tools/mock` into
- * `public/test-drive/graphiql/graphiql-test-drive.js` by `scripts/build-test-drive-graphiql.mjs`, and
+ * `public/test-drive/graphiql/graphiql-test-drive.js` by `scripts/build-test-drive.mjs`, and
  * loaded by the page `graphiql-viewer.ts` builds. It is the whole page: it waits for the SDL, builds
  * the schema and its mock resolvers, and draws GraphiQL over them. GraphiQL is handed the schema
  * itself, so the docs explorer and autocomplete need no introspection request, and its fetcher runs
- * every query in this page — nothing is sent anywhere (the page's CSP has `connect-src 'none'`). The first query arrives already answered, so mock data shows at once.
+ * every query in this page — nothing is
+ * sent anywhere (the page's CSP has `connect-src 'none'`). The first query arrives already answered, so mock
+ * data shows at once.
  *
  * Messages (all `type`s prefixed `apiome-test-drive:`) go to and come from the parent window only:
  * the page posts `ready`, then `rendered` or `error` (`message`); the Studio posts `load` (`sdl`,
  * `theme`). A small SDL can come in the URL fragment instead (`#sdl=…&theme=…`).
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { GraphiQL } from 'graphiql';
+import { useGraphiQL } from '@graphiql/react';
+import { GraphiQL, HISTORY_PLUGIN, QUERY_BUILDER_PLUGIN } from 'graphiql';
 import type { GraphQLSchema } from 'graphql';
 import 'graphiql/style.css';
 import './graphiql-app.css';
@@ -48,10 +51,11 @@ function post(type: string, extra: Record<string, unknown> = {}): void {
  * An in-memory store for GraphiQL's tabs and settings. The sandbox has an opaque origin, so
  * `localStorage` throws; nothing needs to outlive the tab anyway.
  *
- * @returns A fresh, empty store.
+ * @returns A fresh store.
  */
 function memoryStorage() {
-  const items = new Map<string, string>();
+  // GraphiQL's notice about network timings says nothing here: no request leaves the page.
+  const items = new Map<string, string>([['graphiql:transportUpgradeBannerDismissed', 'true']]);
   return {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
@@ -83,6 +87,33 @@ async function prepare(sdl: string): Promise<Prepared> {
   }
 }
 
+/** Where this script came from: its workers are beside it, with the same cache key. */
+const scriptUrl = (document.currentScript as HTMLScriptElement | null)?.src || window.location.href;
+
+// The sandbox's opaque origin may not start a worker from a URL, only from a blob: the blob loads ours.
+Object.assign(globalThis, {
+  MonacoEnvironment: {
+    getWorker(_id: string, label: string): Worker {
+      const name = label === 'json' || label === 'graphql' ? label : 'editor';
+      const url = scriptUrl.replace('graphiql-test-drive.js', `${name}.worker.js`);
+      const blob = URL.createObjectURL(new Blob([`importScripts(${JSON.stringify(url)});`], { type: 'text/javascript' }));
+      return new Worker(blob);
+    },
+  },
+});
+
+/** The plugins beside the docs explorer. Not saved collections: the sandbox keeps nothing. */
+const PLUGINS = [HISTORY_PLUGIN, QUERY_BUILDER_PLUGIN];
+
+/** Shows the first query's answer once the response pane is there. */
+function FirstResponse({ text }: { text: string }) {
+  const responseEditor = useGraphiQL((state) => state.responseEditor);
+  useEffect(() => {
+    if (responseEditor && !responseEditor.getValue()) responseEditor.setValue(text);
+  }, [responseEditor, text]);
+  return null;
+}
+
 /** GraphiQL over one schema's mock. */
 function TestDrive({ prepared, theme }: { prepared: Extract<Prepared, { ok: true }>; theme: ViewerTheme }) {
   // One store per mount, and a new schema remounts (`key`): a new file starts from its own example
@@ -94,15 +125,14 @@ function TestDrive({ prepared, theme }: { prepared: Extract<Prepared, { ok: true
       schema={prepared.schema}
       fetcher={fetcher}
       defaultQuery={prepared.query}
-      response={prepared.response}
       storage={storage}
       forcedTheme={theme ?? undefined}
+      plugins={PLUGINS}
+      brand={<span className="test-drive-mock-label">Mock data</span>}
       isHeadersEditorEnabled={false}
       shouldPersistHeaders={false}
     >
-      <GraphiQL.Logo>
-        <span className="test-drive-mock-label">Mock data</span>
-      </GraphiQL.Logo>
+      <FirstResponse text={prepared.response} />
     </GraphiQL>
   );
 }

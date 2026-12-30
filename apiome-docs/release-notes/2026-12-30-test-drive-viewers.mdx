@@ -1,0 +1,21 @@
+---
+slug: test-drive-viewers
+title: "GraphiQL 6 and ReDoc 3 in the Export studio's test drive"
+description: "The test drive's GraphQL editor and OpenAPI reference move to their new major versions."
+authors: [apiome]
+---
+
+**Improved.** The Export studio's [test drive](/ship/export-studio#swagger-ui-and-redoc) opens GraphQL files in GraphiQL 6
+and OpenAPI files in ReDoc 3.
+
+{/* truncate */}
+
+- **GraphiQL** has a new editor and a query builder beside the docs explorer. As before, every answer is mock data your
+  browser makes up. The first time you open the tab, it downloads more than it used to: the new editor is larger.
+- **ReDoc** has a new look, and each tag starts closed: **click "+ Show"** to read its operations. A file it cannot draw
+  now says why.
+- **Still private.** Both run in a sandbox that cannot reach the network. ReDoc's usage reports to its maker and its
+  buttons for sending a page to an AI assistant are turned off.
+
+The other updates change nothing you see: `ajv` 8.21.0, `ts-jest` 29.4.16, `regex` 2026.12.28, `types-PyYAML`
+6.0.12.20261226 and the action that opens pull requests. apiome-ui 0.801.11.
