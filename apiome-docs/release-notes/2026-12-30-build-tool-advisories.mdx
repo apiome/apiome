@@ -1,0 +1,16 @@
+---
+slug: build-tool-advisories
+title: "Fewer known advisories in the build tools"
+description: "Five packages that only build Apiome move to fixed versions."
+authors: [apiome]
+---
+
+**Security.** Five packages with known advisories move to fixed versions: `tar`, `tinypool`, `websocket-driver`,
+`serialize-javascript` and `parse5`. They compile native modules during the install or build this documentation; none ran
+in the app. Nothing you use changes.
+
+{/* truncate */}
+
+The [dependency audit](/admin/ci-workflow-security#dependency-advisories) now accepts four high advisories, down from 37.
+They are in `domutils`, whose fixed version does not work with the tools that need it, and `html-minifier-terser`, which
+has no fixed version. Both only read this site's own pages while it builds.

@@ -54,6 +54,9 @@ updates:
       # 5.7 has no SiSlack.
       - dependency-name: react-icons
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # typescript-eslint and ts-jest support neither 6.1 nor 7.
+      - dependency-name: typescript
+        update-types: [ 'version-update:semver-major' ]
 
   - package-ecosystem: uv
     directories:
@@ -74,8 +77,16 @@ updates:
       - dependency-name: click
       - dependency-name: fastapi
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # fastmcp 4 needs mcp 2, and fastmcp 3 needs mcp 1: they move together.
+      - dependency-name: fastmcp
+        update-types: [ 'version-update:semver-major' ]
       - dependency-name: graphql-core
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # 1.86 needs protobuf 7, which is held back below.
+      - dependency-name: grpcio-reflection
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      - dependency-name: mcp
+        update-types: [ 'version-update:semver-major' ]
       - dependency-name: pgvector
         update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
       - dependency-name: protobuf
