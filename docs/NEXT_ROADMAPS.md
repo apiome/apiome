@@ -58,8 +58,8 @@ planned again then.
 
 **Who can open it** (owner, 2026-12-30): only people with access to the monitor site. It is at `/monitor`, behind a password and a
 screen like the admin console's, and with the decision of 2026-12-24 it has its own password and session: neither opens the
-other ([#8383](https://github.com/apiome/apiome/issues/8383)). Both dashboards are behind the one password. What someone signed in there may change is not
-decided; until it is, the monitor site only reads.
+other ([#8383](https://github.com/apiome/apiome/issues/8383)). Both dashboards are behind the one password. **It is read-only** (owner, 2026-12-30): no notes and
+no write access there. A note on a deploy or an incident is written from the admin console and only shown on the monitor site.
 
 | Feature | What you get | Tickets |
 | --- | --- | --- |
