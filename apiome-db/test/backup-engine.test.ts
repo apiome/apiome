@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { KEY_BYTES } from "../src/backup/crypto.js";
 import {
   assertSafeSandboxName,
+  drillRecordFileName,
   listBackups,
   loadDataset,
   pgDumpInvocation,
@@ -17,6 +18,8 @@ import {
   RESTORE_BATCH_ROWS,
   serializeDataset,
   writeBackup,
+  writeDrillRecord,
+  type DrillResult,
   type LogicalDataset,
   type ResolvedScope,
 } from "../src/backup/engine.js";
@@ -395,5 +398,35 @@ describe("pgDumpInvocation", () => {
       if (savedApiomeUrl === undefined) delete process.env.APIOME_DB_URL;
       else process.env.APIOME_DB_URL = savedApiomeUrl;
     }
+  });
+});
+
+describe("duration and drill record (#8176)", () => {
+  it("a backup's manifest records how long it took", async () => {
+    const manifest = await writeBackup({
+      dir,
+      id: "timed",
+      kind: "tenant",
+      tenant: "acme",
+      createdAt: new Date(Date.now() - 5000).toISOString(),
+      body: serializeDataset(sampleDataset()),
+      key: null,
+      extension: ".json",
+    });
+    expect(manifest.durationSeconds).toBeGreaterThanOrEqual(4);
+    expect(manifest.durationSeconds).toBeLessThan(60);
+  });
+
+  it("a drill leaves a record next to the manifest, and listBackups still reads only manifests", async () => {
+    const drill = { backupId: "b1", kind: "full", summary: { result: "pass" } } as unknown as DrillResult;
+    await writeDrillRecord(dir, drill, new Date("2026-12-30T10:00:00.000Z"));
+    const record = JSON.parse(await readFile(path.join(dir, drillRecordFileName("b1")), "utf8"));
+    expect(record).toEqual({
+      backupId: "b1",
+      kind: "full",
+      practisedAt: "2026-12-30T10:00:00.000Z",
+      result: "pass",
+    });
+    expect(await listBackups(dir)).toEqual([]);
   });
 });

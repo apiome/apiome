@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.993.0] - 2026-12-31
+
+### Added
+- **The operations timeline** (OPS-1.5, #8176). OpenAPI 1.805.0. Needs migration V522.
+  - Each REST process records its version at start in `apiome.ops_event`, once for each change of version (a rollback is recorded too).
+  - `GET /v1/ops/events` reads the timeline; `PUT /v1/ops/events/{id}/note` adds a note (admin session).
+  - `GET /v1/ops/backups/history`: backups with size and duration, missed nights, the last practised restore.
+
 ## [1.992.0] - 2026-12-31
 
 ### Added

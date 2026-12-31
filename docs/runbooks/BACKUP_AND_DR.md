@@ -559,6 +559,19 @@ drill against production backups **monthly**, and record each drill's result, me
 measured RTO in the DR log; these are exportable as recovery evidence for audits (SOC 2 CC9.1 /
 availability).
 
+### 5.1 What the monitor shows of the backups
+
+The operations dashboard reads the backup directory (`APIOME_BACKUP_DIR`) and shows, for the last 30 days
+(`GET /v1/ops/backups/history?days=N`, platform administrator):
+
+- **Each backup:** time, size and **duration**. The duration is written into the manifest as `durationSeconds` by
+  backups taken from this release on; an older manifest has none and shows a dash.
+- **Missed nights.** A night is a UTC calendar day. It is missed when it is over, it comes after the first backup in the
+  directory, and no **full** backup was taken on it. A data-record export does not count.
+- **The last practised restore.** Every `backup drill` (pass or fail) writes `<backup id>.drill.json` next to the
+  manifest: the time, the backup and the result. The newest record is shown. Do not delete these files; they are
+  not pruned with the backups.
+
 ---
 
 ## 6. Quick reference

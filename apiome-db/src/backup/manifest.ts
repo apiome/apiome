@@ -66,6 +66,8 @@ export type BackupManifest = {
   tableCounts: TableCounts;
   /** Migration history captured by a `full` backup; null for data-record exports and older full ones. */
   schemaHistory: SchemaHistorySummary | null;
+  /** Seconds the backup took, from its start to its manifest (#8176). Absent in older backups. */
+  durationSeconds?: number;
 };
 
 /** Hex SHA-256 of a buffer — used for artifact integrity in manifests. */
@@ -88,6 +90,7 @@ export type BuildManifestInput = {
   encrypted: boolean;
   tableCounts?: TableCounts;
   schemaHistory?: SchemaHistorySummary | null;
+  durationSeconds?: number;
 };
 
 /** Build a manifest object for a finished artifact from its recorded size and checksum. */
@@ -106,6 +109,7 @@ export function buildManifest(input: BuildManifestInput): BackupManifest {
     encrypted: input.encrypted,
     tableCounts: input.tableCounts ?? {},
     schemaHistory: input.schemaHistory ?? null,
+    ...(input.durationSeconds !== undefined ? { durationSeconds: input.durationSeconds } : {}),
   };
 }
 
@@ -152,6 +156,7 @@ export function parseManifest(json: string): BackupManifest {
         ? (m.tableCounts as TableCounts)
         : {},
     schemaHistory: parseSchemaHistory(m.schemaHistory),
+    ...(typeof m.durationSeconds === "number" ? { durationSeconds: m.durationSeconds } : {}),
   };
 }
 

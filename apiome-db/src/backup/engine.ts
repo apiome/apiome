@@ -329,6 +329,35 @@ export function manifestFileName(id: string): string {
 
 const MANIFEST_SUFFIX = ".manifest.json";
 
+/** Whole seconds from an ISO start time to now; undefined when the start time cannot be read. */
+function durationSince(startedAt: string): number | undefined {
+  const started = Date.parse(startedAt);
+  return Number.isNaN(started) ? undefined : Math.max(0, Math.round((Date.now() - started) / 1000));
+}
+
+/** The file name of a backup's drill record: the last time a restore of it was practised (#8176). */
+export function drillRecordFileName(id: string): string {
+  return `${id}.drill.json`;
+}
+
+/**
+ * Write the record of a practised restore next to the backup's manifest, so the monitor can show
+ * when a restore was last practised and how it ended. Written for every drill, pass or fail.
+ *
+ * @param dir - the backup directory.
+ * @param drill - the drill's result.
+ * @param practisedAt - when the drill finished.
+ */
+export async function writeDrillRecord(dir: string, drill: DrillResult, practisedAt: Date): Promise<void> {
+  const record = {
+    backupId: drill.backupId,
+    kind: drill.kind,
+    practisedAt: practisedAt.toISOString(),
+    result: drill.summary.result,
+  };
+  await writeFileAtomic(path.join(dir, drillRecordFileName(drill.backupId)), `${JSON.stringify(record, null, 2)}\n`);
+}
+
 /**
  * Finish a backup whose artifact is already in `dir`: write its manifest, then mirror both
  * off-site. Every file goes through a temp file and a rename, and the manifest is written only
@@ -360,6 +389,8 @@ export async function finishBackup(
     encrypted,
     tableCounts: desc.tableCounts,
     schemaHistory: desc.schemaHistory ?? null,
+    // `createdAt` is when the backup started, so the time since is how long it took (#8176).
+    durationSeconds: durationSince(desc.createdAt),
   });
   const manifestName = manifestFileName(desc.id);
 

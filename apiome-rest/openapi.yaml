@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.804.0
+  version: 1.805.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -123170,6 +123170,241 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for ops backupsresponse422.
+  /v1/ops/backups/history:
+    get:
+      tags:
+      - ops
+      summary: Ops Backup History
+      description: Backups taken in the last ``days`` days (time, size, duration),
+        the nights missed and the last practised restore. Platform-admin only.
+      operationId: ops_backup_history_v1_ops_backups_history_get
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 366
+          minimum: 1
+          default: 30
+          title: Days
+          description: Days schema.
+        description: 'Query parameter: days.'
+      - name: tenant_slug
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Backup Historyauthorization schema.
+          - type: 'null'
+            description: Ops Backup Historyauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Backup History Xapikey schema.
+          - type: 'null'
+            description: Ops Backup History Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for ops backup history.
+          content:
+            application/json:
+              schema:
+                description: Response payload for ops backup historyresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for ops backup historyresponse422.
+  /v1/ops/events:
+    get:
+      tags:
+      - ops
+      summary: Ops Events
+      description: The operations timeline, newest first. Platform-admin only; read-only.
+      operationId: ops_events_v1_ops_events_get
+      parameters:
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Ops Eventssince schema.
+          - type: 'null'
+            description: Ops Eventssince schema.
+          description: Only events at or after this time.
+          title: Since
+        description: Only events at or after this time.
+      - name: until
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Ops Eventsuntil schema.
+          - type: 'null'
+            description: Ops Eventsuntil schema.
+          description: Only events before this time.
+          title: Until
+        description: Only events before this time.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Eventskind schema.
+          - type: 'null'
+            description: Ops Eventskind schema.
+          description: deploy, change or threshold.
+          title: Kind
+        description: deploy, change or threshold.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 200
+          title: Limit
+          description: Limit schema.
+        description: Maximum number of rows to return.
+      - name: tenant_slug
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Eventsauthorization schema.
+          - type: 'null'
+            description: Ops Eventsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Events Xapikey schema.
+          - type: 'null'
+            description: Ops Events Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for ops events.
+          content:
+            application/json:
+              schema:
+                description: Response payload for ops eventsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for ops eventsresponse422.
+  /v1/ops/events/{event_id}/note:
+    put:
+      tags:
+      - ops
+      summary: Ops Event Note
+      description: Add, change or clear the note of an event. Needs an admin session
+        (the admin console's); the monitor site cannot call it.
+      operationId: ops_event_note_v1_ops_events__event_id__note_put
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+          description: Event Id schema.
+        description: Path parameter identifying the event id segment.
+      - name: X-Admin-Session
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Event Note Xadmin Session schema.
+          - type: 'null'
+            description: Ops Event Note Xadmin Session schema.
+          title: X-Admin-Session
+          description: X-Admin-Session schema.
+        description: 'Header parameter: X Admin Session.'
+      - name: admin_session
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Event Noteadminsession schema.
+          - type: 'null'
+            description: Ops Event Noteadminsession schema.
+          title: Admin Session
+          description: Admin Session schema.
+        description: 'Cookie parameter: admin session.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsEventNote'
+              description: Request body for ops event noterequest.
+        description: Request body for ops event note.
+      responses:
+        '200':
+          description: Successful response for ops event note.
+          content:
+            application/json:
+              schema:
+                description: Response payload for ops event noteresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for ops event noteresponse422.
   /v1/ops/status:
     get:
       tags:
@@ -192192,6 +192427,18 @@ components:
         \ Consumers that declared this operation.\n    consumers: Those consumers,\
         \ or ``None`` when the reader may not see names.\n    fields: Per-field usage,\
         \ ordered by pointer."
+    OpsEventNote:
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+          title: Note
+          description: The note, at most 2000 characters.
+          default: ''
+          example: example
+      type: object
+      title: OpsEventNote
+      description: The note to put on an event; an empty text clears it.
     OverlayLintFindingOut:
       properties:
         rule:

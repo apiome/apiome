@@ -16,6 +16,10 @@ Two planes of endpoints:
 * **Ops dashboard** (platform-admin only — it exposes operational internals and backup metadata):
     - ``GET /v1/ops/metrics``  — request rate, error rate, latency percentiles, uptime, in-flight.
     - ``GET /v1/ops/backups``  — latest backup status read from RC1-1.3 manifests.
+    - ``GET /v1/ops/backups/history`` — the backups of the last days, nights missed, last practised
+      restore (OPS-1.5, #8176).
+    - ``GET /v1/ops/events``   — the timeline: deploys, changes, threshold crossings; ``PUT
+      /v1/ops/events/{id}/note`` adds a note (admin session; OPS-1.5, #8176).
     - ``GET /v1/ops/status``   — combined metrics + backup status + the job queue (one call for the
       dashboard).
     - ``GET /v1/ops/jobs``     — the shared job queue (JOB-1.9, #7907): per kind, per kind and
@@ -34,13 +38,19 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Dict
 
-from fastapi import APIRouter, Depends, Query, Request
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
+from uuid import UUID
 
 from .analysis_telemetry import analysis_telemetry
 from .auth import validate_authentication
-from .backup_status import collect_backup_status
+from .auth_provider_config_routes import require_super_admin
+from .backup_status import DEFAULT_HISTORY_DAYS, MAX_HISTORY_DAYS, collect_backup_history, collect_backup_status
 from .config import settings
 from .database import db
 from .document_store_health import health_detail as document_store_health_detail
@@ -51,6 +61,7 @@ from .logging_config import get_logger
 from .mcp_discovery_sweep import SWEEP_RUN_RETENTION_DAYS
 from .mcp_sweep_status import DEFAULT_RUN_LIMIT, MAX_RUN_LIMIT, sweep_status_payload
 from .observability import metrics
+from .ops_events import EVENT_KINDS, MAX_EVENT_LIMIT, add_note, list_events
 from .permissions import enforce_platform_admin
 from .toolchain_packaging import probe_all, verify_tool
 from .toolchain_runner import default_runner
@@ -215,6 +226,51 @@ def ops_backups(auth_data: Dict[str, Any] = Depends(validate_authentication)) ->
     """Latest backup status (from RC1-1.3 manifests). Platform-admin only."""
     enforce_platform_admin(db, auth_data)
     return JSONResponse(content=_backup_payload())
+
+
+@ops_router.get("/backups/history")
+def ops_backup_history(
+    days: int = Query(DEFAULT_HISTORY_DAYS, ge=1, le=MAX_HISTORY_DAYS),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> JSONResponse:
+    """Backups taken in the last ``days`` days (time, size, duration), the nights missed and the last practised restore. Platform-admin only."""
+    enforce_platform_admin(db, auth_data)
+    return JSONResponse(content=collect_backup_history(settings.backup_dir, days=days))
+
+
+@ops_router.get("/events")
+def ops_events(
+    since: Optional[datetime] = Query(None, description="Only events at or after this time."),
+    until: Optional[datetime] = Query(None, description="Only events before this time."),
+    kind: Optional[str] = Query(None, description="deploy, change or threshold."),
+    limit: int = Query(200, ge=1, le=MAX_EVENT_LIMIT),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> JSONResponse:
+    """The operations timeline, newest first. Platform-admin only; read-only."""
+    enforce_platform_admin(db, auth_data)
+    if kind is not None and kind not in EVENT_KINDS:
+        raise HTTPException(status_code=422, detail=f"kind must be one of: {', '.join(EVENT_KINDS)}")
+    events = list_events(db, since=since, until=until, kind=kind, limit=limit)
+    return JSONResponse(content={"events": events})
+
+
+class OpsEventNote(BaseModel):
+    """The note to put on an event; an empty text clears it."""
+
+    note: str = Field("", max_length=2000, description="The note, at most 2000 characters.")
+
+
+@ops_router.put("/events/{event_id}/note")
+def ops_event_note(
+    event_id: UUID,
+    body: OpsEventNote,
+    _: None = Depends(require_super_admin),
+) -> JSONResponse:
+    """Add, change or clear the note of an event. Needs an admin session (the admin console's); the monitor site cannot call it."""
+    event = add_note(db, str(event_id), body.note)
+    if event is None:
+        raise HTTPException(status_code=404, detail="No such event.")
+    return JSONResponse(content=event)
 
 
 def _jobs_payload(tenant_limit: int) -> Dict[str, Any]:

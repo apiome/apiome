@@ -450,6 +450,7 @@ path. "Profile" says what the Compose service does; on its own, Browse gets them
 | `BROWSE_TRY_IT_CUSTOM_HOSTS` | No | `on` lets visitors send Try It requests to any public host. Leave it off. | From `.env` |
 | `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS`, `BROWSE_CACHE_TTL_SECONDS` | No | Connections (`10`), a statement's limit (`30000`), seconds the home page's lists are reused (`120`). | From `.env` |
 | `MCP_REGISTRY_SEARCH_URL` | No | The registry MCP search also asks. Empty turns it off. | From `.env` |
+| `APIOME_METRICS_PORT` | No | A port of its own for request metrics, which nothing publishes or proxies (§4.10). Unset: they are not served. | `9464` |
 | `NEXT_PUBLIC_BASE_PATH` | Never on the container | A sub-path such as `/browse` is fixed when the image is built (`--build-arg`). The published image and the profile serve the root. | Not set |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Leave out | The parts of `DATABASE_URL`, for development. Remove the owner's from Browse's environment, and `PGUSER` / `PGPASSWORD` too. | Not set |
 
@@ -691,6 +692,25 @@ run `dc restart victoriametrics`. To check the file first, run
 
 **Start again from nothing.** `dc stop victoriametrics`, `dc rm -f victoriametrics`, then
 `docker volume rm <project>_apiome_metrics_data` (`docker volume ls` names it) and `dc up -d victoriametrics`.
+
+### 4.11 The timeline: deploys and notes
+
+The operations dashboard marks every deploy on its time charts (OPS-1.5, #8176). Nothing to set up.
+
+- **A deploy is recorded by the service.** When a REST process starts (`rest-api`, `rest-worker`, `rest-scheduler`
+  or `rest-all`, by `APIOME_ROLE`), it writes one `deploy` event with its version into `apiome.ops_event`. The table
+  holds one row for each service and version, so five replicas of one version write one event, and a restart on the
+  same version writes none. Recording is best effort: if the database refuses, a `ops_event.record_failed`
+  warning is logged and the process starts anyway. The migration is `V522__ops_event_8176.sql`; run it before the new REST
+  starts (section 7), or the first start logs that warning and the deploy has no mark.
+- **Read it.** `GET /v1/ops/events` (a platform administrator; `since`, `until`, `kind`, `limit`) returns the timeline
+  newest first. Kinds: `deploy`, `change`, `threshold`. A `threshold` event is a mark where a limit drawn on a chart
+  was crossed; it sends no alert.
+- **Add a note.** `PUT /v1/ops/events/{id}/note` with `{"note": "..."}` (2000 characters; an empty text clears it)
+  needs an admin session, the one the admin console holds (the console has no screen for it yet). The monitor site at `/monitor` only reads: it has no notes
+  and no write access.
+- **Other services.** The UI, Browse, MCP and the mock do not connect to PostgreSQL, so they write no event of their own;
+  the deploy of the stack is the REST event.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: "Ops"
-description: "REST endpoints tagged ops: 17 operations."
+description: "REST endpoints tagged ops: 20 operations."
 sidebar_position: 72
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.804.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.805.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `ops` · 17 operations
+Tag: `ops` · 20 operations
 
 ## `GET /health` {#health-check-health-get}
 
@@ -142,6 +142,30 @@ Operation id: `ops_backups_v1_ops_backups_get`
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for ops backups. | `application/json` any |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/ops/backups/history` {#ops-backup-history-v1-ops-backups-history-get}
+
+**Ops Backup History**
+
+Backups taken in the last ``days`` days (time, size, duration), the nights missed and the last practised restore. Platform-admin only.
+
+Operation id: `ops_backup_history_v1_ops_backups_history_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `days` | query | integer | no | Query parameter: days. |
+| `tenant_slug` | query | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for ops backup history. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/ops/dashboard` {#ops-dashboard-v1-ops-dashboard-get}
@@ -283,6 +307,62 @@ Operation id: `ops_test_document_store_v1_ops_document_store_test_post`
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for ops test document store. | `application/json` [`DocumentStoreProbeResult`](#schema-documentstoreproberesult) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/ops/events` {#ops-events-v1-ops-events-get}
+
+**Ops Events**
+
+The operations timeline, newest first. Platform-admin only; read-only.
+
+Operation id: `ops_events_v1_ops_events_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `since` | query | string (date-time) or null | no | Only events at or after this time. |
+| `until` | query | string (date-time) or null | no | Only events before this time. |
+| `kind` | query | string or null | no | deploy, change or threshold. |
+| `limit` | query | integer | no | Maximum number of rows to return. |
+| `tenant_slug` | query | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for ops events. | `application/json` any |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/ops/events/{event_id}/note` {#ops-event-note-v1-ops-events-event-id-note-put}
+
+**Ops Event Note**
+
+Add, change or clear the note of an event. Needs an admin session (the admin console's); the monitor site cannot call it.
+
+Operation id: `ops_event_note_v1_ops_events__event_id__note_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `event_id` | path | string (uuid) | yes | Path parameter identifying the event id segment. |
+| `X-Admin-Session` | header | string or null | no | Header parameter: X Admin Session. |
+| `admin_session` | cookie | string or null | no | Cookie parameter: admin session. |
+
+**Request body** (required)
+
+Request body for ops event note.
+
+- `application/json` — [`OpsEventNote`](#schema-opseventnote)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for ops event note. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/ops/import-export` {#ops-import-export-v1-ops-import-export-get}
@@ -533,3 +613,11 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `OpsEventNote` {#schema-opseventnote}
+
+The note to put on an event; an empty text clears it.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string | no | The note, at most 2000 characters. |

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -191,4 +191,128 @@ def collect_backup_status(
         "latest_by_kind": latest_by_kind,
         "latest_age_seconds": round(age_seconds, 1) if age_seconds is not None else None,
         "stale_after_hours": stale_after_hours,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Backup history (OPS-1.5, #8176)
+# ---------------------------------------------------------------------------
+
+_DRILL_SUFFIX = ".drill.json"
+
+#: How many days back the history looks by default, and at most.
+DEFAULT_HISTORY_DAYS = 30
+MAX_HISTORY_DAYS = 366
+
+
+def _read_json_object(path: Path) -> Optional[Dict[str, Any]]:
+    """Read a JSON object from ``path``; None when it cannot be read or is not an object."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return raw if isinstance(raw, dict) else None
+
+
+def collect_backup_history(
+    backup_dir: Optional[str],
+    *,
+    days: int = DEFAULT_HISTORY_DAYS,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """The backups of the last ``days`` days from their manifests, the nights missed and the last practised restore.
+
+    A **night** is a UTC calendar day. It is *missed* when it is over (today never is), it falls
+    after the first backup the directory holds (history starts when backups do), and no ``full``
+    backup was taken on it.
+
+    Args:
+        backup_dir: The directory the backup tooling writes to; ``None`` when unset.
+        days: How many days back to look (1 to :data:`MAX_HISTORY_DAYS`).
+        now: The reference time (tests).
+
+    Returns:
+        ``{"status", "days", "backups", "missed_nights", "last_restore_drill"}``. ``status`` is
+        ``unconfigured``, ``unavailable`` or ``ok``. Each backup has ``id``, ``kind``,
+        ``created_at``, ``size_bytes`` and ``duration_seconds`` (None for a backup older than the
+        field). ``last_restore_drill`` is ``{"backup_id", "practised_at", "result"}`` or None.
+        Reads only; an unreadable file is skipped.
+    """
+    reference = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    window = max(1, min(int(days), MAX_HISTORY_DAYS))
+    empty: Dict[str, Any] = {
+        "days": window,
+        "backups": [],
+        "missed_nights": [],
+        "last_restore_drill": None,
+    }
+    if not backup_dir:
+        return {"status": "unconfigured", **empty}
+    directory = Path(backup_dir)
+    if not directory.is_dir():
+        return {"status": "unavailable", **empty}
+
+    try:
+        manifest_paths = sorted(directory.glob(f"*{_MANIFEST_SUFFIX}"))
+        drill_paths = sorted(directory.glob(f"*{_DRILL_SUFFIX}"))
+    except OSError:
+        return {"status": "unavailable", **empty}
+
+    taken: List[Dict[str, Any]] = []
+    for path in manifest_paths:
+        summary = _load_manifest(path)
+        created = _parse_created_at(summary.created_at) if summary else None
+        if summary is None or created is None:
+            continue
+        raw = _read_json_object(path) or {}
+        duration = raw.get("durationSeconds")
+        taken.append(
+            {
+                "id": summary.id,
+                "kind": summary.kind,
+                "created_at": created.isoformat(),
+                "size_bytes": summary.size_bytes,
+                "duration_seconds": duration if isinstance(duration, (int, float)) else None,
+                "_created": created,
+            }
+        )
+    taken.sort(key=lambda b: b["_created"], reverse=True)
+
+    first_night = min((b["_created"].date() for b in taken), default=None)
+    full_nights = {b["_created"].date() for b in taken if b["kind"] == "full"}
+    today = reference.date()
+    missed: List[str] = []
+    if first_night is not None:
+        for offset in range(window, 0, -1):
+            night = today - timedelta(days=offset)
+            if night > first_night and night not in full_nights:
+                missed.append(night.isoformat())
+
+    since = reference - timedelta(days=window)
+    backups = [
+        {k: v for k, v in b.items() if k != "_created"} for b in taken if b["_created"] >= since
+    ]
+
+    last_drill: Optional[Dict[str, Any]] = None
+    for path in drill_paths:
+        raw = _read_json_object(path)
+        practised = _parse_created_at(raw.get("practisedAt", "")) if raw else None
+        if raw is None or practised is None:
+            continue
+        if last_drill is None or practised > last_drill["_at"]:
+            last_drill = {
+                "backup_id": raw.get("backupId") if isinstance(raw.get("backupId"), str) else None,
+                "practised_at": practised.isoformat(),
+                "result": raw.get("result") if isinstance(raw.get("result"), str) else None,
+                "_at": practised,
+            }
+    if last_drill is not None:
+        last_drill.pop("_at")
+
+    return {
+        "status": "ok",
+        "days": window,
+        "backups": backups,
+        "missed_nights": missed,
+        "last_restore_drill": last_drill,
     }
