@@ -451,7 +451,7 @@ lease plus one scan at most.
 ### Logs and metrics
 
 Every log line of a job carries `job_id`, `kind`, `tenant_id` and `attempt` — the runner's own
-lines, the lines a handler logs, and the lines of a child process. A worker's `/metrics` reports
+lines, the lines a handler logs, and the lines of a child process. A worker's `/status` reports
 each pool's slots in use and how many jobs succeeded, failed, were cancelled, hit a time limit,
 were killed for memory or were handed back; see
 [Process roles](./operating-apiome.mdx#process-roles).

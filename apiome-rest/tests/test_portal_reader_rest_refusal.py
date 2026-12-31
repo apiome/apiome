@@ -40,6 +40,10 @@ from app.auth import (
 from app.main import app
 
 _ALLOWED_TAGS = {"browse", "portal-auth", "portal-feedback"}
+#: Routes whose body changes between two calls whoever makes them: live counters (OPS-1.2, #8173,
+#: whose own body counts the request before). Both callers must still be served alike; only the bodies
+#: are not compared.
+_LIVE_BODIES = {"/v1/internal/metrics"}
 _ID = "33333333-3333-4333-8333-333333333333"
 
 
@@ -109,7 +113,7 @@ def test_a_reader_session_buys_nothing_on_any_other_get_route(reader_token):
             continue  # refused — what a reader session should get everywhere outside the tags
         if not 200 <= anonymous.status_code < 300:
             elevated[f"GET {route.path}"] = (anonymous.status_code, with_reader.status_code)
-        elif with_reader.content != anonymous.content:
+        elif route.path not in _LIVE_BODIES and with_reader.content != anonymous.content:
             elevated[f"GET {route.path}"] = "a different body than the anonymous caller gets"
     assert elevated == {}
     # The sweep is not vacuous: it covered the whole app.

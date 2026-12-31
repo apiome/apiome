@@ -1,0 +1,36 @@
+---
+slug: rest-worker-scheduler-metrics
+title: "Apiome 1.1: REST, the worker and the scheduler publish their metrics"
+description: "Request time as a histogram by route, the database pool, the job queue and import and export failures, in the Prometheus format for the metrics history."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** REST, the worker and the scheduler now publish their numbers in the
+Prometheus format, and the private metrics database keeps their history. The operations dashboard
+draws its graphs from them. (#8173)
+
+{/* truncate */}
+
+### For operators
+
+- **Request time as a histogram,** by route template, method and status class, in 12 buckets from
+  5 ms to 10.24 s. The replicas' buckets add up, so the p99 of every replica together is one correct
+  number, and each route has its own.
+- **Also:** requests in flight, 5xx answers, SQL statements per request, the database pool, a worker's
+  jobs and slots by pool, the scheduler, the job queue by kind (waiting, oldest waiting, running, run
+  time, succeeded, retried, failed), lag by schedule, and import and export failures by format and
+  stage.
+- **Private.** REST answers on `/v1/internal/metrics`, which the proxy answers `404` for; the worker
+  and the scheduler on `/metrics` of their unpublished health port.
+- **Bounded.** Labels are route templates and known kinds only, never a workspace, a user, an address
+  or an error, so an unknown path adds nothing. Recording a request costs a few microseconds.
+- Every metric, its unit and its labels: [What REST, the worker and the scheduler publish](/admin/operating-apiome#what-rest-the-worker-and-the-scheduler-publish).
+
+## Upgrading
+
+- **The JSON on port `8001` moved.** The worker's and scheduler's `/metrics` now answers the Prometheus
+  format. The JSON it answered before (role, background tasks, `runner`, `scheduler.leader`) is on
+  `/status`. Change any script that reads it.
+- Nothing else to do: the metrics database starts reading the three services at once.
+
+apiome-docs 0.748.0.

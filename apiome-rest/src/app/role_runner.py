@@ -8,10 +8,15 @@ self-check, document store — and serves only a small health and metrics app on
 * ``GET /livez`` — the process is up (no database call).
 * ``GET /readyz`` and ``GET /health`` — the database answers (``503`` otherwise); the same probes
   the API serves.
-* ``GET /metrics`` — the role, uptime, the background tasks it started and the ticks at work now;
-  a scheduler adds whether it is the active one (``scheduler.leader``) and what it enqueued, a
-  worker the jobs it is running and has finished, its pools and whether its wake-up connection
-  is listening (``runner``).
+* ``GET /metrics`` — the process's metrics in the Prometheus format, which the private metrics
+  database reads (OPS-1.2, #8173; :mod:`app.prometheus_metrics`): database pool, import and export,
+  a worker's jobs and slots by pool, a scheduler's passes and, from the active scheduler, the job
+  queue.
+* ``GET /status`` — the same state as JSON for a person: the role, uptime, the background tasks it
+  started and the ticks at work now; a scheduler adds whether it is the active one
+  (``scheduler.leader``) and what it enqueued, a worker the jobs it is running and has finished,
+  its pools and whether its wake-up connection is listening (``runner``). It was ``/metrics``
+  before OPS-1.2.
 
 The health app's lifespan wraps :func:`app.main.startup_event` and :func:`app.main.shutdown_event`,
 so on ``SIGTERM`` uvicorn stops the health port, the sweep loops are cancelled, ticks already at
@@ -27,7 +32,7 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from .config import settings
 from .process_role import BACKGROUND_ROLES, current_role, started_tasks
@@ -37,7 +42,7 @@ __all__ = ["build_role_app", "metrics_payload", "run_background_role"]
 
 
 def metrics_payload(role: str, started_at: float) -> Dict[str, Any]:
-    """What ``GET /metrics`` reports for a background role.
+    """What ``GET /status`` reports for a background role.
 
     Args:
         role: The role this process runs as.
@@ -79,7 +84,8 @@ def build_role_app(role: str, *, run_lifespan: bool = True) -> FastAPI:
             only call the endpoints).
 
     Returns:
-        A FastAPI app with ``/livez``, ``/readyz``, ``/health`` and ``/metrics`` and no other route.
+        A FastAPI app with ``/livez``, ``/readyz``, ``/health``, ``/metrics`` and ``/status`` and no
+        other route.
 
     Raises:
         ValueError: ``role`` is not a background role.
@@ -116,7 +122,14 @@ def build_role_app(role: str, *, run_lifespan: bool = True) -> FastAPI:
     role_app.include_router(health_router)
 
     @role_app.get("/metrics")
-    def role_metrics() -> JSONResponse:
+    def role_metrics() -> Response:
+        """The process's metrics in the Prometheus format, for the metrics database (no tenants)."""
+        from .prometheus_metrics import CONTENT_TYPE, render, role_registry
+
+        return Response(content=render(role_registry), media_type=CONTENT_TYPE)
+
+    @role_app.get("/status")
+    def role_status() -> JSONResponse:
         """The role, uptime, started background tasks and ticks at work (no secrets, no tenants)."""
         return JSONResponse(content=metrics_payload(role, started_at))
 

@@ -320,5 +320,5 @@ class PoolState:
                 self._by_tenant.pop(key, None)
 
     def snapshot(self) -> Dict[str, Dict[str, int]]:
-        """``{pool: {"size": n, "running": n}}`` for the role's ``/metrics``."""
+        """``{pool: {"size": n, "running": n}}`` for the role's ``/status`` and ``/metrics``."""
         return {pool.name: {"size": int(pool.size), "running": self._running.get(pool.name, 0)} for pool in self._pools}

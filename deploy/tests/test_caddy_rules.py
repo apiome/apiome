@@ -256,6 +256,12 @@ class InternalPathTests(CaddyCase):
         for path in ["/v1/internal", *paths]:
             self.assert_hidden(API, path)
 
+    def test_the_metrics_path_is_hidden(self) -> None:
+        # OPS-1.2 (#8173): REST's metrics are left out of the OpenAPI document, so name them here.
+        self.assertIn("/v1/internal/metrics", internal_rest_prefixes())
+        for path in ("/v1/internal/metrics", "/v1/internal/metrics/", "/v1/internal/metrics?format=text"):
+            self.assert_hidden(API, path)
+
     def test_every_internal_mock_route_is_hidden(self) -> None:
         paths = internal_mock_paths()
         self.assertEqual(paths, ["/__preview__", "/__sandbox__"])

@@ -24,15 +24,16 @@ scheduler without a worker queues jobs nobody runs. **Never add background work 
 process**: a new kind of work is a [job kind](./add-a-job-kind.mdx) that the worker runs.
 
 The worker and the scheduler publish no port and have no REST API. They talk only to PostgreSQL
-and object storage, and answer `/livez`, `/readyz`, `/health` and `/metrics` on
-`APIOME_ROLE_HEALTH_PORT` (default `8001`) inside the network.
+and object storage, and answer `/livez`, `/readyz`, `/health`, `/status` (JSON) and `/metrics` (the
+Prometheus format, for the [metrics history](./operating-apiome.mdx#what-rest-the-worker-and-the-scheduler-publish))
+on `APIOME_ROLE_HEALTH_PORT` (default `8001`) inside the network.
 
 ## How many
 
 - **API:** scale by request load, as before.
 - **Worker:** scale by job load. A worker runs up to `APIOME_JOB_RUNNER_CONCURRENCY` scheduled jobs
   (default `4`) and `APIOME_JOB_POOL_DEFAULT_SIZE` jobs of every other kind (default `4`) at once.
-  When a pool's `running` stays at its `size` in a worker's `/metrics`, add a worker or more slots.
+  When a pool's `running` stays at its `size` in a worker's `/status`, add a worker or more slots.
   Two workers never take the same job.
 - **Scheduler:** **one is active at a time**. A second is a standby that takes over within
   `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) when the active one stops.
@@ -89,9 +90,9 @@ that dies takes no job with it; it only delays the job by its kind's lease (60 s
 
 ```bash
 docker compose ps rest apiome-worker apiome-scheduler
-docker compose exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics').read().decode())"
+docker compose exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/status').read().decode())"
 ```
 
-The worker's `/metrics` shows `runner.listening: true`, and the scheduler's shows
+The worker's `/status` shows `runner.listening: true`, and the scheduler's shows
 `scheduler.leader: true` on the active one. The state of one job is
 `GET /v1/tenants/{tenant}/jobs`; see [The job API](./background-jobs.mdx#the-job-api).

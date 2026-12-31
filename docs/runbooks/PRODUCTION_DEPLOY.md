@@ -292,8 +292,10 @@ dc ps
 # Internal health (from the host, via the compose network):
 dc exec rest python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=4).status)"
 # Worker and scheduler: health and the background tasks each started, on their unpublished port.
-dc exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics',timeout=4).read().decode())"
-dc exec apiome-scheduler python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics',timeout=4).read().decode())"
+dc exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/status',timeout=4).read().decode())"
+dc exec apiome-scheduler python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/status',timeout=4).read().decode())"
+# REST's metrics for the metrics database (Prometheus format; the proxy answers 404 for this path):
+dc exec rest python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/v1/internal/metrics',timeout=4).read().decode()[:400])"
 
 # Public TLS endpoints (certificates may take a few seconds on first request):
 curl -fsS https://$DEPLOY_API_DOMAIN/livez && echo               # process liveness
@@ -597,8 +599,10 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
 - **What it collects.** Every 15 seconds it reads each service named in
   [`deploy/metrics/scrape.yml`](../../deploy/metrics/scrape.yml) (`rest`, `apiome-worker`, `apiome-scheduler`, `mcp`,
   `mock`, `studio` and `browse`), and its own numbers. For each service it also stores `up`: 1 when the service
-  answered with metrics, 0 when not. A service that does not publish metrics yet is `up` 0 (REST and its roles start
-  with #8173, the others with #8174), and so is `browse` without its profile.
+  answered with metrics, 0 when not. REST (`/v1/internal/metrics`), the worker and the scheduler (`/metrics` on
+  `8001`) publish theirs since #8173; a service that does not publish metrics yet is `up` 0 (MCP, mock, Studio and
+  Browse until #8174), and so is `browse` without its profile. What each metric means: `operating-apiome.mdx`,
+  *What REST, the worker and the scheduler publish*.
 - **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
 - **What it keeps.** `APIOME_METRICS_RETENTION` of history, `60d` by default, on the volume `apiome_metrics_data`. A
   restart of any service, or of the database, loses nothing. Keep at least `60d`: the dashboard compares a 30-day range
@@ -619,7 +623,7 @@ for 30 days is 172,800 samples, so:
 | --- | --- | --- |
 | 1 | 190 KB | 380 KB |
 | About 1,050: the database itself and `up` for each service (this release, before #8173) | 200 MB | 400 MB |
-| 10,000: an estimate once every service publishes its metrics | 1.9 GB | 3.8 GB |
+| 10,000: an estimate once every service publishes its metrics (one REST replica that has answered 300 routes publishes about 5,000) | 1.9 GB | 3.8 GB |
 
 The index adds about 1%. Measure your own after a day of running:
 

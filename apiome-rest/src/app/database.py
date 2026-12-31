@@ -598,6 +598,8 @@ class _InUseCounter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.count = 0
+        #: Connections refused at the cap since the process started (OPS-1.2, #8173).
+        self.refused = 0
 
     def take(self) -> None:
         """Count one more connection in use.
@@ -608,6 +610,7 @@ class _InUseCounter:
         limit = int(settings.db_pool_max_in_use)
         with self._lock:
             if limit > 0 and self.count >= limit:
+                self.refused += 1
                 raise ConnectionPoolExhausted(self.count, limit)
             self.count += 1
 
@@ -624,6 +627,11 @@ _IN_USE = _InUseCounter()
 def connections_in_use() -> int:
     """How many database connections the process has leased or checked out right now."""
     return _IN_USE.count
+
+
+def connections_refused() -> int:
+    """How many connections the process refused because ``db_pool_max_in_use`` were in use."""
+    return _IN_USE.refused
 
 
 class _ThreadConnection:
