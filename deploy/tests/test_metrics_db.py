@@ -40,6 +40,15 @@ SERVICE = "victoriametrics"
 VM = os.environ.get("VICTORIA_METRICS_BIN") or shutil.which("victoria-metrics-prod")
 #: The long-running services that serve users. Each must be a scrape target.
 SCRAPED = {"rest", "apiome-worker", "apiome-scheduler", "mcp", "mock", "studio", "browse"}
+#: The private port MCP, mock, Studio and Browse serve their metrics on (OPS-1.3, #8174).
+METRICS_PORT = "9464"
+#: The setting each of them reads it from.
+METRICS_PORT_SETTINGS = {
+    "mcp": "APIOME_MCP_METRICS_PORT",
+    "mock": "APIOME_MOCK_METRICS_PORT",
+    "studio": "APIOME_METRICS_PORT",
+    "browse": "APIOME_METRICS_PORT",
+}
 #: The value the stub publishes, read back after the restart.
 PROBE = 42
 
@@ -144,6 +153,21 @@ class Composition(unittest.TestCase):
             self.assertIn(host, services(self.compose), f"{name} scrapes {host}, which is no service")
         self.assertEqual(flag("promscrape.config"), "/etc/victoriametrics/scrape.yml")
         self.assertIn("./deploy/metrics/scrape.yml:/etc/victoriametrics/scrape.yml:ro", self.block)
+
+    def test_the_public_services_publish_on_a_private_metrics_port(self) -> None:
+        """OPS-1.3 (#8174): MCP, mock, Studio and Browse serve metrics on a port no proxy reaches."""
+        jobs = scrape_jobs()
+        caddyfile = CADDYFILE.read_text()
+        self.assertNotIn(METRICS_PORT, caddyfile, "the public proxy must never route to the metrics port")
+        for nginx in sorted((ROOT / "deploy" / "nginx").glob("*.conf")):
+            self.assertNotIn(METRICS_PORT, nginx.read_text(), f"{nginx.name} must never route to the metrics port")
+        for name, variable in METRICS_PORT_SETTINGS.items():
+            block = service_block(self.compose, name)
+            self.assertIn(f'{variable}: "{METRICS_PORT}"', block, f"{name} must serve its metrics")
+            self.assertEqual(jobs[name], (f"{name}:{METRICS_PORT}", "/metrics"))
+            published = re.search(r"^    ports:(.*?)(?=^    \S|\Z)", block, re.S | re.M)
+            self.assertNotIn(METRICS_PORT, published[1] if published else "", f"{name} publishes its metrics port")
+            self.assertNotIn(METRICS_PORT, service_block(BASE_COMPOSE.read_text(), name))
 
     def test_every_long_running_service_is_scraped(self) -> None:
         """A new service that serves users fails here until it is in the scrape file."""

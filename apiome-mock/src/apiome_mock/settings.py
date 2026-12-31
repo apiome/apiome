@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     log_level: LogLevel = Field(default="INFO")
     http_host: str = Field(default="127.0.0.1", min_length=1)
     http_port: int = Field(default=8775, ge=1, le=65535)
+    metrics_port: int | None = Field(
+        default=None,
+        ge=1,
+        le=65535,
+        description=(
+            "OPS-1.3 (#8174): port that serves `apiome-mock serve`'s metrics in the Prometheus format. "
+            "Unset (the default): none. Publish it nowhere; no proxy routes to it."
+        ),
+    )
     database_pool_min_size: int = Field(default=1, ge=1, le=256)
     database_pool_max_size: int = Field(default=10, ge=1, le=256)
     database_pool_timeout: float = Field(default=30.0, gt=0, le=600.0)

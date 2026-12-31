@@ -18,6 +18,7 @@
 !apiome-ui/lib/tryit/**
 !apiome-ui/lib/contracts-check-payload.ts
 !apiome-ui/lib/contracts-check-report.ts
+!apiome-ui/lib/metrics/http-metrics.ts
 
 # Dependencies and build output
 apiome-browse/node_modules

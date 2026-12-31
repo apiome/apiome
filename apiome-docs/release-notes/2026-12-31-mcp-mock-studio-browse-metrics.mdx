@@ -1,0 +1,37 @@
+---
+slug: mcp-mock-studio-browse-metrics
+title: "Apiome 1.1: MCP, the mock, Studio and Browse publish their metrics"
+description: "The same request histogram, in-flight and error metrics as REST for every public service, plus MCP sessions, mock streams and rate limits, and sign-ins."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** MCP, the mock, Studio and Browse now publish the same request metrics as REST,
+with the same names, labels and buckets, so one query covers all five public services. The private metrics
+database keeps their history for the operations dashboard. (#8174)
+
+{/* truncate */}
+
+### For operators
+
+- **Requests in flight, request time and 5xx answers** for MCP, the mock, Studio and Browse:
+  `apiome_http_request_duration_seconds` (12 buckets, 5 ms to 10.24 s), `apiome_http_requests_in_flight`
+  and `apiome_http_server_errors_total`, as REST's.
+- **And what each one adds:** open MCP sessions by server (`apiome_mcp_sessions_open`), open mock event
+  streams (`apiome_mock_streams_open`), requests the mock refused at a limit, by limit
+  (`apiome_mock_rate_limited_total`), and sign-ins that succeeded and failed (`apiome_auth_sign_ins_total`).
+  A session or stream that closes is gone at the next collection.
+- **Private.** Each serves them on a metrics port of its own, `9464`, which is never published and no proxy
+  routes to: `APIOME_MCP_METRICS_PORT`, `APIOME_MOCK_METRICS_PORT`, and `APIOME_METRICS_PORT` for Studio and
+  Browse. Unset, nothing listens.
+- **Bounded.** A route is a template or one of a few fixed names, never the address asked for. No label holds
+  a workspace, a user, a key, a tool argument or a URL.
+- Every metric and its labels: [What MCP, the mock, Studio and Browse publish](/admin/operating-apiome#what-mcp-the-mock-studio-and-browse-publish).
+
+## Upgrading
+
+- `docker-compose.prod.yml` sets the four ports, and `deploy/metrics/scrape.yml` reads them. Pull both, then
+  `dc up -d mcp mock studio browse` and `dc restart victoriametrics`.
+- An installation of its own sets `APIOME_MCP_METRICS_PORT`, `APIOME_MOCK_METRICS_PORT` and
+  `APIOME_METRICS_PORT`, and publishes none of them.
+
+apiome-mcp 0.27.0, apiome-mock 0.30.0, apiome-ui 0.802.0, apiome-browse 0.77.0, apiome-docs 0.749.0.

@@ -6,6 +6,8 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
+from apiome_mock.metrics import count_rate_limited
+
 PROBLEM_CONTENT_TYPE = "application/problem+json"
 PROBLEM_BASE = "https://apiome.dev/problems"
 
@@ -338,6 +340,8 @@ def too_many_requests(
     retry_after: int,
     limit_type: str,
 ) -> JSONResponse:
+    # Every 429 a mock limit answers is built here, so this is where it is counted (OPS-1.3, #8174).
+    count_rate_limited(limit_type)
     headers = {"Retry-After": str(max(1, retry_after))}
     response = problem_response(
         status=429,

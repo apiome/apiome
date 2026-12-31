@@ -18,7 +18,7 @@ Done when the Operations page shows service health, the key figures and Traffic,
 | --- | --- | --- | --- | --- | --- |
 | 1 | ✅ [#8172](https://github.com/apiome/apiome/issues/8172) | M | OPS1.1 · deploy | N | Keep a history of metrics: a private metrics database in the production stack, with no published port. The owner confirmed a separate database on 2026-12-24. |
 | 2 | ✅ [#8173](https://github.com/apiome/apiome/issues/8173) | M | OPS1.2 · rest | Y | REST, worker and scheduler publish their metrics: request time as a histogram, jobs, import and export failures. After #8172. |
-| 3 | ⬜ [#8174](https://github.com/apiome/apiome/issues/8174) | M | OPS1.3 · ui | Y | UI, Browse, MCP and the mock publish their metrics. After #8172. |
+| 3 | ✅ [#8174](https://github.com/apiome/apiome/issues/8174) | M | OPS1.3 · ui | Y | UI, Browse, MCP and the mock publish their metrics. After #8172. |
 | 4 | ⬜ [#8176](https://github.com/apiome/apiome/issues/8176) | S | OPS1.5 · rest | Y | Record deploys, setting changes and backups as events on the timeline. After #8172. |
 | 5 | ⬜ [#8178](https://github.com/apiome/apiome/issues/8178) | M | OPS1.7 · ui | Y | Chart kit: lines, stacks, heatmap and one shared time cursor. |
 | 6 | ⬜ [#8383](https://github.com/apiome/apiome/issues/8383) | M | OPS1.26 · ui · rest | Y | The monitor site: `/monitor` behind its own password and session, built like the admin console's and sharing nothing with it. Read-only: nothing can be changed there. A new sign-in works with PostgreSQL stopped (owner, 2026-12-30). |
