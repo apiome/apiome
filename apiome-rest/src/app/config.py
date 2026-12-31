@@ -963,6 +963,39 @@ class Settings(BaseSettings):
         ),
     )
 
+    # The monitor API (OPS-1.6, #8177): named panels answered from the private metrics database
+    # (VictoriaMetrics, OPS-1.1) for the monitor site's session. The browser never reaches that
+    # database; REST asks it with queries it holds (app/monitor_panels.py).
+    #: Address of the metrics database (``http://victoriametrics:8428``). Unset: every panel that
+    #: reads it answers ``unavailable``.
+    metrics_url: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("APIOME_METRICS_URL", "metrics_url"),
+    )
+    #: How long the metrics database keeps its history: the value of its own
+    #: ``APIOME_METRICS_RETENTION`` (``60d``, ``8w``, ``1y``; a bare number is months). A range
+    #: that starts before it is refused.
+    metrics_retention: str = Field(
+        default="60d",
+        validation_alias=AliasChoices("APIOME_METRICS_RETENTION", "metrics_retention"),
+    )
+    #: The time limit of one query to the metrics database, in seconds.
+    monitor_query_timeout_seconds: float = Field(
+        default=4.0,
+        ge=0.5,
+        le=30.0,
+        validation_alias=AliasChoices(
+            "APIOME_MONITOR_QUERY_TIMEOUT_SECONDS", "monitor_query_timeout_seconds"
+        ),
+    )
+    #: Panels of one batch request answered at the same time.
+    monitor_query_concurrency: int = Field(
+        default=4,
+        ge=1,
+        le=16,
+        validation_alias=AliasChoices("APIOME_MONITOR_QUERY_CONCURRENCY", "monitor_query_concurrency"),
+    )
+
     # Internal service-to-service token gating the resolved auth-provider read path (OLO-8.5,
     # #4971). The DB-over-env merge resolver in apiome-ui reads decrypted provider config from
     # ``GET /v1/internal/auth-providers/resolved`` while building NextAuth providers *during a

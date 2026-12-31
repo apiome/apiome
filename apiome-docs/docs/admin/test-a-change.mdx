@@ -78,6 +78,48 @@ on `http://localhost:8765/mcp`. The MCP server takes the same key as the REST AP
 issues it as an MCP API key of `acme-corp` too. Without a key, every call but `ping` is
 refused, the `initialize` handshake included.
 
+## The metrics database
+
+The [monitor API](./operating-apiome.mdx#the-monitor-api) answers from a history of metrics. Start one
+with `--with metrics`:
+
+```bash
+scripts/test-stack.sh up --with metrics
+```
+
+It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,000
+series, under the names the services publish. That takes about half a minute and, while it writes,
+2 to 3 GB of memory. The stack's REST API is then collected every 15 seconds, so the newest
+numbers of REST are real; the other services have the seeded history only.
+
+The history is the same each time, and has things to look at:
+
+| When, before `up` | What |
+| --- | --- |
+| 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing |
+| 14 hours | The mock stopped for 3 hours |
+| 5 days | REST restarted: its counters start again from zero |
+| 11 days | The metrics database stopped for 8 hours: a gap in every series |
+| 23 days | An older incident of 18 minutes |
+
+It needs **`victoria-metrics-prod`** (version 1.159.0, from its
+[releases](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)) on the `PATH` or
+named by `VICTORIA_METRICS_BIN`; without one, it runs the same version in **Docker**, on the host's
+network. `APIOME_TEST_STACK_METRICS_DAYS` (1 to 60) sets the days of history, and
+`APIOME_TEST_STACK_METRICS_PORT` the port.
+
+Sign in to the monitor site and ask for panels:
+
+```bash
+curl -s -c /tmp/monitor.txt -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+  -d '{"password":"apiome-monitor-dev"}' http://localhost:3000/api/monitor/auth
+curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/batch?range=6h&panel=key_figures&panel=error_rate'
+```
+
+To see what a stopped metrics database looks like, stop it (`kill "$(cat .test-stack/default/metrics.pid)"`,
+or `docker stop apiome-test-stack-default-metrics`) and ask again: each panel answers `unavailable`.
+
 ## Two at once
 
 Two stacks run side by side when each has its own name and ports. Start the second from **another

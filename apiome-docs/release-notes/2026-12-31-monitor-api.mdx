@@ -1,0 +1,59 @@
+---
+slug: monitor-api
+title: "Apiome 1.1: the monitor API answers the dashboard's panels"
+description: "The monitor site's dashboards read named panels from apiome-rest; the browser never reaches the metrics database, and no route takes a query."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The dashboards on the monitor site need numbers over time, and the
+browser must not reach the metrics database or send it a query of its own. apiome-rest now answers
+the dashboard's questions itself: a caller names a **panel** and a **time range**, and the query
+stays on the server. (#8177)
+
+{/* truncate */}
+
+### For operators
+
+- **For the monitor session only.** `/v1/monitor` opens for the monitor site's session and for
+  nothing else: an admin session, an API key and a user's sign-in are refused, and a monitor session
+  opens no admin route. Every route is a read.
+- **Twenty panels to start with**: the key figures, the timeline, service health, REST's response
+  time distribution, percentiles, requests by result and error rate, the slowest routes, the job
+  queue, worker slots, scheduler lag and sign-ins. The panels of the later sections come with the
+  collectors that feed them.
+- **1 hour to 30 days, and any zoomed range** inside the history that is kept. The step is chosen
+  from the range, so a series has about 300 points whatever the range.
+- **Each panel answers on its own**: `ok`, `no_data` or `unavailable`. With the metrics database
+  stopped, each panel says it is unavailable and the request still succeeds; with PostgreSQL stopped,
+  only the timeline does.
+- **A gap is a gap.** A time without a reading is `null`, never zero.
+- **One request for the panels in view**, a short cache (15 seconds to 5 minutes, by the range) and a
+  time limit for each query (`APIOME_MONITOR_QUERY_TIMEOUT_SECONDS`, 4 seconds).
+- **Measured:** on 35 days of seeded history with the metrics database held to one processor and its
+  own cache off, the slowest panel's 30-day view answers in 1.1 seconds, and all twenty in one request
+  in 1.0 second.
+- The routes, the panels, the settings and what to check when a panel is unavailable:
+  [The monitor API](/admin/operating-apiome#the-monitor-api).
+
+### For people building on the API
+
+- `GET /v1/monitor/panels` lists the panels. `GET /v1/monitor/series/{panel}`, `/heatmap/{panel}`,
+  `/table/{panel}` and `/events/{panel}` read one; `GET /v1/monitor/batch?panel=a&panel=b` reads up
+  to 40. Send `range` (`1h`, `6h`, `24h`, `7d`, `30d`) or `start` and `end`, and `compare=true` for
+  the period before.
+- Times are epoch milliseconds, and the shapes are the chart kit's: `times` with one value per time
+  for each series, `counts[time][bucket]` for a heatmap.
+
+### For contributors
+
+- `scripts/test-stack.sh up --with metrics` starts the metrics database with 35 days of seeded
+  history, the same each time: [Try a change on a seeded stack](/admin/test-a-change#the-metrics-database).
+
+## Upgrading
+
+- `docker-compose.prod.yml` gives REST the metrics database's address (`APIOME_METRICS_URL`). Run
+  `dc up -d rest`. Outside Compose, set `APIOME_METRICS_URL` yourself; unset, each panel says it is
+  unavailable and nothing else changes.
+- No migration.
+
+apiome-rest 1.994.0 (OpenAPI 1.806.0), apiome-docs 0.753.0.

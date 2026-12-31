@@ -147,6 +147,14 @@ services:
       # through by the base compose too. Set them in .env and, with the same values, in apiome-ui;
       # unset, /monitor is off. Equal to ADMIN_PASSWORD / ADMIN_SESSION_SECRET, REST will not start.
       # Runbook §3.5.
+      # The monitor API (OPS-1.6, #8177) answers the dashboard's panels from the metrics database, on
+      # the monitor site's behalf: the browser never reaches it. REST is the only service that knows
+      # its address, and asks it only for a monitor session; nothing a user does waits for it. With it
+      # stopped, each panel says it is unavailable. The retention is the database's own (below): a
+      # range that starts before it is refused.
+      APIOME_METRICS_URL: http://victoriametrics:8428
+      APIOME_METRICS_RETENTION: ${APIOME_METRICS_RETENTION:-60d}
+      APIOME_MONITOR_QUERY_TIMEOUT_SECONDS: ${APIOME_MONITOR_QUERY_TIMEOUT_SECONDS:-4}
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:

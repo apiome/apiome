@@ -266,6 +266,7 @@ from .sdk_registry_credentials import validate_registry_credential_keys
 from .shadow_api_routes import router as shadow_api_router
 from .signup_policy_routes import router as signup_policy_router
 from .monitor_routes import MonitorReadOnlyMiddleware, router as monitor_router
+from .monitor_panel_routes import router as monitor_panel_router
 from .monitor_session import validate_monitor_settings
 from .slate_agent_outputs_routes import router as slate_agent_outputs_router
 from .slate_cache_routes import router as slate_cache_router
@@ -337,7 +338,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.805.0",
+    version="1.806.0",
 )
 
 
@@ -943,6 +944,9 @@ app.include_router(signup_policy_router)
 # The monitor site's session (OPS-1.26, #8383): GET/DELETE /v1/monitor/session, for the monitor
 # session only; 404 while MONITOR_PASSWORD is unset. The monitor API (#8177) joins it under /v1/monitor.
 app.include_router(monitor_router)
+# The monitor API (OPS-1.6, #8177): the dashboard's named panels, answered from the private metrics
+# database for the monitor session only: GET /v1/monitor/panels, /series, /heatmap, /table, /events, /batch.
+app.include_router(monitor_panel_router)
 app.include_router(portal_auth_router)
 app.include_router(consumer_feedback_router)
 app.include_router(sdk_beacon_router)

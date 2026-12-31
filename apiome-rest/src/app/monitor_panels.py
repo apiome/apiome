@@ -1,0 +1,1228 @@
+"""The dashboard's named panels, and the queries the server holds for them (OPS-1.6, #8177).
+
+The monitor site (``/monitor``, OPS-1.26) draws the Operations dashboard of
+``docs/mockups/ops-dashboard/index.html``. Its browser must not reach the metrics database, and
+must not be able to send it a query of its own. So a caller of the monitor API names a **panel**
+and a **time range**; the query is here, in :data:`PANELS`, and no route accepts one.
+
+A panel is one of four kinds, each shaped for the chart kit of #8178
+(``apiome-ui/src/app/components/ui/opsCharts``):
+
+* ``series``: lines, a stack or a health strip. ``times`` in epoch milliseconds, shared by every
+  series; each series has one value per time.
+* ``heatmap``: counts per time column and bucket.
+* ``table``: rows of cells, for a range as a whole.
+* ``events``: the operations timeline (OPS-1.5), from PostgreSQL.
+
+**The step is chosen from the range** (:func:`choose_step`): the smallest of :data:`STEPS` that
+gives at most :data:`MAX_POINTS` points, so a 30-day view is 240 points and never 172,800. Start
+and end are put on that step's grid, which is what the metrics database does itself; the last
+point is the step in progress.
+
+**A gap is a gap.** A time without a reading is ``null``. No query here ends in ``or vector(0)``;
+the one place a zero is filled in (:func:`_zero_where_read`) is a counter that has not counted yet
+at a time its neighbours were read.
+
+**Each panel answers on its own** (:func:`evaluate`): ``ok``, ``no_data`` or ``unavailable``.
+
+**A short cache** (:class:`QueryCache`) holds each query's answer for 15 seconds to 5 minutes,
+by its step, and lets panels that read the same series (the request histogram feeds four) share one
+query, also when they are asked for at the same moment.
+
+Adding a panel: add a :class:`Panel` to :data:`PANELS` and a row to the table in
+``apiome-docs/docs/admin/operating-apiome.mdx``. ``tests/test_monitor_panels.py`` checks every
+query against the metric names the services publish.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+
+from .logging_config import get_logger
+from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, SeriesData
+
+__all__ = [
+    "MAX_POINTS",
+    "MAX_SPAN_SECONDS",
+    "MIN_SPAN_SECONDS",
+    "PANELS",
+    "RANGES",
+    "STATUS_NO_DATA",
+    "STATUS_OK",
+    "STATUS_UNAVAILABLE",
+    "STEPS",
+    "Panel",
+    "PanelContext",
+    "QueryCache",
+    "RangeError",
+    "TimeWindow",
+    "cache_seconds",
+    "catalogue",
+    "choose_step",
+    "evaluate",
+    "histogram_quantile",
+    "parse_retention",
+    "query_cache",
+    "resolve_window",
+    "unknown_panel",
+]
+
+_log = get_logger("app.monitor_panels")
+
+# --------------------------------------------------------------------------------------------
+# Time: ranges, steps and the grid
+# --------------------------------------------------------------------------------------------
+
+#: The ranges the dashboard's buttons ask for, in seconds.
+RANGES: Mapping[str, int] = {
+    "1h": 3600,
+    "6h": 6 * 3600,
+    "24h": 24 * 3600,
+    "7d": 7 * 86400,
+    "30d": 30 * 86400,
+}
+
+#: The range of a request that names none.
+DEFAULT_RANGE = "6h"
+
+#: The shortest and the longest range (a zoom may be shorter than an hour).
+MIN_SPAN_SECONDS = 60
+MAX_SPAN_SECONDS = 30 * 86400
+
+#: The most points one series has, about (the grid adds one or two at its ends).
+MAX_POINTS = 300
+
+#: How often the metrics database reads each service (``deploy/metrics/scrape.yml``).
+SCRAPE_INTERVAL_SECONDS = 15
+
+#: The steps a range may be drawn at, in seconds.
+STEPS: Tuple[int, ...] = (15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400)
+
+STATUS_OK = "ok"
+STATUS_NO_DATA = "no_data"
+STATUS_UNAVAILABLE = "unavailable"
+
+
+class RangeError(ValueError):
+    """The time range asked for cannot be answered; the text says why, for the caller."""
+
+
+@dataclass(frozen=True)
+class TimeWindow:
+    """A time range on its step's grid, in epoch seconds. ``end - start`` is a multiple of ``step``."""
+
+    start: int
+    end: int
+    step: int
+
+    @property
+    def span(self) -> int:
+        """Seconds from the first point to the last."""
+        return self.end - self.start
+
+    @property
+    def count(self) -> int:
+        """How many points the grid has."""
+        return self.span // self.step + 1
+
+    @property
+    def rate_window(self) -> int:
+        """The window a rate is taken over: the step, and never fewer than four readings."""
+        return max(self.step, 4 * SCRAPE_INTERVAL_SECONDS)
+
+    def times_ms(self) -> List[int]:
+        """The grid's times, in epoch milliseconds."""
+        return [(self.start + i * self.step) * 1000 for i in range(self.count)]
+
+    def previous(self) -> "TimeWindow":
+        """The period of the same length that ends where this one starts."""
+        return TimeWindow(self.start - self.span, self.start, self.step)
+
+
+def choose_step(span_seconds: float, max_points: int = MAX_POINTS) -> int:
+    """The smallest step of :data:`STEPS` that draws ``span_seconds`` in at most ``max_points``."""
+    for step in STEPS:
+        if span_seconds / step <= max_points:
+            return step
+    return STEPS[-1]
+
+
+def cache_seconds(step: int) -> int:
+    """How long a query's answer is reused: an eighth of its step, 15 seconds to 5 minutes."""
+    return min(300, max(SCRAPE_INTERVAL_SECONDS, step // 8 // 15 * 15))
+
+
+_RETENTION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([hdwMy]?)\s*$")
+_RETENTION_UNIT = {"h": 3600, "d": 86400, "w": 7 * 86400, "M": 31 * 86400, "y": 365 * 86400, "": 31 * 86400}
+
+
+def parse_retention(text: Optional[str]) -> int:
+    """Seconds of history kept, from the metrics database's own setting (``60d``, ``8w``, ``1y``).
+
+    A bare number is months, as VictoriaMetrics reads it. Anything else is 60 days.
+    """
+    match = _RETENTION.match(text or "")
+    if not match:
+        return 60 * 86400
+    return max(86400, int(float(match.group(1)) * _RETENTION_UNIT[match.group(2)]))
+
+
+def _epoch(moment: datetime) -> float:
+    """A datetime as epoch seconds; one without a zone is UTC."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.timestamp()
+
+
+def resolve_window(
+    *,
+    range_name: Optional[str] = None,
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
+    now: Optional[float] = None,
+    retention_seconds: int = 60 * 86400,
+    max_points: int = MAX_POINTS,
+) -> TimeWindow:
+    """Turn what a caller asked for into a window on a step's grid.
+
+    Args:
+        range_name: One of :data:`RANGES`, ending now. :data:`DEFAULT_RANGE` when nothing is given.
+        start: Start of a zoomed range; needs ``end``.
+        end: End of a zoomed range; a time after now is now.
+        now: The current time in epoch seconds (tests).
+        retention_seconds: How much history the metrics database keeps.
+        max_points: The most points a series may have.
+
+    Returns:
+        The window: the start moved back and the end moved forward to the step's grid.
+
+    Raises:
+        RangeError: An unknown range name; a range and a start or end together; a start without
+            an end; a range shorter than a minute, longer than 30 days, or starting before the
+            history that is kept.
+    """
+    current = time.time() if now is None else float(now)
+    if start is not None or end is not None:
+        if range_name is not None:
+            raise RangeError("Give a range, or a start and an end, not both.")
+        if start is None or end is None:
+            raise RangeError("A zoomed range needs both a start and an end.")
+        first, last = _epoch(start), min(_epoch(end), current)
+    else:
+        name = range_name or DEFAULT_RANGE
+        if name not in RANGES:
+            raise RangeError(f"range must be one of: {', '.join(RANGES)}.")
+        first, last = current - RANGES[name], current
+    span = last - first
+    if span < MIN_SPAN_SECONDS:
+        raise RangeError("The range must be at least a minute long and start before now.")
+    if span > MAX_SPAN_SECONDS + 1:
+        raise RangeError("The range must be 30 days at most.")
+    if first < current - retention_seconds:
+        days = retention_seconds // 86400
+        raise RangeError(f"The range starts before the history that is kept ({days} days).")
+    step = choose_step(span, max_points)
+    return TimeWindow(
+        start=int(math.floor(first / step)) * step,
+        end=int(math.ceil(last / step)) * step,
+        step=step,
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# The short cache
+# --------------------------------------------------------------------------------------------
+
+
+class _Flight:
+    """One query being asked: the callers that want the same answer wait for it."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.value: Any = None
+        self.error: Optional[BaseException] = None
+
+
+class QueryCache:
+    """Answers of queries, kept for a short time, with one asker per query at a time.
+
+    A failure is never kept: the next caller asks again.
+
+    Args:
+        max_entries: The most answers held; the least recently used goes first.
+    """
+
+    def __init__(self, max_entries: int = 256) -> None:
+        self._max = max_entries
+        self._entries: "OrderedDict[Any, Tuple[float, Any]]" = OrderedDict()
+        self._flights: Dict[Any, _Flight] = {}
+        self._lock = threading.Lock()
+
+    def clear(self) -> None:
+        """Forget every answer."""
+        with self._lock:
+            self._entries.clear()
+
+    def get(self, key: Any, ttl: float, load: Callable[[], Any], wait_seconds: float) -> Any:
+        """The answer for ``key``: a kept one, the one another caller is asking for, or ``load()``.
+
+        Args:
+            key: What identifies the query: its text and its window.
+            ttl: Seconds the answer is kept.
+            load: Asks the question.
+            wait_seconds: The longest to wait for another caller's answer.
+
+        Raises:
+            MetricsUnavailableError: ``load`` raised it, here or for the caller waited on, or the
+                wait ran out.
+        """
+        with self._lock:
+            kept = self._entries.get(key)
+            if kept is not None and kept[0] > time.monotonic():
+                self._entries.move_to_end(key)
+                return kept[1]
+            flight = self._flights.get(key)
+            leads = flight is None
+            if flight is None:
+                flight = self._flights[key] = _Flight()
+        if not leads:
+            if not flight.done.wait(wait_seconds):
+                raise MetricsUnavailableError("waited too long for the same query")
+            if flight.error is not None:
+                raise MetricsUnavailableError(str(flight.error)) from flight.error
+            return flight.value
+        try:
+            value = load()
+        except BaseException as exc:
+            flight.error = exc
+            raise
+        else:
+            flight.value = value
+            with self._lock:
+                self._entries[key] = (time.monotonic() + ttl, value)
+                self._entries.move_to_end(key)
+                while len(self._entries) > self._max:
+                    self._entries.popitem(last=False)
+            return value
+        finally:
+            with self._lock:
+                self._flights.pop(key, None)
+            flight.done.set()
+
+
+_cache = QueryCache()
+
+
+def query_cache() -> QueryCache:
+    """The process's cache of answers from the metrics database."""
+    return _cache
+
+
+class PanelContext:
+    """What a panel needs to answer: the metrics database, the cache and the events reader.
+
+    Args:
+        store: The client of the metrics database.
+        cache: The short cache.
+        read_events: ``(since, until) -> events``, newest first (PostgreSQL); raises when it
+            cannot be read.
+    """
+
+    def __init__(
+        self,
+        store: MetricsStore,
+        cache: Optional[QueryCache] = None,
+        read_events: Optional[Callable[[datetime, datetime], List[Dict[str, Any]]]] = None,
+    ) -> None:
+        self.store = store
+        self.cache = cache if cache is not None else _cache
+        self.read_events = read_events
+
+    @staticmethod
+    def _render(expr: str, window: TimeWindow) -> str:
+        """Put the window into a query: ``$window`` for a rate, ``$range`` for the whole range."""
+        return expr.replace("$window", f"{window.rate_window}s").replace("$range", f"{window.span}s")
+
+    def range(self, expr: str, window: TimeWindow) -> List[SeriesData]:
+        """``expr`` at every step of ``window``, from the cache when it has it."""
+        query = self._render(expr, window)
+        return self.cache.get(
+            ("range", query, window.start, window.end, window.step),
+            cache_seconds(window.step),
+            lambda: self.store.query_range(query, window.start, window.end, window.step),
+            self.store.timeout_seconds + 1,
+        )
+
+    def instant(self, expr: str, window: TimeWindow) -> List[Sample]:
+        """``expr`` once, at the end of ``window``, from the cache when it has it."""
+        query = self._render(expr, window)
+        return self.cache.get(
+            ("instant", query, window.end),
+            cache_seconds(window.step),
+            lambda: self.store.query(query, window.end),
+            self.store.timeout_seconds + 1,
+        )
+
+
+# --------------------------------------------------------------------------------------------
+# Arithmetic on what the metrics database returned
+# --------------------------------------------------------------------------------------------
+
+Values = List[Optional[float]]
+#: One series of a ``series`` panel: id, name, one value per time.
+Line = Tuple[str, str, Values]
+
+
+def _grid(window: TimeWindow, points: Mapping[int, float]) -> Values:
+    """Readings by epoch second as one value per point of the grid; a time without one is ``None``."""
+    values: Values = [None] * window.count
+    for moment, value in points.items():
+        offset = moment - window.start
+        if offset % window.step == 0 and 0 <= offset // window.step < window.count:
+            values[offset // window.step] = value
+    return values
+
+
+def _by_label(series: Sequence[SeriesData], window: TimeWindow, label: str) -> Dict[str, Values]:
+    """Range results as grids, by the value of ``label``."""
+    return {s.labels[label]: _grid(window, s.points) for s in series if s.labels.get(label)}
+
+
+def _upper(le: str) -> Optional[float]:
+    """A histogram bucket's upper bound from its ``le`` label (``+Inf`` is infinity)."""
+    try:
+        return float(le)
+    except (TypeError, ValueError):
+        return None
+
+
+def histogram_quantile(q: float, buckets: Sequence[Tuple[float, float]]) -> Optional[float]:
+    """The ``q`` quantile of a cumulative histogram, as Prometheus computes it.
+
+    Args:
+        q: The quantile, between 0 and 1.
+        buckets: ``(upper bound, count at or under it)``, the last bound being infinity.
+
+    Returns:
+        The value, found by a straight line inside the bucket it falls in; the largest finite
+        bound when it falls in the last bucket; ``None`` when nothing was counted.
+    """
+    ordered = sorted(buckets)
+    if not ordered or not math.isinf(ordered[-1][0]):
+        return None
+    total = ordered[-1][1]
+    if total <= 0:
+        return None
+    rank = q * total
+    lower, below = 0.0, 0.0
+    for upper, count in ordered:
+        if count >= rank:
+            if math.isinf(upper):
+                return lower
+            if count <= below:
+                return upper
+            return lower + (upper - lower) * (rank - below) / (count - below)
+        lower, below = upper, count
+    return lower
+
+
+def _quantiles(by_upper: Mapping[float, Values], count: int, qs: Sequence[float]) -> List[Values]:
+    """For each quantile, one value per time from cumulative bucket counts by upper bound."""
+    out: List[Values] = [[None] * count for _ in qs]
+    for i in range(count):
+        column = [(upper, values[i]) for upper, values in by_upper.items() if values[i] is not None]
+        for n, q in enumerate(qs):
+            out[n][i] = histogram_quantile(q, column)  # type: ignore[arg-type]
+    return out
+
+
+def _zero_where_read(lines: List[Line]) -> List[Line]:
+    """Give a series 0 at the times it has no reading and another series of the panel has one.
+
+    A counter with a label appears only once it has counted (no request was ever answered 5xx, so
+    there is no ``5xx`` series). At a time its neighbours were read, that is a zero. At a time
+    nothing was read, it stays a gap.
+    """
+    if not lines:
+        return lines
+    count = len(lines[0][2])
+    read = [any(line[2][i] is not None for line in lines) for i in range(count)]
+    return [
+        (key, name, [0.0 if value is None and read[i] else value for i, value in enumerate(values)])
+        for key, name, values in lines
+    ]
+
+
+def _tidy(value: Optional[float]) -> Optional[float]:
+    """A reading as it is sent: six significant digits, which is finer than any chart draws."""
+    return None if value is None else float(f"{value:.6g}")
+
+
+def _finite(values: Sequence[Optional[float]]) -> List[float]:
+    """The readings of a series, without its gaps."""
+    return [value for value in values if value is not None]
+
+
+# --------------------------------------------------------------------------------------------
+# The queries. Every metric is one a service publishes (operating-apiome.mdx › Metrics history).
+# --------------------------------------------------------------------------------------------
+
+#: Requests by response time bucket, for every service: the percentiles, the heatmap and the
+#: health strip all read this one.
+Q_BUCKETS = "sum by (job, le) (increase(apiome_http_request_duration_seconds_bucket[$window]))"
+#: Requests a second by status class, for every service.
+Q_REQUESTS = "sum by (job, status_class) (rate(apiome_http_request_duration_seconds_count[$window]))"
+#: The share of readings each service answered.
+Q_UP = "avg by (job) (avg_over_time(up[$window]))"
+#: How long the oldest due job has waited, by kind.
+Q_OLDEST_WAITING = "max by (kind) (max_over_time(apiome_jobs_oldest_waiting_seconds[$window]))"
+#: Requests by route and response time bucket over the whole range (REST).
+Q_ROUTE_BUCKETS = 'sum by (route, le) (increase(apiome_http_request_duration_seconds_bucket{job="rest"}[$range]))'
+#: 5xx answers by route over the whole range (REST).
+Q_ROUTE_ERRORS = (
+    'sum by (route) (increase(apiome_http_request_duration_seconds_count{job="rest",status_class="5xx"}[$range]))'
+)
+#: Import and export failures over the whole range.
+Q_IMPORT_EXPORT_FAILURES = "sum by (kind, code, adapter) (increase(apiome_import_export_failures_total[$range])) > 0"
+
+#: The services, by their job in ``deploy/metrics/scrape.yml``, in the design's order.
+SERVICES: Tuple[Tuple[str, str], ...] = (
+    ("studio", "UI"),
+    ("browse", "Browse"),
+    ("rest", "REST"),
+    ("mcp", "MCP"),
+    ("mock", "Mock"),
+    ("apiome-worker", "Worker"),
+    ("apiome-scheduler", "Scheduler"),
+)
+
+#: The job whose requests the Traffic panels draw.
+REST_JOB = "rest"
+
+#: A service is *failing* under this share of answered readings, or over this share of 5xx; it is
+#: *slow* over this p99, in seconds. The same lines the charts draw (1%, 1 s).
+HEALTH_MIN_UP = 0.9
+HEALTH_MAX_ERROR_SHARE = 0.01
+HEALTH_MAX_P99_SECONDS = 1.0
+
+#: The most series a panel with no fixed legend returns (the ones with the highest peaks).
+MAX_DYNAMIC_SERIES = 8
+
+
+@dataclass(frozen=True)
+class SeriesQuery:
+    """One query of a plain ``series`` panel.
+
+    Attributes:
+        expr: The query; ``$window`` is the rate window.
+        by: The label whose value names each series it returns.
+        id: The series' id when the query returns one series (no ``by``).
+        name: That series' name.
+    """
+
+    expr: str
+    by: Optional[str] = None
+    id: str = ""
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class Panel:
+    """A named panel of the dashboard.
+
+    Attributes:
+        id: The name a caller asks for.
+        kind: ``series``, ``heatmap``, ``table`` or ``events``.
+        title: The panel's title in the design.
+        section: The dashboard section it belongs to.
+        unit: The unit of its values, one the chart kit formats (``n``, ``ms``, ``s``, ``pct``,
+            ``perSec``) or ``level`` (0 healthy, 1 slow, 2 failing).
+        chart: How a ``series`` panel is drawn: ``line``, ``stack`` or ``strip``.
+        source: ``metrics`` (the metrics database) or ``postgres``.
+        limit: A line to draw: its value and its label.
+        legend: The series, in order, when they are fixed: ``(id, name)``.
+        queries: The queries of a plain ``series`` panel.
+        zero_where_read: Apply :func:`_zero_where_read` (counters by a label).
+        lines: For a ``series`` panel that is worked out here: the series for a window.
+        build: For the other kinds: the panel's data for a window, and whether it has any.
+    """
+
+    id: str
+    kind: str
+    title: str
+    section: str
+    unit: str = "n"
+    chart: str = "line"
+    source: str = "metrics"
+    limit: Optional[Tuple[float, str]] = None
+    legend: Tuple[Tuple[str, str], ...] = ()
+    queries: Tuple[SeriesQuery, ...] = ()
+    zero_where_read: bool = False
+    lines: Optional[Callable[["PanelContext", "Panel", TimeWindow], List[Line]]] = None
+    build: Optional[Callable[["PanelContext", "Panel", TimeWindow, bool], Tuple[Dict[str, Any], bool]]] = None
+    columns: Tuple[Tuple[str, str, str], ...] = field(default=())
+
+
+# ----- series panels ------------------------------------------------------------------------
+
+
+def _plain_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The series of a panel whose queries each return them ready."""
+    found: Dict[str, Values] = {}
+    names: Dict[str, str] = {query.id: query.name for query in panel.queries if query.id}
+    names.update(panel.legend)
+    for query in panel.queries:
+        result = ctx.range(query.expr, window)
+        if query.by:
+            found.update(_by_label(result, window, query.by))
+        elif result:
+            found[query.id] = _grid(window, result[0].points)
+    if panel.legend or all(not query.by for query in panel.queries):
+        order = [key for key, _ in panel.legend] or [query.id for query in panel.queries]
+        lines = [(key, names.get(key, key), found.get(key, [None] * window.count)) for key in order]
+    else:
+        ranked = sorted(found, key=lambda key: (-max(_finite(found[key]), default=-1.0), key))
+        lines = [(key, names.get(key, key), found[key]) for key in ranked[:MAX_DYNAMIC_SERIES]]
+    return _zero_where_read(lines) if panel.zero_where_read else lines
+
+
+def _job_buckets(ctx: PanelContext, window: TimeWindow, job: str) -> Dict[float, Values]:
+    """Cumulative request counts of one service, by bucket upper bound."""
+    out: Dict[float, Values] = {}
+    for series in ctx.range(Q_BUCKETS, window):
+        upper = _upper(series.labels.get("le", ""))
+        if series.labels.get("job") == job and upper is not None:
+            out[upper] = _grid(window, series.points)
+    return out
+
+
+def _job_requests(ctx: PanelContext, window: TimeWindow, job: str) -> Dict[str, Values]:
+    """Requests a second of one service, by status class."""
+    return {
+        series.labels["status_class"]: _grid(window, series.points)
+        for series in ctx.range(Q_REQUESTS, window)
+        if series.labels.get("job") == job and series.labels.get("status_class")
+    }
+
+
+def _total(by_class: Mapping[str, Values], count: int, classes: Optional[Sequence[str]] = None) -> Values:
+    """The sum of the status classes at each time; a time none of them was read is a gap."""
+    out: Values = [None] * count
+    for name, values in by_class.items():
+        if classes is not None and name not in classes:
+            continue
+        for i, value in enumerate(values):
+            if value is not None:
+                out[i] = (out[i] or 0.0) + value
+    return out
+
+
+def _error_share(by_class: Mapping[str, Values], count: int) -> Values:
+    """The share of requests answered 5xx at each time; a time without requests is a gap."""
+    total = _total(by_class, count)
+    errors = by_class.get("5xx", [None] * count)
+    return [None if not all_ else (errors[i] or 0.0) / all_ for i, all_ in enumerate(total)]
+
+
+def _latency_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """REST's p50, p95 and p99, in milliseconds."""
+    quantiles = _quantiles(_job_buckets(ctx, window, REST_JOB), window.count, (0.5, 0.95, 0.99))
+    return [
+        (key, name, [None if value is None else value * 1000 for value in values])
+        for (key, name), values in zip(panel.legend, quantiles)
+    ]
+
+
+def _requests_by_result_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """REST's requests a second: answered well, refused (4xx) and failed (5xx)."""
+    by_class = _job_requests(ctx, window, REST_JOB)
+    empty: Values = [None] * window.count
+    return _zero_where_read(
+        [
+            ("ok", "2xx and 3xx", _total(by_class, window.count, ("1xx", "2xx", "3xx"))),
+            ("4xx", "4xx", by_class.get("4xx", empty)),
+            ("5xx", "5xx", by_class.get("5xx", empty)),
+        ]
+    )
+
+
+def _error_rate_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """REST's share of requests answered 5xx, in percent."""
+    share = _error_share(_job_requests(ctx, window, REST_JOB), window.count)
+    return [("5xx", "5xx", [None if value is None else value * 100 for value in share])]
+
+
+def _service_health_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """Each service's level at each time: 0 healthy, 1 slow, 2 failing its target.
+
+    Failing: fewer than 9 in 10 readings answered, or more than 1% of requests answered 5xx.
+    Slow: a p99 over a second. A time the service was not read at all is a gap.
+    """
+    up = _by_label(ctx.range(Q_UP, window), window, "job")
+    lines: List[Line] = []
+    for job, name in SERVICES:
+        answered = up.get(job, [None] * window.count)
+        share = _error_share(_job_requests(ctx, window, job), window.count)
+        (p99,) = _quantiles(_job_buckets(ctx, window, job), window.count, (0.99,))
+        levels: Values = []
+        for i, reading in enumerate(answered):
+            if reading is None:
+                levels.append(None)
+            elif reading < HEALTH_MIN_UP or (share[i] is not None and share[i] > HEALTH_MAX_ERROR_SHARE):
+                levels.append(2.0)
+            elif p99[i] is not None and p99[i] > HEALTH_MAX_P99_SECONDS:
+                levels.append(1.0)
+            else:
+                levels.append(0.0)
+        lines.append((job, name, levels))
+    return lines
+
+
+def _build_series(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """A ``series`` panel's data: its times and its series, with the period before when asked."""
+    lines_of = panel.lines or _plain_lines
+    lines = lines_of(ctx, panel, window)
+    before: Dict[str, Values] = {}
+    if compare:
+        before = {key: values for key, _, values in lines_of(ctx, panel, window.previous())}
+    series = []
+    for key, name, values in lines:
+        entry: Dict[str, Any] = {"id": key, "name": name, "values": [_tidy(value) for value in values]}
+        if compare:
+            entry["previous"] = [_tidy(value) for value in before.get(key, [None] * window.count)]
+        series.append(entry)
+    data: Dict[str, Any] = {"times": window.times_ms(), "series": series}
+    return data, any(value is not None for _, _, values in lines for value in values)
+
+
+# ----- heatmap ------------------------------------------------------------------------------
+
+
+def _build_heatmap(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """REST's requests per time column and response time bucket.
+
+    ``uppers`` are the buckets' upper bounds in milliseconds; ``counts[column][bucket]`` the
+    requests answered within the bucket in that step; ``over`` those slower than the last bound.
+    A column nothing was read for is ``null``.
+    """
+    cumulative = _job_buckets(ctx, window, REST_JOB)
+    finite = sorted(upper for upper in cumulative if not math.isinf(upper))
+    top = cumulative.get(math.inf)
+    counts: List[Optional[List[float]]] = []
+    over: Values = []
+    for i in range(window.count):
+        column = [cumulative[upper][i] for upper in finite]
+        if all(value is None for value in column):
+            counts.append(None)
+            over.append(None)
+            continue
+        cells, below = [], 0.0
+        for value in column:
+            reading = below if value is None else value
+            cells.append(round(max(0.0, reading - below), 3))
+            below = max(below, reading)
+        counts.append(cells)
+        over.append(None if top is None or top[i] is None else round(max(0.0, top[i] - below), 3))
+    data = {
+        "times": window.times_ms(),
+        "uppers": [round(upper * 1000, 3) for upper in finite],
+        "counts": counts,
+        "over": over,
+    }
+    return data, any(column is not None for column in counts)
+
+
+# ----- tables -------------------------------------------------------------------------------
+
+
+def _columns(panel: Panel, compare: bool) -> List[Dict[str, str]]:
+    """A table's columns; the ones that hold the period before only when it was asked for."""
+    return [
+        {"id": key, "name": name, "unit": unit}
+        for key, name, unit in panel.columns
+        if compare or not key.endswith("previous")
+    ]
+
+
+def _figures(ctx: PanelContext, window: TimeWindow) -> Dict[str, Optional[float]]:
+    """The key figures of one window."""
+    by_class = _job_requests(ctx, window, REST_JOB)
+    total = _total(by_class, window.count)
+    errors = by_class.get("5xx", [None] * window.count)
+    answered = sum(_finite(total))
+    failed = sum((errors[i] or 0.0) for i, value in enumerate(total) if value is not None)
+    (p99,) = _quantiles(_job_buckets(ctx, window, REST_JOB), window.count, (0.99,))
+    waits = [
+        value
+        for values in _by_label(ctx.range(Q_OLDEST_WAITING, window), window, "kind").values()
+        for value in _finite(values)
+    ]
+    read = _finite(total)
+    return {
+        "availability": None if answered <= 0 else 100.0 * (1.0 - failed / answered),
+        "requests_per_second": None if not read else sum(read) / len(read),
+        "worst_p99": None if not _finite(p99) else max(_finite(p99)) * 1000,
+        "longest_wait": None if not waits else max(waits),
+    }
+
+
+_FIGURES: Tuple[Tuple[str, str, str], ...] = (
+    ("availability", "Availability", "pct"),
+    ("requests_per_second", "Requests per second", "perSec"),
+    ("worst_p99", "Worst p99", "ms"),
+    ("longest_wait", "Longest wait in the queue", "s"),
+)
+
+
+def _build_key_figures(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The figures above the charts, for the range and (when asked) the one before it."""
+    now = _figures(ctx, window)
+    before = _figures(ctx, window.previous()) if compare else {}
+    rows = []
+    for key, name, unit in _FIGURES:
+        cells: Dict[str, Any] = {"figure": name, "value": _tidy(now[key])}
+        if compare:
+            cells["previous"] = _tidy(before.get(key))
+        rows.append({"id": key, "unit": unit, "cells": cells})
+    return {"columns": _columns(panel, compare), "rows": rows}, any(v is not None for v in now.values())
+
+
+def _route_figures(ctx: PanelContext, window: TimeWindow) -> Dict[str, Dict[str, Optional[float]]]:
+    """Each REST route's requests, p50, p95, p99 (ms) and share of 5xx (percent) over a window."""
+    buckets: Dict[str, List[Tuple[float, float]]] = {}
+    for sample in ctx.instant(Q_ROUTE_BUCKETS, window):
+        upper = _upper(sample.labels.get("le", ""))
+        if upper is not None and sample.labels.get("route"):
+            buckets.setdefault(sample.labels["route"], []).append((upper, sample.value))
+    errors = {s.labels.get("route", ""): s.value for s in ctx.instant(Q_ROUTE_ERRORS, window)}
+    out: Dict[str, Dict[str, Optional[float]]] = {}
+    for route, column in buckets.items():
+        requests = max((count for upper, count in column if math.isinf(upper)), default=0.0)
+        if requests <= 0:
+            continue
+        p50, p95, p99 = (histogram_quantile(q, column) for q in (0.5, 0.95, 0.99))
+        out[route] = {
+            "requests": round(requests, 3),
+            "p50": None if p50 is None else p50 * 1000,
+            "p95": None if p95 is None else p95 * 1000,
+            "p99": None if p99 is None else p99 * 1000,
+            "errors": 100.0 * errors.get(route, 0.0) / requests,
+        }
+    return out
+
+
+#: Rows of the slowest routes table.
+MAX_ROUTE_ROWS = 10
+
+
+def _build_slowest_routes(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The ten REST routes with the highest p99 over the range."""
+    routes = _route_figures(ctx, window)
+    before = _route_figures(ctx, window.previous()) if compare else {}
+    ranked = sorted(routes, key=lambda route: (-(routes[route]["p99"] or 0.0), route))[:MAX_ROUTE_ROWS]
+    rows = []
+    for route in ranked:
+        cells: Dict[str, Any] = {"route": route, **{key: _tidy(value) for key, value in routes[route].items()}}
+        if compare:
+            cells["p99_previous"] = _tidy((before.get(route) or {}).get("p99"))
+        rows.append({"id": route, "cells": cells})
+    return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
+
+
+#: Rows of the import and export failures table.
+MAX_FAILURE_ROWS = 20
+
+
+def _build_import_export_failures(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """Import and export failures over the range, by kind, error code and adapter or target."""
+    samples = sorted(
+        ctx.instant(Q_IMPORT_EXPORT_FAILURES, window),
+        key=lambda s: (-s.value, s.labels.get("kind", ""), s.labels.get("code", ""), s.labels.get("adapter", "")),
+    )
+    rows = []
+    for sample in samples[:MAX_FAILURE_ROWS]:
+        kind, code, adapter = (sample.labels.get(label, "") for label in ("kind", "code", "adapter"))
+        rows.append(
+            {
+                "id": f"{kind}:{code}:{adapter}",
+                "cells": {"kind": kind, "code": code, "adapter": adapter, "failures": round(sample.value, 3)},
+            }
+        )
+    return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
+
+
+# ----- events -------------------------------------------------------------------------------
+
+
+def _build_timeline(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """The deploys, changes and threshold marks in the range, oldest first (PostgreSQL)."""
+    if ctx.read_events is None:
+        raise MetricsUnavailableError("no events reader")
+    since = datetime.fromtimestamp(window.start, tz=timezone.utc)
+    until = datetime.fromtimestamp(window.end, tz=timezone.utc)
+    events = []
+    for row in reversed(ctx.read_events(since, until)):
+        occurred = datetime.fromisoformat(str(row["occurred_at"]))
+        events.append(
+            {
+                "id": str(row["id"]),
+                "t": int(_epoch(occurred) * 1000),
+                "kind": row["kind"],
+                "service": row["service"],
+                "summary": row["summary"],
+                "version": row.get("version"),
+                "note": row.get("note"),
+            }
+        )
+    return {"events": events}, bool(events)
+
+
+# --------------------------------------------------------------------------------------------
+# The panels
+# --------------------------------------------------------------------------------------------
+
+_REQUEST_SERVICES = SERVICES[:5]
+
+_PANELS: Tuple[Panel, ...] = (
+    # Above the charts
+    Panel(
+        id="key_figures",
+        kind="table",
+        title="Key figures",
+        section="overview",
+        build=_build_key_figures,
+        columns=(("figure", "Figure", "text"), ("value", "In this range", "n"), ("previous", "The range before", "n")),
+    ),
+    Panel(
+        id="timeline",
+        kind="events",
+        title="What changed",
+        section="overview",
+        source="postgres",
+        build=_build_timeline,
+    ),
+    # Traffic: what users feel
+    Panel(
+        id="service_health",
+        kind="series",
+        title="Service health",
+        section="traffic",
+        unit="level",
+        chart="strip",
+        legend=SERVICES,
+        lines=_service_health_lines,
+    ),
+    Panel(
+        id="response_time_heatmap",
+        kind="heatmap",
+        title="Response time distribution, REST",
+        section="traffic",
+        unit="ms",
+        build=_build_heatmap,
+    ),
+    Panel(
+        id="latency_percentiles",
+        kind="series",
+        title="Latency percentiles",
+        section="traffic",
+        unit="ms",
+        limit=(1000.0, "Target p99"),
+        legend=(("p50", "p50"), ("p95", "p95"), ("p99", "p99")),
+        lines=_latency_lines,
+    ),
+    Panel(
+        id="requests_by_result",
+        kind="series",
+        title="Requests per second by result",
+        section="traffic",
+        unit="perSec",
+        chart="stack",
+        legend=(("ok", "2xx and 3xx"), ("4xx", "4xx"), ("5xx", "5xx")),
+        lines=_requests_by_result_lines,
+    ),
+    Panel(
+        id="error_rate",
+        kind="series",
+        title="Error rate (5xx)",
+        section="traffic",
+        unit="pct",
+        limit=(1.0, "Alert"),
+        legend=(("5xx", "5xx"),),
+        lines=_error_rate_lines,
+    ),
+    Panel(
+        id="requests_in_flight",
+        kind="series",
+        title="Requests in flight by service",
+        section="traffic",
+        legend=_REQUEST_SERVICES,
+        queries=(SeriesQuery("sum by (job) (avg_over_time(apiome_http_requests_in_flight[$window]))", by="job"),),
+    ),
+    Panel(
+        id="sql_statements_per_request",
+        kind="series",
+        title="SQL statements per request, p95",
+        section="traffic",
+        limit=(50.0, "Warn"),
+        queries=(
+            SeriesQuery(
+                "histogram_quantile(0.95, sum by (le) (rate(apiome_http_request_sql_statements_bucket[$window])))",
+                id="statements",
+                name="Statements",
+            ),
+        ),
+    ),
+    Panel(
+        id="open_streams",
+        kind="series",
+        title="Open streams",
+        section="traffic",
+        queries=(
+            SeriesQuery(
+                "sum(avg_over_time(apiome_mcp_sessions_open[$window]))", id="mcp_sessions", name="MCP sessions"
+            ),
+            SeriesQuery(
+                "sum(avg_over_time(apiome_mock_streams_open[$window]))",
+                id="mock_streams",
+                name="Mock event streams",
+            ),
+        ),
+    ),
+    Panel(
+        id="slowest_routes",
+        kind="table",
+        title="Slowest routes in this range",
+        section="traffic",
+        build=_build_slowest_routes,
+        columns=(
+            ("route", "Route", "text"),
+            ("requests", "Requests", "n"),
+            ("p50", "p50", "ms"),
+            ("p95", "p95", "ms"),
+            ("p99", "p99", "ms"),
+            ("p99_previous", "p99, the range before", "ms"),
+            ("errors", "5xx", "pct"),
+        ),
+    ),
+    # Jobs: worker, scheduler and queue
+    Panel(
+        id="jobs_waiting",
+        kind="series",
+        title="Waiting jobs by type",
+        section="jobs",
+        chart="stack",
+        queries=(SeriesQuery("sum by (kind) (avg_over_time(apiome_jobs_waiting[$window]))", by="kind"),),
+    ),
+    Panel(
+        id="jobs_oldest_waiting",
+        kind="series",
+        title="Oldest waiting job by type",
+        section="jobs",
+        unit="s",
+        limit=(300.0, "Alert"),
+        queries=(SeriesQuery(Q_OLDEST_WAITING, by="kind"),),
+    ),
+    Panel(
+        id="worker_slots_in_use",
+        kind="series",
+        title="Worker slots in use",
+        section="jobs",
+        unit="pct",
+        queries=(
+            SeriesQuery(
+                "100 * sum by (pool) (avg_over_time(apiome_job_pool_slots_busy[$window])) "
+                "/ sum by (pool) (avg_over_time(apiome_job_pool_slots[$window]))",
+                by="pool",
+            ),
+        ),
+    ),
+    Panel(
+        id="job_run_time",
+        kind="series",
+        title="Run time by type, p95",
+        section="jobs",
+        unit="s",
+        queries=(
+            SeriesQuery(
+                'max by (kind) (max_over_time(apiome_jobs_run_time_seconds{quantile="0.95"}[$window]))',
+                by="kind",
+            ),
+        ),
+    ),
+    Panel(
+        id="jobs_finished",
+        kind="series",
+        title="Finished per minute by outcome",
+        section="jobs",
+        chart="stack",
+        legend=(
+            ("succeeded", "Succeeded"),
+            ("failed", "Failed"),
+            ("cancelled", "Cancelled"),
+            ("timed_out", "Timed out"),
+            ("memory_killed", "Out of memory"),
+            ("released", "Given back"),
+        ),
+        zero_where_read=True,
+        queries=(SeriesQuery("60 * sum by (outcome) (rate(apiome_job_runner_jobs_total[$window]))", by="outcome"),),
+    ),
+    Panel(
+        id="scheduler_lag",
+        kind="series",
+        title="Scheduler lag",
+        section="jobs",
+        unit="s",
+        limit=(60.0, "Alert"),
+        queries=(SeriesQuery("max(max_over_time(apiome_schedule_lag_seconds[$window]))", id="lag", name="Lag"),),
+    ),
+    Panel(
+        id="job_lease_expiries",
+        kind="series",
+        title="Jobs whose lease ran out, per hour",
+        section="jobs",
+        limit=(5.0, "Alert"),
+        queries=(
+            SeriesQuery(
+                "3600 * sum(avg_over_time(apiome_jobs_lease_expiries_in_window[$window])) "
+                "/ max(avg_over_time(apiome_jobs_window_seconds[$window]))",
+                id="expired",
+                name="Leases expired",
+            ),
+        ),
+    ),
+    Panel(
+        id="import_export_failures",
+        kind="table",
+        title="Import and export failures",
+        section="jobs",
+        build=_build_import_export_failures,
+        columns=(
+            ("kind", "Import or export", "text"),
+            ("code", "Error", "text"),
+            ("adapter", "Source or target", "text"),
+            ("failures", "Failures", "n"),
+        ),
+    ),
+    # Safety net
+    Panel(
+        id="sign_ins",
+        kind="series",
+        title="Sign-ins per minute",
+        section="safety",
+        chart="stack",
+        legend=(("succeeded", "Succeeded"), ("failed", "Failed")),
+        zero_where_read=True,
+        queries=(SeriesQuery("60 * sum by (outcome) (rate(apiome_auth_sign_ins_total[$window]))", by="outcome"),),
+    ),
+)
+
+#: Every panel, by the name a caller asks for.
+PANELS: Mapping[str, Panel] = {panel.id: panel for panel in _PANELS}
+
+_BUILDERS: Mapping[str, Callable[..., Tuple[Dict[str, Any], bool]]] = {"series": _build_series}
+
+_UNAVAILABLE = {
+    "metrics": "The metrics database did not answer.",
+    "postgres": "PostgreSQL did not answer.",
+}
+
+
+def catalogue() -> List[Dict[str, Any]]:
+    """Every panel as the API lists it: what it is called and how it is drawn, never its query."""
+    out = []
+    for panel in _PANELS:
+        entry: Dict[str, Any] = {
+            "id": panel.id,
+            "kind": panel.kind,
+            "title": panel.title,
+            "section": panel.section,
+            "unit": panel.unit,
+            "source": panel.source,
+        }
+        if panel.kind == "series":
+            entry["chart"] = panel.chart
+            entry["series"] = [
+                {"id": key, "name": name}
+                for key, name in (panel.legend or tuple((q.id, q.name) for q in panel.queries if q.id))
+            ]
+        if panel.kind == "table":
+            entry["columns"] = _columns(panel, True)
+        if panel.limit is not None:
+            entry["limit"] = {"value": panel.limit[0], "label": panel.limit[1]}
+        out.append(entry)
+    return out
+
+
+def _head(panel: Panel, window: TimeWindow) -> Dict[str, Any]:
+    """What every answer of a panel starts with."""
+    head: Dict[str, Any] = {
+        "panel": panel.id,
+        "kind": panel.kind,
+        "title": panel.title,
+        "unit": panel.unit,
+        "status": STATUS_OK,
+        "start": window.start * 1000,
+        "end": window.end * 1000,
+        "step": window.step * 1000,
+    }
+    if panel.kind == "series":
+        head["chart"] = panel.chart
+    if panel.limit is not None:
+        head["limit"] = {"value": panel.limit[0], "label": panel.limit[1]}
+    return head
+
+
+def unknown_panel(name: str) -> Dict[str, Any]:
+    """The answer for a name that is no panel: ``unavailable``, so the rest of a batch still draws."""
+    return {
+        "panel": name,
+        "kind": "unknown",
+        "status": STATUS_UNAVAILABLE,
+        "detail": "There is no panel of this name.",
+    }
+
+
+def evaluate(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool = False) -> Dict[str, Any]:
+    """Answer one panel for a window. Never raises: a failure is the panel's own ``unavailable``.
+
+    Args:
+        ctx: The metrics database, the cache and the events reader.
+        panel: The panel.
+        window: The time range, on its grid.
+        compare: Also return the period before, where the panel has one.
+
+    Returns:
+        The panel's answer: ``status`` is ``ok``, ``no_data`` (the range holds no reading) or
+        ``unavailable`` (its source did not answer; ``detail`` says which, in words).
+    """
+    head = _head(panel, window)
+    build = panel.build or _BUILDERS[panel.kind]
+    try:
+        data, has_data = build(ctx, panel, window, compare)
+    except MetricsUnavailableError as exc:
+        _log.warning("monitor.panel_unavailable", panel=panel.id, error=str(exc))
+        detail = _UNAVAILABLE[panel.source]
+        if panel.source == "metrics" and not ctx.store.configured:
+            detail = "No metrics database is set for this installation."
+        return {**head, "status": STATUS_UNAVAILABLE, "detail": detail}
+    except Exception as exc:  # noqa: BLE001 - one panel's failure must never blank the page
+        _log.warning("monitor.panel_failed", panel=panel.id, error=repr(exc))
+        return {**head, "status": STATUS_UNAVAILABLE, "detail": _UNAVAILABLE[panel.source]}
+    head["status"] = STATUS_OK if has_data else STATUS_NO_DATA
+    if compare and (panel.kind == "series" or any(key.endswith("previous") for key, _, _ in panel.columns)):
+        # The period before is at the same offsets, this many milliseconds earlier.
+        head["previous_offset"] = window.span * 1000
+    return {**head, **data}
