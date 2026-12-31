@@ -1,0 +1,37 @@
+---
+slug: monitor-site
+title: "Apiome 1.1: the monitor site, at /monitor behind its own password"
+description: "The dashboards get a read-only site of their own, with its own password and session, separate from the admin console."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The Operations and Adoption dashboards have a home: the **monitor site**
+at `/monitor`, behind a password of its own. It is read-only, and it shares nothing with the admin
+console, so the people you show the dashboards to are not one step from changing sign-up policy,
+sign-in providers or users. (#8383)
+
+{/* truncate */}
+
+### For operators
+
+- **Turn it on** with `MONITOR_PASSWORD`, in apiome-ui and apiome-rest alike. Unset, the site is off
+  and `/monitor` answers 404. `MONITOR_SESSION_SECRET` signs its session; unset, a key is derived from
+  the password.
+- **Neither password opens the other site.** The same value for `MONITOR_PASSWORD` and
+  `ADMIN_PASSWORD` is refused at start-up.
+- **Read-only.** A monitor session changes nothing: only signing in and out write. While a browser
+  holds a monitor session, every change it asks for anywhere in Apiome is refused; sign out of the
+  monitor site first.
+- **It needs no PostgreSQL.** A new sign-in works with PostgreSQL stopped, and a signed-out cookie
+  is still refused: the sign-out list is kept in memory as well as in PostgreSQL.
+- Guesses are limited per address and for everyone, as on the admin console, with a count of their own.
+- Until the dashboards arrive, the site says *Nothing is collected yet.*
+- How to set it up and who to give the password to: [The monitor site](/admin/monitor-site).
+
+### For people building on the API
+
+- `GET /v1/monitor/session` and `DELETE /v1/monitor/session`, for the monitor session only (the
+  `monitor_session` cookie or the `X-Monitor-Session` header); 404 while the site is off. A write
+  made with the `monitor_session` cookie or the `X-Monitor-Session` header is refused with 405. See [Monitor](/reference/rest/monitor).
+
+apiome-ui 0.804.0, apiome-rest 1.992.0 (OpenAPI 1.804.0), apiome-db 0.346.0 (V521), apiome-docs 0.751.0.

@@ -23,6 +23,9 @@
  * It also publishes the request metrics (OPS-1.3, #8174; `lib/metrics/http-metrics.ts`): every request is
  * counted, and with `APIOME_METRICS_PORT` set they are served on that port, which no proxy routes to.
  *
+ * It first refuses to start when `MONITOR_PASSWORD` equals `ADMIN_PASSWORD`, or
+ * `MONITOR_SESSION_SECRET` equals `ADMIN_SESSION_SECRET` (OPS-1.26, #8383; `lib/auth/monitor-config.ts`).
+ *
  * See `lib/auth/provider-registry.ts` (`validateProviderEnv`, `validateOidcDiscoveryEnv`),
  * `lib/auth/provider-config-resolver.ts` (`resolveProviderEnvWithSource`), and
  * `docs/AUTH_PROVIDER_SETUP.md`.
@@ -31,6 +34,10 @@ export async function register(): Promise<void> {
   // Only the Node.js server reads provider secrets; skip the edge runtime so each issue is
   // reported once and the auth modules stay out of the edge bundle.
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  // The monitor site and the admin console share nothing: one password for both is refused here,
+  // before any request is served (OPS-1.26, #8383).
+  const { assertMonitorSettings } = await import('../lib/auth/monitor-config');
+  assertMonitorSettings();
   const [{ publishMetrics }, { uiRouteLabel }] = await Promise.all([
     import('../lib/metrics/http-metrics'),
     import('../lib/metrics/routes'),

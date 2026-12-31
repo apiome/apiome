@@ -6,18 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.992.1] - 2026-12-31
+## [1.993.0] - 2026-12-31
 
-### Fixed
-- **A rollback now shows on the operations timeline** (#8176). The deploy dedup key was permanent per service and version, so A → B → A wrote no event for the second A. `record_deploy` now skips only a version the service's latest deploy already has, and the key names the transition, so replicas still write one row.
+### Added
+- **The operations timeline** (OPS-1.5, #8176). OpenAPI 1.805.0. Needs migration V522.
+  - Each REST process records its version at start in `apiome.ops_event`, once for each change of version (a rollback is recorded too).
+  - `GET /v1/ops/events` reads the timeline; `PUT /v1/ops/events/{id}/note` adds a note (admin session).
+  - `GET /v1/ops/backups/history`: backups with size and duration, missed nights, the last practised restore.
 
 ## [1.992.0] - 2026-12-31
 
 ### Added
-- **The operations timeline** (OPS-1.5, #8176). OpenAPI 1.804.0.
-  - Each REST process records its version at start in `apiome.ops_event` (migration V521), once for each change of version (a rollback is recorded too).
-  - `GET /v1/ops/events` reads the timeline; `PUT /v1/ops/events/{id}/note` adds a note (admin session).
-  - `GET /v1/ops/backups/history`: backups with size and duration, missed nights, the last practised restore.
+- **The monitor site's session** (OPS-1.26, #8383). OpenAPI 1.804.0. Needs migration V521.
+  - `GET /v1/monitor/session` and `DELETE /v1/monitor/session` (sign-out), for a `monitor_session`
+    cookie or `X-Monitor-Session` header only; an admin session never opens them, and a monitor
+    session never opens an admin route. Every `/v1/monitor` route answers 404 while
+    `MONITOR_PASSWORD` is unset.
+  - The sign-out list is kept in memory as well as in `apiome.monitor_session_revocations`, so a
+    signed-out session is refused with PostgreSQL stopped.
+  - Read-only: a write carrying `X-Monitor-Session` or a `monitor_session` cookie, or to `/v1/monitor`
+    other than sign-out, is a 405.
+  - New settings `MONITOR_PASSWORD`, `MONITOR_SESSION_SECRET`; either equal to its `ADMIN_`
+    counterpart stops start-up.
 
 ## [1.991.0] - 2026-12-31
 

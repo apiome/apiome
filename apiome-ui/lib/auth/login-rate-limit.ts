@@ -72,6 +72,17 @@ export const ADMIN_GLOBAL_MAX_FAILURES = 20;
 export const ADMIN_GLOBAL_RATE_LIMIT_KEY = `${GLOBAL_KEY_PREFIX}admin`;
 
 /**
+ * Failed monitor site sign-ins allowed inside {@link LOGIN_WINDOW_MS} across **all** callers
+ * before its form locks for {@link LOGIN_BLOCK_MS} (OPS-1.26, #8383). Same reasoning and trade-off
+ * as {@link ADMIN_GLOBAL_MAX_FAILURES}; the two budgets are separate, so guessing at one form never
+ * locks the other.
+ */
+export const MONITOR_GLOBAL_MAX_FAILURES = 20;
+
+/** Rate-limit key of the monitor site's form-wide failure budget. */
+export const MONITOR_GLOBAL_RATE_LIMIT_KEY = `${GLOBAL_KEY_PREFIX}monitor`;
+
+/**
  * Store `value` under `key`, keeping the map at or below {@link MAX_TRACKED_KEYS}.
  *
  * The key moves to the end of the map's insertion order (most recently updated). When a new

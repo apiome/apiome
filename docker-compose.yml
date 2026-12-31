@@ -175,6 +175,13 @@ services:
       AUTH_CONFIG_ENC_KEY: ${AUTH_CONFIG_ENC_KEY:-}
       AUTH_CONFIG_ENC_ACTIVE_KEY_ID: ${AUTH_CONFIG_ENC_ACTIVE_KEY_ID:-}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+      # The monitor site (OPS-1.26, #8383): `/monitor` in apiome-ui, behind its own password and its
+      # own session, sharing nothing with /admin. REST verifies that session for /v1/monitor, so both
+      # must match apiome-ui's values. MONITOR_PASSWORD unset ⇒ the site is off and /v1/monitor is a
+      # 404. MONITOR_SESSION_SECRET unset ⇒ the key is derived from MONITOR_PASSWORD. Either equal to
+      # its ADMIN_ counterpart ⇒ REST refuses to start.
+      MONITOR_PASSWORD: ${MONITOR_PASSWORD:-}
+      MONITOR_SESSION_SECRET: ${MONITOR_SESSION_SECRET:-}
       # EID-1.2: public email domains no workspace may claim for single sign-on (comma-separated).
       # Blank keeps the built-in list (gmail.com, outlook.com, yahoo.com, …).
       APIOME_SSO_PUBLIC_DOMAINS: ${APIOME_SSO_PUBLIC_DOMAINS:-}

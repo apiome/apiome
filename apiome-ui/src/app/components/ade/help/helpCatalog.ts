@@ -2835,6 +2835,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['super admin', 'ADMIN_PASSWORD', 'ADMIN_SESSION_SECRET', 'overview', '/admin'],
   },
   {
+    id: 'monitor-site',
+    title: 'The monitor site',
+    summary: 'The read-only dashboards at /monitor, behind a password of their own.',
+    page: 'apiome-docs/docs/admin/monitor-site.mdx',
+    section: 'reference',
+    keywords: ['MONITOR_PASSWORD', 'MONITOR_SESSION_SECRET', 'operations', 'dashboards', 'read-only'],
+  },
+  {
     id: 'users',
     title: 'Users',
     summary: 'Create accounts, assign licenses and disable or delete users.',

@@ -47,6 +47,10 @@ SEED_PASSWORD="$(sed -n 's/^-- Password:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$
 SEED_API_KEY="$(sed -n 's/^--[[:space:]]*\(sk_devseed[0-9a-z]*\)[[:space:]]*$/\1/p' "$ROOT/apiome-db/seed/dev/005_api_key.sql")"
 SEED_TENANT_ID="00000000-0000-4000-8000-000000000002"
 SEED_TENANT_SLUG="acme-corp"
+# The admin console (/admin) and the monitor site (/monitor, OPS-1.26 #8383) each have a password of
+# their own. The stack gives both services the same development values; they must differ.
+DEV_ADMIN_PASSWORD="apiome-admin-dev"
+DEV_MONITOR_PASSWORD="apiome-monitor-dev"
 
 DOCKER_IMAGE="pgvector/pgvector:pg16-bookworm"
 OPTIONAL_SERVICES="browse mock mcp"
@@ -338,6 +342,8 @@ start_rest() {
     "APIOME_MOCK_INTERNAL_BASE_URL=http://127.0.0.1:$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_TOKEN=$MOCK_TOKEN" \
     "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
+    "ADMIN_PASSWORD=$DEV_ADMIN_PASSWORD" \
+    "MONITOR_PASSWORD=$DEV_MONITOR_PASSWORD" \
     APIOME_DOCUMENT_STORE=db \
     uv run --frozen python -m app
   wait_for rest "http://127.0.0.1:$REST_PORT/readyz"
@@ -359,6 +365,8 @@ start_ui() {
     "REST_API_BASE_URL=http://127.0.0.1:$REST_PORT/v1" \
     "NEXT_PUBLIC_BROWSE_URL=http://localhost:$BROWSE_PORT" \
     "APIOME_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
+    "ADMIN_PASSWORD=$DEV_ADMIN_PASSWORD" \
+    "MONITOR_PASSWORD=$DEV_MONITOR_PASSWORD" \
     NEXT_PUBLIC_BETA_MODE= \
     node "$next" dev --port "$UI_PORT" --hostname 127.0.0.1
   wait_for ui "http://127.0.0.1:$UI_PORT/login"
@@ -442,6 +450,8 @@ EOF
 Sign in      $SEED_EMAIL / $SEED_PASSWORD   (development account from the seed)
 API key      $SEED_API_KEY
              (seeded for workspace $SEED_TENANT_SLUG; apiome-db/seed/dev/005_api_key.sql)
+Admin        http://localhost:$UI_PORT/admin     password $DEV_ADMIN_PASSWORD
+Monitor      http://localhost:$UI_PORT/monitor   password $DEV_MONITOR_PASSWORD
 
 Point the CLI at it:
   APIOME_BASE_URL=http://localhost:$REST_PORT APIOME_API_KEY=$SEED_API_KEY APIOME_TENANT_ID=$SEED_TENANT_ID uv run --python 3.12 --project apiome-cli apiome projects list

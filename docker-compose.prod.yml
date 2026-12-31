@@ -143,6 +143,10 @@ services:
       # last one identically in apiome-ui, which reads the decrypted config from REST at login.
       # Leaving one unset is not an error anywhere: the provider path degrades to env config, so
       # the symptom is "the admin screen saves but sign-in ignores it".
+      # The monitor site (OPS-1.26, #8383): MONITOR_PASSWORD and MONITOR_SESSION_SECRET are passed
+      # through by the base compose too. Set them in .env and, with the same values, in apiome-ui;
+      # unset, /monitor is off. Equal to ADMIN_PASSWORD / ADMIN_SESSION_SECRET, REST will not start.
+      # Runbook §3.5.
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:

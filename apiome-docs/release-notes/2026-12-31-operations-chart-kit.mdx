@@ -1,0 +1,32 @@
+---
+slug: operations-chart-kit
+title: "Apiome 1.1: a chart kit for the operations dashboard, with one shared time cursor"
+description: "Lines, stacks, a latency heatmap, small multiples, a matrix, a forecast and the service health strip, read together through one cursor, in the design-system gallery."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The design system has a chart kit for a dense page of time charts
+that are read together. The operations dashboard will draw its graphs with it. You can try every
+chart now at `/design-system/ops-charts`. (#8178)
+
+{/* truncate */}
+
+### For people building screens
+
+- **Seven charts** in `apiome-ui/src/app/components/ui/opsCharts`, beside the metrics set: lines,
+  stacked areas, a heatmap with an overlay line, small multiples, a matrix, a forecast to a
+  threshold, and the service health strip. They are inline SVG and add no dependency.
+- **One cursor.** Point at a chart and every time chart on the page marks the same moment. The
+  chart you point at shows a readout with all its series.
+- **Drag to zoom** every chart and reset the zoom, **hide a series** from the legend, **compare
+  with the previous period**, and draw **limit lines** and **event marks** (deploys, changes,
+  alerts).
+- **Readable by everyone.** Every chart has a **Data** button that opens its numbers as a table.
+  The charts work from the keyboard (arrow keys move the cursor, **+** and **-** zoom) and by
+  touch. They use the design system's colours in every theme, and state never depends on colour
+  alone. A gap in the data is drawn as a gap, never as zero.
+- **Measured.** The gallery draws 30 panels of 300 points, and **Measure the cursor** times each
+  cursor move against a 16 ms frame.
+- How to use them: [Operations charts](/reference/design-tokens#operations-charts).
+
+apiome-ui 0.803.0, apiome-docs 0.750.0.

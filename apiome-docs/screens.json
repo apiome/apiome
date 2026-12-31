@@ -1751,6 +1751,15 @@
       ]
     },
     {
+      "id": "monitor-sign-in",
+      "route": "/monitor",
+      "waitFor": "#password",
+      "data": "fixture:hive-a11y/monitor-sign-in.html",
+      "sources": [
+        "apiome-ui/src/app/monitor"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",
@@ -2479,6 +2488,17 @@
       "sources": [
         "apiome-ui/src/app/components/ui/SplitPane.tsx",
         "apiome-ui/src/app/design-system/galleries/SplitPaneShowcase.tsx"
+      ]
+    },
+    {
+      "id": "design-system-ops-charts",
+      "route": "/design-system/ops-charts",
+      "waitFor": "[data-testid=\"ops-latency\"] svg",
+      "data": "signed-out",
+      "scrollTo": "[data-testid=\"ops-traffic\"]",
+      "sources": [
+        "apiome-ui/src/app/components/ui/opsCharts",
+        "apiome-ui/src/app/design-system/ops-charts"
       ]
     },
     {

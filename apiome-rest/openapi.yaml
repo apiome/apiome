@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.804.0
+  version: 1.805.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -57710,7 +57710,7 @@ paths:
                         type: string
                         format: date-time
                         description: Observed At timestamp (ISO 8601).
-                        example: '2026-12-31T07:14:35Z'
+                        example: '2026-12-28T02:29:42Z'
                       method:
                         type: string
                         example: GET
@@ -70436,7 +70436,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StyleGuideLadderModel'
+              $ref: '#/components/schemas/StyleGuideLadderModelInput'
               description: Request body for put style guide ladderrequest.
         description: Request body for put style guide ladder.
       responses:
@@ -126007,6 +126007,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for list blocked signup attemptsresponse422.
+  /v1/monitor/session:
+    get:
+      tags:
+      - monitor
+      summary: Check a monitor session
+      description: "Return the presented monitor session's subject and expiry.\n\n\
+        The session is read from the ``monitor_session`` cookie or the ``X-Monitor-Session``\
+        \ header.\nWorks with PostgreSQL stopped.\n\nArgs:\n    claims: The verified\
+        \ session (dependency).\n\nReturns:\n    The session's subject and expiry."
+      operationId: get_monitor_session_v1_monitor_session_get
+      parameters:
+      - name: X-Monitor-Session
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Checkamonitorsession Xmonitor Session schema.
+          - type: 'null'
+            description: Checkamonitorsession Xmonitor Session schema.
+          title: X-Monitor-Session
+          description: X-Monitor-Session schema.
+        description: 'Header parameter: X Monitor Session.'
+      - name: monitor_session
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Checkamonitorsessionmonitorsession schema.
+          - type: 'null'
+            description: Checkamonitorsessionmonitorsession schema.
+          title: Monitor Session
+          description: Monitor Session schema.
+        description: 'Cookie parameter: monitor session.'
+      responses:
+        '200':
+          description: Successful response for check a monitor session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorSessionView'
+                description: Response payload for checkamonitorsessionresponse200.
+        '401':
+          description: No monitor session
+        '403':
+          description: Forged, expired, signed out, or not a monitor session
+        '404':
+          description: The monitor site is off (MONITOR_PASSWORD unset)
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for checkamonitorsessionresponse422.
+    delete:
+      tags:
+      - monitor
+      summary: Sign a monitor session out
+      description: "Sign the presented monitor session out, at once and on the server.\n\
+        \nIts token id goes on the sign-out list in this process's memory and in PostgreSQL\
+        \ (later, if\nPostgreSQL is down). Signing out a session that is already signed\
+        \ out is not an error.\n\nArgs:\n    token: The ``monitor_session`` cookie\
+        \ or ``X-Monitor-Session`` header (dependency).\n\nReturns:\n    Whether a\
+        \ session was signed out, and whether PostgreSQL has it.\n\nRaises:\n    HTTPException:\
+        \ ``401`` when no session is presented."
+      operationId: delete_monitor_session_v1_monitor_session_delete
+      parameters:
+      - name: X-Monitor-Session
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Signamonitorsessionout Xmonitor Session schema.
+          - type: 'null'
+            description: Signamonitorsessionout Xmonitor Session schema.
+          title: X-Monitor-Session
+          description: X-Monitor-Session schema.
+        description: 'Header parameter: X Monitor Session.'
+      - name: monitor_session
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Signamonitorsessionoutmonitorsession schema.
+          - type: 'null'
+            description: Signamonitorsessionoutmonitorsession schema.
+          title: Monitor Session
+          description: Monitor Session schema.
+        description: 'Cookie parameter: monitor session.'
+      responses:
+        '200':
+          description: Successful response for sign a monitor session out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorSignOutResult'
+                description: Response payload for signamonitorsessionoutresponse200.
+        '401':
+          description: No monitor session
+        '404':
+          description: The monitor site is off (MONITOR_PASSWORD unset)
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for signamonitorsessionoutresponse422.
   /v1/portal/{tenant_slug}/auth/magic-link:
     post:
       tags:
@@ -132290,13 +132402,13 @@ components:
           format: date-time
           title: Started At
           description: When the step's first send began.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the step's last send finished.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -132452,13 +132564,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run finished.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         steps:
           items:
             $ref: '#/components/schemas/ArazzoStepResult'
@@ -138110,7 +138222,7 @@ components:
           format: date-time
           title: Captured At
           description: Captured At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         via:
           type: string
           enum:
@@ -138280,7 +138392,7 @@ components:
           format: date-time
           title: Last Reported At
           description: Last Reported At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       type: object
       required:
       - operation
@@ -138425,7 +138537,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138554,7 +138666,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138662,13 +138774,13 @@ components:
           format: date-time
           title: First Call At
           description: First Call At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         last_call_at:
           type: string
           format: date-time
           title: Last Call At
           description: Last Call At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         call_count:
           type: integer
           title: Call Count
@@ -138690,7 +138802,7 @@ components:
           format: date-time
           title: Expires At
           description: When the session goes, unless more calls arrive.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         field_usage:
           $ref: '#/components/schemas/CaptureFieldUsageTotals'
           description: 'Field-usage reports received (PFX-9.8); `operations: 0` means
@@ -142903,7 +143015,7 @@ components:
           format: date-time
           title: Started At
           description: Started At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         completed_at:
           anyOf:
           - type: string
@@ -144342,7 +144454,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       type: object
       required:
       - api_key
@@ -144385,7 +144497,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         workspaces:
           items:
             $ref: '#/components/schemas/CliLoginWorkspace'
@@ -144873,7 +144985,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -145056,7 +145168,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -146429,13 +146541,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         duration_ms:
           type: integer
           minimum: 0.0
@@ -149417,7 +149529,7 @@ components:
           type: string
           title: Operation Uuid
           description: The apiome.path_operation UUID.
-          example: 2d030af2-4a9a-48b4-9eab-b85dfca71454
+          example: 36701eac-1ea8-472a-9d07-79b57f11bd5d
         method:
           type: string
           title: Method
@@ -154528,7 +154640,7 @@ components:
           type: string
           title: Deleted At
           description: Deleted At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         deleted_by:
           anyOf:
           - type: string
@@ -154769,7 +154881,7 @@ components:
           type: string
           title: Generated At
           description: Statement timestamp (ISO-8601, UTC).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         envelope:
           additionalProperties: true
           type: object
@@ -157009,7 +157121,7 @@ components:
           format: date-time
           title: Synchronized At
           description: When `commit_sha` / `source_digest` last moved.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         browse_url:
           anyOf:
           - type: string
@@ -163888,7 +164000,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         reports:
           items:
             $ref: '#/components/schemas/ExportRunTargetReport'
@@ -164113,7 +164225,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -165687,7 +165799,7 @@ components:
           format: date-time
           title: Last Activity At
           description: Last Activity At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         comments:
           items:
             $ref: '#/components/schemas/FeedbackComment'
@@ -175477,7 +175589,7 @@ components:
           format: date-time
           title: Started At
           description: When the run started.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           anyOf:
           - type: string
@@ -175641,12 +175753,12 @@ components:
           type: string
           title: Acquired At
           description: When it was taken (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         expires_at:
           type: string
           title: Expires At
           description: When it lapses without a heartbeat (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         takeover:
           anyOf:
           - $ref: '#/components/schemas/TakeoverRecord'
@@ -182530,7 +182642,7 @@ components:
           format: date-time
           title: Checked At
           description: Checked At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         status:
           type: string
           title: Status
@@ -183675,7 +183787,7 @@ components:
           type: string
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         client_id:
           type: string
           title: Client Id
@@ -189730,7 +189842,7 @@ components:
         scenarios:
           anyOf:
           - additionalProperties:
-              $ref: '#/components/schemas/MockScenarioSpec'
+              $ref: '#/components/schemas/MockScenarioSpecInput'
             type: object
             description: Mock Preview Settings Spec schema.
           - type: 'null'
@@ -190222,62 +190334,6 @@ components:
       - name
       title: MockScenario
       description: A named, selectable set of per-operation overrides.
-    MockScenarioOperationSpec:
-      properties:
-        responses:
-          items:
-            $ref: '#/components/schemas/MockScenarioResponseSpec'
-          type: array
-          maxItems: 20
-          title: Responses
-          description: One response = fixed; several = per-call sequence (sticks on
-            the last).
-        rules:
-          items:
-            $ref: '#/components/schemas/MockScenarioRuleSpec'
-          type: array
-          maxItems: 20
-          title: Rules
-          description: Ordered declarative rules evaluated before the fallback responses
-            (#4744 PMR-2.1).
-        status:
-          anyOf:
-          - type: integer
-            maximum: 599.0
-            minimum: 100.0
-            description: Mock Scenario Operation Spec schema.
-          - type: 'null'
-            description: Mock Scenario Operation Spec schema.
-          title: Status
-          description: Pin the response status, resolving the body from the spec (#5532
-            MSC-2.2).
-      additionalProperties: false
-      type: object
-      title: MockScenarioOperationSpec
-      description: 'Canned response(s) for one operation; 2+ responses form a sequence
-        (#4454 SIM-4.2).
-
-
-        Rules (#4744 PMR-2.1) are evaluated in order against each request; the first
-        match serves its
-
-        responses. Plain ``responses`` are the fallback when no rule matches, and
-        with neither a
-
-        matching rule nor a fallback the request falls through to the default spec-driven
-        mock flow.
-
-
-        ``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status
-        but leaves the
-
-        *body* to the spec, resolved the same way a request sending ``?__status=``
-        resolves it. It is
-
-        what "make this fail, with a body that still matches the contract" needs —
-        a canned response
-
-        with no body would serve an empty one.'
     MockScenarioResponseSpec:
       properties:
         status:
@@ -190384,59 +190440,6 @@ components:
         ``body``)
 
         may be set; unset axes fall back to the generated success response.'
-    MockScenarioRuleSpec:
-      properties:
-        when:
-          $ref: '#/components/schemas/MockScenarioWhenSpec'
-          description: Request predicates; the first rule whose predicates all hold
-            serves its responses.
-        responses:
-          items:
-            $ref: '#/components/schemas/MockScenarioResponseSpec'
-          type: array
-          maxItems: 20
-          minItems: 1
-          title: Responses
-          description: One response = fixed; several = per-call sequence (sticks on
-            the last).
-      additionalProperties: false
-      type: object
-      required:
-      - when
-      - responses
-      title: MockScenarioRuleSpec
-      description: 'One declarative rule: request predicates plus the response(s)
-        they select (#4744 PMR-2.1).'
-    MockScenarioSpec:
-      properties:
-        description:
-          type: string
-          maxLength: 500
-          title: Description
-          description: Human summary of the situation.
-          default: ''
-          example: A pet available for adoption in the store.
-        operations:
-          additionalProperties:
-            $ref: '#/components/schemas/MockScenarioOperationSpec'
-          type: object
-          title: Operations
-          description: Overrides keyed by "METHOD /path/{template}" operation identifiers,
-            by a GraphQL root-field coordinate such as "Query.user", or by an AsyncAPI
-            channel as "PUBLISH /user/signedup" (the canned body becomes the published
-            event payload).
-        chaos:
-          anyOf:
-          - $ref: '#/components/schemas/MockChaosSpec'
-          - type: 'null'
-            description: Mock Scenario Spec schema.
-          description: Scenario-scoped chaos knobs; replaces the version-level chaos
-            while this scenario is selected (#4455 SIM-4.3).
-      additionalProperties: false
-      type: object
-      title: MockScenarioSpec
-      description: A named mock scenario mapping operations to canned responses (#4454
-        SIM-4.2).
     MockScenarioSwitchRequest:
       properties:
         activeScenario:
@@ -191080,6 +191083,46 @@ components:
       title: ModelSearchResponse
       description: '``GET /v1/search/{tenant}/model`` (MFI-6.2): matches across every
         format, with facets.'
+    MonitorSessionView:
+      properties:
+        subject:
+          type: string
+          title: Subject
+          description: Always `monitor`.
+          example: example
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+          description: When the session ends by itself.
+          example: '2026-12-31T08:50:08Z'
+      type: object
+      required:
+      - subject
+      - expires_at
+      title: MonitorSessionView
+      description: A valid monitor session.
+    MonitorSignOutResult:
+      properties:
+        signed_out:
+          type: boolean
+          title: Signed Out
+          description: 'Whether a session was signed out (`false`: the token was no
+            session).'
+          example: false
+        database:
+          type: boolean
+          title: Database
+          description: 'Whether PostgreSQL has the sign-out too. `false` while PostgreSQL
+            is down: the sign-out holds in this process and is written once PostgreSQL
+            answers.'
+          example: false
+      type: object
+      required:
+      - signed_out
+      - database
+      title: MonitorSignOutResult
+      description: What signing out did.
     MutatingFixture:
       properties:
         operation_key:
@@ -193669,7 +193712,7 @@ components:
           type: string
           title: Generated At
           description: When this rollup was computed (it is computed on every read).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         counts:
           $ref: '#/components/schemas/PactHealthCounts'
           description: Pairs per state.
@@ -193809,7 +193852,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -193967,7 +194010,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -195232,7 +195275,7 @@ components:
           type: string
           title: Generated At
           description: When this was computed.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         pair:
           $ref: '#/components/schemas/PactPairHealth'
           description: The pair's health over the whole window.
@@ -201768,7 +201811,7 @@ components:
           title: Expires At
           description: When the consent stops authorizing runs. Required, timezone-aware,
             in the future.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         profiles_allowed:
           items:
             type: string
@@ -201843,13 +201886,13 @@ components:
           format: date-time
           title: Approved At
           description: When it was granted.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         expires_at:
           type: string
           format: date-time
           title: Expires At
           description: When it stops authorizing runs.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         profiles_allowed:
           items:
             type: string
@@ -205917,7 +205960,7 @@ components:
           type: string
           title: Taken At
           description: When the score was taken (ISO-8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         source:
           type: string
           title: Source
@@ -206471,7 +206514,7 @@ components:
           format: date-time
           title: Session Expires At
           description: When the current session ends.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -206494,7 +206537,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         return_to:
           anyOf:
           - type: string
@@ -212451,7 +212494,7 @@ components:
           format: date-time
           title: Resolved At
           description: When the target was resolved.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -216089,13 +216132,13 @@ components:
           format: date-time
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         last_seen_at:
           type: string
           format: date-time
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -216238,7 +216281,7 @@ components:
           format: date-time
           title: Received At
           description: Received At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         accepted:
           type: integer
           title: Accepted
@@ -225239,29 +225282,6 @@ components:
         it, and may not
 
         relax any of their requirements.'
-    StyleGuideLadderModel:
-      properties:
-        name:
-          type: string
-          maxLength: 100
-          minLength: 1
-          title: Name
-          description: Ladder display name.
-          example: Pet
-        levels:
-          items:
-            $ref: '#/components/schemas/StyleGuideLadderLevelModel'
-          type: array
-          maxItems: 10
-          title: Levels
-          description: Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`).
-      type: object
-      required:
-      - name
-      - levels
-      title: StyleGuideLadderModel
-      description: 'A style guide''s ordered maturity ladder, lowest level first (GVM-1.1,
-        #5854).'
     StyleGuideLadderResponse:
       properties:
         guideId:
@@ -225271,7 +225291,7 @@ components:
           example: example
         ladder:
           anyOf:
-          - $ref: '#/components/schemas/StyleGuideLadderModel'
+          - $ref: '#/components/schemas/StyleGuideLadderModelOutput'
           - type: 'null'
             description: Response payload for style guide ladder.
           description: The guide's ladder, or null when it has none. A guide without
@@ -225301,7 +225321,7 @@ components:
           example: false
         template:
           anyOf:
-          - $ref: '#/components/schemas/StyleGuideLadderModel'
+          - $ref: '#/components/schemas/StyleGuideLadderModelOutput'
           - type: 'null'
             description: Response payload for style guide ladder.
           description: 'The default Bronze / Silver / Gold ladder, returned for the
@@ -225806,7 +225826,7 @@ components:
           description: Ci Outcomes.
         ladder:
           anyOf:
-          - $ref: '#/components/schemas/StyleGuideLadderModel'
+          - $ref: '#/components/schemas/StyleGuideLadderModelOutput'
           - type: 'null'
             description: Response payload for style guide policy version.
           description: The maturity ladder frozen into this pack (GVM-1.1); null when
@@ -225987,7 +226007,7 @@ components:
             `requiredCoverage`, `ciOutcomes` (CLX-1.3).'
         ladder:
           anyOf:
-          - $ref: '#/components/schemas/StyleGuideLadderModel'
+          - $ref: '#/components/schemas/StyleGuideLadderModelOutput'
           - type: 'null'
             description: Response payload for style guide revision detail.
           description: The maturity ladder at the time of this revision (GVM-1.1);
@@ -226711,12 +226731,12 @@ components:
           type: string
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         last_seen_at:
           type: string
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
       additionalProperties: false
       type: object
       required:
@@ -228426,7 +228446,7 @@ components:
           format: date-time
           title: Detected At
           description: Detected At timestamp (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         detected_by:
           anyOf:
           - type: string
@@ -229510,7 +229530,7 @@ components:
           type: string
           title: Requested At
           description: When they asked (ISO 8601).
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         can_force_after:
           type: string
           title: Can Force After
@@ -236883,13 +236903,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-31T07:14:35Z'
+          example: '2026-12-28T02:29:41Z'
         outcome:
           anyOf:
           - type: string
@@ -240554,7 +240574,7 @@ components:
       properties:
         scenarios:
           additionalProperties:
-            $ref: '#/components/schemas/MockScenarioSpec'
+            $ref: '#/components/schemas/MockScenarioSpecInput'
           type: object
           title: Scenarios
           description: Scenario definitions keyed by scenario name; an empty map clears
@@ -240592,7 +240612,7 @@ components:
       properties:
         scenarios:
           additionalProperties:
-            $ref: '#/components/schemas/MockScenarioSpec'
+            $ref: '#/components/schemas/MockScenarioSpecOutput'
           type: object
           title: Scenarios
           description: Scenario definitions keyed by scenario name.
@@ -244586,6 +244606,64 @@ components:
       title: Body_import_members_v1_access__tenant_slug__members_import_post
       description: Body_import_members_v1_access__tenant_slug__members_import_post
         schema.
+    MockScenarioSpecInput:
+      properties:
+        description:
+          type: string
+          maxLength: 500
+          title: Description
+          description: Human summary of the situation.
+          default: ''
+          example: A pet available for adoption in the store.
+        operations:
+          additionalProperties:
+            $ref: '#/components/schemas/MockScenarioOperationSpecInput'
+          type: object
+          title: Operations
+          description: Overrides keyed by "METHOD /path/{template}" operation identifiers,
+            by a GraphQL root-field coordinate such as "Query.user", or by an AsyncAPI
+            channel as "PUBLISH /user/signedup" (the canned body becomes the published
+            event payload).
+        chaos:
+          anyOf:
+          - $ref: '#/components/schemas/MockChaosSpec'
+          - type: 'null'
+            description: Named mock scenario definition submitted with a version.
+          description: Scenario-scoped chaos knobs; replaces the version-level chaos
+            while this scenario is selected (#4455 SIM-4.3).
+      additionalProperties: false
+      type: object
+      title: MockScenarioSpec
+      description: Named mock scenario definition submitted with a version.
+    MockScenarioSpecOutput:
+      properties:
+        description:
+          type: string
+          maxLength: 500
+          title: Description
+          description: Human summary of the situation.
+          default: ''
+          example: A pet available for adoption in the store.
+        operations:
+          additionalProperties:
+            $ref: '#/components/schemas/MockScenarioOperationSpecOutput'
+          type: object
+          title: Operations
+          description: Overrides keyed by "METHOD /path/{template}" operation identifiers,
+            by a GraphQL root-field coordinate such as "Query.user", or by an AsyncAPI
+            channel as "PUBLISH /user/signedup" (the canned body becomes the published
+            event payload).
+        chaos:
+          anyOf:
+          - $ref: '#/components/schemas/MockChaosSpec'
+          - type: 'null'
+            description: Named mock scenario definition returned from a version.
+          description: Scenario-scoped chaos knobs; replaces the version-level chaos
+            while this scenario is selected (#4455 SIM-4.3).
+      additionalProperties: false
+      type: object
+      title: MockScenarioSpec
+      description: Named mock scenario definition returned from a version.
     ImportResolutionInput:
       properties:
         action:
@@ -244626,6 +244704,210 @@ components:
         \ the bundle, and not missing: the format's own toolchain supplies it\n  \
         \  (protobuf well-known types, Cap'n Proto builtins).\n``UNRESOLVED``\n  \
         \  Nothing was found. The edge carries every search path that was tried."
+    MockScenarioOperationSpecInput:
+      properties:
+        responses:
+          items:
+            $ref: '#/components/schemas/MockScenarioResponseSpec'
+          type: array
+          maxItems: 20
+          title: Responses
+          description: One response = fixed; several = per-call sequence (sticks on
+            the last).
+        rules:
+          items:
+            $ref: '#/components/schemas/MockScenarioRuleSpecInput'
+          type: array
+          maxItems: 20
+          title: Rules
+          description: Ordered declarative rules evaluated before the fallback responses
+            (#4744 PMR-2.1).
+        status:
+          anyOf:
+          - type: integer
+            maximum: 599.0
+            minimum: 100.0
+            description: Mock Scenario Operation Spec Input schema.
+          - type: 'null'
+            description: Mock Scenario Operation Spec Input schema.
+          title: Status
+          description: Pin the response status, resolving the body from the spec (#5532
+            MSC-2.2).
+      additionalProperties: false
+      type: object
+      title: MockScenarioOperationSpec
+      description: 'Canned response(s) for one operation; 2+ responses form a sequence
+        (#4454 SIM-4.2).
+
+
+        Rules (#4744 PMR-2.1) are evaluated in order against each request; the first
+        match serves its
+
+        responses. Plain ``responses`` are the fallback when no rule matches, and
+        with neither a
+
+        matching rule nor a fallback the request falls through to the default spec-driven
+        mock flow.
+
+
+        ``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status
+        but leaves the
+
+        *body* to the spec, resolved the same way a request sending ``?__status=``
+        resolves it. It is
+
+        what "make this fail, with a body that still matches the contract" needs —
+        a canned response
+
+        with no body would serve an empty one.'
+    MockScenarioOperationSpecOutput:
+      properties:
+        responses:
+          items:
+            $ref: '#/components/schemas/MockScenarioResponseSpec'
+          type: array
+          maxItems: 20
+          title: Responses
+          description: One response = fixed; several = per-call sequence (sticks on
+            the last).
+        rules:
+          items:
+            $ref: '#/components/schemas/MockScenarioRuleSpecOutput'
+          type: array
+          maxItems: 20
+          title: Rules
+          description: Ordered declarative rules evaluated before the fallback responses
+            (#4744 PMR-2.1).
+        status:
+          anyOf:
+          - type: integer
+            maximum: 599.0
+            minimum: 100.0
+            description: Mock Scenario Operation Spec Output schema.
+          - type: 'null'
+            description: Mock Scenario Operation Spec Output schema.
+          title: Status
+          description: Pin the response status, resolving the body from the spec (#5532
+            MSC-2.2).
+      additionalProperties: false
+      type: object
+      title: MockScenarioOperationSpec
+      description: 'Canned response(s) for one operation; 2+ responses form a sequence
+        (#4454 SIM-4.2).
+
+
+        Rules (#4744 PMR-2.1) are evaluated in order against each request; the first
+        match serves its
+
+        responses. Plain ``responses`` are the fallback when no rule matches, and
+        with neither a
+
+        matching rule nor a fallback the request falls through to the default spec-driven
+        mock flow.
+
+
+        ``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status
+        but leaves the
+
+        *body* to the spec, resolved the same way a request sending ``?__status=``
+        resolves it. It is
+
+        what "make this fail, with a body that still matches the contract" needs —
+        a canned response
+
+        with no body would serve an empty one.'
+    MockScenarioRuleSpecInput:
+      properties:
+        when:
+          $ref: '#/components/schemas/MockScenarioWhenSpec'
+          description: Request predicates; the first rule whose predicates all hold
+            serves its responses.
+        responses:
+          items:
+            $ref: '#/components/schemas/MockScenarioResponseSpec'
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Responses
+          description: One response = fixed; several = per-call sequence (sticks on
+            the last).
+      additionalProperties: false
+      type: object
+      required:
+      - when
+      - responses
+      title: MockScenarioRuleSpec
+      description: 'One declarative rule: request predicates plus the response(s)
+        they select (#4744 PMR-2.1).'
+    MockScenarioRuleSpecOutput:
+      properties:
+        when:
+          $ref: '#/components/schemas/MockScenarioWhenSpec'
+          description: Request predicates; the first rule whose predicates all hold
+            serves its responses.
+        responses:
+          items:
+            $ref: '#/components/schemas/MockScenarioResponseSpec'
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Responses
+          description: One response = fixed; several = per-call sequence (sticks on
+            the last).
+      additionalProperties: false
+      type: object
+      required:
+      - when
+      - responses
+      title: MockScenarioRuleSpec
+      description: 'One declarative rule: request predicates plus the response(s)
+        they select (#4744 PMR-2.1).'
+    StyleGuideLadderModelInput:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+          description: Ladder display name.
+          example: Pet
+        levels:
+          items:
+            $ref: '#/components/schemas/StyleGuideLadderLevelModel'
+          type: array
+          maxItems: 10
+          title: Levels
+          description: Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`).
+      type: object
+      required:
+      - name
+      - levels
+      title: StyleGuideLadderModel
+      description: 'A style guide''s ordered maturity ladder, lowest level first (GVM-1.1,
+        #5854).'
+    StyleGuideLadderModelOutput:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+          description: Ladder display name.
+          example: Pet
+        levels:
+          items:
+            $ref: '#/components/schemas/StyleGuideLadderLevelModel'
+          type: array
+          maxItems: 10
+          title: Levels
+          description: Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`).
+      type: object
+      required:
+      - name
+      - levels
+      title: StyleGuideLadderModel
+      description: 'A style guide''s ordered maturity ladder, lowest level first (GVM-1.1,
+        #5854).'
     ComponentLibraryRevisionBody:
       properties:
         id:
