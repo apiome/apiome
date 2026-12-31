@@ -1,0 +1,31 @@
+---
+slug: metrics-history
+title: "Apiome 1.1: production keeps a history of its metrics"
+description: "A private metrics database in the production stack reads every service each 15 seconds and keeps 60 days, for the operations dashboard."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The production stack has a new container, `victoriametrics`: a private
+database that keeps a history of every service's metrics. It is the first step of the operations
+dashboard. (#8172)
+
+{/* truncate */}
+
+### For operators
+
+- **Every 15 seconds** it reads each service, and stores for each whether it answered. A restart of a
+  service, or of the database, loses nothing.
+- **Private.** No published port and no route in the proxy.
+- **Never in the way.** Nothing waits for it. Stopped, it leaves a gap in the graphs, and nothing else
+  changes.
+- **60 days by default,** about 190 KB of disk per series a month, measured. Four settings, all
+  optional: `APIOME_METRICS_RETENTION`, `APIOME_METRICS_MIN_FREE_DISK`, `APIOME_METRICS_MEMORY_LIMIT`
+  and `APIOME_METRICS_CPUS`. See [Metrics history](/admin/operating-apiome#metrics-history).
+- **Not backed up.** Losing it loses graphs, never product data.
+
+## Upgrading
+
+`dc up -d` starts it. It needs about 400 MB of disk for its first 60 days; the services fill in their
+own metrics in the releases that follow.
+
+apiome-docs 0.747.0.

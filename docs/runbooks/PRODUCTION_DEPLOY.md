@@ -55,6 +55,9 @@ container, set `APIOME_REST_ROLE=all` and leave the other two stopped.
 **Browse**, the public site, is not in the picture: it runs in this stack behind the `browse` profile, or as a
 container of its own next to another proxy. Both are in §4.8.
 
+**`victoriametrics`**, the metrics database, is not in the picture either: it reads every service's metrics each
+15 seconds and keeps the history for the operations dashboard. It has no port and nothing depends on it (§4.10).
+
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by
 Caddy over the internal compose network; Postgres is internal-only. The overlay's header comment
 enumerates every change versus the dev base.
@@ -586,6 +589,70 @@ dc logs --since 5m mcp mock | grep -E 'database_role_is_owner|permission denied'
 `permission denied for table …` in a log means that a grant is missing: check that every migration has run. After a
 restore without grants, see [`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §4.3.
 
+### 4.10 The metrics database
+
+`victoriametrics` keeps a history of every service's metrics for the operations dashboard (OPS-1.1, #8172). It starts
+with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions/0003-metrics-history-in-victoriametrics.md`](../decisions/0003-metrics-history-in-victoriametrics.md).
+
+- **What it collects.** Every 15 seconds it reads each service named in
+  [`deploy/metrics/scrape.yml`](../../deploy/metrics/scrape.yml) (`rest`, `apiome-worker`, `apiome-scheduler`, `mcp`,
+  `mock`, `studio` and `browse`), and its own numbers. For each service it also stores `up`: 1 when the service
+  answered with metrics, 0 when not. A service that does not publish metrics yet is `up` 0 (REST and its roles start
+  with #8173, the others with #8174), and so is `browse` without its profile.
+- **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
+- **What it keeps.** `APIOME_METRICS_RETENTION` of history, `60d` by default, on the volume `apiome_metrics_data`. A
+  restart of any service, or of the database, loses nothing. Keep at least `60d`: the dashboard compares a 30-day range
+  with the 30 days before it. Lowering it deletes the older history at the next start.
+- **What it may use.** `APIOME_METRICS_MEMORY_LIMIT` (`512m`) and `APIOME_METRICS_CPUS` (`0.5`). It stops writing when
+  less than `APIOME_METRICS_MIN_FREE_DISK` (`5GB`) is free on the disk, which it shares with PostgreSQL; it starts again
+  once there is room.
+- **Not backed up.** The backups hold the database only. Losing the volume loses the graphs before that day, never
+  product data. To keep a copy anyway, see VictoriaMetrics's `/snapshot/create`.
+- **Stopped, it costs nothing.** No service waits for it or calls it to serve a user: sign-in, import, export and MCP
+  work as before. The graphs have a gap for the time it was stopped.
+
+**Disk use per month.** Measured with VictoriaMetrics 1.159.0, the pinned version: 1,000 series shaped like Apiome's
+metrics, 7 days of samples every 15 seconds (40,320,000 samples), took 44,706,712 bytes, 1.11 bytes a sample. One series
+for 30 days is 172,800 samples, so:
+
+| Series | Per month | At the default retention (60 days) |
+| --- | --- | --- |
+| 1 | 190 KB | 380 KB |
+| About 1,050: the database itself and `up` for each service (this release, before #8173) | 200 MB | 400 MB |
+| 10,000: an estimate once every service publishes its metrics | 1.9 GB | 3.8 GB |
+
+The index adds about 1%. Measure your own after a day of running:
+
+```bash
+# The series it holds now, and the disk the history takes.
+dc exec victoriametrics wget -qO- http://127.0.0.1:8428/api/v1/series/count && echo
+dc exec victoriametrics du -sh /storage
+```
+
+Multiply the series by 190 KB for a month.
+
+**Check it.** All seven services are listed, with `up` 1 for each that publishes metrics, and the last error for each that
+does not:
+
+```bash
+dc ps victoriametrics                                   # healthy
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=up' && echo
+dc exec victoriametrics wget -qO- http://127.0.0.1:8428/targets
+```
+
+From outside the host, nothing answers: there is no port to connect to, and
+`curl -s -o /dev/null -w "%{http_code}\n" https://$DEPLOY_API_DOMAIN/api/v1/query` prints `404`, REST's answer.
+
+**Change a setting.** Set it in `.env` and run `dc up -d victoriametrics`. After an edit of `deploy/metrics/scrape.yml`,
+run `dc restart victoriametrics`. To check the file first, run
+`docker run --rm -v "$PWD/deploy/metrics:/m:ro" victoriametrics/victoria-metrics:v1.159.0 -promscrape.config=/m/scrape.yml -promscrape.config.dryRun`.
+
+**Upgrade.** Change the image tag in `docker-compose.prod.yml` and `VICTORIA_METRICS_VERSION` with its checksum in
+`.github/workflows/deploy-proxy.yml`, then `dc up -d victoriametrics`. The data on the volume is kept.
+
+**Start again from nothing.** `dc stop victoriametrics`, `dc rm -f victoriametrics`, then
+`docker volume rm <project>_apiome_metrics_data` (`docker volume ls` names it) and `dc up -d victoriametrics`.
+
 ---
 
 ## 5. Bootstrap the first tenant & admin
@@ -856,6 +923,7 @@ point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BAC
 | Manual backup | `dc --profile ops run --rm backup full` |
 | Check the encryption keys | `dc --profile ops run --rm --entrypoint node backup dist/cli.js backup keys` |
 | Bootstrap tenant/user/key | `dc --profile migrate run --rm migrate tenants create …` |
+| Metrics database: what it reads | `dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=up'` |
 | Tail logs | `dc logs -f rest` |
 | Tear down (keep data) | `dc down` |
 
