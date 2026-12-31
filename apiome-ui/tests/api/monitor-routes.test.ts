@@ -5,7 +5,8 @@
  *
  * 1. Every route file under `src/app/api/monitor` is listed, with the HTTP methods it exports. The
  *    test fails when one accepts a write other than signing in or out (`MONITOR_WRITE_ROUTES`).
- * 2. The middleware's guard (`lib/auth/monitor-read-only.ts`) refuses a write under `/api/monitor`.
+ * 2. The middleware's guard (`lib/auth/monitor-read-only.ts`) refuses a write under `/api/monitor`,
+ *    and any write, anywhere in the app, that carries a `monitor_session` cookie.
  * 3. The server refuses to start with one password for both sites (`src/instrumentation.ts`).
  */
 import fs from 'node:fs';
@@ -75,9 +76,58 @@ describe('refuseMonitorWrite', () => {
     expect(refuseMonitorWrite('PUT', '/api/monitor/auth/')?.status).toBe(405);
   });
 
-  test('other paths are not its business', () => {
+  test('without a monitor session, other paths are not its business', () => {
     expect(refuseMonitorWrite('POST', '/api/admin/auth')).toBeNull();
     expect(refuseMonitorWrite('POST', '/api/monitoring')).toBeNull();
+    expect(refuseMonitorWrite('POST', '/api/projects', false)).toBeNull();
+  });
+
+  test.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+    '%s with a monitor session is a 405 anywhere',
+    (method) => {
+      for (const path of ['/api/projects', '/api/admin/auth', '/api/admin/users/1', '/projects/1']) {
+        const refusal = refuseMonitorWrite(method, path, true);
+        expect(refusal?.status).toBe(405);
+        expect(refusal?.body.error).toMatch(/Sign out of the monitor site/);
+      }
+    }
+  );
+
+  test('with a monitor session, reads and signing in and out pass', () => {
+    expect(refuseMonitorWrite('GET', '/api/projects', true)).toBeNull();
+    expect(refuseMonitorWrite('HEAD', '/admin', true)).toBeNull();
+    expect(refuseMonitorWrite('OPTIONS', '/api/projects', true)).toBeNull();
+    expect(refuseMonitorWrite('POST', '/api/monitor/auth', true)).toBeNull();
+    expect(refuseMonitorWrite('DELETE', '/api/monitor/auth/', true)).toBeNull();
+  });
+});
+
+describe('the middleware keeps a monitor session read-only', () => {
+  /** A request to the middleware, with the app's own origin so the state-change guard passes. */
+  function request(method: string, path: string, cookie?: string) {
+    const { NextRequest } = jest.requireActual('next/server');
+    const headers: Record<string, string> = {
+      origin: 'http://localhost',
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/json',
+    };
+    if (cookie) headers.cookie = cookie;
+    return new NextRequest(`http://localhost${path}`, { method, headers });
+  }
+
+  test('a write carrying the monitor_session cookie is a 405, on an API route and a page', async () => {
+    const { middleware } = await import('../../src/middleware');
+    for (const path of ['/api/projects', '/admin']) {
+      const response = await middleware(request('POST', path, 'monitor_session=anything'));
+      expect(response.status).toBe(405);
+      expect(response.headers.get('Allow')).toBe('GET, HEAD, OPTIONS');
+    }
+  });
+
+  test('a read carrying the cookie, and a write without it, are not refused for the monitor', async () => {
+    const { middleware } = await import('../../src/middleware');
+    expect((await middleware(request('GET', '/api/projects', 'monitor_session=anything'))).status).not.toBe(405);
+    expect((await middleware(request('POST', '/admin'))).status).not.toBe(405);
   });
 });
 

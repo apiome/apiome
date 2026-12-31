@@ -29,7 +29,13 @@ from fastapi.testclient import TestClient
 from app import monitor_session
 from app.config import settings
 from app.main import app
-from app.monitor_routes import MONITOR_PREFIX, MONITOR_WRITE_ROUTES, SAFE_METHODS, refuses_write
+from app.monitor_routes import (
+    MONITOR_PREFIX,
+    MONITOR_WRITE_ROUTES,
+    SAFE_METHODS,
+    _carries_monitor_session,
+    refuses_write,
+)
 from app.monitor_session import (
     read_monitor_session_claims,
     reset_monitor_revocations_for_tests,
@@ -363,6 +369,30 @@ def test_a_write_with_a_monitor_session_is_refused_anywhere(method):
 def test_a_write_to_a_monitor_route_is_refused(method):
     response = client.request(method, f"{MONITOR_PREFIX}/session", headers={"X-Monitor-Session": _mint()})
     assert response.status_code == 405
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_a_write_with_a_monitor_cookie_is_refused_anywhere(method):
+    for path in ("/v1/projects", "/v1/admin/users"):
+        response = client.request(
+            method, path, headers={"Cookie": f"other=1; monitor_session={_mint()}"}
+        )
+        assert response.status_code == 405
+        assert response.json() == {"detail": "The monitor site is read-only."}
+
+
+def test_a_read_with_a_monitor_cookie_and_sign_out_are_not_refused():
+    cookie = {"Cookie": f"monitor_session={_mint()}"}
+    assert client.get("/v1/projects", headers=cookie).status_code != 405
+    assert client.delete(f"{MONITOR_PREFIX}/session", headers=cookie).status_code != 405
+
+
+def test_carries_monitor_session_reads_the_header_and_the_cookie_by_name():
+    assert _carries_monitor_session([(b"X-Monitor-Session", b"x")]) is True
+    assert _carries_monitor_session([(b"cookie", b"a=1; monitor_session=x")]) is True
+    assert _carries_monitor_session([(b"cookie", b"not_monitor_session=x; admin_session=y")]) is False
+    assert _carries_monitor_session([(b"cookie", b"a=monitor_session")]) is False
+    assert _carries_monitor_session([]) is False
 
 
 def test_refuses_write_lets_reads_and_sign_out_through():

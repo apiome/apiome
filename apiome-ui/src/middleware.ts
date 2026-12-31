@@ -26,10 +26,11 @@
  * no origin check of their own; a route that takes a file is listed in that module.
  *
  * And it keeps the monitor site read-only (`lib/auth/monitor-read-only.ts`, OPS-1.26, #8383): a write
- * under `/api/monitor` other than signing in or out is refused with `405`.
+ * other than signing in to or out of the monitor site is refused with `405` when it goes under
+ * `/api/monitor` or carries a `monitor_session` cookie, on any path (server actions included).
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { refuseMonitorWrite } from '@lib/auth/monitor-read-only';
+import { MONITOR_SESSION_COOKIE_NAME, refuseMonitorWrite } from '@lib/auth/monitor-read-only';
 import { refuseStateChange } from '@lib/auth/state-change-guard';
 import { FEATURE_GITLIKE } from '@lib/feature-flags';
 import { isApiRouteDisabled } from '@lib/gitlike-route-guard';
@@ -39,6 +40,19 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next();
 
   const { pathname } = request.nextUrl;
+
+  const monitorRefusal = refuseMonitorWrite(
+    request.method,
+    pathname,
+    request.cookies.has(MONITOR_SESSION_COOKIE_NAME)
+  );
+  if (monitorRefusal) {
+    return NextResponse.json(monitorRefusal.body, {
+      status: monitorRefusal.status,
+      headers: { Allow: 'GET, HEAD, OPTIONS' },
+    });
+  }
+
   if (!pathname.startsWith('/api/')) {
     return response;
   }
@@ -57,14 +71,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const refusal = refuseStateChange(request.method, pathname, request.headers);
   if (refusal) {
     return NextResponse.json(refusal.body, { status: refusal.status });
-  }
-
-  const monitorRefusal = refuseMonitorWrite(request.method, pathname);
-  if (monitorRefusal) {
-    return NextResponse.json(monitorRefusal.body, {
-      status: monitorRefusal.status,
-      headers: { Allow: 'GET, HEAD, OPTIONS' },
-    });
   }
 
   if (FEATURE_GITLIKE) {

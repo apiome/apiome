@@ -13,7 +13,8 @@ admin session does not.
 **Read-only** (owner, 2026-12-30). The monitor API accepts no request that changes anything: sign-out
 is its one write (:data:`MONITOR_WRITE_ROUTES`), and ``test_monitor_routes.py`` lists the routes under
 ``/v1/monitor`` and fails when another accepts a write. :class:`MonitorReadOnlyMiddleware` refuses,
-anywhere in the API, a request that would change something while it carries a monitor session.
+anywhere in the API, a request that would change something while it carries a monitor session, as
+the ``X-Monitor-Session`` header or the ``monitor_session`` cookie.
 """
 
 from __future__ import annotations
@@ -41,6 +42,9 @@ MONITOR_PREFIX = "/v1/monitor"
 
 #: The only (method, path) pairs under the monitor prefix that write: signing out.
 MONITOR_WRITE_ROUTES = frozenset({("DELETE", f"{MONITOR_PREFIX}/session")})
+
+#: Name of the cookie that carries the monitor session (as in apiome-ui).
+MONITOR_SESSION_COOKIE = "monitor_session"
 
 #: Methods that change nothing.
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -144,10 +148,11 @@ def delete_monitor_session(
 class MonitorReadOnlyMiddleware:
     """Pure-ASGI: refuse a request that would change something while it carries a monitor session.
 
-    A monitor session is for reading. A request with an ``X-Monitor-Session`` header, or to a
-    monitor route, whose method is not ``GET``, ``HEAD`` or ``OPTIONS`` is answered ``405`` before
-    any route runs, unless it is one of :data:`MONITOR_WRITE_ROUTES` (signing out). While the
-    monitor site is off, every request under ``/v1/monitor`` is answered ``404``, whatever its method.
+    A monitor session is for reading. A request with an ``X-Monitor-Session`` header or a
+    ``monitor_session`` cookie, or to a monitor route, whose method is not ``GET``, ``HEAD`` or
+    ``OPTIONS`` is answered ``405`` before any route runs, unless it is one of
+    :data:`MONITOR_WRITE_ROUTES` (signing out). While the monitor site is off, every request under
+    ``/v1/monitor`` is answered ``404``, whatever its method.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -175,7 +180,7 @@ class MonitorReadOnlyMiddleware:
         if scope["type"] == "http" and refuses_write(
             scope.get("method", "GET"),
             scope.get("path", ""),
-            any(name.lower() == b"x-monitor-session" for name, _ in scope.get("headers", [])),
+            _carries_monitor_session(scope.get("headers", [])),
         ):
             response = JSONResponse(
                 {"detail": "The monitor site is read-only."},
@@ -193,7 +198,8 @@ def refuses_write(method: str, path: str, has_monitor_session: bool) -> bool:
     Args:
         method: The HTTP method.
         path: The request path.
-        has_monitor_session: Whether it carries an ``X-Monitor-Session`` header.
+        has_monitor_session: Whether it carries an ``X-Monitor-Session`` header or a
+            ``monitor_session`` cookie.
 
     Returns:
         ``True`` for a write (any method but GET, HEAD, OPTIONS) made with a monitor session or to a
@@ -206,6 +212,22 @@ def refuses_write(method: str, path: str, has_monitor_session: bool) -> bool:
     if (method, normalized) in MONITOR_WRITE_ROUTES:
         return False
     return has_monitor_session or _on_monitor_route(normalized)
+
+
+def _carries_monitor_session(headers: list[tuple[bytes, bytes]]) -> bool:
+    """Whether raw ASGI headers carry a monitor session: the header, or the cookie by name.
+
+    Only presence counts, never validity: a write made with any monitor session is refused.
+    """
+    for name, value in headers:
+        lowered = name.lower()
+        if lowered == b"x-monitor-session":
+            return True
+        if lowered == b"cookie":
+            for part in value.decode("latin-1").split(";"):
+                if part.split("=", 1)[0].strip() == MONITOR_SESSION_COOKIE:
+                    return True
+    return False
 
 
 def _on_monitor_route(path: str) -> bool:

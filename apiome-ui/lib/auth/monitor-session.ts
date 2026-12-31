@@ -15,6 +15,7 @@
  * Server-only.
  */
 import { resolveMonitorSigningKey } from './monitor-config';
+import { MONITOR_SESSION_COOKIE_NAME } from './monitor-read-only';
 import { isMonitorSessionRevoked, revokeMonitorSession } from './monitor-session-revocations';
 import {
   mintSignedSessionToken,
@@ -25,7 +26,7 @@ import {
 import { REST_API_BASE_URL } from '../rest-auth';
 
 /** Name of the cookie that carries the monitor session. */
-export const MONITOR_SESSION_COOKIE = 'monitor_session';
+export const MONITOR_SESSION_COOKIE = MONITOR_SESSION_COOKIE_NAME;
 
 /** Header that carries the monitor session to apiome-rest. */
 export const MONITOR_SESSION_HEADER = 'X-Monitor-Session';

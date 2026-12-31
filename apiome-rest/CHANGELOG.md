@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `MONITOR_PASSWORD` is unset.
   - The sign-out list is kept in memory as well as in `apiome.monitor_session_revocations`, so a
     signed-out session is refused with PostgreSQL stopped.
-  - Read-only: a write carrying `X-Monitor-Session`, or to `/v1/monitor` other than sign-out, is a 405.
+  - Read-only: a write carrying `X-Monitor-Session` or a `monitor_session` cookie, or to `/v1/monitor`
+    other than sign-out, is a 405.
   - New settings `MONITOR_PASSWORD`, `MONITOR_SESSION_SECRET`; either equal to its `ADMIN_`
     counterpart stops start-up.
 

@@ -19,7 +19,9 @@ sign-in providers or users. (#8383)
   the password.
 - **Neither password opens the other site.** The same value for `MONITOR_PASSWORD` and
   `ADMIN_PASSWORD` is refused at start-up.
-- **Read-only.** A monitor session changes nothing: only signing in and out write.
+- **Read-only.** A monitor session changes nothing: only signing in and out write. While a browser
+  holds a monitor session, every change it asks for anywhere in Apiome is refused; sign out of the
+  monitor site first.
 - **It needs no PostgreSQL.** A new sign-in works with PostgreSQL stopped, and a signed-out cookie
   is still refused: the sign-out list is kept in memory as well as in PostgreSQL.
 - Guesses are limited per address and for everyone, as on the admin console, with a count of their own.
@@ -30,6 +32,6 @@ sign-in providers or users. (#8383)
 
 - `GET /v1/monitor/session` and `DELETE /v1/monitor/session`, for the monitor session only (the
   `monitor_session` cookie or the `X-Monitor-Session` header); 404 while the site is off. A write
-  made with an `X-Monitor-Session` header is refused with 405. See [Monitor](/reference/rest/monitor).
+  made with the `monitor_session` cookie or the `X-Monitor-Session` header is refused with 405. See [Monitor](/reference/rest/monitor).
 
 apiome-ui 0.804.0, apiome-rest 1.992.0 (OpenAPI 1.804.0), apiome-db 0.346.0 (V521), apiome-docs 0.751.0.
