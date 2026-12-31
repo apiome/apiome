@@ -36,6 +36,9 @@ class FakeDb:
             }
             self.rows.append(row)
             return [{"id": row["id"]}]
+        if "SELECT id, version FROM apiome.ops_event" in query:
+            deploys = [r for r in self.rows if r["kind"] == "deploy" and r["service"] == params[0]]
+            return [deploys[-1]] if deploys else []
         if "UPDATE apiome.ops_event" in query:
             text, _, event_id = params
             for row in self.rows:
@@ -62,6 +65,33 @@ def test_a_new_version_is_a_new_event():
     record_deploy(db, "rest-api", "1.2.4")
     record_deploy(db, "rest-worker", "1.2.4")
     assert len(db.rows) == 3
+
+
+def test_a_rollback_to_an_earlier_version_is_recorded():
+    db = FakeDb()
+    assert record_deploy(db, "rest-api", "1.2.3") is True
+    assert record_deploy(db, "rest-api", "1.2.4") is True
+    assert record_deploy(db, "rest-api", "1.2.3") is True
+    assert record_deploy(db, "rest-api", "1.2.3") is False
+    assert [r["version"] for r in db.rows] == ["1.2.3", "1.2.4", "1.2.3"]
+
+
+def test_replicas_racing_on_one_transition_write_one_event():
+    db = FakeDb()
+    record_deploy(db, "rest-api", "1.2.3")
+    # Both replicas read the same latest event before either writes.
+    real = db.execute_query
+    stale = real("SELECT id, version FROM apiome.ops_event", ("rest-api",))
+    reads = iter([stale, stale])
+
+    def racing(query, params=None):
+        if "SELECT id, version FROM apiome.ops_event" in query:
+            return next(reads)
+        return real(query, params)
+
+    db.execute_query = racing
+    assert [record_deploy(db, "rest-api", "1.2.4") for _ in range(2)] == [True, False]
+    assert len(db.rows) == 2
 
 
 def test_record_deploy_never_raises():

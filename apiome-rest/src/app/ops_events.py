@@ -4,8 +4,10 @@
 a service started on a new version (``deploy``), a setting or state changed (``change``), or a
 limit drawn on a chart was crossed (``threshold``).
 
-* **One event per version.** :func:`record_deploy` writes under the key ``deploy:<service>:<version>``;
-  the table's unique index on ``dedup_key`` makes five replicas starting on one version write one row.
+* **One event per change of version.** :func:`record_deploy` skips a version the service's latest
+  deploy already has, and writes under the key ``deploy:<service>:<version>:after:<previous event>``;
+  the table's unique index on ``dedup_key`` makes five replicas starting on one version write one row,
+  and a rollback (A -> B -> A) is recorded.
 * **Marks only.** A threshold crossing is a mark on the timeline. Nothing here sends an alert.
 * **Never in the way.** Recording at start is best effort: a failure is logged and the service starts.
 * **Notes** are added by a platform administrator through the admin console
@@ -90,22 +92,41 @@ def record_event(
 
 
 def record_deploy(db: Any, service: str, version: str) -> bool:
-    """Record that ``service`` started on ``version``, once per version, and never raise.
+    """Record that ``service`` started on ``version``, once per change of version, and never raise.
+
+    The dedup key names the transition (the version and the deploy event it follows), not the
+    version alone: five replicas starting on one version read the same previous event and write
+    one row, while a rollback (A -> B -> A) follows a different event and is recorded.
 
     Returns:
-        True when this call wrote the event; False when another replica already had, or when
-        recording failed (logged as ``ops_event.record_failed``).
+        True when this call wrote the event; False when the service's latest deploy is already
+        this version, when another replica already wrote it, or when recording failed (logged
+        as ``ops_event.record_failed``).
     """
     if not service or not version:
         return False
     try:
+        latest = db.execute_query(
+            """
+            SELECT id, version FROM apiome.ops_event
+            WHERE kind = 'deploy' AND service = %s
+            ORDER BY occurred_at DESC, id DESC
+            LIMIT 1
+            """,
+            (_clip(service, 100),),
+        )
+        previous = "none"
+        if latest:
+            if latest[0]["version"] == version:
+                return False
+            previous = str(latest[0]["id"])
         return record_event(
             db,
             kind="deploy",
             service=service,
             summary=f"{service} {version} deployed",
             version=version,
-            dedup_key=f"deploy:{service}:{version}",
+            dedup_key=f"deploy:{service}:{version}:after:{previous}",
         )
     except Exception as exc:  # noqa: BLE001 - the timeline must never stop a service from starting
         _log.warning("ops_event.record_failed", service=service, error=str(exc))

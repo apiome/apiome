@@ -41,4 +41,4 @@ CREATE INDEX IF NOT EXISTS ops_event_occurred_at_idx
 
 COMMENT ON TABLE apiome.ops_event IS
     'OPS-1.5 (#8176): the operations timeline. kind is deploy, change or threshold; dedup_key makes '
-    'a recording idempotent (deploy:<service>:<version>). note is added by a platform admin only.';
+    'a recording idempotent (deploy:<service>:<version>:after:<previous event>). note is added by a platform admin only.';

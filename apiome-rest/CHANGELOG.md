@@ -6,11 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.992.1] - 2026-12-31
+
+### Fixed
+- **A rollback now shows on the operations timeline** (#8176). The deploy dedup key was permanent per service and version, so A → B → A wrote no event for the second A. `record_deploy` now skips only a version the service's latest deploy already has, and the key names the transition, so replicas still write one row.
+
 ## [1.992.0] - 2026-12-31
 
 ### Added
 - **The operations timeline** (OPS-1.5, #8176). OpenAPI 1.804.0.
-  - Each REST process records its version at start in `apiome.ops_event` (migration V521), once per service and version.
+  - Each REST process records its version at start in `apiome.ops_event` (migration V521), once for each change of version (a rollback is recorded too).
   - `GET /v1/ops/events` reads the timeline; `PUT /v1/ops/events/{id}/note` adds a note (admin session).
   - `GET /v1/ops/backups/history`: backups with size and duration, missed nights, the last practised restore.
 
