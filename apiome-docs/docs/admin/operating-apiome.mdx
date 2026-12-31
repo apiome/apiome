@@ -32,7 +32,8 @@ Production applies
 `docker-compose.prod.yml` on
 top of `docker-compose.yml`: it adds
 `caddy` (TLS from Let's Encrypt, the only service with host ports — `80` and `443`), `backup`
-(encrypted scheduled backups) and the Studio image, and keeps `seed` out of `up`. The Studio image
+(encrypted scheduled backups), the Studio image and `victoriametrics` (the
+[metrics history](#metrics-history)), and keeps `seed` out of `up`. The Studio image
 builds from `private-suite/designer/Dockerfile` with the `private-suite` repository checked out
 beside `apiome-ui` in the same tree, so `docker compose build` leaves the web app and Studio on the
 same sign-in code; rebuild both whenever you move the checkout.
@@ -1512,6 +1513,34 @@ The database already holds the shared job table (`apiome.job`), the scheduler's 
 (`apiome.job_schedule`) and the history of finished jobs (`apiome.job_history`), from migration
 `V496`. The scheduler writes the schedules and queues the scheduled jobs; the worker runs them.
 Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel.
+
+## Metrics history
+
+In production, `victoriametrics` keeps a history of every service's metrics, for the operations
+dashboard. Every 15 seconds it reads `rest`, `apiome-worker`, `apiome-scheduler`, `mcp`, `mock`,
+`studio` and `browse` (the list is `deploy/metrics/scrape.yml`), and its own numbers. For each service
+it stores `up`: 1 when the service answered with metrics, 0 when it did not.
+
+- **Private.** It has no published port and no route in the proxy. Only services on the Compose
+  network reach it.
+- **Kept across restarts.** The history is on its own volume, `apiome_metrics_data`. A restart of any
+  service, or of the database, loses nothing.
+- **Never in the way.** No service waits for it or calls it to serve a user. Stopped, it leaves a gap in
+  the graphs, and sign-in, import, export and MCP work as before.
+- **Not backed up.** Losing it loses graphs, never product data.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `APIOME_METRICS_RETENTION` | `60d` | How long the history is kept. The dashboard compares 30 days with the 30 before them, so keep at least `60d`. |
+| `APIOME_METRICS_MIN_FREE_DISK` | `5GB` | It stops writing while less than this is free on its disk, which PostgreSQL shares. |
+| `APIOME_METRICS_MEMORY_LIMIT` | `512m` | The container's memory limit. |
+| `APIOME_METRICS_CPUS` | `0.5` | The container's processor limit. |
+
+Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
+and `up` for each service, about 1,050 series, that is 200 MB a month and 400 MB at the default
+retention. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
+to measure your own, and how to check, change and upgrade it. Why VictoriaMetrics and not Prometheus:
+`docs/decisions/0003-metrics-history-in-victoriametrics.md`.
 
 ## What the public proxy blocks
 

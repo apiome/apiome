@@ -8,6 +8,8 @@ name: Deploy Proxy
 # `deploy/tests/test_check_browse.py` tests the check that runs after a Browse deploy (REL-10, #8098), and
 # that every setting Browse's code reads is in the runbook and in the Compose service.
 # `deploy/tests/test_check_ui.py` tests the check that runs after a UI deploy (REL-20, #8110).
+# `deploy/tests/test_metrics_db.py` checks the private metrics database (OPS-1.1, #8172): no port, no
+# route, nothing waits for it, and a number scraped before a restart is read after it.
 #
 # Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
 
@@ -50,6 +52,10 @@ jobs:
       # sha512 of caddy_2.8.4_linux_amd64.tar.gz, from the release's checksums file.
       CADDY_SHA512: b8bec15d14fb033562af9f207850027bcbaa1f891edc9efe00d38bf39e1bf9944f8b6b8eba041ddd4c171cd70c905174c704d705be2f23bc678fe1eaf37a2485
       CADDY_REQUIRED: '1'
+      # The image tag of `victoriametrics` in docker-compose.prod.yml, and the sha256 of
+      # victoria-metrics-linux-amd64-v1.159.0.tar.gz from the release's checksums file.
+      VICTORIA_METRICS_VERSION: 1.159.0
+      VICTORIA_METRICS_SHA256: 0c618112363f0e9e98969f344e3d8f478a523a8e040eb87c386d9d722806127f
       ACME_EMAIL: ops@example.test
       DEPLOY_API_DOMAIN: api.example.test
       DEPLOY_MCP_DOMAIN: mcp.example.test
@@ -90,6 +96,23 @@ jobs:
 
       - name: UI deploy check tests
         run: python3 -m unittest -v deploy/tests/test_check_ui.py
+
+      # The metrics database (OPS-1.1, #8172): the version `victoriametrics` in docker-compose.prod.yml
+      # pins, verified against its checksum, restarted on its own data with the Compose file's flags.
+      - name: Install VictoriaMetrics
+        run: |
+          set -euo pipefail
+          archive="victoria-metrics-linux-amd64-v${VICTORIA_METRICS_VERSION}.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/v${VICTORIA_METRICS_VERSION}/$archive"
+          echo "${VICTORIA_METRICS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" victoria-metrics-prod
+          echo "VICTORIA_METRICS_BIN=$RUNNER_TEMP/victoria-metrics-prod" >> "$GITHUB_ENV"
+
+      - name: Metrics database tests
+        env:
+          VICTORIA_METRICS_REQUIRED: '1'
+        run: python3 -m unittest -v deploy/tests/test_metrics_db.py
 
       # Browse is off without its profile, and has the public address with it.
       - name: Compose configuration
