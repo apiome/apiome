@@ -1,0 +1,29 @@
+---
+slug: provider-buttons-behind-the-proxy
+title: "Why a saved sign-in provider can lose its button behind the proxy"
+description: "The sign-in guide names the 404 the public proxy gives the app, nginx can let one private range through, and the test stack no longer seeds the wrong database."
+authors: [apiome]
+---
+
+Since the public proxy began hiding internal paths, an app that reaches the REST API through its public
+name offers no provider saved on **System settings**. The guides now say so, and how to fix it.
+
+{/* truncate */}
+
+### For operators
+
+- **The log line is in the guide.** `resolved endpoint returned 404; using env config` means the app
+  called the REST API through the proxy. See
+  [Troubleshoot sign-in](/admin/troubleshoot-sign-in#1-the-service-token-is-missing-or-differs).
+- **nginx can let one private range through.** `deploy/nginx/apiome.conf` has the block, commented out.
+  Every other address still gets `404`. See
+  [What the public proxy blocks](/admin/operating-apiome#what-the-public-proxy-blocks).
+
+### Fixed
+
+- **The test stack no longer loads the seed into the default database.** Started from a linked
+  directory with `APIOME_TEST_STACK_PG_URL` set, `scripts/test-stack.sh up` got no address for its
+  scratch database, and migrated and seeded the default local one. It now gets the address, and stops
+  before migrating when it has none.
+
+apiome-docs 0.746.19.

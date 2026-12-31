@@ -19,6 +19,7 @@
  * `pg` is resolved from the apiome-db workspace, which `scripts/test-stack.sh` installs first.
  */
 
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -194,6 +195,8 @@ export async function main(argv) {
   return 2;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node gives `import.meta.url` with links resolved, so the script's path is resolved the same way:
+// started through a linked directory it otherwise did nothing and still exited 0.
+if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = await main(process.argv.slice(2));
 }
