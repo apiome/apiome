@@ -58,8 +58,10 @@ Each kind reports:
 | `registered` | Whether this release has a handler for the kind. `false` means rows of a kind no worker can run. |
 | `alerts` | The state of the kind's `queue_age`, `lease_expiries` and `no_worker` alerts: `ok`, `firing` or `off` |
 
-The worker's and scheduler's own `/metrics` on port `8001` still report what that one process is
-doing. See [Process roles](./operating-apiome.mdx#process-roles).
+The worker's and scheduler's own `/status` on port `8001` still reports what that one process is
+doing. See [Process roles](./operating-apiome.mdx#process-roles). The same figures are kept over time in the
+[metrics history](./operating-apiome.mdx#what-rest-the-worker-and-the-scheduler-publish), published by the active
+scheduler.
 
 ## Alerts
 
@@ -197,7 +199,7 @@ every worker ([Pools and fairness](./background-jobs.mdx#pools-and-fairness)). T
 
 | Alert | Check | Then |
 | --- | --- | --- |
-| `queue_age` | `running` of the kind and its pool's size on a worker's `/metrics` | Add workers or slots (`APIOME_JOB_POOLS`), or hold back a noisy tenant |
+| `queue_age` | `running` of the kind and its pool's size on a worker's `/status` | Add workers or slots (`APIOME_JOB_POOLS`), or hold back a noisy tenant |
 | `lease_expiries` | The workers' logs and restarts around the time: memory kills, out-of-memory, crashes | Raise the worker's memory, or the kind's limits |
 | `no_worker` | Are workers up, and does one run the kind's pool? | Start a worker, or fix `APIOME_JOB_WORKER_POOLS` |
-| `scheduler_lag` | Is a scheduler up? Its `/metrics` shows `scheduler.leader` and `last_tick_at` | Start or restart the scheduler. A standby takes over within `APIOME_JOB_SCHEDULER_STANDBY_SECONDS`. |
+| `scheduler_lag` | Is a scheduler up? Its `/status` shows `scheduler.leader` and `last_tick_at` | Start or restart the scheduler. A standby takes over within `APIOME_JOB_SCHEDULER_STANDBY_SECONDS`. |

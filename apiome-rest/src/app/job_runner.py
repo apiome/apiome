@@ -120,7 +120,7 @@ _live: Dict[str, Any] = {"runner": None, "listener": None}
 
 
 def runner_status() -> Dict[str, Any]:
-    """This process's runner state, for the role's ``/metrics``.
+    """This process's runner state, for the role's ``/status`` and ``/metrics``.
 
     Returns:
         ``running`` (kinds at work now); since start: ``succeeded_total``, ``failed_total``,

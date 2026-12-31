@@ -8,7 +8,9 @@ Three concerns, one module:
    back in the response header, and logs one structured access line per request with the final
    status and wall-clock latency. This is what makes a failing request diagnosable from logs alone.
 
-2. **In-process metrics.** :class:`MetricsRegistry` accumulates request counts (overall and by HTTP
+2. **In-process metrics.** Each request is also recorded in the Prometheus histograms of
+   :mod:`app.prometheus_metrics` (OPS-1.2), which the metrics database collects from every replica.
+   :class:`MetricsRegistry` accumulates request counts (overall and by HTTP
    status class), an error count (5xx) and a bounded rolling window of latencies, so the ops
    dashboard can report request rate, error rate and latency percentiles without an external metrics
    backend. It is a single, thread-safe, per-process instance (this is "minimal ops visibility", not
@@ -35,7 +37,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp
 
-from . import authz_cache, statement_stats
+from . import authz_cache, prometheus_metrics, statement_stats
 from .config import settings
 from .logging_config import bind_contextvars, clear_contextvars, get_logger
 
@@ -244,8 +246,18 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
                 response.headers.append("Server-Timing", server_timing_value(db_stats))
             return response
         finally:
-            latency_ms = (time.monotonic() - start) * 1000.0
+            elapsed = time.monotonic() - start
+            latency_ms = elapsed * 1000.0
             metrics.request_finished(status_code=status_code, latency_ms=latency_ms)
+            # The same request, in the Prometheus histograms by route template (OPS-1.2, #8173).
+            # The router has stored the matched route in the shared scope by now.
+            prometheus_metrics.observe_request(
+                request.scope,
+                method=request.method,
+                status_code=status_code,
+                seconds=elapsed,
+                sql_statements=db_stats.count,
+            )
             statement_stats.end_request(db_token)
             authz_cache.end_request(authz_memo, authz_token)
             # One structured access line per request. At INFO so it is on by default; demote noisy

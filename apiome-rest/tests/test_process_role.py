@@ -367,11 +367,12 @@ def test_role_app_serves_only_health_and_metrics(role, monkeypatch):
     monkeypatch.setattr(ops_routes, "_readiness_payload", lambda: (200, {"status": "ready", "database": "connected"}))
     role_app = build_role_app(role, run_lifespan=False)
     paths = {getattr(r, "path", None) for r in role_app.routes}
-    assert paths == {"/livez", "/readyz", "/health", "/metrics"}
+    assert paths == {"/livez", "/readyz", "/health", "/metrics", "/status"}
     with TestClient(role_app) as client:
         assert client.get("/livez").json() == {"status": "alive"}
         assert client.get("/readyz").status_code == 200
-        body = client.get("/metrics").json()
+        assert client.get("/metrics").headers["content-type"].startswith("text/plain")
+        body = client.get("/status").json()
         assert body["role"] == role
         assert set(body) == {
             "role",

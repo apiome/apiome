@@ -1081,7 +1081,7 @@ You can run more than one worker. Every queue the worker drains is claimed with
 You can run more than one scheduler too. **One scheduler is active at a time**: it holds a
 database lock for as long as its connection lives. The others are standbys that ask for the lock
 every `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) and take over when the active one stops
-or loses its connection. `/metrics` says which one is active (`scheduler.leader`).
+or loses its connection. `/status` says which one is active (`scheduler.leader`).
 
 Run at least one of each. A scheduler without a worker queues jobs that nobody runs, and a worker
 without a scheduler runs its four queue loops but no scheduled job. An API without a worker accepts
@@ -1096,12 +1096,13 @@ inside the network, for health checks:
 | `/livez` | `200` while the process is up; never touches the database |
 | `/readyz` | `200` when the database answers, `503` when it does not |
 | `/health` | Like `/readyz`, plus the toolchain and document store, as on the API |
-| `/metrics` | JSON: the role, uptime, the background tasks it started, the ticks running now and its `DB_POOL_MAX_IN_USE`. A scheduler adds `scheduler` (`leader`, when it last looked, how many jobs it queued and how many slots it skipped); a worker adds `runner` (see [The job runner](#the-job-runner)) |
+| `/status` | JSON: the role, uptime, the background tasks it started, the ticks running now and its `DB_POOL_MAX_IN_USE`. A scheduler adds `scheduler` (`leader`, when it last looked, how many jobs it queued and how many slots it skipped); a worker adds `runner` (see [The job runner](#the-job-runner)). Before release 1.1 this was `/metrics` |
+| `/metrics` | The same process's numbers in the Prometheus format, for the [metrics history](#what-rest-the-worker-and-the-scheduler-publish) |
 
 Check what a role started:
 
 ```bash
-docker compose exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics').read().decode())"
+docker compose exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/status').read().decode())"
 ```
 
 The startup log says the same:
@@ -1203,7 +1204,7 @@ Keep the orchestrator's stop timeout above that value.
 | `APIOME_JOB_LISTEN` | `true` | `false` turns the listening connection off; the worker then finds jobs by the scan alone |
 | `APIOME_JOB_CHILD_KILL_GRACE_SECONDS` | `5` | Seconds a job's child process gets to exit before it is killed outright |
 
-A worker's `/metrics` has a `runner` object:
+A worker's `/status` has a `runner` object:
 
 | Field | Means |
 | --- | --- |
@@ -1536,9 +1537,99 @@ it stores `up`: 1 when the service answered with metrics, 0 when it did not.
 | `APIOME_METRICS_MEMORY_LIMIT` | `512m` | The container's memory limit. |
 | `APIOME_METRICS_CPUS` | `0.5` | The container's processor limit. |
 
+### What REST, the worker and the scheduler publish
+
+REST serves its numbers on `GET /v1/internal/metrics`, and the worker and the scheduler on `GET /metrics`
+of their health port (`APIOME_ROLE_HEALTH_PORT`, `8001`). All three answer in the Prometheus text format.
+None of them is public: the proxy answers `404` for `/v1/internal/*` ([below](#what-the-public-proxy-blocks)),
+and the health port is never published. Neither path asks for a key.
+
+**Labels are bounded.** `route` is the route's template, such as `/v1/projects/{tenant_slug}`, never the
+address asked for; a request no route answered (an unknown path, or one refused before routing) is
+`unmatched`. `method` is `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` or `other`.
+`status_class` is `1xx` to `5xx`. A job `kind` is one this release registers, or `other`. No label holds a
+workspace, a user, an address, an id or an error message, so an unknown path adds no series.
+
+Requests, from each REST replica:
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_http_request_duration_seconds` | Histogram | Seconds | `route`, `method`, `status_class` | Time to answer a request. 12 buckets, 5 ms doubling to 10.24 s, then `+Inf` |
+| `apiome_http_requests_in_flight` | Gauge | Requests | none | Requests being answered now |
+| `apiome_http_server_errors_total` | Counter | Requests | `route`, `method` | Requests answered with a 5xx status |
+| `apiome_http_request_sql_statements` | Histogram | Statements | none | SQL statements one request sent to PostgreSQL. Buckets 0, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, then `+Inf` |
+| `apiome_http_sql_statements_total` | Counter | Statements | `route`, `method` | SQL statements requests sent, by route. Divided by the route's request count, the statements per request |
+
+The request histograms add up across replicas. The p99 of every replica together is
+`histogram_quantile(0.99, sum by (le) (rate(apiome_http_request_duration_seconds_bucket[5m])))`; add
+`route` to the `by` for each route's p99. Recording a request costs a few microseconds.
+
+The database pool, from REST, the worker and the scheduler:
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_db_pool_connections_in_use` | Gauge | Connections | none | Database connections the process holds now |
+| `apiome_db_pool_connections_max` | Gauge | Connections | none | `DB_POOL_MAX_IN_USE`, the most it may hold (`0`: no limit) |
+| `apiome_db_pool_exhausted_total` | Counter | Connections | none | Connections refused because the most were already in use |
+
+Imports and exports, from each process that runs them (REST and the worker):
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_import_export_jobs_total` | Counter | Jobs | `kind` (`import`, `export`), `adapter`, `format`, `outcome` (`completed`, `failed`, `canceled`) | Import and export jobs that ended |
+| `apiome_import_export_stage_runs_total` | Counter | Stages | `kind`, `stage`, `outcome` | Stages run; `outcome="failed"` is a failure at that stage |
+| `apiome_import_export_failures_total` | Counter | Jobs | `kind`, `code`, `adapter` | Failures by error code |
+
+`adapter` and `format` are the registered import sources and export formats, `stage` and `code` the
+documented stages and error codes; anything else is `other`. `GET /v1/ops/import-export` lists every value.
+
+The job runner, from each worker:
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_job_runner_jobs_total` | Counter | Jobs | `outcome` (`succeeded`, `failed`, `cancelled`, `timed_out`, `memory_killed`, `released`) | Jobs this worker ended, as in its `/status` |
+| `apiome_job_pool_slots` | Gauge | Slots | `pool` | The pool's slots in this worker |
+| `apiome_job_pool_slots_busy` | Gauge | Slots | `pool` | Slots running a job now |
+| `apiome_job_runner_listening` | Gauge | 1 or 0 | none | 1 while the worker hears new jobs at once |
+
+The scheduler, from each scheduler:
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_scheduler_leader` | Gauge | 1 or 0 | none | 1 on the active scheduler |
+| `apiome_scheduler_last_pass_age_seconds` | Gauge | Seconds | none | Since it last looked for due schedules; absent before its first pass |
+| `apiome_scheduler_enqueued_total` | Counter | Jobs | none | Scheduled jobs it queued |
+| `apiome_scheduler_skipped_total` | Counter | Runs | none | Scheduled runs it skipped because the last one was still queued |
+
+The job queue, read from the shared job table at each collection by the **active scheduler only**, so it
+is counted once for the whole installation. With `APIOME_ROLE=all` the API process is the scheduler and
+publishes it. The figures are those of [Watch and run the job queue](./watch-the-job-queue.mdx):
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_job_queue_read_ok` | Gauge | 1 or 0 | none | 0 when the job table could not be read; the figures below are then absent |
+| `apiome_jobs_queued` | Gauge | Jobs | `kind` | Jobs queued, due or not |
+| `apiome_jobs_waiting` | Gauge | Jobs | `kind` | Jobs due and waiting for a worker |
+| `apiome_jobs_oldest_waiting_seconds` | Gauge | Seconds | `kind` | How long the oldest due job has waited |
+| `apiome_jobs_running` | Gauge | Jobs | `kind` | Jobs running now |
+| `apiome_jobs_window_seconds` | Gauge | Seconds | none | The window of the figures below, `APIOME_JOB_ALERT_WINDOW_SECONDS` |
+| `apiome_jobs_finished_in_window` | Gauge | Jobs | `kind`, `outcome` (`succeeded`, `failed`, `cancelled`) | Jobs that ended in the window |
+| `apiome_jobs_retried_in_window` | Gauge | Jobs | `kind` | Jobs that ended in the window after more than one attempt |
+| `apiome_jobs_lease_expiries_in_window` | Gauge | Jobs | `kind` | Jobs that lost their lease in the window |
+| `apiome_jobs_run_time_seconds` | Gauge | Seconds | `kind`, `quantile` (`0.5`, `0.95`, `0.99`, `1` for the longest) | Run time of the jobs that ended in the window |
+| `apiome_schedule_lag_seconds` | Gauge | Seconds | `schedule` | How long a schedule has been due without being queued |
+
+The JSON of `GET /v1/ops/metrics` is unchanged: it is one replica's last 4,096 requests, for the
+current ops page.
+
+### How much disk it takes
+
 Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
 and `up` for each service, about 1,050 series, that is 200 MB a month and 400 MB at the default
-retention. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
+retention. REST adds 14 series for each route, method and status class that has answered at least once,
+and one more for each route that runs SQL, on each replica: a replica that has answered 300 routes adds
+about 5,000. The worker and scheduler add a few dozen each, and the job queue about 7 for each job
+kind. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
 to measure your own, and how to check, change and upgrade it. Why VictoriaMetrics and not Prometheus:
 `docs/decisions/0003-metrics-history-in-victoriametrics.md`.
 

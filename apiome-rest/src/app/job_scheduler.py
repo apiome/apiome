@@ -221,7 +221,7 @@ _status: Dict[str, Any] = {"leader": False, "last_tick_at": None, "enqueued_tota
 
 
 def scheduler_status() -> Dict[str, Any]:
-    """This process's scheduler state, for the role's ``/metrics``.
+    """This process's scheduler state, for the role's ``/status`` and ``/metrics``.
 
     Returns:
         ``leader`` (holds the lock), ``last_tick_at`` (``time.time()`` of the last pass, or

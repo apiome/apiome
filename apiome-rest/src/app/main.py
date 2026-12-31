@@ -110,6 +110,7 @@ from .identity_routes import router as identity_router
 from .import_original_routes import router as import_original_router
 from .import_sources_routes import router as import_sources_router
 from .internal_auth_event_routes import router as internal_auth_event_router
+from .internal_metrics_routes import router as internal_metrics_router
 from .jsonschema_generator import generate_class_jsonschema_spec, generate_jsonschema_spec
 from .license_routes import router as license_router
 from .linked_account_token_crypto import validate_linked_account_token_keys
@@ -333,7 +334,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.802.7",
+    version="1.803.0",
 )
 
 
@@ -926,6 +927,9 @@ app.include_router(sso_provider_admin_router)
 app.include_router(sso_provider_internal_router)
 app.include_router(tenant_sso_router)
 app.include_router(internal_auth_event_router)
+# Metrics in the Prometheus format for the private metrics database (OPS-1.2, #8173):
+# GET /v1/internal/metrics, which the public proxy answers 404 for.
+app.include_router(internal_metrics_router)
 # Super-admin installation sign-up policy (SGN-1.4, #5653): GET/PUT /v1/admin/signup-policy —
 # open / invite_only / closed + allowed email domains, DB-first with AUTH_SIGNUP_DISABLED fallback.
 app.include_router(signup_policy_router)

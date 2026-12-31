@@ -6,8 +6,9 @@
 # target answered in the Prometheus format, 0 otherwise) and `scrape_duration_seconds` for the target,
 # so every service has a history from the first day, before it publishes metrics of its own.
 #
-# A service's metrics path is set by the ticket that makes it publish them: REST, worker and scheduler
-# in #8173, MCP, mock, Studio and Browse in #8174. Until then their `up` is 0, and the last error is on
+# A service's metrics path is set by the ticket that makes it publish them. REST, worker and scheduler
+# publish since #8173 (app/prometheus_metrics.py; every metric is described in operating-apiome.mdx);
+# MCP, mock, Studio and Browse follow in #8174. Until then their `up` is 0, and the last error is on
 # the database's /targets page (runbook §4.10). Browse runs only with the `browse` profile; without it,
 # its `up` stays 0.
 #

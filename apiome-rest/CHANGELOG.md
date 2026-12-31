@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.991.0] - 2026-12-31
+
+### Added
+- **REST, the worker and the scheduler publish metrics in the Prometheus format** (OPS-1.2, #8173). OpenAPI 1.803.0.
+  - REST: `GET /v1/internal/metrics` (left out of the OpenAPI document; the proxy answers 404 for it).
+    Request time as a histogram by route template, method and status class (5 ms to 10.24 s), requests
+    in flight, 5xx, SQL statements per request, the database pool, import and export failures.
+  - Worker and scheduler: `GET /metrics` on port 8001. Jobs and slots by pool; the scheduler; and, from
+    the active scheduler only, the job queue by kind and lag by schedule.
+  - New dependency: `prometheus-client`.
+
+### Changed
+- **The worker's and scheduler's JSON moved from `/metrics` to `/status`** on port 8001.
+
 ## [1.990.3] - 2026-12-28
 
 ### Fixed
