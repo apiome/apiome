@@ -243,7 +243,12 @@ db_up() {
   if [[ "$BACKEND" == "postgres" ]]; then
     log "==> Using PostgreSQL from APIOME_TEST_STACK_PG_URL: scratch database $DB_NAME"
     node "$DB_HELPER" create "$PG_URL" "$DB_NAME" "$MARKER" || return 1
-    DATABASE_URL="$(node "$DB_HELPER" url "$PG_URL" "$DB_NAME")"
+    DATABASE_URL="$(node "$DB_HELPER" url "$PG_URL" "$DB_NAME")" || return 1
+    # Without an address, the migration and the seed would go to the default local database.
+    [[ -n "$DATABASE_URL" ]] || {
+      warn "could not work out the address of $DB_NAME: nothing was migrated or seeded."
+      return 1
+    }
     return 0
   fi
 

@@ -30,6 +30,7 @@ Studio, which serves its own sign-in routes). Both compose files default it to b
 | `INTERNAL_SERVICE_TOKEN is not set; …` | The app has no token, so it never asks the REST API. Logged **once**, at the first sign-in after the app starts — look back to its start | Set the token in the app's environment |
 | `resolved endpoint returned 503; using env config` | The REST API has no token, so it refuses every request | Set the token in the REST API's environment |
 | `resolved endpoint returned 403; using env config` | Both have a token, but they differ | Set the same value on both — copy it, do not retype it |
+| `resolved endpoint returned 404; using env config` | The app reached the REST API through its public address. The proxy answers `404` there for every `/v1/internal/…` path | Set `REST_API_BASE_URL` in the app to the REST API's private address, such as `http://rest:8000/v1`, not `https://<your API domain>/v1`. An app with no private address for the REST API needs the proxy to let its range through: see [What the public proxy blocks](./operating-apiome.mdx#what-the-public-proxy-blocks) |
 | `resolved endpoint fetch to <url> failed (…)` | The REST API was not reached at `<url>` | Set `REST_API_BASE_URL` in the app to the REST API's address on its network, such as `http://rest:8000/v1` — `localhost` inside a container is the container itself |
 | `resolved endpoint returned an unexpected payload shape` | Something other than the REST API answered at that address | Check `REST_API_BASE_URL` points at the REST API, not a proxy or the app |
 

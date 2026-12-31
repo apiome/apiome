@@ -1526,6 +1526,11 @@ apiome-ui calls internal paths when someone signs in. Set its `REST_API_BASE_URL
 of the REST API, not to the public hostname, or provider buttons and single sign-on stop working.
 :::
 
+When apiome-ui has no private address for the REST API, nginx can let one private range through to
+`/v1/internal/*` and keep answering `404` to every other address. The block is in
+`deploy/nginx/apiome.conf`, commented out. Use it only when public requests do not reach nginx from
+that range, and check from outside your network that the path still answers `404`.
+
 The rules are in `deploy/Caddyfile`, and in `deploy/nginx/apiome.conf` for a host that runs nginx. The
 limits and the reason for each are in the production runbook,
 [`docs/runbooks/PRODUCTION_DEPLOY.md`](https://github.com/apiome/apiome/blob/main/docs/runbooks/PRODUCTION_DEPLOY.md).
