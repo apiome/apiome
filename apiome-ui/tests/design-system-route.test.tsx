@@ -133,6 +133,7 @@ describe('/design-system', () => {
       '/design-system/command-palette',
       '/design-system/shortcuts',
       '/design-system/code-editor',
+      '/design-system/ops-charts',
       '/design-system/mcp',
     ]) {
       expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull();

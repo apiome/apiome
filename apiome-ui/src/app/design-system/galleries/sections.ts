@@ -75,4 +75,9 @@ export const PATTERN_GALLERIES: readonly { href: string; label: string; descript
     label: 'Code editor',
     description: 'The Hive Monaco theme on YAML and JSON, as the accessibility gate measures it.',
   },
+  {
+    href: '/design-system/ops-charts',
+    label: 'Operations charts',
+    description: 'Lines, stacks, a heatmap and the health strip, sharing one time cursor (OPS-1.7).',
+  },
 ];

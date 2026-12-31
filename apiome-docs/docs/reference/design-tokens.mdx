@@ -1,6 +1,6 @@
 ---
 title: "Hive design tokens"
-description: "The named tokens the Hive design system builds with: spacing, sizes, stacking."
+description: "The Hive design system's named tokens (spacing, sizes, stacking) and its operations charts."
 sidebar_position: 13
 tags: [content, reference]
 ---
@@ -349,6 +349,63 @@ to a longer or shorter step moves both edges, and the buttons move with them. Pa
   jumps to that step; without it, the row only shows progress. Studio's class and property
   editors use it in **Guided** mode (SUX-2.5).
 
+### Operations charts
+
+`apiome-ui/src/app/components/ui/opsCharts` is the chart kit for a page of time charts that are
+read together, such as the operations dashboard (`docs/mockups/ops-dashboard/index.html`). It sits
+beside the metrics set (`ui/metrics`: stats, rings and sparklines), draws inline SVG and adds no
+dependency. Its gallery is `/design-system/ops-charts`.
+
+| Component | Draws |
+| --- | --- |
+| `TimeChart` | Lines, or a stacked area with `kind="stack"`, with an optional limit line |
+| `HeatmapChart` | A distribution over time, such as response time by bucket, with an overlay line such as the p99 |
+| `HealthStrip` | One row of blocks per service or alert rule: healthy, warning or failing |
+| `SmallMultiples` | One small chart per thing, all on one scale |
+| `MatrixChart` | Counts by two things, as a shaded table with the number in each cell |
+| `ForecastChart` | A trend carried forward to a threshold, with the answer in words |
+
+```tsx
+<OpsTimeProvider range={[from, to]} events={events}>
+  <OpsTimeToolbar />
+  <div className="ops-grid">
+    <TimeChart title="Latency percentiles" times={times} series={latency} unit="ms"
+      limit={{ value: 1000, label: 'Target p99' }} />
+    <TimeChart title="Requests per second by result" kind="stack" times={times} series={byResult} />
+  </div>
+</OpsTimeProvider>
+```
+
+<Screenshot id="design-system-ops-charts" alt="The operations charts gallery: a toolbar with 1h, 6h and 24h, a service health strip with yellow and red blocks during an incident, a latency heatmap with its p99 line, and line and stacked charts of latency, requests and errors" />
+
+- **One cursor.** Every chart inside one `OpsTimeProvider` shares its time. Point at a chart and
+  every time chart marks that moment. The chart you point at shows a readout with each of its
+  visible series. A stack's readout also shows the total.
+- **Zoom.** Drag across any chart to zoom every chart to that span. **Reset zoom** in
+  `OpsTimeToolbar` puts it back. Changing the range also clears the zoom.
+- **Compare.** **Compare with previous period** draws each series' `previous` values as a dashed
+  line, and adds them to the readout and the table.
+- **Legend.** Each legend entry is a button. Press it to hide that series, and press it again to
+  show it. Hiding the last visible series shows them all again.
+- **Limit lines and events.** `limit` draws a dashed line with its name and value. `events` on the
+  provider draws deploys, changes and alerts as dashed lines with different dash patterns. The
+  health strip lists them in words under it.
+- **Gaps.** A `null` value is a gap. The line or stack breaks there, and the readout and the
+  table say **No reading**. A gap is never drawn as zero.
+- **Data.** Every chart has a **Data** button that opens its numbers as a table. The matrix is
+  already a table, so it has no button.
+- **Keyboard.** Press **Tab** to reach a plot. **←** and **→** move the cursor one reading, and
+  **Shift** or **Page Up** / **Page Down** move it ten. **Home** and **End** go to the ends. **+**
+  zooms in on the cursor, **-** zooms out, **0** resets and **Esc** clears the cursor. A screen
+  reader reads the readout as the cursor moves.
+- **Touch.** Slide a finger along a chart to move the cursor. The page still scrolls up and down.
+- **Colour.** Series use the chart kit's tones, and every other mark uses a design token, so the
+  charts follow the theme. State never depends on colour alone. Health blocks are full, thin or
+  tall. A hidden legend entry is struck through. A hot small multiple is marked ▲.
+- **Speed.** Only the cursor layer of each chart redraws when the cursor moves, never the plot.
+  The gallery's last section draws 30 panels of 300 points, and **Measure the cursor** times each
+  cursor move. `apiome-ui/e2e/ops-charts.spec.ts` checks that the slowest move takes under 16 ms.
+
 ## Where to see them
 
 The design-system gallery is the `/design-system` route of `apiome-ui`. It needs no sign-in.
@@ -360,3 +417,7 @@ at both densities. After them comes the form frame: the same two-section form on
 **Open the form in a dialog**, inside a dialog. **Split pane** has a form beside a
 preview that keeps its width after a reload, and a three-pane layout whose side panes both
 collapse.
+
+The operations charts have their own gallery, `/design-system/ops-charts`, linked from the
+root gallery's pattern list. It uses the sample incident from the operations dashboard mockup, in
+UTC.

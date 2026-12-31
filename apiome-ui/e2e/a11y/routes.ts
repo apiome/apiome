@@ -689,6 +689,9 @@ const ADDITIONAL: A11yRoute[] = [
   { id: 'command-palette', mockup: null, subject: { kind: 'route', path: '/design-system/command-palette' } },
   { id: 'page-header', mockup: null, subject: { kind: 'route', path: '/design-system/page-header' } },
   { id: 'shortcut-sheet', mockup: null, subject: { kind: 'route', path: '/design-system/shortcuts' } },
+  // OPS-1.7 (#8178): the operations chart kit's gallery. Its design is
+  // `docs/mockups/ops-dashboard/index.html`, which is not a Hive parity mockup, so `mockup` is null.
+  { id: 'ops-charts', mockup: null, subject: { kind: 'route', path: '/design-system/ops-charts' } },
   // #6274: the Hive Monaco theme, which no other gated page renders. A spec rather than a route,
   // so axe runs only after Monaco has painted the code and the gutter.
   { id: 'code-editor', mockup: null, subject: { kind: 'spec', file: 'hive-code-editor-a11y.spec.ts' } },
