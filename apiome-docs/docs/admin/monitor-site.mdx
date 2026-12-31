@@ -1,0 +1,91 @@
+---
+title: The monitor site
+description: The read-only dashboards at /monitor, behind a password of their own.
+sidebar_position: 3.5
+tags: [admin, operations]
+---
+
+<Route path="/monitor" />
+
+The **monitor site** is where the Operations and Adoption dashboards live. It is a site of its own
+at **`/monitor`** on the apiome-ui host, separate from the app and from the
+[admin console](./admin-console.mdx): it has its own password and its own session, and it is
+**read-only**. Nothing can be changed there; the only things it writes are signing in and signing out.
+
+Until the dashboards arrive, the site shows one line: *Nothing is collected yet.*
+
+## Sign in
+
+<Screenshot id="monitor-sign-in" alt="The Monitor sign-in card: a Monitor password field and an Open the monitor button" />
+
+1. **Browse to `/monitor`.** With no session, the **Monitor** card opens.
+2. **Type the monitor password** in **Monitor password**: the value of `MONITOR_PASSWORD`.
+3. **Click “Open the monitor”.** The site opens.
+
+A wrong password reads *Invalid password*. Wrong guesses are limited as on the admin console, and
+either limit refuses sign-in for 15 minutes with *Too many failed attempts. Try again later.*:
+
+- **From one address:** 5 failed attempts in 15 minutes.
+- **From everywhere:** 20 failed attempts in 15 minutes across all addresses. This count is the
+  monitor site's own: guesses at `/admin` never lock `/monitor`, nor the other way round.
+
+**Click “Sign out”** at the top right to end the session. It ends on the server at once: a copy of the
+cookie is refused from then on, by apiome-ui and by apiome-rest. Otherwise the session lasts
+**8 hours from sign-in**.
+
+## Separate from the admin console
+
+- **Neither password opens the other site.** The admin password does not open `/monitor`, and the
+  monitor password does not open `/admin`. An `admin_session` cookie is refused by every monitor page
+  and route, and a `monitor_session` cookie by every admin page and route, in apiome-ui and in
+  apiome-rest.
+- **The two passwords must differ.** With `MONITOR_PASSWORD` equal to `ADMIN_PASSWORD`, or
+  `MONITOR_SESSION_SECRET` equal to `ADMIN_SESSION_SECRET`, apiome-ui and apiome-rest refuse to start,
+  with *Refusing to start: MONITOR_PASSWORD is the same as ADMIN_PASSWORD*.
+- **Read-only.** A monitor session reads and changes nothing. A request under `/api/monitor` or
+  `/v1/monitor` that would change something, other than signing in or out, is refused with `405`;
+  so is any request to apiome-rest that would change something and carries an `X-Monitor-Session`
+  header.
+
+## The two settings
+
+Set both in the apiome-ui environment, and the **same** values in apiome-rest's (under Docker,
+`docker-compose.yml` passes them to the `rest` service from the compose `.env`). apiome-rest checks
+the session again for the monitor API at `/v1/monitor`.
+
+| Variable | Required | What it does |
+| --- | --- | --- |
+| `MONITOR_PASSWORD` | to turn the site on | The one monitor password. **Unset, the site is off:** `/monitor`, `/api/monitor/*` and `/v1/monitor/*` answer `404`. It never falls back to `ADMIN_PASSWORD`. |
+| `MONITOR_SESSION_SECRET` | recommended | The key that signs the `monitor_session` cookie (HMAC-SHA256, HTTP-only, secure in production). When unset, a key is derived from `MONITOR_PASSWORD`. Generate one with `openssl rand -base64 48`. |
+
+## Who should have the password
+
+Give it to the people who watch production: on-call, and whoever is shown the dashboards. It opens
+nothing but the dashboards, so they need not be trusted with the admin console. Keep the admin
+password to the people who change sign-up policy, sign-in providers and users.
+
+## Change the password
+
+1. **Set a new `MONITOR_PASSWORD`** in apiome-ui and in apiome-rest.
+2. **Restart both.**
+
+Without `MONITOR_SESSION_SECRET`, every open monitor session ends, because its key came from the old
+password. With one, sessions survive the change: set a new `MONITOR_SESSION_SECRET` too when the old
+password may have leaked.
+
+## When PostgreSQL is down
+
+The dashboards matter most on the day PostgreSQL is down, so the monitor site does not need it:
+
+- **Signing in** checks the password and signs a cookie. Nothing is stored.
+- **Signing out** puts the session on a sign-out list kept in two places: in the memory of apiome-ui
+  and apiome-rest (apiome-ui tells apiome-rest at once), and in PostgreSQL
+  (`apiome.monitor_session_revocations`), so it survives a restart. A sign-out made while PostgreSQL
+  is down is written there once it answers again.
+- **Checking a session** reads the copy in memory first. A signed-out cookie is refused with or
+  without PostgreSQL; it can do nothing.
+- **After a restart while PostgreSQL is down**, a process can't read the list, so it refuses every
+  session older than itself. Sign in again: new sessions work.
+
+See [Operating Apiome](./operating-apiome.mdx) for the rest of the environment, and the production
+runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §3.5) for setting it up on a server.

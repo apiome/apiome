@@ -24,8 +24,12 @@
  * And it refuses every state-changing `/api/*` request that this app's own pages did not send, or
  * whose body is not declared as JSON (`lib/auth/state-change-guard.ts`, RCU-23, #7827). Routes need
  * no origin check of their own; a route that takes a file is listed in that module.
+ *
+ * And it keeps the monitor site read-only (`lib/auth/monitor-read-only.ts`, OPS-1.26, #8383): a write
+ * under `/api/monitor` other than signing in or out is refused with `405`.
  */
 import { NextResponse, type NextRequest } from 'next/server';
+import { refuseMonitorWrite } from '@lib/auth/monitor-read-only';
 import { refuseStateChange } from '@lib/auth/state-change-guard';
 import { FEATURE_GITLIKE } from '@lib/feature-flags';
 import { isApiRouteDisabled } from '@lib/gitlike-route-guard';
@@ -53,6 +57,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const refusal = refuseStateChange(request.method, pathname, request.headers);
   if (refusal) {
     return NextResponse.json(refusal.body, { status: refusal.status });
+  }
+
+  const monitorRefusal = refuseMonitorWrite(request.method, pathname);
+  if (monitorRefusal) {
+    return NextResponse.json(monitorRefusal.body, {
+      status: monitorRefusal.status,
+      headers: { Allow: 'GET, HEAD, OPTIONS' },
+    });
   }
 
   if (FEATURE_GITLIKE) {

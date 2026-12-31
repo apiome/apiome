@@ -264,6 +264,8 @@ from .sdk_regen_routes import router as sdk_regen_router
 from .sdk_registry_credentials import validate_registry_credential_keys
 from .shadow_api_routes import router as shadow_api_router
 from .signup_policy_routes import router as signup_policy_router
+from .monitor_routes import MonitorReadOnlyMiddleware, router as monitor_router
+from .monitor_session import validate_monitor_settings
 from .slate_agent_outputs_routes import router as slate_agent_outputs_router
 from .slate_cache_routes import router as slate_cache_router
 from .slate_cdn_crypto import validate_slate_cdn_credential_keys
@@ -334,7 +336,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.803.0",
+    version="1.804.0",
 )
 
 
@@ -394,6 +396,10 @@ app.add_middleware(MockResponseSecurityMiddleware, path_prefix="/v1/mock/")
 
 # Nothing on the API's host belongs in search results (#8244).
 app.add_middleware(RobotsTagMiddleware)
+
+# The monitor site is read-only (OPS-1.26, #8383): a write made with a monitor session, or to a
+# monitor route other than signing out, is refused before any route runs.
+app.add_middleware(MonitorReadOnlyMiddleware)
 
 # Observability middleware is added last so it is the OUTERMOST layer (#3617): it assigns the
 # request id and binds the structured-log context before any other middleware or handler runs, and
@@ -933,6 +939,9 @@ app.include_router(internal_metrics_router)
 # Super-admin installation sign-up policy (SGN-1.4, #5653): GET/PUT /v1/admin/signup-policy —
 # open / invite_only / closed + allowed email domains, DB-first with AUTH_SIGNUP_DISABLED fallback.
 app.include_router(signup_policy_router)
+# The monitor site's session (OPS-1.26, #8383): GET/DELETE /v1/monitor/session, for the monitor
+# session only; 404 while MONITOR_PASSWORD is unset. The monitor API (#8177) joins it under /v1/monitor.
+app.include_router(monitor_router)
 app.include_router(portal_auth_router)
 app.include_router(consumer_feedback_router)
 app.include_router(sdk_beacon_router)
@@ -945,6 +954,9 @@ app.include_router(two_factor_reset_member_router)
 async def startup_event():
     """Connect to the database and start the background tasks this process's role owns."""
     _startup_log = logging.getLogger("uvicorn.error")
+    # One password (or session secret) for both the monitor site and the admin console is refused
+    # (OPS-1.26, #8383).
+    validate_monitor_settings()
     # Each role has its own connection budget unless DB_POOL_MAX_IN_USE is set (JOB-1.3, #7901).
     apply_role_connection_budget(log=_startup_log)
     db.connect()

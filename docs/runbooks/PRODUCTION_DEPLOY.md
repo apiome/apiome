@@ -257,6 +257,36 @@ file (§4.8). Restart both after a change; no new image is needed.
 `deploy/check_ui.py` (§4.7) and `deploy/check_browse.py` (§4.8) fail when one of these is missing. What to do with a
 report or a request for erasure: `apiome-docs/docs/admin/reports-and-erasure.mdx`.
 
+### 3.5 The monitor site (optional)
+
+`/monitor` on the app shows the Operations and Adoption dashboards, read-only, behind a password of its own (OPS-1.26,
+#8383). It shares nothing with `/admin`: its password never opens the admin console, and the admin password never opens
+it. Give it to the people who watch production, not to everyone who has the admin password. Set, in the root `.env`
+(passed to `rest`) **and** in the environment of **apiome-ui**, the same two values:
+
+```bash
+openssl rand -base64 24   # MONITOR_PASSWORD
+openssl rand -base64 48   # MONITOR_SESSION_SECRET
+```
+
+| Setting | Where | Without it |
+|---|---|---|
+| `MONITOR_PASSWORD` | apiome-rest **and** apiome-ui (identical) | The site is off: `/monitor`, `/api/monitor/*` and `/v1/monitor/*` answer `404`. It never falls back to `ADMIN_PASSWORD` |
+| `MONITOR_SESSION_SECRET` | apiome-rest **and** apiome-ui (identical) | The session key is derived from `MONITOR_PASSWORD`, so changing the password signs everyone out |
+
+- **The same value as the admin console's is refused.** With `MONITOR_PASSWORD` equal to `ADMIN_PASSWORD`, or
+  `MONITOR_SESSION_SECRET` equal to `ADMIN_SESSION_SECRET`, apiome-ui and apiome-rest stop at start-up with
+  `Refusing to start: MONITOR_… is the same as ADMIN_…`.
+- **Change the password** by setting a new `MONITOR_PASSWORD` on both sides and restarting both. With no
+  `MONITOR_SESSION_SECRET`, every monitor session ends; with one, change it too to end them.
+- **Signing in needs no database.** Sign-out puts the session on a list kept in each process's memory and in
+  PostgreSQL (`apiome.monitor_session_revocations`, migration V521), so with PostgreSQL stopped a new sign-in works and a
+  signed-out cookie is still refused. A process restarted while PostgreSQL is down refuses every session older than
+  itself until it can read the list: sign in again.
+
+Check it, with the site on: `curl -s -o /dev/null -w '%{http_code}\n' https://$DEPLOY_APP_DOMAIN/monitor` prints `200`
+(the password screen); with it off, `404`. More: `apiome-docs/docs/admin/monitor-site.mdx`.
+
 ---
 
 ## 4. First deploy (staged, with the gated migration)
