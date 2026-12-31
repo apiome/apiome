@@ -707,7 +707,7 @@ The operations dashboard marks every deploy on its time charts (OPS-1.5, #8176).
   newest first. Kinds: `deploy`, `change`, `threshold`. A `threshold` event is a mark where a limit drawn on a chart
   was crossed; it sends no alert.
 - **Add a note.** `PUT /v1/ops/events/{id}/note` with `{"note": "..."}` (2000 characters; an empty text clears it)
-  needs an admin session, the one the admin console holds. The monitor site at `/monitor` only reads: it has no notes
+  needs an admin session, the one the admin console holds (the console has no screen for it yet). The monitor site at `/monitor` only reads: it has no notes
   and no write access.
 - **Other services.** The UI, Browse, MCP and the mock do not connect to PostgreSQL, so they write no event of their own;
   the deploy of the stack is the REST event.

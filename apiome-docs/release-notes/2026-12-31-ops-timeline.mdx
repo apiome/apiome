@@ -14,8 +14,8 @@ each deploy, and the history of the backups, for the operations dashboard. (#817
 
 - **One event for each version.** A REST process, worker or scheduler writes a deploy event when it starts
   on a version it has not run before. Five replicas of one version write one event.
-- **Notes.** A platform administrator adds a note to an event from the admin console
-  (`PUT /v1/ops/events/{id}/note`). The monitor site only reads the timeline.
+- **Notes.** `PUT /v1/ops/events/{id}/note` adds a note to an event, with an admin console session. The
+  console has no screen for it yet, and the monitor site cannot write.
 - **Threshold marks.** A limit crossed on a chart is a mark on the timeline. It sends no alert.
 - **Backup history.** `GET /v1/ops/backups/history` lists the backups of the last 30 days with size and
   duration, the nights without a full backup, and the last practised restore. `apiome-db backup drill`

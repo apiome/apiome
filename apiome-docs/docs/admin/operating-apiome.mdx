@@ -3365,9 +3365,9 @@ The operations dashboard marks what changed on its time charts. Each REST proces
 has not run before, so five replicas of one version write one event. A **threshold** event marks where a
 limit drawn on a chart was crossed; it sends no alert.
 
-A platform administrator adds a note to an event from the admin console
-(`PUT /v1/ops/events/{id}/note`, with an admin session). The monitor site only reads the timeline
-(`GET /v1/ops/events`).
+A platform administrator adds a note to an event with `PUT /v1/ops/events/{id}/note`, using an admin
+console session; the console has no screen for it yet. The monitor site cannot write. Reading the timeline
+(`GET /v1/ops/events`) needs a signed-in platform administrator.
 
 For the backups, `GET /v1/ops/backups/history` lists the last 30 days with size and duration, the **missed
 nights** (a UTC day after the first backup with no full backup) and the last practised restore. Each
