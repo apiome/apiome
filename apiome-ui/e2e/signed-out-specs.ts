@@ -39,6 +39,7 @@ export const SIGNED_OUT_SPEC_FILES: readonly string[] = [
   'hive-status-vocabulary.spec.ts',
   'hive-sunset-timeline.spec.ts',
   'hive-z-index-scale.spec.ts',
+  'ops-charts.spec.ts',
   'project-discussion.spec.ts',
   'rem-audit.spec.ts',
   'security-headers.spec.ts',

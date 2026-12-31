@@ -63,6 +63,14 @@ const GALLERY_EXEMPT: Readonly<Record<string, string>> = {
   DetailTabsTrigger: 'Drawn by DetailTabsList for each tab; see the MCP DetailTabs specimen.',
   EmptyStateArt: 'The hex art every EmptyState, ErrorState and GatedState draws.',
   ChartFrame: 'The accessible frame every MCP chart draws; see the MCP charts specimens.',
+  ChartPanel: 'The panel every operations chart draws itself in; see /design-system/ops-charts.',
+  ChartDataTable: 'The table behind every operations chart’s Data button; see /design-system/ops-charts.',
+  TimePlot: 'The pointable, focusable plot every operations time chart draws; see /design-system/ops-charts.',
+  CursorLine: 'The shared cursor line TimePlot draws on every operations time chart.',
+  ValueAxis: 'The value axis TimeChart and ForecastChart draw; see /design-system/ops-charts.',
+  TimeAxis: 'The time axis every operations time chart draws; see /design-system/ops-charts.',
+  EventMarks: 'The deploy, change and alert marks TimeChart and HeatmapChart draw.',
+  LimitLine: 'The limit line TimeChart and ForecastChart draw when given a limit or threshold.',
   // ---- aliases --------------------------------------------------------------------------
   CardBody: 'Alias of CardContent, kept for pre-Hive call sites.',
   // ---- global singletons ----------------------------------------------------------------

@@ -2482,6 +2482,17 @@
       ]
     },
     {
+      "id": "design-system-ops-charts",
+      "route": "/design-system/ops-charts",
+      "waitFor": "[data-testid=\"ops-latency\"] svg",
+      "data": "signed-out",
+      "scrollTo": "[data-testid=\"ops-traffic\"]",
+      "sources": [
+        "apiome-ui/src/app/components/ui/opsCharts",
+        "apiome-ui/src/app/design-system/ops-charts"
+      ]
+    },
+    {
       "id": "primitives",
       "route": "/ade/dashboard/primitives",
       "waitFor": "[data-testid=\"page-header\"]",

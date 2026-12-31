@@ -53254,3 +53254,475 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   text-align: end;
   white-space: nowrap;
 }
+
+/* ---- Operations charts (OPS-1.7, #8178) --------------------------------------
+   `components/ui/opsCharts`: the dense page of time charts in
+   `docs/mockups/ops-dashboard/index.html`. Panels sit edge to edge in a 12-column
+   grid with a 2 px gap; every mark paints from a role token (series colour from
+   `currentColor`, set by the chart kit's `text-*` tone classes), so each chart
+   follows the theme. State is never colour alone: blocks differ in height,
+   events in dash, and every number is in the readout and the Data table. */
+
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.ops-panel {
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 11px 13px 9px;
+  background: var(--bg-surface);
+}
+
+.ops-panel--w3 { grid-column: span 3; }
+.ops-panel--w6 { grid-column: span 6; }
+.ops-panel--w8 { grid-column: span 8; }
+.ops-panel--w12 { grid-column: span 12; }
+
+/* Range syntax, the same breakpoint as the mockup; auth surfaces own the one
+   `max-width: 1000px` block (tests/auth-surfaces-css.test.ts). */
+@media (width <= 1000px) {
+  .ops-panel,
+  .ops-panel--w3 { grid-column: span 6; }
+  .ops-panel--w6,
+  .ops-panel--w8,
+  .ops-panel--w12 { grid-column: span 12; }
+}
+
+@media (width <= 620px) {
+  .ops-grid > .ops-panel { grid-column: span 12; }
+}
+
+.ops-panel__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ops-panel__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.ops-panel__source {
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.ops-panel__data {
+  color: var(--fg-muted);
+}
+
+.ops-panel__plot {
+  position: relative;
+  min-width: 0;
+}
+
+/* Legend: each entry is a button that hides or shows its series. */
+.ops-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+}
+
+.ops-legend--static {
+  gap: 0 var(--space-3);
+}
+
+.ops-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ops-legend__name {
+  color: var(--fg-muted);
+}
+
+.ops-legend__item:hover .ops-legend__name {
+  color: var(--fg);
+}
+
+/* A hidden series: its swatch fades and its name is struck through, so "off" is not only a
+   lighter colour. The name keeps its full ink: a faded label would fall below AA contrast. */
+.ops-legend__item[data-off] .ops-legend__swatch {
+  opacity: 0.35;
+}
+
+.ops-legend__item[data-off] .ops-legend__name {
+  text-decoration: line-through;
+}
+
+.ops-legend__swatch {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.ops-legend__swatch--box {
+  width: 10px;
+  height: 10px;
+}
+
+/* The plot. `pan-y` keeps the page scrolling under a finger while a sideways slide
+   moves the cursor. */
+.ops-plot {
+  position: relative;
+}
+
+.ops-plot__svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+  user-select: none;
+  overflow: visible;
+}
+
+.ops-plot__svg:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.ops-plot__svg text {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-axis__grid {
+  stroke: var(--border);
+  fill: none;
+}
+
+.ops-axis__base {
+  stroke: var(--border-strong);
+  fill: none;
+}
+
+.ops-axis__label {
+  fill: var(--fg-muted);
+}
+
+.ops-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ops-line--previous {
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  opacity: 0.65;
+}
+
+.ops-line--total {
+  stroke: var(--fg);
+  opacity: 1;
+}
+
+.ops-area {
+  fill: currentColor;
+  fill-opacity: 0.1;
+  stroke: none;
+}
+
+.ops-band {
+  fill: currentColor;
+  stroke: var(--bg-surface);
+  stroke-width: 1;
+}
+
+.ops-limit {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.ops-limit__label,
+.ops-heat__overlay-label,
+.ops-forecast__sentence {
+  fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--bg-surface);
+  stroke-width: 4px;
+}
+
+.ops-limit__label {
+  fill: var(--fg-muted);
+}
+
+/* Event marks: a deploy and a change are muted, long-dashed; an alert is red and
+   short-dashed, so the two differ in shape as well as colour. */
+.ops-event {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-dasharray: 2 3;
+}
+
+.ops-event--change {
+  stroke-dasharray: 6 3;
+}
+
+.ops-event--alert {
+  stroke: var(--danger);
+  stroke-dasharray: 1 2;
+  stroke-width: 1.5;
+}
+
+/* The shared cursor, on every time chart at once. */
+.ops-cursor {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.ops-plot__selection {
+  fill: var(--accent);
+  fill-opacity: 0.14;
+  stroke: var(--accent);
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+/* The readout of the chart being pointed at: beside the cursor, flipped to its
+   left past 60 % of the width so it never leaves the panel. */
+.ops-readout {
+  position: absolute;
+  top: var(--space-1);
+  left: calc(var(--ops-readout-x) + var(--space-3));
+  z-index: var(--z-popover);
+  min-width: 150px;
+  max-width: 290px;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--fs-xs);
+  pointer-events: none;
+}
+
+.ops-readout--flip {
+  left: auto;
+  right: calc(100% - var(--ops-readout-x) + var(--space-3));
+}
+
+.ops-readout__time {
+  color: var(--fg-muted);
+}
+
+.ops-readout__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+.ops-readout__swatch {
+  flex: none;
+  width: 11px;
+  height: 3px;
+  background: currentColor;
+}
+
+.ops-readout__swatch--none {
+  background: transparent;
+}
+
+.ops-readout__value {
+  color: var(--fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-readout__name {
+  color: var(--fg-muted);
+}
+
+/* Heatmap: one hue at six strengths. */
+.ops-heat__cell { fill: var(--accent); }
+.ops-heat__cell[data-level="1"] { fill-opacity: 0.12; }
+.ops-heat__cell[data-level="2"] { fill-opacity: 0.25; }
+.ops-heat__cell[data-level="3"] { fill-opacity: 0.4; }
+.ops-heat__cell[data-level="4"] { fill-opacity: 0.58; }
+.ops-heat__cell[data-level="5"] { fill-opacity: 0.78; }
+.ops-heat__cell[data-level="6"] { fill-opacity: 1; }
+
+.ops-heat__halo {
+  fill: none;
+  stroke: var(--bg-surface);
+  stroke-width: 5;
+}
+
+.ops-heat__overlay {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 2;
+}
+
+/* Health strip: full, thin and tall blocks — the shape says the state. */
+.ops-strip__name {
+  fill: var(--fg);
+}
+
+.ops-strip__block--ok {
+  fill: var(--ok);
+  fill-opacity: 0.55;
+}
+
+.ops-strip__block--quiet {
+  fill: var(--border-strong);
+}
+
+.ops-strip__block--warn {
+  fill: var(--warn);
+}
+
+.ops-strip__block--fail {
+  fill: var(--danger);
+}
+
+.ops-strip__block--gap {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 2 2;
+}
+
+.ops-events {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-xs);
+}
+
+.ops-events dt {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-events dd {
+  margin: 0;
+  color: var(--fg);
+}
+
+/* Small multiples. */
+.ops-multiples {
+  display: grid;
+  grid-template-columns: repeat(var(--ops-multiples-columns, 2), minmax(0, 1fr));
+  gap: 10px var(--space-3);
+}
+
+.ops-multiples__cell {
+  min-width: 0;
+}
+
+.ops-multiples__head {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+.ops-multiples__name {
+  flex: 1;
+  color: var(--fg);
+}
+
+.ops-multiples__note {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables: the Data dialog, the matrix. */
+.ops-table-scroll {
+  overflow: auto;
+  max-height: 60vh;
+}
+
+.ops-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-table th {
+  padding: var(--space-1) var(--space-2);
+  color: var(--fg-muted);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ops-table td {
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--fg);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ops-table tr > :first-child {
+  text-align: left;
+}
+
+.ops-table tbody th {
+  border-top: 1px solid var(--border);
+  color: var(--fg);
+  font-weight: 400;
+}
+
+/* Matrix cells: tinted, never so dark the printed count loses its contrast. */
+.ops-matrix__cell { border: 1px solid var(--bg-surface); }
+.ops-matrix__cell[data-level="0"] { color: var(--fg-muted); }
+.ops-matrix__cell[data-level="1"] { background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface)); }
+.ops-matrix__cell[data-level="2"] { background: color-mix(in srgb, var(--accent) 15%, var(--bg-surface)); }
+.ops-matrix__cell[data-level="3"] { background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface)); }
+.ops-matrix__cell[data-level="4"] { background: color-mix(in srgb, var(--accent) 30%, var(--bg-surface)); }
+.ops-matrix__cell[data-level="5"] { background: color-mix(in srgb, var(--accent) 38%, var(--bg-surface)); }
+.ops-matrix__cell[data-level="6"] { background: color-mix(in srgb, var(--accent) 46%, var(--bg-surface)); font-weight: 600; }
+
+.ops-forecast__band {
+  fill: currentColor;
+  fill-opacity: 0.18;
+  stroke: none;
+}
+
+/* The toolbar every chart answers to. */
+.ops-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.ops-toolbar__group {
+  display: flex;
+  gap: 2px;
+}
+
+.ops-toolbar__span {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
