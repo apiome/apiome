@@ -69,6 +69,8 @@ COPY apiome-browse/ ./
 COPY apiome-ui/lib/tryit/ /app/apiome-ui/lib/tryit/
 # The payload check's shared model, re-exported by lib/contracts/ (SCT-7.5)
 COPY apiome-ui/lib/contracts-check-payload.ts apiome-ui/lib/contracts-check-report.ts /app/apiome-ui/lib/
+# The request metrics shared with apiome-ui, re-exported by lib/metrics/ (OPS-1.3, #8174)
+COPY apiome-ui/lib/metrics/http-metrics.ts /app/apiome-ui/lib/metrics/
 
 # Set environment variables for build
 ENV NEXT_TELEMETRY_DISABLED=1

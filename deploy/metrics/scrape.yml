@@ -6,11 +6,11 @@
 # target answered in the Prometheus format, 0 otherwise) and `scrape_duration_seconds` for the target,
 # so every service has a history from the first day, before it publishes metrics of its own.
 #
-# A service's metrics path is set by the ticket that makes it publish them. REST, worker and scheduler
-# publish since #8173 (app/prometheus_metrics.py; every metric is described in operating-apiome.mdx);
-# MCP, mock, Studio and Browse follow in #8174. Until then their `up` is 0, and the last error is on
-# the database's /targets page (runbook §4.10). Browse runs only with the `browse` profile; without it,
-# its `up` stays 0.
+# REST, worker and scheduler publish since #8173 (app/prometheus_metrics.py); MCP, mock, Studio and Browse
+# since #8174, on a metrics port of their own (9464, set by APIOME_MCP_METRICS_PORT, APIOME_MOCK_METRICS_PORT
+# and APIOME_METRICS_PORT in docker-compose.prod.yml), which no proxy routes to. Every metric is described in
+# operating-apiome.mdx. A target that does not answer is `up` 0, and the last error is on the database's
+# /targets page (runbook §4.10). Browse runs only with the `browse` profile; without it, its `up` stays 0.
 #
 # Check this file without starting anything:
 #   victoria-metrics-prod -promscrape.config=deploy/metrics/scrape.yml -promscrape.config.dryRun
@@ -37,22 +37,24 @@ scrape_configs:
     static_configs:
       - targets: ["apiome-scheduler:8001"]
 
+  # MCP, mock, Studio and Browse: the metrics port, never published and never proxied (the public
+  # proxy reaches only 8765, 8775 and 3003).
   - job_name: mcp
     metrics_path: /metrics
     static_configs:
-      - targets: ["mcp:8765"]
+      - targets: ["mcp:9464"]
 
   - job_name: mock
     metrics_path: /metrics
     static_configs:
-      - targets: ["mock:8775"]
+      - targets: ["mock:9464"]
 
   - job_name: studio
     metrics_path: /metrics
     static_configs:
-      - targets: ["studio:3003"]
+      - targets: ["studio:9464"]
 
   - job_name: browse
     metrics_path: /metrics
     static_configs:
-      - targets: ["browse:3003"]
+      - targets: ["browse:9464"]

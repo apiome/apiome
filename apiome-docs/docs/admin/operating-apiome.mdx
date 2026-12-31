@@ -1622,6 +1622,64 @@ publishes it. The figures are those of [Watch and run the job queue](./watch-the
 The JSON of `GET /v1/ops/metrics` is unchanged: it is one replica's last 4,096 requests, for the
 current ops page.
 
+### What MCP, the mock, Studio and Browse publish
+
+MCP, the mock, Studio (the web app) and Browse publish **the same request metrics as REST**, with the same
+names, labels and buckets, so one query covers all five public services. Each serves them in the Prometheus
+text format on a **metrics port of its own**, `9464` in `docker-compose.prod.yml`. No proxy routes to that
+port and it is never published: only the metrics database reaches it, over the Compose network. Any path
+answers; the database reads `/metrics`. Unset, the service serves no metrics and opens no port.
+
+| Setting | Service | Default | What it does |
+| --- | --- | --- | --- |
+| `APIOME_MCP_METRICS_PORT` | MCP (`apiome-mcp serve --transport http`) | unset | The port of MCP's metrics |
+| `APIOME_MOCK_METRICS_PORT` | Mock (`apiome-mock serve`) | unset | The port of the mock's metrics |
+| `APIOME_METRICS_PORT` | Studio and Browse | unset | The port of the web server's metrics |
+
+A port that is already taken is logged (`metrics_server_not_started`, or `[metrics] not serving metrics on
+port …`), and the service runs on without metrics: its `up` in the history is 0.
+
+Requests, from each of the four:
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_http_request_duration_seconds` | Histogram | Seconds | `route`, `method`, `status_class` | Time to answer a request, as REST's: 12 buckets, 5 ms doubling to 10.24 s, then `+Inf`. A stream counts until it closes |
+| `apiome_http_requests_in_flight` | Gauge | Requests | none | Requests being answered now, streams included |
+| `apiome_http_server_errors_total` | Counter | Requests | `route`, `method` | Requests answered with a 5xx status |
+
+A caller who goes away before an answer is recorded with status `499`, a `4xx`, never as a server error.
+
+**`route` is one of a few fixed names, never the address asked for:**
+
+| Service | `route` |
+| --- | --- |
+| MCP | `/mcp` (the API Library), `/agent/mcp` (the agent runtime), `/health`, `/.well-known`, or `unmatched` |
+| Mock | The template the request matched, such as `/{tenant}/{project}/{version}/{path:path}`, or `unmatched` |
+| Studio | `/_next` (scripts, styles, images), `/api/auth` (sign-in and sessions), `/api` (every other server route), or `page` |
+| Browse | `/_next`, `/api/try-it` (the Try It relay), `/api`, `/monaco-editor`, `/livez`, `/readyz`, or `page` (the base path is removed first) |
+
+`method` and `status_class` are as REST's. No label holds a workspace, a user, a key, a tool argument, a
+client address or a URL.
+
+And what each one adds:
+
+| Metric | Service | Type | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_mcp_sessions_open` | MCP | Gauge | `server` (`catalog`, `agent`) | MCP sessions open now. Both servers are stateless ([MCP sessions](#mcp-sessions)): a session lives while its request runs, so one that closes is gone at the next collection |
+| `apiome_mock_streams_open` | Mock | Gauge | none | Event streams open now: SSE, WebSocket and gRPC. Read at each collection, so a stream that closes is gone at the next one |
+| `apiome_mock_rate_limited_total` | Mock | Counter | `limit` (`rps`, `monthly`, `sessions`, `streams`, `other`) | Requests the mock refused with `429` because one of its [limits](#mock-rate-limits) was reached. A `429` that a spec's own example answers is not counted |
+| `apiome_auth_sign_ins_total` | Studio | Counter | `outcome` (`succeeded`, `failed`) | Sign-ins. `succeeded`: a session was issued, so a sign-in with a second factor counts once, when the factor is checked. `failed`: a password, one-time code, second factor or provider sign-in was refused, or the provider sent the browser back with an error |
+
+MCP's [agent telemetry](#agent-telemetry) is unchanged: it describes agent tool calls, and goes to an
+OpenTelemetry collector only when one is set.
+
+To read one service's numbers by hand, from inside the stack:
+
+```bash
+dc exec victoriametrics wget -qO- http://mcp:9464/metrics | head -40
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=sum%20by%20(job)%20(apiome_http_requests_in_flight)' && echo
+```
+
 ### How much disk it takes
 
 Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
@@ -1629,7 +1687,8 @@ and `up` for each service, about 1,050 series, that is 200 MB a month and 400 MB
 retention. REST adds 14 series for each route, method and status class that has answered at least once,
 and one more for each route that runs SQL, on each replica: a replica that has answered 300 routes adds
 about 5,000. The worker and scheduler add a few dozen each, and the job queue about 7 for each job
-kind. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
+kind. MCP, the mock, Studio and Browse add 14 series for each route, method and status class that has
+answered, a few dozen each. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
 to measure your own, and how to check, change and upgrade it. Why VictoriaMetrics and not Prometheus:
 `docs/decisions/0003-metrics-history-in-victoriametrics.md`.
 

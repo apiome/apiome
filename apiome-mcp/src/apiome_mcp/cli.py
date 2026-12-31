@@ -73,15 +73,25 @@ async def _run_agent_usage_sweep() -> int:
     return 0
 
 
-async def _run_http_transport(host: str, port: int, *, log_level: str) -> None:
-    """Streamable HTTP: the API Library MCP at ``/mcp`` and the AGX-2.1 agent runtime at ``/agent/mcp``."""
+async def _run_http_transport(host: str, port: int, *, log_level: str, metrics_port: int | None = None) -> None:
+    """Streamable HTTP: the API Library MCP at ``/mcp`` and the AGX-2.1 agent runtime at ``/agent/mcp``.
+
+    Args:
+        host: Address to listen on.
+        port: Port to listen on.
+        log_level: Uvicorn's log level.
+        metrics_port: Port for the metrics (OPS-1.3, #8174); ``None`` serves none.
+    """
     import uvicorn
 
     from apiome_mcp.agent_server import build_agent_server
     from apiome_mcp.http_app import build_http_app
+    from apiome_mcp.mcp_metrics import instrument, mcp_metrics
     from apiome_mcp.server import mcp
+    from apiome_mcp.service_metrics import start_metrics_server
 
-    app = build_http_app(mcp, build_agent_server())
+    app = instrument(build_http_app(mcp, build_agent_server()))
+    start_metrics_server(mcp_metrics.registry, metrics_port)
     config = uvicorn.Config(
         app,
         host=host,
@@ -190,7 +200,9 @@ def main() -> None:
             port = args.port if args.port is not None else settings.http_port
             with bound_contextvars(request_id="cli-serve-http", tool_name=None):
                 log.info("mcp_http_starting", host=host, port=port, path="/mcp", agent_path="/agent/mcp")
-            asyncio.run(_run_http_transport(host, port, log_level=settings.log_level))
+            asyncio.run(
+                _run_http_transport(host, port, log_level=settings.log_level, metrics_port=settings.metrics_port)
+            )
             return
         with bound_contextvars(request_id="cli-serve", tool_name=None):
             log.info(

@@ -113,6 +113,7 @@ def test_serve_http_runs_catalog_and_agent_streamable_http(monkeypatch: pytest.M
         monkeypatch.setenv(key, value)
     monkeypatch.setenv("APIOME_MCP_HTTP_HOST", "0.0.0.0")
     monkeypatch.setenv("APIOME_MCP_HTTP_PORT", "9876")
+    monkeypatch.setenv("APIOME_MCP_METRICS_PORT", "9464")
     monkeypatch.setattr(
         sys,
         "argv",
@@ -126,13 +127,24 @@ def test_serve_http_runs_catalog_and_agent_streamable_http(monkeypatch: pytest.M
     async def fake_serve(self: uvicorn.Server, sockets: object = None) -> None:
         served.append(self)
 
-    with patch.object(uvicorn.Server, "serve", fake_serve):
+    from apiome_mcp.mcp_metrics import McpSessionMiddleware, mcp_metrics
+    from apiome_mcp.service_metrics import HttpMetricsMiddleware
+
+    with (
+        patch.object(uvicorn.Server, "serve", fake_serve),
+        patch("apiome_mcp.service_metrics.start_metrics_server") as start_metrics,
+    ):
         main()
     assert len(served) == 1
     config = served[0].config
     assert (config.host, config.port, config.log_level, config.lifespan) == ("127.0.0.1", 9999, "info", "on")
+    # OPS-1.3 (#8174): requests and sessions are counted, and the metrics have a port of their own.
+    start_metrics.assert_called_once_with(mcp_metrics.registry, 9464)
+    assert isinstance(config.app, HttpMetricsMiddleware)
+    assert isinstance(config.app.app, McpSessionMiddleware)
+    app = config.app.app.app
     # AGX-2.1 (#4533): the catalog MCP at /mcp and the agent runtime at /agent/mcp, one port.
-    mounts = {route.path: route for route in config.app.routes if isinstance(route, Mount)}
+    mounts = {route.path: route for route in app.routes if isinstance(route, Mount)}
     assert set(mounts) == {"/agent", ""}
     catalog_paths = {getattr(route, "path", None) for route in mounts[""].app.routes}
     agent_paths = {getattr(route, "path", None) for route in mounts["/agent"].app.routes}

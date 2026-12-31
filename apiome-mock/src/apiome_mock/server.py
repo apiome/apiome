@@ -43,6 +43,7 @@ from apiome_mock.grpc_transport import GrpcMockRuntime
 from apiome_mock.guard import Admission, admit_mock_request, check_unresolved_probe, record_mock_request
 from apiome_mock.handler import handle_mock_request, resolve_compiled_spec
 from apiome_mock.logging_config import configure_logging
+from apiome_mock.metrics import HttpMetricsMiddleware, mock_metrics, route_label
 from apiome_mock.pact_stub_runtime import PactStubCache, run_stub_notify_listener, serve_pact_stub
 from apiome_mock.postgres_session_store import PostgresSessionStore, run_session_expiry_sweeper
 from apiome_mock.preview_routes import PREVIEW_PATH, create_preview_router
@@ -295,6 +296,9 @@ def create_app() -> FastAPI:
 
     # Around everything: a spec chooses its media types, so no response may run as a page here (#7735).
     app.add_middleware(MockResponseSecurityMiddleware)
+
+    # Outermost: every request is timed and counted, refusals by the layers above included (OPS-1.3, #8174).
+    app.add_middleware(HttpMetricsMiddleware, metrics=mock_metrics, route=route_label)
 
     # The opt-in dev broker (#5735, XPC-2.1): reported only while its host resolves, so a stack
     # started without `--profile broker` answers exactly as before.

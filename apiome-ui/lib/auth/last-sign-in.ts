@@ -11,11 +11,16 @@
  * `ctx.context.newSession` when it issues a challenge. So does `oauthTwoFactorChallengeHandler`
  * for a provider sign-in. Listed after `twoFactor`, this plugin sees a new session only when the
  * sign-in is complete, including the second factor's own verify endpoints.
+ *
+ * The same hook counts sign-ins that succeeded and failed for the metrics database
+ * (`lib/metrics/sign-in-metrics.ts`, OPS-1.3 #8174), for the same reason: only here is a sign-in that asks
+ * for a second factor counted once.
  */
 
 import { createAuthMiddleware } from 'better-auth/api';
 
 import { updateUserLastLoginAt } from '../db/helper';
+import { recordSignInOutcome, type SignInContext } from '../metrics/sign-in-metrics';
 
 /** What the hook reads from the endpoint context. */
 export interface LastSignInContext {
@@ -62,6 +67,8 @@ export function lastSignInPlugin() {
         {
           matcher: () => true,
           handler: createAuthMiddleware(async (ctx) => {
+            // Sign-ins that succeeded and failed, for the metrics database (OPS-1.3, #8174).
+            recordSignInOutcome(ctx as unknown as SignInContext);
             await recordCompletedSignIn(ctx as unknown as LastSignInContext);
           }),
         },

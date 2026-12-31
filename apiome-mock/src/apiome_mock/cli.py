@@ -369,6 +369,12 @@ def _serve(args: argparse.Namespace) -> None:
         print("--port must be between 1 and 65535", file=sys.stderr)
         raise SystemExit(2)
 
+    from apiome_mcp.service_metrics import start_metrics_server
+
+    from apiome_mock.metrics import mock_metrics
+
+    # Its own port, which no proxy routes to (OPS-1.3, #8174); unset, nothing listens.
+    start_metrics_server(mock_metrics.registry, settings.metrics_port)
     uvicorn.run(
         create_app(),
         host=host,

@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mcp"
-version = "0.26.5"
+version = "0.27.0"
 description = "Model Context Protocol server for Apiome (FastMCP)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -33,6 +33,8 @@ dependencies = [
     # ATQ-4.4: OTLP export of agent invocations (opt-in; the API package already comes with fastmcp).
     "opentelemetry-sdk>=1.41.1",
     "opentelemetry-exporter-otlp-proto-http>=1.41.1",
+    # OPS-1.3 (#8174): request metrics in the Prometheus format, as apiome-rest publishes them.
+    "prometheus-client>=0.21.0",
 ]
 
 [project.scripts]

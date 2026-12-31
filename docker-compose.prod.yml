@@ -189,6 +189,8 @@ services:
       APIOME_MCP_MOCK_PUBLIC_BASE_URL: https://${DEPLOY_MOCK_DOMAIN:?set DEPLOY_MOCK_DOMAIN in your .env}
       # AGX-2.1: production calls reach the mock through its public domain, like agents do.
       APIOME_MCP_MOCK_INVOCATION_BASE_URL: ""
+      # OPS-1.3 (#8174): metrics for the metrics database, on a port nothing publishes or proxies.
+      APIOME_MCP_METRICS_PORT: "9464"
     depends_on: !override
       postgres:
         condition: service_healthy
@@ -210,6 +212,8 @@ services:
       APIOME_MOCK_DEV_BROKER_BOOTSTRAP: ""
       # The Kafka producer (XPC-2.2, #5736) refuses brokers on private addresses in production.
       APIOME_MOCK_BROKER_ALLOW_PRIVATE: "false"
+      # OPS-1.3 (#8174): metrics for the metrics database, on a port nothing publishes or proxies.
+      APIOME_MOCK_METRICS_PORT: "9464"
     depends_on: !override
       postgres:
         condition: service_healthy
@@ -250,6 +254,9 @@ services:
       # EID-1.2: public email domains no workspace may claim for single sign-on (comma-separated).
       # Blank keeps the built-in list (gmail.com, outlook.com, yahoo.com, …).
       APIOME_SSO_PUBLIC_DOMAINS: ${APIOME_SSO_PUBLIC_DOMAINS:-}
+      # OPS-1.3 (#8174): request and sign-in metrics for the metrics database, on a port nothing publishes
+      # or proxies (apiome-ui/lib/metrics/http-metrics.ts).
+      APIOME_METRICS_PORT: "9464"
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your .env}@postgres:5432/${POSTGRES_DB:-apiome}
       PGHOST: postgres
       PGPORT: "5432"
@@ -302,6 +309,8 @@ services:
       APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-}
       # Where visitors report a problem (runbook §3.4). Without it Browse has no report link.
       APIOME_CONTACT_EMAIL: ${APIOME_CONTACT_EMAIL:-}
+      # OPS-1.3 (#8174): request metrics for the metrics database, on a port nothing publishes or proxies.
+      APIOME_METRICS_PORT: "9464"
       # Limits and tuning: given to the container only when .env sets them (runbook §4.8).
       APIOME_TRUSTED_PROXY_HOPS:
       BROWSE_CACHE_TTL_SECONDS:
