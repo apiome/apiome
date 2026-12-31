@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.994.0] - 2026-12-31
+
+### Added
+- **The monitor API** (OPS-1.6, #8177). OpenAPI 1.806.0. No migration.
+  - `GET /v1/monitor/panels`, `/series/{panel}`, `/heatmap/{panel}`, `/table/{panel}`,
+    `/events/{panel}` and `/batch?panel=…`, for a monitor session only. Named panels only: the
+    queries are held in `app/monitor_panels.py`, and no route accepts one.
+  - The step is chosen from the range (1 hour to 30 days, or a zoomed range inside the retention):
+    about 300 points a series at most. `compare=true` adds the period before.
+  - Each panel answers `ok`, `no_data` or `unavailable` on its own, with status 200. A time without
+    a reading is `null`, never zero.
+  - A short cache (15 s to 5 min, by the step), one query for panels that read the same series, and a
+    time limit for each query.
+  - New settings `APIOME_METRICS_URL`, `APIOME_METRICS_RETENTION`,
+    `APIOME_MONITOR_QUERY_TIMEOUT_SECONDS`, `APIOME_MONITOR_QUERY_CONCURRENCY`.
+
 ## [1.993.0] - 2026-12-31
 
 ### Added

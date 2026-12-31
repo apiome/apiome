@@ -121,12 +121,22 @@ class Composition(unittest.TestCase):
         self.assertNotIn(SERVICE, caddyfile)
         self.assertNotIn("8428", caddyfile)
 
-    def test_nothing_waits_for_it_or_calls_it(self) -> None:
+    def test_nothing_waits_for_it_and_only_rest_knows_its_address(self) -> None:
+        """REST asks it for the monitor site's panels (OPS-1.6, #8177); nothing else names it."""
         for text in (self.compose, BASE_COMPOSE.read_text()):
             for name in services(text):
                 if name == SERVICE:
                     continue
-                self.assertNotIn(SERVICE, service_block(text, name), f"{name} must not need it")
+                block = service_block(text, name)
+                named = [line.strip() for line in block.splitlines() if SERVICE in line and not line.strip().startswith("#")]
+                if text is self.compose and name == "rest":
+                    self.assertEqual(named, [f"APIOME_METRICS_URL: http://{SERVICE}:8428"])
+                else:
+                    self.assertEqual(named, [], f"{name} must not need it")
+        # No service waits for it at start: REST's panels say "unavailable" while it is stopped.
+        rest = service_block(self.compose, "rest")
+        waits = rest[rest.index("depends_on:") :].split("\n    ports:")[0]
+        self.assertNotIn(SERVICE, waits)
 
     def test_it_keeps_its_data_on_a_volume(self) -> None:
         self.assertEqual(flag("storageDataPath"), "/storage")

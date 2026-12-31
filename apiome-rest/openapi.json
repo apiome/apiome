@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.805.0",
+    "version": "1.806.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -76819,7 +76819,7 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "Observed At timestamp (ISO 8601).",
-                          "example": "2026-12-28T02:29:42Z"
+                          "example": "2026-12-31T20:19:18Z"
                         },
                         "method": {
                           "type": "string",
@@ -93996,7 +93996,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StyleGuideLadderModelInput",
+                "$ref": "#/components/schemas/StyleGuideLadderModel",
                 "description": "Request body for put style guide ladderrequest."
               }
             }
@@ -168951,6 +168951,905 @@
         }
       }
     },
+    "/v1/monitor/panels": {
+      "get": {
+        "tags": [
+          "monitor"
+        ],
+        "summary": "List the dashboard's panels",
+        "description": "List every panel a caller can ask for, with how it is drawn, and the ranges.\n\nA panel's query is never part of the answer.",
+        "operationId": "list_monitor_panels_v1_monitor_panels_get",
+        "parameters": [
+          {
+            "name": "X-Monitor-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listthedashboardspanels Xmonitor Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listthedashboardspanels Xmonitor Session schema."
+                }
+              ],
+              "title": "X-Monitor-Session",
+              "description": "X-Monitor-Session schema."
+            },
+            "description": "Header parameter: X Monitor Session."
+          },
+          {
+            "name": "monitor_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listthedashboardspanelsmonitorsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listthedashboardspanelsmonitorsession schema."
+                }
+              ],
+              "title": "Monitor Session",
+              "description": "Monitor Session schema."
+            },
+            "description": "Cookie parameter: monitor session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for list the dashboard's panels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorPanelList",
+                  "description": "Response payload for listthedashboardspanelsresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No monitor session"
+          },
+          "403": {
+            "description": "Forged, expired, signed out, or not a monitor session"
+          },
+          "404": {
+            "description": "The monitor site is off (MONITOR_PASSWORD unset)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for listthedashboardspanelsresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/monitor/series/{panel}": {
+      "get": {
+        "tags": [
+          "monitor"
+        ],
+        "summary": "Read a series panel",
+        "description": "Read the lines, stack or health strip of a named panel over a time range.\n\nThe step is chosen from the range, so a series has about 300 points at most. A time without a\nreading is ``null``.",
+        "operationId": "get_monitor_series_v1_monitor_series__panel__get",
+        "parameters": [
+          {
+            "name": "panel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The panel's name, as `GET /v1/monitor/panels` lists it.",
+              "title": "Panel"
+            },
+            "description": "The panel's name, as `GET /v1/monitor/panels` lists it."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaseriespanelrange schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaseriespanelrange schema."
+                }
+              ],
+              "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`.",
+              "title": "Range"
+            },
+            "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readaseriespanelstart schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaseriespanelstart schema."
+                }
+              ],
+              "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`.",
+              "title": "Start"
+            },
+            "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readaseriespanelend schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaseriespanelend schema."
+                }
+              ],
+              "description": "End of a zoomed range. A time after now is now.",
+              "title": "End"
+            },
+            "description": "End of a zoomed range. A time after now is now."
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return the period of the same length before the range.",
+              "default": false,
+              "title": "Compare"
+            },
+            "description": "Also return the period of the same length before the range."
+          },
+          {
+            "name": "X-Monitor-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaseriespanel Xmonitor Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaseriespanel Xmonitor Session schema."
+                }
+              ],
+              "title": "X-Monitor-Session",
+              "description": "X-Monitor-Session schema."
+            },
+            "description": "Header parameter: X Monitor Session."
+          },
+          {
+            "name": "monitor_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaseriespanelmonitorsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaseriespanelmonitorsession schema."
+                }
+              ],
+              "title": "Monitor Session",
+              "description": "Monitor Session schema."
+            },
+            "description": "Cookie parameter: monitor session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read a series panel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorPanelAnswer",
+                  "description": "Response payload for readaseriespanelresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No monitor session"
+          },
+          "403": {
+            "description": "Forged, expired, signed out, or not a monitor session"
+          },
+          "404": {
+            "description": "The monitor site is off (MONITOR_PASSWORD unset), or no panel of this kind has this name"
+          },
+          "422": {
+            "description": "The time range cannot be answered"
+          }
+        }
+      }
+    },
+    "/v1/monitor/heatmap/{panel}": {
+      "get": {
+        "tags": [
+          "monitor"
+        ],
+        "summary": "Read a heatmap panel",
+        "description": "Read the counts per time and bucket of a named heatmap panel. `compare` changes nothing here.",
+        "operationId": "get_monitor_heatmap_v1_monitor_heatmap__panel__get",
+        "parameters": [
+          {
+            "name": "panel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The panel's name, as `GET /v1/monitor/panels` lists it.",
+              "title": "Panel"
+            },
+            "description": "The panel's name, as `GET /v1/monitor/panels` lists it."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaheatmappanelrange schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaheatmappanelrange schema."
+                }
+              ],
+              "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`.",
+              "title": "Range"
+            },
+            "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readaheatmappanelstart schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaheatmappanelstart schema."
+                }
+              ],
+              "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`.",
+              "title": "Start"
+            },
+            "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readaheatmappanelend schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaheatmappanelend schema."
+                }
+              ],
+              "description": "End of a zoomed range. A time after now is now.",
+              "title": "End"
+            },
+            "description": "End of a zoomed range. A time after now is now."
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return the period of the same length before the range.",
+              "default": false,
+              "title": "Compare"
+            },
+            "description": "Also return the period of the same length before the range."
+          },
+          {
+            "name": "X-Monitor-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaheatmappanel Xmonitor Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaheatmappanel Xmonitor Session schema."
+                }
+              ],
+              "title": "X-Monitor-Session",
+              "description": "X-Monitor-Session schema."
+            },
+            "description": "Header parameter: X Monitor Session."
+          },
+          {
+            "name": "monitor_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaheatmappanelmonitorsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaheatmappanelmonitorsession schema."
+                }
+              ],
+              "title": "Monitor Session",
+              "description": "Monitor Session schema."
+            },
+            "description": "Cookie parameter: monitor session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read a heatmap panel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorPanelAnswer",
+                  "description": "Response payload for readaheatmappanelresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No monitor session"
+          },
+          "403": {
+            "description": "Forged, expired, signed out, or not a monitor session"
+          },
+          "404": {
+            "description": "The monitor site is off (MONITOR_PASSWORD unset), or no panel of this kind has this name"
+          },
+          "422": {
+            "description": "The time range cannot be answered"
+          }
+        }
+      }
+    },
+    "/v1/monitor/table/{panel}": {
+      "get": {
+        "tags": [
+          "monitor"
+        ],
+        "summary": "Read a table panel",
+        "description": "Read the rows of a named table panel, worked out over the time range as a whole.",
+        "operationId": "get_monitor_table_v1_monitor_table__panel__get",
+        "parameters": [
+          {
+            "name": "panel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The panel's name, as `GET /v1/monitor/panels` lists it.",
+              "title": "Panel"
+            },
+            "description": "The panel's name, as `GET /v1/monitor/panels` lists it."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readatablepanelrange schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readatablepanelrange schema."
+                }
+              ],
+              "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`.",
+              "title": "Range"
+            },
+            "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readatablepanelstart schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readatablepanelstart schema."
+                }
+              ],
+              "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`.",
+              "title": "Start"
+            },
+            "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readatablepanelend schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readatablepanelend schema."
+                }
+              ],
+              "description": "End of a zoomed range. A time after now is now.",
+              "title": "End"
+            },
+            "description": "End of a zoomed range. A time after now is now."
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return the period of the same length before the range.",
+              "default": false,
+              "title": "Compare"
+            },
+            "description": "Also return the period of the same length before the range."
+          },
+          {
+            "name": "X-Monitor-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readatablepanel Xmonitor Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readatablepanel Xmonitor Session schema."
+                }
+              ],
+              "title": "X-Monitor-Session",
+              "description": "X-Monitor-Session schema."
+            },
+            "description": "Header parameter: X Monitor Session."
+          },
+          {
+            "name": "monitor_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readatablepanelmonitorsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readatablepanelmonitorsession schema."
+                }
+              ],
+              "title": "Monitor Session",
+              "description": "Monitor Session schema."
+            },
+            "description": "Cookie parameter: monitor session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read a table panel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorPanelAnswer",
+                  "description": "Response payload for readatablepanelresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No monitor session"
+          },
+          "403": {
+            "description": "Forged, expired, signed out, or not a monitor session"
+          },
+          "404": {
+            "description": "The monitor site is off (MONITOR_PASSWORD unset), or no panel of this kind has this name"
+          },
+          "422": {
+            "description": "The time range cannot be answered"
+          }
+        }
+      }
+    },
+    "/v1/monitor/events/{panel}": {
+      "get": {
+        "tags": [
+          "monitor"
+        ],
+        "summary": "Read an events panel",
+        "description": "Read the events of a named panel in the time range, oldest first.\n\n`timeline` is the operations timeline: deploys, changes and threshold marks, with the notes\nadministrators added. It is read from PostgreSQL, and is `unavailable` while that is down.",
+        "operationId": "get_monitor_events_v1_monitor_events__panel__get",
+        "parameters": [
+          {
+            "name": "panel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The panel's name, as `GET /v1/monitor/panels` lists it.",
+              "title": "Panel"
+            },
+            "description": "The panel's name, as `GET /v1/monitor/panels` lists it."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaneventspanelrange schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaneventspanelrange schema."
+                }
+              ],
+              "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`.",
+              "title": "Range"
+            },
+            "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readaneventspanelstart schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaneventspanelstart schema."
+                }
+              ],
+              "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`.",
+              "title": "Start"
+            },
+            "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readaneventspanelend schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaneventspanelend schema."
+                }
+              ],
+              "description": "End of a zoomed range. A time after now is now.",
+              "title": "End"
+            },
+            "description": "End of a zoomed range. A time after now is now."
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return the period of the same length before the range.",
+              "default": false,
+              "title": "Compare"
+            },
+            "description": "Also return the period of the same length before the range."
+          },
+          {
+            "name": "X-Monitor-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaneventspanel Xmonitor Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaneventspanel Xmonitor Session schema."
+                }
+              ],
+              "title": "X-Monitor-Session",
+              "description": "X-Monitor-Session schema."
+            },
+            "description": "Header parameter: X Monitor Session."
+          },
+          {
+            "name": "monitor_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaneventspanelmonitorsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaneventspanelmonitorsession schema."
+                }
+              ],
+              "title": "Monitor Session",
+              "description": "Monitor Session schema."
+            },
+            "description": "Cookie parameter: monitor session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read an events panel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorPanelAnswer",
+                  "description": "Response payload for readaneventspanelresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No monitor session"
+          },
+          "403": {
+            "description": "Forged, expired, signed out, or not a monitor session"
+          },
+          "404": {
+            "description": "The monitor site is off (MONITOR_PASSWORD unset), or no panel of this kind has this name"
+          },
+          "422": {
+            "description": "The time range cannot be answered"
+          }
+        }
+      }
+    },
+    "/v1/monitor/batch": {
+      "get": {
+        "tags": [
+          "monitor"
+        ],
+        "summary": "Read the panels in view",
+        "description": "Read several panels over one time range, in one request.\n\nEach panel answers on its own, in the order asked for: a panel whose source did not answer is\n`unavailable` and the others are unaffected; a name that is no panel is `unavailable` too. A\npanel still unanswered after twice the time limit of a query is `unavailable`.",
+        "operationId": "get_monitor_batch_v1_monitor_batch_get",
+        "parameters": [
+          {
+            "name": "panel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 40,
+              "description": "A panel's name; repeat it for each panel in view.",
+              "title": "Panel"
+            },
+            "description": "A panel's name; repeat it for each panel in view."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readthepanelsinviewrange schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthepanelsinviewrange schema."
+                }
+              ],
+              "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`.",
+              "title": "Range"
+            },
+            "description": "A named range that ends now: 1h, 6h, 24h, 7d, 30d. Default `6h`."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readthepanelsinviewstart schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthepanelsinviewstart schema."
+                }
+              ],
+              "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`.",
+              "title": "Start"
+            },
+            "description": "Start of a zoomed range (ISO 8601 or epoch seconds). Give `end` too, and no `range`."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Readthepanelsinviewend schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthepanelsinviewend schema."
+                }
+              ],
+              "description": "End of a zoomed range. A time after now is now.",
+              "title": "End"
+            },
+            "description": "End of a zoomed range. A time after now is now."
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return the period of the same length before the range.",
+              "default": false,
+              "title": "Compare"
+            },
+            "description": "Also return the period of the same length before the range."
+          },
+          {
+            "name": "X-Monitor-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readthepanelsinview Xmonitor Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthepanelsinview Xmonitor Session schema."
+                }
+              ],
+              "title": "X-Monitor-Session",
+              "description": "X-Monitor-Session schema."
+            },
+            "description": "Header parameter: X Monitor Session."
+          },
+          {
+            "name": "monitor_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readthepanelsinviewmonitorsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthepanelsinviewmonitorsession schema."
+                }
+              ],
+              "title": "Monitor Session",
+              "description": "Monitor Session schema."
+            },
+            "description": "Cookie parameter: monitor session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read the panels in view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorBatchAnswer",
+                  "description": "Response payload for readthepanelsinviewresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No monitor session"
+          },
+          "403": {
+            "description": "Forged, expired, signed out, or not a monitor session"
+          },
+          "404": {
+            "description": "The monitor site is off (MONITOR_PASSWORD unset)"
+          },
+          "422": {
+            "description": "The time range cannot be answered"
+          }
+        }
+      }
+    },
     "/v1/portal/{tenant_slug}/auth/magic-link": {
       "post": {
         "tags": [
@@ -177368,14 +178267,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the step's first send began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the step's last send finished.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "additionalProperties": false,
@@ -177569,14 +178468,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run finished.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "steps": {
             "items": {
@@ -184859,7 +185758,7 @@
             "format": "date-time",
             "title": "Captured At",
             "description": "Captured At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "via": {
             "type": "string",
@@ -185088,7 +185987,7 @@
             "format": "date-time",
             "title": "Last Reported At",
             "description": "Last Reported At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "type": "object",
@@ -185271,7 +186170,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -185432,7 +186331,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -185570,14 +186469,14 @@
             "format": "date-time",
             "title": "First Call At",
             "description": "First Call At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "last_call_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Call At",
             "description": "Last Call At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "call_count": {
             "type": "integer",
@@ -185604,7 +186503,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session goes, unless more calls arrive.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "field_usage": {
             "$ref": "#/components/schemas/CaptureFieldUsageTotals",
@@ -191197,7 +192096,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "Started At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "completed_at": {
             "anyOf": [
@@ -193101,7 +194000,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "type": "object",
@@ -193157,7 +194056,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "workspaces": {
             "items": {
@@ -193800,7 +194699,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "comment_count": {
             "type": "integer",
@@ -194039,7 +194938,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "comment_count": {
             "type": "integer",
@@ -195867,14 +196766,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "duration_ms": {
             "type": "integer",
@@ -199744,7 +200643,7 @@
             "type": "string",
             "title": "Operation Uuid",
             "description": "The apiome.path_operation UUID.",
-            "example": "36701eac-1ea8-472a-9d07-79b57f11bd5d"
+            "example": "b675800a-1110-4829-979f-ca822175decd"
           },
           "method": {
             "type": "string",
@@ -206330,7 +207229,7 @@
             "type": "string",
             "title": "Deleted At",
             "description": "Deleted At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "deleted_by": {
             "anyOf": [
@@ -206619,7 +207518,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "Statement timestamp (ISO-8601, UTC).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "envelope": {
             "additionalProperties": true,
@@ -209579,7 +210478,7 @@
             "format": "date-time",
             "title": "Synchronized At",
             "description": "When `commit_sha` / `source_digest` last moved.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "browse_url": {
             "anyOf": [
@@ -218320,7 +219219,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "reports": {
             "items": {
@@ -218648,7 +219547,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "additionalProperties": false,
@@ -220680,7 +221579,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "Last Activity At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "comments": {
             "items": {
@@ -233434,7 +234333,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run started.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "finished_at": {
             "anyOf": [
@@ -233655,13 +234554,13 @@
             "type": "string",
             "title": "Acquired At",
             "description": "When it was taken (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
             "description": "When it lapses without a heartbeat (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "takeover": {
             "anyOf": [
@@ -242442,7 +243341,7 @@
             "format": "date-time",
             "title": "Checked At",
             "description": "Checked At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "status": {
             "type": "string",
@@ -243760,7 +244659,7 @@
             "type": "string",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "client_id": {
             "type": "string",
@@ -251513,7 +252412,7 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "$ref": "#/components/schemas/MockScenarioSpecInput"
+                  "$ref": "#/components/schemas/MockScenarioSpec"
                 },
                 "type": "object",
                 "description": "Mock Preview Settings Spec schema."
@@ -252169,6 +253068,48 @@
         "title": "MockScenario",
         "description": "A named, selectable set of per-operation overrides."
       },
+      "MockScenarioOperationSpec": {
+        "properties": {
+          "responses": {
+            "items": {
+              "$ref": "#/components/schemas/MockScenarioResponseSpec"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Responses",
+            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/MockScenarioRuleSpec"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Rules",
+            "description": "Ordered declarative rules evaluated before the fallback responses (#4744 PMR-2.1)."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 100.0,
+                "description": "Mock Scenario Operation Spec schema."
+              },
+              {
+                "type": "null",
+                "description": "Mock Scenario Operation Spec schema."
+              }
+            ],
+            "title": "Status",
+            "description": "Pin the response status, resolving the body from the spec (#5532 MSC-2.2)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MockScenarioOperationSpec",
+        "description": "Canned response(s) for one operation; 2+ responses form a sequence (#4454 SIM-4.2).\n\nRules (#4744 PMR-2.1) are evaluated in order against each request; the first match serves its\nresponses. Plain ``responses`` are the fallback when no rule matches, and with neither a\nmatching rule nor a fallback the request falls through to the default spec-driven mock flow.\n\n``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status but leaves the\n*body* to the spec, resolved the same way a request sending ``?__status=`` resolves it. It is\nwhat \"make this fail, with a body that still matches the contract\" needs \u2014 a canned response\nwith no body would serve an empty one."
+      },
       "MockScenarioResponseSpec": {
         "properties": {
           "status": {
@@ -252313,6 +253254,68 @@
         "type": "object",
         "title": "MockScenarioRule",
         "description": "One per-operation override inside a scenario: status code, latency, and/or response body.\n\nA rule targets an operation by ``operation`` (\"METHOD /template\", or \"*\" for every operation) or\nby separate ``method`` / ``path`` fields. Any subset of (``status``, ``latency_ms``, ``body``)\nmay be set; unset axes fall back to the generated success response."
+      },
+      "MockScenarioRuleSpec": {
+        "properties": {
+          "when": {
+            "$ref": "#/components/schemas/MockScenarioWhenSpec",
+            "description": "Request predicates; the first rule whose predicates all hold serves its responses."
+          },
+          "responses": {
+            "items": {
+              "$ref": "#/components/schemas/MockScenarioResponseSpec"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Responses",
+            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "when",
+          "responses"
+        ],
+        "title": "MockScenarioRuleSpec",
+        "description": "One declarative rule: request predicates plus the response(s) they select (#4744 PMR-2.1)."
+      },
+      "MockScenarioSpec": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "description": "Human summary of the situation.",
+            "default": "",
+            "example": "A pet available for adoption in the store."
+          },
+          "operations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MockScenarioOperationSpec"
+            },
+            "type": "object",
+            "title": "Operations",
+            "description": "Overrides keyed by \"METHOD /path/{template}\" operation identifiers, by a GraphQL root-field coordinate such as \"Query.user\", or by an AsyncAPI channel as \"PUBLISH /user/signedup\" (the canned body becomes the published event payload)."
+          },
+          "chaos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MockChaosSpec"
+              },
+              {
+                "type": "null",
+                "description": "Mock Scenario Spec schema."
+              }
+            ],
+            "description": "Scenario-scoped chaos knobs; replaces the version-level chaos while this scenario is selected (#4455 SIM-4.3)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MockScenarioSpec",
+        "description": "A named mock scenario mapping operations to canned responses (#4454 SIM-4.2)."
       },
       "MockScenarioSwitchRequest": {
         "properties": {
@@ -253216,6 +254219,754 @@
         "title": "ModelSearchResponse",
         "description": "``GET /v1/search/{tenant}/model`` (MFI-6.2): matches across every format, with facets."
       },
+      "MonitorBatchAnswer": {
+        "properties": {
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorPanelAnswer"
+            },
+            "type": "array",
+            "title": "Panels",
+            "description": "Panels.",
+            "maxItems": 1000
+          }
+        },
+        "type": "object",
+        "required": [
+          "panels"
+        ],
+        "title": "MonitorBatchAnswer",
+        "description": "The panels of one batch request, in the order asked for."
+      },
+      "MonitorColumn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name.",
+            "example": "Pet"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "`text`, or the unit of its numbers.",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "unit"
+        ],
+        "title": "MonitorColumn",
+        "description": "A column of a `table` panel."
+      },
+      "MonitorEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "t": {
+            "type": "integer",
+            "title": "T",
+            "description": "When, in epoch milliseconds.",
+            "example": 1
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`deploy`, `change` or `threshold`.",
+            "example": "example"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service",
+            "description": "Service.",
+            "example": "example"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "Short summary suitable for navigation and reference docs.",
+            "example": "List pets"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Event schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Event schema."
+              }
+            ],
+            "title": "Version",
+            "description": "Version."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Event schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Event schema."
+              }
+            ],
+            "title": "Note",
+            "description": "A note an administrator added in the admin console."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "t",
+          "kind",
+          "service",
+          "summary"
+        ],
+        "title": "MonitorEvent",
+        "description": "One event of the operations timeline."
+      },
+      "MonitorLimit": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value",
+            "description": "Where the line is, in the panel's unit.",
+            "example": 1.0
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What it is: `Alert`, `Warn`, `Target p99`.",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "MonitorLimit",
+        "description": "A line a chart draws."
+      },
+      "MonitorPanelAnswer": {
+        "properties": {
+          "panel": {
+            "type": "string",
+            "title": "Panel",
+            "description": "The name asked for.",
+            "example": "example"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`series`, `heatmap`, `table`, `events`; `unknown` for a name that is no panel.",
+            "example": "example"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "`ok`; `no_data`: the range holds no reading; `unavailable`: the panel's source did not answer (`detail` says which).",
+            "example": "active"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Detail",
+            "description": "With `unavailable`: why, in words."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Title",
+            "description": "Title."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Start",
+            "description": "The first time of the grid, in epoch milliseconds."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "End",
+            "description": "The last time of the grid: the step in progress."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Step",
+            "description": "Milliseconds between two times, chosen from the range."
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Chart",
+            "description": "Chart."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorLimit"
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "description": "Limit."
+          },
+          "previous_offset": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Previous Offset",
+            "description": "With `compare`: how many milliseconds earlier the period before is."
+          },
+          "times": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Times",
+            "description": "`series`, `heatmap`: the times, in epoch milliseconds."
+          },
+          "series": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorSeries"
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Series",
+            "description": "`series`: the series."
+          },
+          "uppers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Uppers",
+            "description": "`heatmap`: each bucket's upper bound, ascending."
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Counts",
+            "description": "`heatmap`: `counts[time][bucket]`; a `null` column is a gap."
+          },
+          "over": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Over",
+            "description": "`heatmap`: per time, the count above the last upper bound."
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorColumn"
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Columns",
+            "description": "`table`: the columns."
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorRow"
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Rows",
+            "description": "`table`: the rows."
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorEvent"
+                },
+                "type": "array",
+                "description": "Monitor Panel Answer schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Answer schema."
+              }
+            ],
+            "title": "Events",
+            "description": "`events`: the events, oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "panel",
+          "kind",
+          "status"
+        ],
+        "title": "MonitorPanelAnswer",
+        "description": "One panel's answer. The fields after `step` depend on `kind`."
+      },
+      "MonitorPanelInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The name to ask for.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`series`, `heatmap`, `table` or `events`.",
+            "example": "example"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title.",
+            "example": "example"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "The dashboard section: `overview`, `traffic`, `jobs`, `safety`.",
+            "example": "example"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "`n`, `ms`, `s`, `pct`, `perSec`, or `level` (0 healthy, 1 slow, 2 failing).",
+            "example": "example"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "`metrics` (the metrics database) or `postgres`.",
+            "example": "human"
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Panel Info schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Info schema."
+              }
+            ],
+            "title": "Chart",
+            "description": "For `series`: `line`, `stack` or `strip`."
+          },
+          "series": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorSeriesName"
+                },
+                "type": "array",
+                "description": "Monitor Panel Info schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Info schema."
+              }
+            ],
+            "title": "Series",
+            "description": "For `series`: its series when they are fixed; empty when they come from the data."
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorColumn"
+                },
+                "type": "array",
+                "description": "Monitor Panel Info schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Info schema."
+              }
+            ],
+            "title": "Columns",
+            "description": "For `table`: its columns."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorLimit"
+              },
+              {
+                "type": "null",
+                "description": "Monitor Panel Info schema."
+              }
+            ],
+            "description": "Limit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "section",
+          "unit",
+          "source"
+        ],
+        "title": "MonitorPanelInfo",
+        "description": "A panel a caller can ask for."
+      },
+      "MonitorPanelList": {
+        "properties": {
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorPanelInfo"
+            },
+            "type": "array",
+            "title": "Panels",
+            "description": "Panels.",
+            "maxItems": 1000
+          },
+          "ranges": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ranges",
+            "description": "The named ranges, shortest first.",
+            "maxItems": 1000
+          },
+          "default_range": {
+            "type": "string",
+            "title": "Default Range",
+            "description": "Default Range.",
+            "example": "example"
+          },
+          "max_points": {
+            "type": "integer",
+            "title": "Max Points",
+            "description": "About the most points a series has, whatever the range.",
+            "example": 1
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days",
+            "description": "Days of history kept; a range may not start before it.",
+            "example": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "panels",
+          "ranges",
+          "default_range",
+          "max_points",
+          "retention_days"
+        ],
+        "title": "MonitorPanelList",
+        "description": "The panels and the ranges."
+      },
+      "MonitorRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Monitor Row schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Row schema."
+              }
+            ],
+            "title": "Unit",
+            "description": "The unit of this row's numbers, when rows differ."
+          },
+          "cells": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Cells",
+            "description": "The cells, by column id."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cells"
+        ],
+        "title": "MonitorRow",
+        "description": "One row of a `table` panel."
+      },
+      "MonitorSeries": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name.",
+            "example": "Pet"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "One value per time; `null` is a gap, never a zero.",
+            "maxItems": 1000
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array",
+                "description": "Monitor Series schema."
+              },
+              {
+                "type": "null",
+                "description": "Monitor Series schema."
+              }
+            ],
+            "title": "Previous",
+            "description": "With `compare`: the period before, at the same offsets."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "values"
+        ],
+        "title": "MonitorSeries",
+        "description": "One series of a `series` panel."
+      },
+      "MonitorSeriesName": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name.",
+            "example": "Pet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MonitorSeriesName",
+        "description": "A series of a panel whose series are fixed."
+      },
       "MonitorSessionView": {
         "properties": {
           "subject": {
@@ -253229,7 +254980,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session ends by itself.",
-            "example": "2026-12-31T08:50:08Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "type": "object",
@@ -256686,7 +258437,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this rollup was computed (it is computed on every read).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "counts": {
             "$ref": "#/components/schemas/PactHealthCounts",
@@ -256871,7 +258622,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -257092,7 +258843,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -258733,7 +260484,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this was computed.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "pair": {
             "$ref": "#/components/schemas/PactPairHealth",
@@ -267419,7 +269170,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the consent stops authorizing runs. Required, timezone-aware, in the future.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "profiles_allowed": {
             "items": {
@@ -267525,14 +269276,14 @@
             "format": "date-time",
             "title": "Approved At",
             "description": "When it was granted.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
             "title": "Expires At",
             "description": "When it stops authorizing runs.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "profiles_allowed": {
             "items": {
@@ -272933,7 +274684,7 @@
             "type": "string",
             "title": "Taken At",
             "description": "When the score was taken (ISO-8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "source": {
             "type": "string",
@@ -273697,7 +275448,7 @@
             "format": "date-time",
             "title": "Session Expires At",
             "description": "When the current session ends.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "additionalProperties": false,
@@ -273725,7 +275476,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "return_to": {
             "anyOf": [
@@ -281402,7 +283153,7 @@
             "format": "date-time",
             "title": "Resolved At",
             "description": "When the target was resolved.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "additionalProperties": false,
@@ -286073,14 +287824,14 @@
             "format": "date-time",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "last_seen_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "additionalProperties": false,
@@ -286242,7 +287993,7 @@
             "format": "date-time",
             "title": "Received At",
             "description": "Received At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "accepted": {
             "type": "integer",
@@ -298029,6 +299780,34 @@
         "title": "StyleGuideLadderLevelModel",
         "description": "One level of a maturity ladder (GVM-1.1, #5854).\n\nLevels are cumulative: a level lists only what it adds to the levels below it, and may not\nrelax any of their requirements."
       },
+      "StyleGuideLadderModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Ladder display name.",
+            "example": "Pet"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/StyleGuideLadderLevelModel"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Levels",
+            "description": "Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "levels"
+        ],
+        "title": "StyleGuideLadderModel",
+        "description": "A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854)."
+      },
       "StyleGuideLadderResponse": {
         "properties": {
           "guideId": {
@@ -298040,7 +299819,7 @@
           "ladder": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -298087,7 +299866,7 @@
           "template": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -298738,7 +300517,7 @@
           "ladder": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -298991,7 +300770,7 @@
           "ladder": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -299903,13 +301682,13 @@
             "type": "string",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "last_seen_at": {
             "type": "string",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           }
         },
         "additionalProperties": false,
@@ -302169,7 +303948,7 @@
             "format": "date-time",
             "title": "Detected At",
             "description": "Detected At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "detected_by": {
             "anyOf": [
@@ -303629,7 +305408,7 @@
             "type": "string",
             "title": "Requested At",
             "description": "When they asked (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "can_force_after": {
             "type": "string",
@@ -313394,14 +315173,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T20:19:18Z"
           },
           "outcome": {
             "anyOf": [
@@ -318486,7 +320265,7 @@
         "properties": {
           "scenarios": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioSpecInput"
+              "$ref": "#/components/schemas/MockScenarioSpec"
             },
             "type": "object",
             "title": "Scenarios",
@@ -318539,7 +320318,7 @@
         "properties": {
           "scenarios": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioSpecOutput"
+              "$ref": "#/components/schemas/MockScenarioSpec"
             },
             "type": "object",
             "title": "Scenarios",
@@ -323883,78 +325662,6 @@
         "title": "Body_import_members_v1_access__tenant_slug__members_import_post",
         "description": "Body_import_members_v1_access__tenant_slug__members_import_post schema."
       },
-      "MockScenarioSpecInput": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "description": "Human summary of the situation.",
-            "default": "",
-            "example": "A pet available for adoption in the store."
-          },
-          "operations": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioOperationSpecInput"
-            },
-            "type": "object",
-            "title": "Operations",
-            "description": "Overrides keyed by \"METHOD /path/{template}\" operation identifiers, by a GraphQL root-field coordinate such as \"Query.user\", or by an AsyncAPI channel as \"PUBLISH /user/signedup\" (the canned body becomes the published event payload)."
-          },
-          "chaos": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MockChaosSpec"
-              },
-              {
-                "type": "null",
-                "description": "Named mock scenario definition submitted with a version."
-              }
-            ],
-            "description": "Scenario-scoped chaos knobs; replaces the version-level chaos while this scenario is selected (#4455 SIM-4.3)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioSpec",
-        "description": "Named mock scenario definition submitted with a version."
-      },
-      "MockScenarioSpecOutput": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "description": "Human summary of the situation.",
-            "default": "",
-            "example": "A pet available for adoption in the store."
-          },
-          "operations": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioOperationSpecOutput"
-            },
-            "type": "object",
-            "title": "Operations",
-            "description": "Overrides keyed by \"METHOD /path/{template}\" operation identifiers, by a GraphQL root-field coordinate such as \"Query.user\", or by an AsyncAPI channel as \"PUBLISH /user/signedup\" (the canned body becomes the published event payload)."
-          },
-          "chaos": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MockChaosSpec"
-              },
-              {
-                "type": "null",
-                "description": "Named mock scenario definition returned from a version."
-              }
-            ],
-            "description": "Scenario-scoped chaos knobs; replaces the version-level chaos while this scenario is selected (#4455 SIM-4.3)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioSpec",
-        "description": "Named mock scenario definition returned from a version."
-      },
       "ImportResolutionInput": {
         "properties": {
           "action": {
@@ -323992,198 +325699,6 @@
         ],
         "title": "ImportResolution",
         "description": "How one declared import/include edge resolved.\n\n``MEMBER``\n    Resolved to another member of this bundle.\n``PROVIDED``\n    Not in the bundle, and not missing: the format's own toolchain supplies it\n    (protobuf well-known types, Cap'n Proto builtins).\n``UNRESOLVED``\n    Nothing was found. The edge carries every search path that was tried."
-      },
-      "MockScenarioOperationSpecInput": {
-        "properties": {
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          },
-          "rules": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioRuleSpecInput"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Rules",
-            "description": "Ordered declarative rules evaluated before the fallback responses (#4744 PMR-2.1)."
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 599.0,
-                "minimum": 100.0,
-                "description": "Mock Scenario Operation Spec Input schema."
-              },
-              {
-                "type": "null",
-                "description": "Mock Scenario Operation Spec Input schema."
-              }
-            ],
-            "title": "Status",
-            "description": "Pin the response status, resolving the body from the spec (#5532 MSC-2.2)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioOperationSpec",
-        "description": "Canned response(s) for one operation; 2+ responses form a sequence (#4454 SIM-4.2).\n\nRules (#4744 PMR-2.1) are evaluated in order against each request; the first match serves its\nresponses. Plain ``responses`` are the fallback when no rule matches, and with neither a\nmatching rule nor a fallback the request falls through to the default spec-driven mock flow.\n\n``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status but leaves the\n*body* to the spec, resolved the same way a request sending ``?__status=`` resolves it. It is\nwhat \"make this fail, with a body that still matches the contract\" needs \u2014 a canned response\nwith no body would serve an empty one."
-      },
-      "MockScenarioOperationSpecOutput": {
-        "properties": {
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          },
-          "rules": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioRuleSpecOutput"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Rules",
-            "description": "Ordered declarative rules evaluated before the fallback responses (#4744 PMR-2.1)."
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 599.0,
-                "minimum": 100.0,
-                "description": "Mock Scenario Operation Spec Output schema."
-              },
-              {
-                "type": "null",
-                "description": "Mock Scenario Operation Spec Output schema."
-              }
-            ],
-            "title": "Status",
-            "description": "Pin the response status, resolving the body from the spec (#5532 MSC-2.2)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioOperationSpec",
-        "description": "Canned response(s) for one operation; 2+ responses form a sequence (#4454 SIM-4.2).\n\nRules (#4744 PMR-2.1) are evaluated in order against each request; the first match serves its\nresponses. Plain ``responses`` are the fallback when no rule matches, and with neither a\nmatching rule nor a fallback the request falls through to the default spec-driven mock flow.\n\n``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status but leaves the\n*body* to the spec, resolved the same way a request sending ``?__status=`` resolves it. It is\nwhat \"make this fail, with a body that still matches the contract\" needs \u2014 a canned response\nwith no body would serve an empty one."
-      },
-      "MockScenarioRuleSpecInput": {
-        "properties": {
-          "when": {
-            "$ref": "#/components/schemas/MockScenarioWhenSpec",
-            "description": "Request predicates; the first rule whose predicates all hold serves its responses."
-          },
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "when",
-          "responses"
-        ],
-        "title": "MockScenarioRuleSpec",
-        "description": "One declarative rule: request predicates plus the response(s) they select (#4744 PMR-2.1)."
-      },
-      "MockScenarioRuleSpecOutput": {
-        "properties": {
-          "when": {
-            "$ref": "#/components/schemas/MockScenarioWhenSpec",
-            "description": "Request predicates; the first rule whose predicates all hold serves its responses."
-          },
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "when",
-          "responses"
-        ],
-        "title": "MockScenarioRuleSpec",
-        "description": "One declarative rule: request predicates plus the response(s) they select (#4744 PMR-2.1)."
-      },
-      "StyleGuideLadderModelInput": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name",
-            "description": "Ladder display name.",
-            "example": "Pet"
-          },
-          "levels": {
-            "items": {
-              "$ref": "#/components/schemas/StyleGuideLadderLevelModel"
-            },
-            "type": "array",
-            "maxItems": 10,
-            "title": "Levels",
-            "description": "Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "levels"
-        ],
-        "title": "StyleGuideLadderModel",
-        "description": "A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854)."
-      },
-      "StyleGuideLadderModelOutput": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name",
-            "description": "Ladder display name.",
-            "example": "Pet"
-          },
-          "levels": {
-            "items": {
-              "$ref": "#/components/schemas/StyleGuideLadderLevelModel"
-            },
-            "type": "array",
-            "maxItems": 10,
-            "title": "Levels",
-            "description": "Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "levels"
-        ],
-        "title": "StyleGuideLadderModel",
-        "description": "A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854)."
       },
       "ComponentLibraryRevisionBody": {
         "properties": {

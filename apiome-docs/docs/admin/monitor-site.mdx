@@ -12,7 +12,9 @@ at **`/monitor`** on the apiome-ui host, separate from the app and from the
 [admin console](./admin-console.mdx): it has its own password and its own session, and it is
 **read-only**. Nothing can be changed there; the only things it writes are signing in and signing out.
 
-Until the dashboards arrive, the site shows one line: *Nothing is collected yet.*
+Until the dashboards arrive, the site shows one line: *Nothing is collected yet.* The API they will
+read is there already: [The monitor API](./operating-apiome.mdx#the-monitor-api) answers named panels
+from the metrics history, for this site's session only.
 
 ## Sign in
 

@@ -126,6 +126,56 @@ class TestStackScriptTest(unittest.TestCase):
         self.assertIn("APIOME_TEST_STACK_UI_PORT", result.stderr)
         self.assert_no_state()
 
+    def test_metrics_without_its_binary_or_docker_stops_before_creating_anything(self) -> None:
+        result = self.run_script(
+            "up", "--with", "metrics", APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres"
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("--with metrics needs VictoriaMetrics", result.stderr)
+        self.assertIn("VICTORIA_METRICS_BIN", result.stderr)
+        self.assertEqual(result.stderr.count("\n"), 1, "one message, on one line")
+        self.assert_no_state()
+
+    def test_refuses_a_metrics_binary_that_cannot_be_run(self) -> None:
+        result = self.run_script(
+            "up",
+            "--with=browse,metrics",
+            APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
+            VICTORIA_METRICS_BIN="/nonexistent/victoria-metrics-prod",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("VICTORIA_METRICS_BIN", result.stderr)
+        self.assertIn("not a program that can be run", result.stderr)
+        self.assert_no_state()
+
+    def test_refuses_metrics_days_out_of_range(self) -> None:
+        for days in ("0", "61", "many"):
+            result = self.run_script("status", APIOME_TEST_STACK_METRICS_DAYS=days)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("APIOME_TEST_STACK_METRICS_DAYS must be", result.stderr)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_metrics_port_is_checked_before_creating_anything(self) -> None:
+        if any((ROOT / ".test-stack").glob("*/ui.pid")):
+            self.skipTest("a test stack runs from this checkout; up refuses a second one before the port check")
+        self.stub("uv")
+        self.stub("victoria-metrics-prod")
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            result = self.run_script(
+                "up",
+                "--with",
+                "metrics",
+                APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
+                APIOME_TEST_STACK_METRICS_PORT=str(port),
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"port {port} is in use", result.stderr)
+        self.assertIn("APIOME_TEST_STACK_METRICS_PORT", result.stderr)
+        self.assert_no_state()
+
     @unittest.skipUnless(NODE, "needs node")
     def test_names_uv_when_it_is_missing(self) -> None:
         result = self.run_script("up", APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres")

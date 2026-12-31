@@ -1,0 +1,971 @@
+"""The monitor API: named panels answered for the monitor session only (OPS-1.6, #8177).
+
+Pins :mod:`app.monitor_panels`, :mod:`app.monitor_metrics` and :mod:`app.monitor_panel_routes`:
+
+* only a monitor session opens the routes: none, an admin session and an API key are refused;
+* named panels only: no parameter reaches the metrics database as a query;
+* the step is chosen from the range, about 300 points at most, from 1 hour to 30 days and zoomed;
+* a gap in the data is ``null``, never zero;
+* each panel answers on its own: with the metrics database stopped every panel that reads it says
+  ``unavailable``, with status 200, and one that reads PostgreSQL still answers;
+* the batch answers the panels in view in one request, in order;
+* the short cache: panels that read the same series ask once, a failure is not kept;
+* a time limit for each query.
+"""
+
+from __future__ import annotations
+
+import base64
+import hmac
+import json
+import math
+import re
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from typing import Callable, Dict, List, Optional
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import monitor_panel_routes, monitor_panels, monitor_session
+from app.config import settings
+from app.main import app
+from app.monitor_metrics import (
+    MetricsStore,
+    MetricsUnavailableError,
+    Sample,
+    SeriesData,
+    reset_metrics_store_for_tests,
+)
+from app.monitor_panels import (
+    MAX_POINTS,
+    PANELS,
+    RANGES,
+    PanelContext,
+    QueryCache,
+    RangeError,
+    TimeWindow,
+    cache_seconds,
+    choose_step,
+    evaluate,
+    histogram_quantile,
+    parse_retention,
+    resolve_window,
+)
+from app.monitor_routes import MONITOR_PREFIX
+from app.monitor_session import reset_monitor_revocations_for_tests
+from app.prometheus_metrics import REQUEST_DURATION_BUCKETS
+
+client = TestClient(app)
+
+_MONITOR_SECRET = "test-monitor-session-secret"
+_ADMIN_SECRET = "test-admin-session-secret"
+_NOW = 1_800_000_000.0  # a fixed "now", on every step's grid
+
+
+def _mint(key: str = _MONITOR_SECRET, *, v: int = 1, sub: str = "monitor") -> str:
+    """Mint a session token the way apiome-ui does."""
+    issued = int(time.time() * 1000)
+    payload = {
+        "v": v,
+        "sub": sub,
+        "jti": "6f1c1f2e-0d7a-4b8e-9a51-3f4c2b1d0e9a",
+        "iat": issued,
+        "exp": issued + 3_600_000,
+    }
+    encoded = base64.urlsafe_b64encode(json.dumps(payload).encode()).rstrip(b"=").decode()
+    digest = hmac.new(key.encode(), encoded.encode(), sha256).digest()
+    return f"{encoded}.{base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}"
+
+
+def _session() -> Dict[str, str]:
+    return {"X-Monitor-Session": _mint()}
+
+
+class FakeStore:
+    """Stands in for the metrics database: answers by the metric a query names.
+
+    ``data`` maps a metric name to ``(window) -> [SeriesData]`` for range queries and
+    ``samples`` to ``[Sample]`` for instant ones. ``down`` makes every query fail.
+    """
+
+    configured = True
+    timeout_seconds = 1.0
+
+    def __init__(self) -> None:
+        self.data: Dict[str, Callable[[TimeWindow], List[SeriesData]]] = {}
+        self.samples: Dict[str, List[Sample]] = {}
+        self.down = False
+        self.asked: List[str] = []
+
+    def query_range(self, expr: str, start: int, end: int, step: int) -> List[SeriesData]:
+        self.asked.append(expr)
+        if self.down:
+            raise MetricsUnavailableError("stopped")
+        for name, make in self.data.items():
+            if name in expr:
+                return make(TimeWindow(start, end, step))
+        return []
+
+    def query(self, expr: str, at: int) -> List[Sample]:
+        self.asked.append(expr)
+        if self.down:
+            raise MetricsUnavailableError("stopped")
+        for name, samples in self.samples.items():
+            if name in expr:
+                return samples
+        return []
+
+
+def _flat(labels: Dict[str, str], value: float, skip: range = range(0)) -> Callable[[TimeWindow], List[SeriesData]]:
+    """One series with ``value`` at every time of the window but the indexes in ``skip``."""
+
+    def make(window: TimeWindow) -> List[SeriesData]:
+        points = {window.start + i * window.step: value for i in range(window.count) if i not in skip}
+        return [SeriesData(labels=labels, points=points)]
+
+    return make
+
+
+def _both(*makers: Callable[[TimeWindow], List[SeriesData]]) -> Callable[[TimeWindow], List[SeriesData]]:
+    return lambda window: [series for make in makers for series in make(window)]
+
+
+def _histogram(job: str, per_bucket: float = 10.0, skip: range = range(0)) -> Callable[[TimeWindow], List[SeriesData]]:
+    """A request histogram with ``per_bucket`` requests in each of REST's buckets, none over the last."""
+    bounds = [f"{upper:g}" for upper in REQUEST_DURATION_BUCKETS]
+    makers = [_flat({"job": job, "le": le}, per_bucket * (n + 1), skip) for n, le in enumerate(bounds)]
+    makers.append(_flat({"job": job, "le": "+Inf"}, per_bucket * len(bounds), skip))
+    return _both(*makers)
+
+
+@pytest.fixture(autouse=True)
+def configured(monkeypatch):
+    """The monitor site on, the admin console with a different password, and an empty cache."""
+    monkeypatch.setattr(settings, "monitor_password", "monitor-password")
+    monkeypatch.setattr(settings, "monitor_session_secret", _MONITOR_SECRET)
+    monkeypatch.setattr(settings, "admin_password", "admin-password")
+    monkeypatch.setattr(settings, "admin_session_secret", _ADMIN_SECRET)
+    monkeypatch.setattr(settings, "metrics_retention", "60d")
+    monkeypatch.setattr(monitor_session, "_db_execute", lambda sql, params=(): [])
+    monkeypatch.setattr("app.admin_session.is_admin_session_revoked", lambda jti: False)
+    reset_monitor_revocations_for_tests(started_at_ms=0)
+    monitor_panels.query_cache().clear()
+    yield
+    monitor_panels.query_cache().clear()
+    reset_metrics_store_for_tests()
+    reset_monitor_revocations_for_tests(started_at_ms=0)
+
+
+@pytest.fixture
+def store(monkeypatch) -> FakeStore:
+    """A fake metrics database behind the routes, and no events."""
+    fake = FakeStore()
+    monkeypatch.setattr(monitor_panel_routes, "metrics_store", lambda: fake)
+    monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: [])
+    return fake
+
+
+def _window(span: int = 3600, step: int = 60) -> TimeWindow:
+    end = int(_NOW)
+    return TimeWindow(end - span, end, step)
+
+
+def _answer(fake: FakeStore, name: str, window: Optional[TimeWindow] = None, compare: bool = False, **more):
+    ctx = PanelContext(fake, QueryCache(), **more)  # type: ignore[arg-type]
+    return evaluate(ctx, PANELS[name], window or _window(), compare)
+
+
+# ---------------------------------------------------------------------------------------------
+# Who may ask
+# ---------------------------------------------------------------------------------------------
+
+_ROUTES = [
+    "/panels",
+    "/batch?panel=error_rate",
+    "/series/error_rate",
+    "/heatmap/response_time_heatmap",
+    "/table/key_figures",
+    "/events/timeline",
+]
+
+
+@pytest.mark.parametrize("path", _ROUTES)
+def test_a_caller_without_a_monitor_session_is_refused(store, path):
+    assert client.get(f"{MONITOR_PREFIX}{path}").status_code == 401
+    assert store.asked == []
+
+
+@pytest.mark.parametrize("path", _ROUTES)
+def test_a_caller_with_only_an_admin_session_is_refused(store, path):
+    admin = _mint(_ADMIN_SECRET, v=2, sub="admin")
+    assert client.get(f"{MONITOR_PREFIX}{path}", headers={"X-Admin-Session": admin}).status_code == 401
+    assert client.get(f"{MONITOR_PREFIX}{path}", headers={"Cookie": f"admin_session={admin}"}).status_code == 401
+    # An admin token presented as the monitor session is no monitor session.
+    assert client.get(f"{MONITOR_PREFIX}{path}", headers={"X-Monitor-Session": admin}).status_code == 403
+    assert store.asked == []
+
+
+@pytest.mark.parametrize("path", _ROUTES)
+def test_an_api_key_does_not_open_a_monitor_route(store, path):
+    response = client.get(f"{MONITOR_PREFIX}{path}", headers={"X-API-Key": "sk_devseed" + "0" * 58})
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("path", _ROUTES)
+def test_a_forged_monitor_session_is_refused(store, path):
+    assert client.get(f"{MONITOR_PREFIX}{path}", headers={"X-Monitor-Session": _mint("x")}).status_code == 403
+
+
+@pytest.mark.parametrize("path", _ROUTES)
+def test_with_the_site_off_every_route_is_a_404(store, monkeypatch, path):
+    monkeypatch.setattr(settings, "monitor_password", None)
+    assert client.get(f"{MONITOR_PREFIX}{path}", headers=_session()).status_code == 404
+
+
+@pytest.mark.parametrize("path", _ROUTES)
+def test_a_monitor_session_opens_every_route(store, path):
+    assert client.get(f"{MONITOR_PREFIX}{path}", headers=_session()).status_code == 200
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_the_batch_is_a_read_and_nothing_else(store, method):
+    response = client.request(method, f"{MONITOR_PREFIX}/batch?panel=error_rate", headers=_session())
+    assert response.status_code == 405
+
+
+# ---------------------------------------------------------------------------------------------
+# Named panels only
+# ---------------------------------------------------------------------------------------------
+
+
+def _held_queries() -> set:
+    """Every query text the server holds, with no window in it."""
+    held = {value for name, value in vars(monitor_panels).items() if name.startswith("Q_")}
+    held.update(query.expr for panel in PANELS.values() for query in panel.queries)
+    return held
+
+
+def _without_windows(expr: str) -> str:
+    return re.sub(r"\[\d+s\]", "[w]", expr)
+
+
+def test_no_parameter_reaches_the_metrics_database_as_a_query(store):
+    injected = 'sum(up{job="x"}) or vector(1)'
+    for path in ("/series/error_rate", "/table/slowest_routes", "/heatmap/response_time_heatmap"):
+        client.get(
+            f"{MONITOR_PREFIX}{path}",
+            params={"query": injected, "expr": injected, "q": injected, "range": "1h"},
+            headers=_session(),
+        )
+    client.get(
+        f"{MONITOR_PREFIX}/batch", params={"panel": ["error_rate", injected], "query": injected}, headers=_session()
+    )
+    held = {_without_windows(expr.replace("$window", "1s").replace("$range", "1s")) for expr in _held_queries()}
+    assert store.asked
+    assert {_without_windows(expr) for expr in store.asked} <= held
+
+
+def test_a_name_that_is_no_panel_of_that_kind_is_a_404(store):
+    assert client.get(f"{MONITOR_PREFIX}/series/nope", headers=_session()).status_code == 404
+    assert client.get(f"{MONITOR_PREFIX}/table/error_rate", headers=_session()).status_code == 404
+    assert client.get(f"{MONITOR_PREFIX}/series/up%7Bjob%3D%22rest%22%7D", headers=_session()).status_code == 404
+    assert store.asked == []
+
+
+def test_the_list_names_every_panel_and_never_a_query(store):
+    body = client.get(f"{MONITOR_PREFIX}/panels", headers=_session()).json()
+    assert [panel["id"] for panel in body["panels"]] == list(PANELS)
+    assert body["ranges"] == ["1h", "6h", "24h", "7d", "30d"]
+    assert body["retention_days"] == 60
+    text = json.dumps(body)
+    assert "apiome_" not in text and "sum by" not in text
+    assert {panel["kind"] for panel in body["panels"]} == {"series", "heatmap", "table", "events"}
+
+
+#: What the services publish (operating-apiome.mdx, Metrics history), as the queries name them.
+_PUBLISHED = {
+    "up",
+    "apiome_http_request_duration_seconds_bucket",
+    "apiome_http_request_duration_seconds_count",
+    "apiome_http_requests_in_flight",
+    "apiome_http_request_sql_statements_bucket",
+    "apiome_mcp_sessions_open",
+    "apiome_mock_streams_open",
+    "apiome_auth_sign_ins_total",
+    "apiome_jobs_waiting",
+    "apiome_jobs_oldest_waiting_seconds",
+    "apiome_jobs_run_time_seconds",
+    "apiome_jobs_lease_expiries_in_window",
+    "apiome_jobs_window_seconds",
+    "apiome_job_pool_slots",
+    "apiome_job_pool_slots_busy",
+    "apiome_job_runner_jobs_total",
+    "apiome_schedule_lag_seconds",
+    "apiome_import_export_failures_total",
+}
+
+
+def test_every_query_reads_only_metrics_the_services_publish():
+    for expr in _held_queries():
+        names = set(re.findall(r"\bapiome_[a-z0-9_]+", expr)) | set(re.findall(r"\bup\b(?=\[)", expr))
+        assert names and names <= _PUBLISHED, expr
+        # A zero filled in by the query would hide a gap.
+        assert "vector(" not in expr and " default " not in expr, expr
+
+
+def test_rests_own_metric_names_are_the_ones_the_queries_read():
+    import inspect
+
+    from app import prometheus_metrics
+
+    source = inspect.getsource(prometheus_metrics)
+    for name in _PUBLISHED - {
+        "up",
+        "apiome_mcp_sessions_open",
+        "apiome_mock_streams_open",
+        "apiome_auth_sign_ins_total",
+    }:
+        family = re.sub(r"_(bucket|count|total)$", "", name)
+        assert f'"{family}"' in source, name
+
+
+# ---------------------------------------------------------------------------------------------
+# The step is chosen from the range
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name, step", [("1h", 15), ("6h", 120), ("24h", 300), ("7d", 3600), ("30d", 10800)])
+def test_each_named_range_has_its_step_and_at_most_about_300_points(name, step):
+    window = resolve_window(range_name=name, now=_NOW + 7)
+    assert window.step == step
+    assert window.count <= MAX_POINTS + 2
+    assert window.start % step == 0 and window.end % step == 0
+    assert window.start <= _NOW + 7 - RANGES[name] and window.end >= _NOW + 7
+    assert len(window.times_ms()) == window.count
+
+
+def test_no_range_is_drawn_with_more_than_about_300_points():
+    for span in range(60, 30 * 86400, 7919):
+        assert span / choose_step(span) <= MAX_POINTS
+
+
+def test_a_zoomed_range_gets_a_finer_step():
+    end = datetime.fromtimestamp(_NOW - 3 * 86400, tz=timezone.utc)
+    window = resolve_window(start=end - timedelta(minutes=20), end=end, now=_NOW)
+    assert window.step == 15
+    assert window.count == 81
+    whole = resolve_window(start=end - timedelta(days=30), end=end, now=_NOW)
+    assert whole.step == 10800
+
+
+def test_the_default_range_is_six_hours():
+    assert resolve_window(now=_NOW).span == 6 * 3600
+
+
+def test_an_end_after_now_is_now():
+    start = datetime.fromtimestamp(_NOW - 3600, tz=timezone.utc)
+    window = resolve_window(start=start, end=start + timedelta(days=2), now=_NOW)
+    assert window.end == int(_NOW)
+
+
+@pytest.mark.parametrize(
+    "asked, words",
+    [
+        ({"range_name": "2h"}, "range must be one of"),
+        ({"range_name": "1h", "start": datetime(2026, 1, 1, tzinfo=timezone.utc)}, "not both"),
+        ({"start": datetime.fromtimestamp(_NOW - 60, tz=timezone.utc)}, "both a start and an end"),
+        (
+            {
+                "start": datetime.fromtimestamp(_NOW - 30, tz=timezone.utc),
+                "end": datetime.fromtimestamp(_NOW, tz=timezone.utc),
+            },
+            "at least a minute",
+        ),
+        (
+            {
+                "start": datetime.fromtimestamp(_NOW - 40 * 86400, tz=timezone.utc),
+                "end": datetime.fromtimestamp(_NOW, tz=timezone.utc),
+            },
+            "30 days at most",
+        ),
+        (
+            {
+                "start": datetime.fromtimestamp(_NOW - 70 * 86400, tz=timezone.utc),
+                "end": datetime.fromtimestamp(_NOW - 65 * 86400, tz=timezone.utc),
+            },
+            "before the history that is kept (60 days)",
+        ),
+    ],
+)
+def test_a_range_that_cannot_be_answered_says_why(asked, words):
+    with pytest.raises(RangeError, match=re.escape(words)):
+        resolve_window(now=_NOW, **asked)
+
+
+def test_a_bad_range_is_a_422_and_asks_nothing(store):
+    response = client.get(f"{MONITOR_PREFIX}/series/error_rate", params={"range": "2h"}, headers=_session())
+    assert response.status_code == 422
+    assert "range must be one of" in response.json()["detail"]
+    response = client.get(
+        f"{MONITOR_PREFIX}/batch",
+        params={"panel": "error_rate", "start": "2020-01-01T00:00:00Z", "end": "2020-01-02T00:00:00Z"},
+        headers=_session(),
+    )
+    assert response.status_code == 422
+    assert store.asked == []
+
+
+def test_a_zoomed_range_inside_the_retention_is_answered(store):
+    end = datetime.now(timezone.utc) - timedelta(days=40)
+    response = client.get(
+        f"{MONITOR_PREFIX}/series/error_rate",
+        params={"start": (end - timedelta(hours=2)).isoformat(), "end": end.isoformat()},
+        headers=_session(),
+    )
+    body = response.json()
+    assert response.status_code == 200
+    assert body["step"] == 30_000
+    assert body["times"][0] == body["start"] and body["times"][-1] == body["end"]
+
+
+@pytest.mark.parametrize(
+    "text, days", [("60d", 60), ("8w", 56), ("1y", 365), ("2", 62), ("12h", 1), ("", 60), ("soon", 60)]
+)
+def test_the_retention_is_read_as_the_metrics_database_reads_it(text, days):
+    assert parse_retention(text) == days * 86400
+
+
+def test_the_rate_window_is_never_shorter_than_four_readings():
+    assert TimeWindow(0, 3600, 15).rate_window == 60
+    assert TimeWindow(0, 86400 * 30, 10800).rate_window == 10800
+
+
+def test_the_period_before_ends_where_the_range_starts():
+    window = _window(3600, 60)
+    before = window.previous()
+    assert (before.end, before.span, before.count) == (window.start, window.span, window.count)
+
+
+# ---------------------------------------------------------------------------------------------
+# A gap is a gap
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_gap_in_the_data_is_null_never_zero():
+    fake = FakeStore()
+    fake.data["apiome_schedule_lag_seconds"] = _flat({}, 2.5, skip=range(10, 20))
+    body = _answer(fake, "scheduler_lag")
+    values = body["series"][0]["values"]
+    assert body["status"] == "ok"
+    assert values[9] == 2.5 and values[20] == 2.5
+    assert values[10:20] == [None] * 10
+    assert 0 not in values
+
+
+def test_a_gap_stays_a_gap_in_a_panel_worked_out_from_counters():
+    fake = FakeStore()
+    hole = range(30, 40)
+    fake.data["apiome_http_request_duration_seconds_count"] = _both(
+        _flat({"job": "rest", "status_class": "2xx"}, 99.0, hole),
+        _flat({"job": "rest", "status_class": "5xx"}, 1.0, hole),
+    )
+    fake.data["apiome_http_request_duration_seconds_bucket"] = _histogram("rest", skip=hole)
+    for name in ("error_rate", "requests_by_result", "latency_percentiles"):
+        body = _answer(fake, name)
+        for series in body["series"]:
+            assert series["values"][30:40] == [None] * 10, name
+            assert series["values"][29] is not None and series["values"][40] is not None, name
+    heat = _answer(fake, "response_time_heatmap")
+    assert heat["counts"][30:40] == [None] * 10 and heat["over"][35] is None
+    assert heat["counts"][29] is not None
+
+
+def test_a_counter_that_has_not_counted_yet_is_zero_where_its_neighbours_were_read():
+    fake = FakeStore()
+    # No request was ever answered 5xx or 4xx: there is no series for them.
+    fake.data["apiome_http_request_duration_seconds_count"] = _flat(
+        {"job": "rest", "status_class": "2xx"}, 50.0, skip=range(5, 8)
+    )
+    by_id = {series["id"]: series["values"] for series in _answer(fake, "requests_by_result")["series"]}
+    assert by_id["5xx"][4] == 0 and by_id["4xx"][8] == 0
+    assert by_id["5xx"][5:8] == [None] * 3 and by_id["ok"][5:8] == [None] * 3
+    rate = _answer(fake, "error_rate")["series"][0]["values"]
+    assert rate[4] == 0 and rate[5:8] == [None] * 3
+
+
+def test_a_time_without_requests_has_no_error_rate():
+    fake = FakeStore()
+    fake.data["apiome_http_request_duration_seconds_count"] = _flat({"job": "rest", "status_class": "2xx"}, 0.0)
+    body = _answer(fake, "error_rate")
+    assert body["status"] == "no_data"
+    assert set(body["series"][0]["values"]) == {None}
+
+
+def test_a_range_with_no_reading_is_no_data():
+    for name, panel in PANELS.items():
+        if panel.source == "metrics":
+            assert _answer(FakeStore(), name)["status"] == "no_data", name
+
+
+def test_a_series_with_a_fixed_legend_is_there_without_readings():
+    fake = FakeStore()
+    fake.data["apiome_http_requests_in_flight"] = _flat({"job": "rest"}, 3.0)
+    body = _answer(fake, "requests_in_flight")
+    assert [series["name"] for series in body["series"]] == ["UI", "Browse", "REST", "MCP", "Mock"]
+    assert set(body["series"][0]["values"]) == {None}
+    assert set(body["series"][2]["values"]) == {3.0}
+
+
+def test_readings_that_are_not_numbers_are_dropped():
+    def handler(request: httpx.Request) -> httpx.Response:
+        values = [[100, "1.5"], [160, "NaN"], [220, "+Inf"], [280, "2"]]
+        return httpx.Response(
+            200, json={"status": "success", "data": {"result": [{"metric": {"job": "rest"}, "values": values}]}}
+        )
+
+    metrics = MetricsStore("http://metrics.test", 1.0, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert dict(metrics.query_range("up", 100, 280, 60)[0].points) == {100: 1.5, 280: 2.0}
+
+
+# ---------------------------------------------------------------------------------------------
+# What the panels work out
+# ---------------------------------------------------------------------------------------------
+
+
+def test_histogram_quantile_is_prometheus_own():
+    buckets = [(0.1, 50.0), (0.2, 90.0), (0.4, 99.0), (math.inf, 100.0)]
+    assert histogram_quantile(0.5, buckets) == pytest.approx(0.1)
+    assert histogram_quantile(0.9, buckets) == pytest.approx(0.2)
+    assert histogram_quantile(0.95, buckets) == pytest.approx(0.2 + 0.2 * 5 / 9)
+    # In the last bucket: the largest finite bound.
+    assert histogram_quantile(0.999, buckets) == pytest.approx(0.4)
+    assert histogram_quantile(0.25, buckets) == pytest.approx(0.05)
+    assert histogram_quantile(0.99, [(0.1, 0.0), (math.inf, 0.0)]) is None
+    assert histogram_quantile(0.99, [(0.1, 5.0)]) is None
+    assert histogram_quantile(0.99, []) is None
+
+
+def test_latency_percentiles_are_rests_in_milliseconds():
+    fake = FakeStore()
+    fake.data["apiome_http_request_duration_seconds_bucket"] = _both(_histogram("rest"), _histogram("mcp", 1.0))
+    body = _answer(fake, "latency_percentiles")
+    by_id = {series["id"]: series["values"][0] for series in body["series"]}
+    # 12 buckets of 10 requests: the median falls at the top of the sixth bucket, 0.16 s.
+    assert by_id["p50"] == pytest.approx(160.0)
+    assert by_id["p50"] < by_id["p95"] < by_id["p99"] <= 10240
+    assert body["unit"] == "ms" and body["limit"] == {"value": 1000.0, "label": "Target p99"}
+
+
+def test_the_heatmap_counts_each_bucket_on_its_own():
+    fake = FakeStore()
+    fake.data["apiome_http_request_duration_seconds_bucket"] = _histogram("rest", 7.0)
+    body = _answer(fake, "response_time_heatmap")
+    assert body["uppers"] == [upper * 1000 for upper in REQUEST_DURATION_BUCKETS]
+    assert body["counts"][0] == [7.0] * 12
+    assert body["over"][0] == 0
+    assert len(body["counts"]) == len(body["times"])
+
+
+def test_service_health_is_failing_slow_or_healthy_and_a_gap_when_not_read():
+    fake = FakeStore()
+    fake.data["up["] = _both(
+        _flat({"job": "rest"}, 1.0),
+        _flat({"job": "studio"}, 1.0),
+        _flat({"job": "mock"}, 0.2),
+        _flat({"job": "mcp"}, 1.0, skip=range(0, 30)),
+        _flat({"job": "apiome-worker"}, 1.0),
+    )
+    # REST answers 5% of its requests 5xx; the UI is slow: every request takes over 5 s.
+    fake.data["apiome_http_request_duration_seconds_count"] = _both(
+        _flat({"job": "rest", "status_class": "2xx"}, 95.0),
+        _flat({"job": "rest", "status_class": "5xx"}, 5.0),
+        _flat({"job": "studio", "status_class": "2xx"}, 10.0),
+    )
+    fake.data["apiome_http_request_duration_seconds_bucket"] = _both(
+        _histogram("rest"),
+        _flat({"job": "studio", "le": "5.12"}, 0.0),
+        _flat({"job": "studio", "le": "10.24"}, 10.0),
+        _flat({"job": "studio", "le": "+Inf"}, 10.0),
+    )
+    body = _answer(fake, "service_health")
+    levels = {series["name"]: series["values"] for series in body["series"]}
+    assert list(levels) == ["UI", "Browse", "REST", "MCP", "Mock", "Worker", "Scheduler"]
+    assert set(levels["REST"]) == {2}
+    assert set(levels["UI"]) == {1}
+    assert set(levels["Mock"]) == {2}
+    assert set(levels["Worker"]) == {0}
+    assert levels["MCP"][:30] == [None] * 30 and set(levels["MCP"][30:]) == {0}
+    assert set(levels["Scheduler"]) == {None} and set(levels["Browse"]) == {None}
+    assert body["chart"] == "strip" and body["unit"] == "level"
+
+
+def test_series_that_come_from_the_data_are_the_highest_peaks():
+    fake = FakeStore()
+    fake.data["apiome_jobs_waiting"] = _both(*[_flat({"kind": f"kind_{n:02d}"}, float(n)) for n in range(12)])
+    body = _answer(fake, "jobs_waiting")
+    assert [series["id"] for series in body["series"]] == [f"kind_{n:02d}" for n in range(11, 3, -1)]
+
+
+def test_key_figures_are_worked_out_over_the_range_and_the_one_before():
+    fake = FakeStore()
+    fake.data["apiome_http_request_duration_seconds_count"] = _both(
+        _flat({"job": "rest", "status_class": "2xx"}, 198.0),
+        _flat({"job": "rest", "status_class": "5xx"}, 2.0),
+    )
+    fake.data["apiome_http_request_duration_seconds_bucket"] = _histogram("rest")
+    fake.data["apiome_jobs_oldest_waiting_seconds"] = _both(
+        _flat({"kind": "import"}, 12.0), _flat({"kind": "export"}, 40.0)
+    )
+    body = _answer(fake, "key_figures", compare=True)
+    cells = {row["id"]: row["cells"] for row in body["rows"]}
+    assert cells["availability"]["value"] == pytest.approx(99.0)
+    assert cells["requests_per_second"]["value"] == pytest.approx(200.0)
+    assert cells["longest_wait"]["value"] == 40.0
+    assert cells["worst_p99"]["value"] > 5000
+    assert cells["availability"]["previous"] == pytest.approx(99.0)
+    assert [column["id"] for column in body["columns"]] == ["figure", "value", "previous"]
+    assert body["previous_offset"] == 3_600_000
+    # Without compare there is no column for the range before.
+    alone = _answer(fake, "key_figures")
+    assert [column["id"] for column in alone["columns"]] == ["figure", "value"]
+    assert "previous" not in alone["rows"][0]["cells"] and "previous_offset" not in alone
+
+
+def test_slowest_routes_are_ranked_by_p99():
+    fake = FakeStore()
+    samples = []
+    for route, slow in (("/v1/fast", 0.0), ("/v1/slow", 80.0), ("/v1/unused", None)):
+        for upper in ("0.02", "1.28", "+Inf"):
+            count = 0.0 if slow is None else {"0.02": 100.0 - slow, "1.28": 100.0, "+Inf": 100.0}[upper]
+            samples.append(Sample({"route": route, "le": upper}, count))
+    fake.samples["apiome_http_request_duration_seconds_bucket"] = samples
+    fake.samples["apiome_http_request_duration_seconds_count"] = [Sample({"route": "/v1/slow"}, 4.0)]
+    body = _answer(fake, "slowest_routes")
+    assert [row["id"] for row in body["rows"]] == ["/v1/slow", "/v1/fast"]
+    slow = body["rows"][0]["cells"]
+    assert slow["requests"] == 100 and slow["errors"] == 4.0 and slow["p99"] > 1000
+    assert body["rows"][1]["cells"]["errors"] == 0
+
+
+def test_comparing_returns_the_period_before_at_the_same_offsets():
+    fake = FakeStore()
+
+    def lag(window: TimeWindow) -> List[SeriesData]:
+        # The reading is the hour it was taken in, so the two periods differ.
+        return [SeriesData({}, {t: float(t // 3600) for t in range(window.start, window.end + 1, window.step)})]
+
+    fake.data["apiome_schedule_lag_seconds"] = lag
+    window = _window(3600, 60)
+    body = _answer(fake, "scheduler_lag", window, compare=True)
+    series = body["series"][0]
+    assert len(series["previous"]) == len(series["values"]) == window.count
+    assert series["previous"][0] == series["values"][0] - 1
+    assert body["previous_offset"] == 3_600_000
+    assert "previous" not in _answer(fake, "scheduler_lag", window)["series"][0]
+
+
+# ---------------------------------------------------------------------------------------------
+# Each panel answers on its own
+# ---------------------------------------------------------------------------------------------
+
+
+def test_with_the_metrics_database_stopped_each_panel_says_it_is_unavailable(monkeypatch):
+    # Nothing listens on port 1: the connection is refused, as for a stopped database.
+    stopped = MetricsStore("http://127.0.0.1:1", 1.0)
+    monkeypatch.setattr(monitor_panel_routes, "metrics_store", lambda: stopped)
+    monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: [])
+    began = time.monotonic()
+    for name, panel in PANELS.items():
+        response = client.get(f"{MONITOR_PREFIX}/{panel.kind}/{name}", headers=_session())
+        body = response.json()
+        assert response.status_code == 200, name
+        if panel.source == "metrics":
+            assert body["status"] == "unavailable", name
+            assert body["detail"] == "The metrics database did not answer."
+            assert "times" not in body and "rows" not in body
+        else:
+            assert body["status"] == "no_data", name
+    response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": list(PANELS)}, headers=_session())
+    statuses = {answer["panel"]: answer["status"] for answer in response.json()["panels"]}
+    assert response.status_code == 200
+    assert statuses.pop("timeline") == "no_data"
+    assert set(statuses.values()) == {"unavailable"}
+    # A refusal is not waited for once for each query.
+    assert time.monotonic() - began < 10
+    stopped.close()
+
+
+def test_without_a_metrics_database_set_the_panels_say_so(monkeypatch):
+    monkeypatch.setattr(settings, "metrics_url", None)
+    reset_metrics_store_for_tests()
+    monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: [])
+    body = client.get(f"{MONITOR_PREFIX}/series/error_rate", headers=_session()).json()
+    assert body["status"] == "unavailable"
+    assert body["detail"] == "No metrics database is set for this installation."
+
+
+def test_one_failure_never_blanks_the_page(store):
+    store.data["apiome_schedule_lag_seconds"] = _flat({}, 1.0)
+
+    def refuse_buckets(expr: str, start: int, end: int, step: int) -> List[SeriesData]:
+        if "duration_seconds_bucket" in expr:
+            raise MetricsUnavailableError("too slow")
+        return FakeStore.query_range(store, expr, start, end, step)
+
+    store.query_range = refuse_buckets  # type: ignore[method-assign]
+    names = ["latency_percentiles", "scheduler_lag", "no_such_panel", "timeline", "scheduler_lag"]
+    response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": names}, headers=_session())
+    answers = response.json()["panels"]
+    assert response.status_code == 200
+    # In the order asked for, each name once.
+    assert [answer["panel"] for answer in answers] == [
+        "latency_percentiles",
+        "scheduler_lag",
+        "no_such_panel",
+        "timeline",
+    ]
+    assert [answer["status"] for answer in answers] == ["unavailable", "ok", "unavailable", "no_data"]
+    assert answers[2]["detail"] == "There is no panel of this name."
+
+
+def test_a_panel_that_breaks_is_unavailable_and_says_nothing_of_why():
+    fake = FakeStore()
+
+    def broken(expr: str, start: int, end: int, step: int) -> List[SeriesData]:
+        raise RuntimeError("secret internals at 10.0.0.7")
+
+    fake.query_range = broken  # type: ignore[method-assign]
+    body = _answer(fake, "scheduler_lag")
+    assert body["status"] == "unavailable"
+    assert "10.0.0.7" not in json.dumps(body)
+
+
+def test_the_timeline_is_read_from_postgresql_oldest_first():
+    events = [
+        {
+            "id": "b",
+            "occurred_at": "2027-01-15T08:01:00+00:00",
+            "kind": "change",
+            "service": "rest-api",
+            "summary": "Export pool raised from 2 to 4",
+            "version": None,
+            "note": "after the incident",
+        },
+        {
+            "id": "a",
+            "occurred_at": "2027-01-15T08:00:00+00:00",
+            "kind": "deploy",
+            "service": "rest-api",
+            "summary": "rest-api 1.994.0 deployed",
+            "version": "1.994.0",
+            "note": None,
+        },
+    ]
+    asked = []
+
+    def read(since: datetime, until: datetime):
+        asked.append((since, until))
+        return events
+
+    window = _window()
+    body = _answer(FakeStore(), "timeline", window, read_events=read)
+    assert body["status"] == "ok"
+    assert [event["id"] for event in body["events"]] == ["a", "b"]
+    assert body["events"][0] == {
+        "id": "a",
+        "t": int(datetime(2027, 1, 15, 8, 0, tzinfo=timezone.utc).timestamp() * 1000),
+        "kind": "deploy",
+        "service": "rest-api",
+        "summary": "rest-api 1.994.0 deployed",
+        "version": "1.994.0",
+        "note": None,
+    }
+    assert asked == [
+        (datetime.fromtimestamp(window.start, tz=timezone.utc), datetime.fromtimestamp(window.end, tz=timezone.utc))
+    ]
+
+
+def test_with_postgresql_stopped_the_timeline_is_unavailable_and_the_charts_are_not(store, monkeypatch):
+    def stopped(since, until):
+        raise ConnectionError("could not connect to server")
+
+    monkeypatch.setattr(monitor_panel_routes, "_read_events", stopped)
+    store.data["apiome_schedule_lag_seconds"] = _flat({}, 1.0)
+    response = client.get(
+        f"{MONITOR_PREFIX}/batch", params={"panel": ["timeline", "scheduler_lag"]}, headers=_session()
+    )
+    timeline, lag = response.json()["panels"]
+    assert (timeline["status"], timeline["detail"]) == ("unavailable", "PostgreSQL did not answer.")
+    assert lag["status"] == "ok"
+
+
+def test_a_batch_names_at_most_forty_panels(store):
+    names = [f"panel_{n}" for n in range(monitor_panel_routes.MAX_BATCH_PANELS + 1)]
+    assert client.get(f"{MONITOR_PREFIX}/batch", params={"panel": names}, headers=_session()).status_code == 422
+    assert client.get(f"{MONITOR_PREFIX}/batch", headers=_session()).status_code == 422
+
+
+def test_a_panel_not_answered_in_time_is_unavailable_and_the_rest_is_answered(store, monkeypatch):
+    release = threading.Event()
+    store.timeout_seconds = 0.05
+    store.data["apiome_schedule_lag_seconds"] = _flat({}, 1.0)
+
+    def hang_on_sign_ins(expr: str, start: int, end: int, step: int) -> List[SeriesData]:
+        if "sign_ins" in expr:
+            release.wait(10)
+        return FakeStore.query_range(store, expr, start, end, step)
+
+    store.query_range = hang_on_sign_ins  # type: ignore[method-assign]
+    try:
+        response = client.get(
+            f"{MONITOR_PREFIX}/batch", params={"panel": ["sign_ins", "scheduler_lag"]}, headers=_session()
+        )
+    finally:
+        release.set()
+    slow, lag = response.json()["panels"]
+    assert (slow["status"], slow["detail"]) == ("unavailable", "The panel was not answered in time.")
+    assert lag["status"] == "ok"
+
+
+# ---------------------------------------------------------------------------------------------
+# The short cache and the time limit
+# ---------------------------------------------------------------------------------------------
+
+
+def test_panels_that_read_the_same_series_ask_once(store):
+    store.data["apiome_http_request_duration_seconds_bucket"] = _histogram("rest")
+    store.data["up["] = _flat({"job": "rest"}, 1.0)
+    names = ["latency_percentiles", "response_time_heatmap", "service_health", "key_figures"]
+    response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": names, "range": "24h"}, headers=_session())
+    assert [answer["status"] for answer in response.json()["panels"]] == ["ok"] * 4
+    assert len([expr for expr in store.asked if "duration_seconds_bucket" in expr]) == 1
+    # Asked again within the cache's time: nothing is asked.
+    asked = len(store.asked)
+    client.get(f"{MONITOR_PREFIX}/batch", params={"panel": names, "range": "24h"}, headers=_session())
+    assert len(store.asked) == asked
+
+
+def test_an_answer_is_kept_for_a_short_time_only(monkeypatch):
+    cache = QueryCache()
+    clock = [100.0]
+    monkeypatch.setattr(monitor_panels.time, "monotonic", lambda: clock[0])
+    calls = []
+    load = lambda: calls.append(1) or len(calls)  # noqa: E731
+    assert cache.get("k", 15, load, 1) == 1
+    clock[0] += 14
+    assert cache.get("k", 15, load, 1) == 1
+    clock[0] += 2
+    assert cache.get("k", 15, load, 1) == 2
+
+
+def test_a_failure_is_not_kept():
+    cache = QueryCache()
+
+    def fail():
+        raise MetricsUnavailableError("stopped")
+
+    with pytest.raises(MetricsUnavailableError):
+        cache.get("k", 60, fail, 1)
+    assert cache.get("k", 60, lambda: "back", 1) == "back"
+
+
+def test_callers_at_the_same_moment_share_one_query():
+    cache = QueryCache()
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def slow():
+        calls.append(1)
+        started.set()
+        release.wait(5)
+        return "answer"
+
+    results: List[str] = []
+    first = threading.Thread(target=lambda: results.append(cache.get("k", 60, slow, 5)))
+    first.start()
+    assert started.wait(5)
+    second = threading.Thread(target=lambda: results.append(cache.get("k", 60, slow, 5)))
+    second.start()
+    time.sleep(0.05)
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert results == ["answer", "answer"] and calls == [1]
+
+
+def test_the_cache_holds_a_bounded_number_of_answers():
+    cache = QueryCache(max_entries=3)
+    for key in range(5):
+        cache.get(key, 60, lambda key=key: key, 1)
+    assert len(cache._entries) == 3
+
+
+@pytest.mark.parametrize("step, seconds", [(15, 15), (120, 15), (300, 30), (3600, 300), (10800, 300)])
+def test_the_cache_time_follows_the_step(step, seconds):
+    assert cache_seconds(step) == seconds
+
+
+def test_each_query_has_a_time_limit_on_both_sides():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(request.url.params)
+        raise httpx.ReadTimeout("too slow", request=request)
+
+    metrics = MetricsStore("http://metrics.test/", 2.5, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(MetricsUnavailableError):
+        metrics.query_range("up", 0, 60, 15)
+    assert seen["timeout"] == "2.5s"
+    assert (seen["start"], seen["end"], seen["step"]) == ("0", "60", "15")
+
+
+def test_an_error_from_the_metrics_database_is_unavailable():
+    answers = iter(
+        [
+            httpx.Response(422, json={"status": "error", "error": "bad query"}),
+            httpx.Response(200, json={"status": "error", "error": "timeout"}),
+            httpx.Response(200, text="not json"),
+            httpx.Response(
+                200, json={"status": "success", "data": {"result": [{"metric": {"job": "rest"}, "value": [1, "3"]}]}}
+            ),
+        ]
+    )
+    metrics = MetricsStore(
+        "http://metrics.test", 1.0, client=httpx.Client(transport=httpx.MockTransport(lambda request: next(answers)))
+    )
+    for _ in range(3):
+        with pytest.raises(MetricsUnavailableError):
+            metrics.query("up", 1)
+    assert metrics.query("up", 1) == [Sample({"job": "rest"}, 3.0)]
+
+
+def test_queries_to_the_metrics_database_are_not_logged_one_by_one(caplog):
+    import logging
+
+    answer = {"status": "success", "data": {"result": []}}
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=answer))
+    metrics = MetricsStore("http://metrics.test", 1.0, client=httpx.Client(transport=transport))
+    with caplog.at_level(logging.INFO, logger="httpx"):
+        metrics.query("up", 1)
+        httpx.Client(transport=transport).get("http://elsewhere.test/")
+    lines = [record.getMessage() for record in caplog.records if record.name == "httpx"]
+    assert len(lines) == 1 and "elsewhere.test" in lines[0]
+    metrics.close()
+
+
+def test_a_refused_connection_is_not_tried_again_at_once():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        raise httpx.ConnectError("refused", request=request)
+
+    metrics = MetricsStore("http://metrics.test", 1.0, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    for _ in range(5):
+        with pytest.raises(MetricsUnavailableError):
+            metrics.query("up", 1)
+    assert calls == [1]

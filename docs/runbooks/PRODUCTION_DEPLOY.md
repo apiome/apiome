@@ -640,6 +640,11 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
   proxy routes to. `browse` without its profile is `up` 0. What each metric means: `operating-apiome.mdx`,
   *What REST, the worker and the scheduler publish* and *What MCP, the mock, Studio and Browse publish*.
 - **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
+- **Who reads it.** REST, for the monitor site only (OPS-1.6, #8177): `APIOME_METRICS_URL` in `docker-compose.prod.yml`
+  names it, and `/v1/monitor` answers the dashboard's named panels from it for a monitor session (§3.5). The browser
+  never reaches it, and no route takes a query. While it is stopped each panel says `unavailable`; nothing else changes.
+  One query may take `APIOME_MONITOR_QUERY_TIMEOUT_SECONDS` (`4`). The panels, the ranges and what to check when one is
+  unavailable: `operating-apiome.mdx`, *The monitor API*.
 - **What it keeps.** `APIOME_METRICS_RETENTION` of history, `60d` by default, on the volume `apiome_metrics_data`. A
   restart of any service, or of the database, loses nothing. Keep at least `60d`: the dashboard compares a 30-day range
   with the 30 days before it. Lowering it deletes the older history at the next start.

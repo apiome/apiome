@@ -100,7 +100,8 @@ The admin console's own settings — `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` an
 `APIOME_TRUSTED_PROXY_HOPS` — are described on [The admin console](./admin-console.mdx).
 `APIOME_TRUSTED_PROXY_HOPS` also sets the client address apiome-ui uses for its other sign-in and
 sign-up limits. The monitor site's — `MONITOR_PASSWORD` and `MONITOR_SESSION_SECRET` — are on
-[The monitor site](./monitor-site.mdx).
+[The monitor site](./monitor-site.mdx), and the settings of the API behind it under
+[The monitor API](#the-monitor-api).
 
 ### Database connections
 
@@ -1528,7 +1529,8 @@ it stores `up`: 1 when the service answered with metrics, 0 when it did not.
 - **Kept across restarts.** The history is on its own volume, `apiome_metrics_data`. A restart of any
   service, or of the database, loses nothing.
 - **Never in the way.** No service waits for it or calls it to serve a user. Stopped, it leaves a gap in
-  the graphs, and sign-in, import, export and MCP work as before.
+  the graphs, and sign-in, import, export and MCP work as before. REST asks it for the monitor site
+  only ([The monitor API](#the-monitor-api)), and says `unavailable` for each panel while it is stopped.
 - **Not backed up.** Losing it loses graphs, never product data.
 
 | Setting | Default | What it does |
@@ -1692,6 +1694,135 @@ kind. MCP, the mock, Studio and Browse add 14 series for each route, method and 
 answered, a few dozen each. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
 to measure your own, and how to check, change and upgrade it. Why VictoriaMetrics and not Prometheus:
 `docs/decisions/0003-metrics-history-in-victoriametrics.md`.
+
+## The monitor API
+
+The dashboards on [the monitor site](./monitor-site.mdx) read their numbers from apiome-rest, under
+`/v1/monitor`. The browser never reaches the metrics database: REST asks it, with queries REST holds.
+
+- **For the monitor session only.** Every route needs a `monitor_session` cookie or an
+  `X-Monitor-Session` header. Without one the answer is `401`; with an admin session, an API key or a
+  forged token it is `401` or `403`. A monitor session opens no admin route. With `MONITOR_PASSWORD`
+  unset, every route is a `404`.
+- **Named panels only.** A caller sends a panel's name, a time range and whether to compare with the
+  period before. No route accepts a query, and no parameter reaches the metrics database as text.
+- **Read-only.** Every route is a `GET`. Any other method under `/v1/monitor` is a `405`, sign-out
+  excepted.
+
+| Route | What it answers |
+| --- | --- |
+| `GET /v1/monitor/panels` | The panels there are, how each is drawn, the ranges, and the days of history kept |
+| `GET /v1/monitor/series/{panel}` | Lines, a stack or the health strip: `times` and one value per time for each series |
+| `GET /v1/monitor/heatmap/{panel}` | Counts per time and bucket |
+| `GET /v1/monitor/table/{panel}` | Rows worked out over the range as a whole |
+| `GET /v1/monitor/events/{panel}` | Events in the range, oldest first |
+| `GET /v1/monitor/batch?panel=a&panel=b` | Up to 40 panels in one request, in the order asked for |
+
+The full shapes are in the [REST reference](../reference/rest/monitor.md).
+
+### The time range
+
+Send `range` (`1h`, `6h`, `24h`, `7d` or `30d`, ending now; `6h` when nothing is sent), or `start` and
+`end` for a zoomed range. A range is a minute to 30 days long and may not start before the history
+that is kept (`APIOME_METRICS_RETENTION`, 60 days). Anything else is a `422` that says why.
+
+**The step is chosen from the range**, so a series has about 300 points at most:
+
+| Range | Step | Points |
+| --- | --- | --- |
+| 1 hour | 15 seconds | 241 |
+| 6 hours | 2 minutes | 181 |
+| 24 hours | 5 minutes | 289 |
+| 7 days | 1 hour | 169 |
+| 30 days | 3 hours | 241 |
+
+Start and end are moved onto the step's grid, so the last point is the step in progress. All times in
+an answer are epoch milliseconds. With `compare=true`, each series has `previous`: the period of the
+same length before the range, at the same offsets (`previous_offset` milliseconds earlier).
+
+### What a panel answers
+
+Each panel has a `status` of its own, and the request is a `200` whichever it is:
+
+| `status` | Meaning |
+| --- | --- |
+| `ok` | The data follows |
+| `no_data` | The range holds no reading for this panel |
+| `unavailable` | The panel's source did not answer in time. `detail` says which: the metrics database, or PostgreSQL |
+
+- **One failure never blanks the page.** In a batch, a panel that is `unavailable` leaves the others
+  as they are. A name that is no panel is `unavailable` too.
+- **A gap is a gap.** A time without a reading is `null`, never `0`. A heatmap column nothing was
+  read for is `null`. A counter that has not counted yet (no request was ever answered `5xx`) is `0` at
+  the times its neighbours were read, and `null` at the times nothing was.
+- **With the metrics database stopped**, every panel that reads it is `unavailable`, at once: after one
+  refused connection REST does not try again for 5 seconds. The timeline still answers, from PostgreSQL.
+- **With PostgreSQL stopped**, the timeline is `unavailable` and the charts are not.
+
+### The panels
+
+Every number is one the services already publish ([Metrics history](#metrics-history)).
+
+| Panel | Kind | What it shows |
+| --- | --- | --- |
+| `key_figures` | table | Availability, requests per second, the worst p99 and the longest wait in the queue, over the range (and the one before, with `compare`) |
+| `timeline` | events | Deploys, changes and threshold marks, with their notes ([the timeline](#the-timeline-of-deploys-and-changes)). From PostgreSQL |
+| `service_health` | series | For the UI, Browse, REST, MCP, the mock, the worker and the scheduler: `0` healthy, `1` slow (p99 over 1 s), `2` failing (fewer than 9 in 10 collections answered, or more than 1% of requests `5xx`); `null` when it was not collected |
+| `response_time_heatmap` | heatmap | REST's requests by response time bucket |
+| `latency_percentiles` | series | REST's p50, p95 and p99, in milliseconds |
+| `requests_by_result` | series | REST's requests per second: 2xx and 3xx, 4xx, 5xx |
+| `error_rate` | series | REST's share of requests answered `5xx`, in percent |
+| `requests_in_flight` | series | Requests being answered now, by service |
+| `sql_statements_per_request` | series | SQL statements a REST request sends, p95 |
+| `open_streams` | series | MCP sessions and mock event streams open |
+| `slowest_routes` | table | The ten REST routes with the highest p99 in the range, with requests, p50, p95 and the share of `5xx` |
+| `jobs_waiting` | series | Jobs due and waiting, by kind |
+| `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind |
+| `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent |
+| `job_run_time` | series | Run time of finished jobs, p95, by kind |
+| `jobs_finished` | series | Jobs finished per minute, by outcome |
+| `scheduler_lag` | series | The longest a schedule has been due without being queued |
+| `job_lease_expiries` | series | Jobs whose lease ran out, per hour |
+| `import_export_failures` | table | Import and export failures in the range, by error code and source or target |
+| `sign_ins` | series | Sign-ins per minute, succeeded and failed |
+
+A panel whose series are not fixed (jobs by kind, slots by pool) returns the eight with the highest
+peaks. The panels of the later dashboard sections (database, machines, the outside probe, product
+use) are added with the collectors that feed them.
+
+### Cache, time limit and settings
+
+- **A short cache.** REST keeps each query's answer for an eighth of its step: 15 seconds for the
+  ranges up to 6 hours, 30 seconds for 24 hours, 5 minutes for 7 and 30 days. Panels that read the same
+  series share one query (the request histogram feeds the percentiles, the heatmap, the health strip
+  and the key figures). A failure is never kept.
+- **A time limit for each query**, sent to the metrics database too, so a slow query ends on both
+  sides and its panel says `unavailable`. In a batch, a panel still unanswered after twice the limit
+  is `unavailable` and the others are returned.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `APIOME_METRICS_URL` | unset (`http://victoriametrics:8428` in `docker-compose.prod.yml`) | The metrics database REST asks. Unset: every panel that reads it is `unavailable` |
+| `APIOME_METRICS_RETENTION` | `60d` | The metrics database's own retention; a range may not start before it |
+| `APIOME_MONITOR_QUERY_TIMEOUT_SECONDS` | `4` | The time limit of one query, 0.5 to 30 seconds |
+| `APIOME_MONITOR_QUERY_CONCURRENCY` | `4` | Panels of one batch answered at the same time, 1 to 16 |
+
+**How long the 30-day view takes.** Measured on the test stack's seeded history (35 days, a reading
+every 15 seconds, about 1,000 series) with the metrics database held to one processor and its own
+cache off: the slowest panel answers in 1.1 seconds, and all 20 in one batch in 1.0 second. To
+measure your own:
+
+```bash
+scripts/test-stack.sh up --with metrics
+curl -s -c /tmp/monitor.txt -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+  -d '{"password":"apiome-monitor-dev"}' http://localhost:3000/api/monitor/auth
+curl -s -b /tmp/monitor.txt -o /dev/null -w '%{time_total} s\n' \
+  'http://localhost:8000/v1/monitor/batch?range=30d&panel=key_figures&panel=service_health&panel=latency_percentiles&panel=slowest_routes'
+```
+
+A panel that says `unavailable`: look for `monitor.panel_unavailable` in REST's log, which names the
+panel and the cause, then check the database itself with the commands under
+[Metrics history](#metrics-history).
 
 ## What the public proxy blocks
 

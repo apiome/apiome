@@ -213,6 +213,12 @@
     "/v1/tenants/{tenant_slug}/projects/{project_ref}/consumers/{consumer_ref}": "single-resource",
     "/v1/tenants/{tenant_slug}/pact-setup": "capped-in-sql",
     "/v1/tenants/{tenant_slug}/pact-migration/runs/{run_id}": "single-resource",
-    "/v1/versions/{tenant_slug}/{project_id}/{version_record_id}/contract-tests-publish-gate": "single-resource"
+    "/v1/versions/{tenant_slug}/{project_id}/{version_record_id}/contract-tests-publish-gate": "single-resource",
+    "/v1/monitor/panels": "fixed-catalog",
+    "/v1/monitor/batch": "bounded-by-parent",
+    "/v1/monitor/series/{panel}": "single-resource",
+    "/v1/monitor/heatmap/{panel}": "single-resource",
+    "/v1/monitor/table/{panel}": "single-resource",
+    "/v1/monitor/events/{panel}": "capped-in-sql"
   }
 }
