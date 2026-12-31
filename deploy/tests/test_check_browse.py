@@ -187,13 +187,15 @@ class CheckTests(unittest.TestCase):
 def settings_browse_reads() -> set[str]:
     """Every operator setting named in Browse's source, tests left out."""
     found = set()
-    for folder in ("lib", "src"):
-        for source in (ROOT / "apiome-browse" / folder).rglob("*.ts*"):
-            if "__tests__" in source.parts:
-                continue
-            text = source.read_text()
-            found.update(re.findall(r"\benv\.([A-Z][A-Z0-9_]*[A-Z0-9])\b", text))
-            found.update(re.findall(r"'((?:APIOME|BROWSE|DB)_[A-Z_]+)'", text))
+    sources = [source for folder in ("lib", "src") for source in (ROOT / "apiome-browse" / folder).rglob("*.ts*")]
+    # Browse re-exports the request metrics from apiome-ui, so their settings are Browse's too.
+    sources.append(ROOT / "apiome-ui" / "lib" / "metrics" / "http-metrics.ts")
+    for source in sources:
+        if "__tests__" in source.parts:
+            continue
+        text = source.read_text()
+        found.update(re.findall(r"\benv\.([A-Z][A-Z0-9_]*[A-Z0-9])\b", text))
+        found.update(re.findall(r"'((?:APIOME|BROWSE|DB)_[A-Z_]+)'", text))
     return found - {"NODE_ENV", "NEXT_RUNTIME", "NEXT_PHASE", "NEXT_PUBLIC"}
 
 

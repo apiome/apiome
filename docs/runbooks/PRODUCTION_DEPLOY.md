@@ -450,6 +450,7 @@ path. "Profile" says what the Compose service does; on its own, Browse gets them
 | `BROWSE_TRY_IT_CUSTOM_HOSTS` | No | `on` lets visitors send Try It requests to any public host. Leave it off. | From `.env` |
 | `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS`, `BROWSE_CACHE_TTL_SECONDS` | No | Connections (`10`), a statement's limit (`30000`), seconds the home page's lists are reused (`120`). | From `.env` |
 | `MCP_REGISTRY_SEARCH_URL` | No | The registry MCP search also asks. Empty turns it off. | From `.env` |
+| `APIOME_METRICS_PORT` | No | A port of its own for request metrics, which nothing publishes or proxies (§4.10). Unset: they are not served. | `9464` |
 | `NEXT_PUBLIC_BASE_PATH` | Never on the container | A sub-path such as `/browse` is fixed when the image is built (`--build-arg`). The published image and the profile serve the root. | Not set |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Leave out | The parts of `DATABASE_URL`, for development. Remove the owner's from Browse's environment, and `PGUSER` / `PGPASSWORD` too. | Not set |
 
