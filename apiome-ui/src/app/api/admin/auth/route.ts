@@ -10,7 +10,6 @@
  * - sign-out revokes the session's `jti` server-side, so a copied `admin_session` (also accepted by
  *   apiome-rest as `X-Admin-Session`) stops working at once.
  */
-import { createHash, timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import {
@@ -21,6 +20,7 @@ import {
   recordLoginSuccess,
 } from '@lib/auth/login-rate-limit';
 import { resolveClientIp } from '@lib/auth/client-ip';
+import { passwordMatches } from '@lib/auth/password-match';
 import {
   createAdminSessionToken,
   revokeAdminSessionToken,
@@ -33,22 +33,6 @@ const ADMIN_SESSION_COOKIE = 'admin_session';
 /** Per-address rate-limit key for the admin password form. */
 function clientRateLimitKey(request: NextRequest): string {
   return `admin:${resolveClientIp(request.headers)}`;
-}
-
-/**
- * Compare a submitted password with the configured one in constant time.
- *
- * Both sides are hashed first, so the comparison runs over equal-length digests and neither the
- * time taken nor an early length check reveals how much of the password matched.
- *
- * @param submitted The password from the request body.
- * @param expected The configured `ADMIN_PASSWORD`.
- * @returns Whether the two strings are equal.
- */
-function adminPasswordMatches(submitted: string, expected: string): boolean {
-  const a = createHash('sha256').update(submitted, 'utf8').digest();
-  const b = createHash('sha256').update(expected, 'utf8').digest();
-  return timingSafeEqual(a, b);
 }
 
 /**
@@ -114,7 +98,7 @@ export async function POST(request: NextRequest) {
       return tooManyAttempts(limit.retryAfterMs);
     }
 
-    if (!adminPasswordMatches(password, adminPassword)) {
+    if (!passwordMatches(password, adminPassword)) {
       recordLoginFailure(rateLimitKey);
       recordLoginFailure(ADMIN_GLOBAL_RATE_LIMIT_KEY, Date.now(), ADMIN_GLOBAL_MAX_FAILURES);
       return NextResponse.json({ error: 'Invalid password' }, { status: 401 });

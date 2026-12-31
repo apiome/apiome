@@ -1751,6 +1751,15 @@
       ]
     },
     {
+      "id": "monitor-sign-in",
+      "route": "/monitor",
+      "waitFor": "#password",
+      "data": "fixture:hive-a11y/monitor-sign-in.html",
+      "sources": [
+        "apiome-ui/src/app/monitor"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",

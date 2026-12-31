@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.803.0
+  version: 1.804.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -125772,6 +125772,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for list blocked signup attemptsresponse422.
+  /v1/monitor/session:
+    get:
+      tags:
+      - monitor
+      summary: Check a monitor session
+      description: "Return the presented monitor session's subject and expiry.\n\n\
+        The session is read from the ``monitor_session`` cookie or the ``X-Monitor-Session``\
+        \ header.\nWorks with PostgreSQL stopped.\n\nArgs:\n    claims: The verified\
+        \ session (dependency).\n\nReturns:\n    The session's subject and expiry."
+      operationId: get_monitor_session_v1_monitor_session_get
+      parameters:
+      - name: X-Monitor-Session
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Checkamonitorsession Xmonitor Session schema.
+          - type: 'null'
+            description: Checkamonitorsession Xmonitor Session schema.
+          title: X-Monitor-Session
+          description: X-Monitor-Session schema.
+        description: 'Header parameter: X Monitor Session.'
+      - name: monitor_session
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Checkamonitorsessionmonitorsession schema.
+          - type: 'null'
+            description: Checkamonitorsessionmonitorsession schema.
+          title: Monitor Session
+          description: Monitor Session schema.
+        description: 'Cookie parameter: monitor session.'
+      responses:
+        '200':
+          description: Successful response for check a monitor session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorSessionView'
+                description: Response payload for checkamonitorsessionresponse200.
+        '401':
+          description: No monitor session
+        '403':
+          description: Forged, expired, signed out, or not a monitor session
+        '404':
+          description: The monitor site is off (MONITOR_PASSWORD unset)
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for checkamonitorsessionresponse422.
+    delete:
+      tags:
+      - monitor
+      summary: Sign a monitor session out
+      description: "Sign the presented monitor session out, at once and on the server.\n\
+        \nIts token id goes on the sign-out list in this process's memory and in PostgreSQL\
+        \ (later, if\nPostgreSQL is down). Signing out a session that is already signed\
+        \ out is not an error.\n\nArgs:\n    token: The ``monitor_session`` cookie\
+        \ or ``X-Monitor-Session`` header (dependency).\n\nReturns:\n    Whether a\
+        \ session was signed out, and whether PostgreSQL has it.\n\nRaises:\n    HTTPException:\
+        \ ``401`` when no session is presented."
+      operationId: delete_monitor_session_v1_monitor_session_delete
+      parameters:
+      - name: X-Monitor-Session
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Signamonitorsessionout Xmonitor Session schema.
+          - type: 'null'
+            description: Signamonitorsessionout Xmonitor Session schema.
+          title: X-Monitor-Session
+          description: X-Monitor-Session schema.
+        description: 'Header parameter: X Monitor Session.'
+      - name: monitor_session
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Signamonitorsessionoutmonitorsession schema.
+          - type: 'null'
+            description: Signamonitorsessionoutmonitorsession schema.
+          title: Monitor Session
+          description: Monitor Session schema.
+        description: 'Cookie parameter: monitor session.'
+      responses:
+        '200':
+          description: Successful response for sign a monitor session out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorSignOutResult'
+                description: Response payload for signamonitorsessionoutresponse200.
+        '401':
+          description: No monitor session
+        '404':
+          description: The monitor site is off (MONITOR_PASSWORD unset)
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for signamonitorsessionoutresponse422.
   /v1/portal/{tenant_slug}/auth/magic-link:
     post:
       tags:
@@ -190736,6 +190848,46 @@ components:
       title: ModelSearchResponse
       description: '``GET /v1/search/{tenant}/model`` (MFI-6.2): matches across every
         format, with facets.'
+    MonitorSessionView:
+      properties:
+        subject:
+          type: string
+          title: Subject
+          description: Always `monitor`.
+          example: example
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+          description: When the session ends by itself.
+          example: '2026-12-31T08:50:08Z'
+      type: object
+      required:
+      - subject
+      - expires_at
+      title: MonitorSessionView
+      description: A valid monitor session.
+    MonitorSignOutResult:
+      properties:
+        signed_out:
+          type: boolean
+          title: Signed Out
+          description: 'Whether a session was signed out (`false`: the token was no
+            session).'
+          example: false
+        database:
+          type: boolean
+          title: Database
+          description: 'Whether PostgreSQL has the sign-out too. `false` while PostgreSQL
+            is down: the sign-out holds in this process and is written once PostgreSQL
+            answers.'
+          example: false
+      type: object
+      required:
+      - signed_out
+      - database
+      title: MonitorSignOutResult
+      description: What signing out did.
     MutatingFixture:
       properties:
         operation_key:

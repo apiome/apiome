@@ -940,6 +940,29 @@ class Settings(BaseSettings):
         ),
     )
 
+    # The monitor site (OPS-1.26, #8383): `/monitor` in apiome-ui, behind its own password and its
+    # own signed `monitor_session`, sharing nothing with the admin console. REST verifies that session
+    # for the monitor API (app/monitor_session.py), so these must match apiome-ui's. With
+    # ``MONITOR_PASSWORD`` unset the site is off and every /v1/monitor route answers 404; it never
+    # falls back to ADMIN_PASSWORD. ``MONITOR_SESSION_SECRET`` signs the session; unset, a key is
+    # derived from ``MONITOR_PASSWORD``. Either equal to its admin counterpart is refused at start-up.
+    monitor_password: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "APIOME_MONITOR_PASSWORD",
+            "MONITOR_PASSWORD",
+            "monitor_password",
+        ),
+    )
+    monitor_session_secret: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "APIOME_MONITOR_SESSION_SECRET",
+            "MONITOR_SESSION_SECRET",
+            "monitor_session_secret",
+        ),
+    )
+
     # Internal service-to-service token gating the resolved auth-provider read path (OLO-8.5,
     # #4971). The DB-over-env merge resolver in apiome-ui reads decrypted provider config from
     # ``GET /v1/internal/auth-providers/resolved`` while building NextAuth providers *during a

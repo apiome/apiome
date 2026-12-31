@@ -24,6 +24,7 @@ One command starts a seeded stack: `scripts/test-stack.sh up` (Docker, or set `A
 
 - **App:** `http://localhost:3000`, sign in as `ada@example.com` / `apiome-dev`. **REST API:** `http://localhost:8000/v1`.
 - **API key:** `sk_devseed00000000000000000000000000000000000000000000000000000000`, workspace `acme-corp` (id `00000000-0000-4000-8000-000000000002`).
+- **Admin console:** `http://localhost:3000/admin`, password `apiome-admin-dev`. **Monitor site:** `http://localhost:3000/monitor`, password `apiome-monitor-dev`.
 - **CLI:** `APIOME_BASE_URL=http://localhost:8000 APIOME_API_KEY=sk_devseed00000000000000000000000000000000000000000000000000000000 APIOME_TENANT_ID=00000000-0000-4000-8000-000000000002 uv run --python 3.12 --project apiome-cli apiome projects list`
 - **Seeded data:** Acme Corp (`acme-corp`, Ada is Owner): Pet Store (sample, published), Orders API (`orders-api`: 1.0.0 and 1.1.0 published, 2.0.0 draft), Legacy Billing (`legacy-billing`: RAML, a beta format). Globex Inc (`globex`): Ada is only a Viewer; Inventory API. `grace@example.com` / `apiome-dev` is Owner, Editor and Viewer of three more workspaces.
 - **Browse, mock, MCP:** `scripts/test-stack.sh up --with browse,mock,mcp` (ports 3001, 8775, 8765). MCP takes the same API key, as `Authorization: Bearer <key>`.
