@@ -24,6 +24,7 @@ import {
   resolveBackupKey,
   resolveScope,
   restoreToSandbox,
+  writeDrillRecord,
   runDrill,
 } from "../backup/engine.js";
 import {
@@ -312,6 +313,7 @@ export async function runBackupDrill(
     rpoTargetSeconds: opts.rpoTargetMinutes !== undefined ? opts.rpoTargetMinutes * 60 : undefined,
   });
 
+  await writeDrillRecord(dir, result, new Date());
   if (result.summary.result === "fail") process.exitCode = 1;
   if (mode.json) {
     printRecord(mode, result);

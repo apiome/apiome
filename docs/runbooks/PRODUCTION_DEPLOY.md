@@ -662,6 +662,25 @@ run `dc restart victoriametrics`. To check the file first, run
 **Start again from nothing.** `dc stop victoriametrics`, `dc rm -f victoriametrics`, then
 `docker volume rm <project>_apiome_metrics_data` (`docker volume ls` names it) and `dc up -d victoriametrics`.
 
+### 4.11 The timeline: deploys and notes
+
+The operations dashboard marks every deploy on its time charts (OPS-1.5, #8176). Nothing to set up.
+
+- **A deploy is recorded by the service.** When a REST process starts (`rest-api`, `rest-worker`, `rest-scheduler`
+  or `rest-all`, by `APIOME_ROLE`), it writes one `deploy` event with its version into `apiome.ops_event`. The table
+  holds one row for each service and version, so five replicas of one version write one event, and a restart on the
+  same version writes none. Recording is best effort: if the database refuses, a `ops_event.record_failed`
+  warning is logged and the process starts anyway. The migration is `V521__ops_event_8176.sql`; run it before the new REST
+  starts (section 7), or the first start logs that warning and the deploy has no mark.
+- **Read it.** `GET /v1/ops/events` (a platform administrator; `since`, `until`, `kind`, `limit`) returns the timeline
+  newest first. Kinds: `deploy`, `change`, `threshold`. A `threshold` event is a mark where a limit drawn on a chart
+  was crossed; it sends no alert.
+- **Add a note.** `PUT /v1/ops/events/{id}/note` with `{"note": "..."}` (2000 characters; an empty text clears it)
+  needs an admin session, the one the admin console holds. The monitor site at `/monitor` only reads: it has no notes
+  and no write access.
+- **Other services.** The UI, Browse, MCP and the mock do not connect to PostgreSQL, so they write no event of their own;
+  the deploy of the stack is the REST event.
+
 ---
 
 ## 5. Bootstrap the first tenant & admin

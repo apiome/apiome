@@ -86,3 +86,17 @@ describe("verifyArtifactIntegrity", () => {
     expect(verifyArtifactIntegrity(m, Buffer.from("tampered"))).toBe(false);
   });
 });
+
+describe("durationSeconds (#8176)", () => {
+  it("is recorded, serialized and parsed back", () => {
+    const manifest = buildManifest({ ...sampleManifest(), durationSeconds: 42 });
+    expect(manifest.durationSeconds).toBe(42);
+    expect(parseManifest(serializeManifest(manifest)).durationSeconds).toBe(42);
+  });
+
+  it("is absent from a manifest written without it", () => {
+    const text = serializeManifest(sampleManifest());
+    expect(text).not.toContain("durationSeconds");
+    expect(parseManifest(text).durationSeconds).toBeUndefined();
+  });
+});

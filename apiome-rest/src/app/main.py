@@ -156,6 +156,7 @@ from .onboarding_routes import slug_router as onboarding_slug_router
 from .openapi_enrichment import enrich_openapi_spec
 from .openapi_generator import generate_class_openapi_spec
 from .openapi_upgrade_routes import router as openapi_upgrade_router
+from .ops_events import record_deploy
 from .ops_routes import health_router, ops_router
 from .overlay_lint_routes import router as overlay_lint_router
 from .ownership_policy_routes import router as ownership_policy_router
@@ -334,7 +335,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.803.0",
+    version="1.804.0",
 )
 
 
@@ -941,6 +942,16 @@ app.include_router(two_factor_reset_admin_router)
 app.include_router(two_factor_reset_member_router)
 
 
+def _package_version() -> str:
+    """The installed apiome-rest version: it changes with every release, so each one is a deploy event."""
+    try:
+        from importlib.metadata import version
+
+        return version("apiome-rest")
+    except Exception:  # noqa: BLE001 - not installed as a package (tests, source tree): use the API version
+        return app.version
+
+
 @app.on_event("startup")
 async def startup_event():
     """Connect to the database and start the background tasks this process's role owns."""
@@ -1003,6 +1014,10 @@ async def startup_event():
     # `api` nothing but the mock request-count flush, `worker` the loops and the job runner,
     # `scheduler` the scheduler, `all` every one (app.process_role).
     start_background_tasks(app.version, log=_startup_log)
+
+    # The timeline (OPS-1.5, #8176): one deploy event per service and version, however many replicas
+    # start. Best effort: a failure is logged and the process starts anyway.
+    await asyncio.to_thread(record_deploy, db, f"rest-{settings.role}", _package_version())
 
 
 @app.on_event("shutdown")

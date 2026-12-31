@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.803.0",
+    "version": "1.804.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -76819,7 +76819,7 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "Observed At timestamp (ISO 8601).",
-                          "example": "2026-12-28T02:29:42Z"
+                          "example": "2026-12-31T07:14:35Z"
                         },
                         "method": {
                           "type": "string",
@@ -93996,7 +93996,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StyleGuideLadderModelInput",
+                "$ref": "#/components/schemas/StyleGuideLadderModel",
                 "description": "Request body for put style guide ladderrequest."
               }
             }
@@ -164921,6 +164921,367 @@
         }
       }
     },
+    "/v1/ops/backups/history": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Ops Backup History",
+        "description": "Backups taken in the last ``days`` days (time, size, duration), the nights missed and the last practised restore. Platform-admin only.",
+        "operationId": "ops_backup_history_v1_ops_backups_history_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days",
+              "description": "Days schema."
+            },
+            "description": "Query parameter: days."
+          },
+          {
+            "name": "tenant_slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Backup Historyauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Backup Historyauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Backup History Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Backup History Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for ops backup history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Response payload for ops backup historyresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for ops backup historyresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ops/events": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Ops Events",
+        "description": "The operations timeline, newest first. Platform-admin only; read-only.",
+        "operationId": "ops_events_v1_ops_events_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Ops Eventssince schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Eventssince schema."
+                }
+              ],
+              "description": "Only events at or after this time.",
+              "title": "Since"
+            },
+            "description": "Only events at or after this time."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Ops Eventsuntil schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Eventsuntil schema."
+                }
+              ],
+              "description": "Only events before this time.",
+              "title": "Until"
+            },
+            "description": "Only events before this time."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Eventskind schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Eventskind schema."
+                }
+              ],
+              "description": "deploy, change or threshold.",
+              "title": "Kind"
+            },
+            "description": "deploy, change or threshold."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit",
+              "description": "Limit schema."
+            },
+            "description": "Maximum number of rows to return."
+          },
+          {
+            "name": "tenant_slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Eventsauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Eventsauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Events Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Events Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for ops events.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Response payload for ops eventsresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for ops eventsresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ops/events/{event_id}/note": {
+      "put": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Ops Event Note",
+        "description": "Add, change or clear the note of an event. Needs an admin session (the admin console's); the monitor site cannot call it.",
+        "operationId": "ops_event_note_v1_ops_events__event_id__note_put",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id",
+              "description": "Event Id schema."
+            },
+            "description": "Path parameter identifying the event id segment."
+          },
+          {
+            "name": "X-Admin-Session",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Event Note Xadmin Session schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Event Note Xadmin Session schema."
+                }
+              ],
+              "title": "X-Admin-Session",
+              "description": "X-Admin-Session schema."
+            },
+            "description": "Header parameter: X Admin Session."
+          },
+          {
+            "name": "admin_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ops Event Noteadminsession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ops Event Noteadminsession schema."
+                }
+              ],
+              "title": "Admin Session",
+              "description": "Admin Session schema."
+            },
+            "description": "Cookie parameter: admin session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsEventNote",
+                "description": "Request body for ops event noterequest."
+              }
+            }
+          },
+          "description": "Request body for ops event note."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for ops event note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Response payload for ops event noteresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for ops event noteresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ops/status": {
       "get": {
         "tags": [
@@ -176842,14 +177203,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the step's first send began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the step's last send finished.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "additionalProperties": false,
@@ -177043,14 +177404,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run finished.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "steps": {
             "items": {
@@ -184333,7 +184694,7 @@
             "format": "date-time",
             "title": "Captured At",
             "description": "Captured At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "via": {
             "type": "string",
@@ -184562,7 +184923,7 @@
             "format": "date-time",
             "title": "Last Reported At",
             "description": "Last Reported At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "type": "object",
@@ -184745,7 +185106,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -184906,7 +185267,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -185044,14 +185405,14 @@
             "format": "date-time",
             "title": "First Call At",
             "description": "First Call At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "last_call_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Call At",
             "description": "Last Call At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "call_count": {
             "type": "integer",
@@ -185078,7 +185439,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session goes, unless more calls arrive.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "field_usage": {
             "$ref": "#/components/schemas/CaptureFieldUsageTotals",
@@ -190671,7 +191032,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "Started At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "completed_at": {
             "anyOf": [
@@ -192575,7 +192936,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "type": "object",
@@ -192631,7 +192992,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "workspaces": {
             "items": {
@@ -193274,7 +193635,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "comment_count": {
             "type": "integer",
@@ -193513,7 +193874,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "comment_count": {
             "type": "integer",
@@ -195341,14 +195702,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "duration_ms": {
             "type": "integer",
@@ -199218,7 +199579,7 @@
             "type": "string",
             "title": "Operation Uuid",
             "description": "The apiome.path_operation UUID.",
-            "example": "36701eac-1ea8-472a-9d07-79b57f11bd5d"
+            "example": "2d030af2-4a9a-48b4-9eab-b85dfca71454"
           },
           "method": {
             "type": "string",
@@ -205804,7 +206165,7 @@
             "type": "string",
             "title": "Deleted At",
             "description": "Deleted At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "deleted_by": {
             "anyOf": [
@@ -206093,7 +206454,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "Statement timestamp (ISO-8601, UTC).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "envelope": {
             "additionalProperties": true,
@@ -209053,7 +209414,7 @@
             "format": "date-time",
             "title": "Synchronized At",
             "description": "When `commit_sha` / `source_digest` last moved.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "browse_url": {
             "anyOf": [
@@ -217794,7 +218155,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "reports": {
             "items": {
@@ -218122,7 +218483,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "additionalProperties": false,
@@ -220154,7 +220515,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "Last Activity At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "comments": {
             "items": {
@@ -232908,7 +233269,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run started.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "finished_at": {
             "anyOf": [
@@ -233129,13 +233490,13 @@
             "type": "string",
             "title": "Acquired At",
             "description": "When it was taken (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
             "description": "When it lapses without a heartbeat (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "takeover": {
             "anyOf": [
@@ -241916,7 +242277,7 @@
             "format": "date-time",
             "title": "Checked At",
             "description": "Checked At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "status": {
             "type": "string",
@@ -243234,7 +243595,7 @@
             "type": "string",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "client_id": {
             "type": "string",
@@ -250987,7 +251348,7 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "$ref": "#/components/schemas/MockScenarioSpecInput"
+                  "$ref": "#/components/schemas/MockScenarioSpec"
                 },
                 "type": "object",
                 "description": "Mock Preview Settings Spec schema."
@@ -251643,6 +252004,48 @@
         "title": "MockScenario",
         "description": "A named, selectable set of per-operation overrides."
       },
+      "MockScenarioOperationSpec": {
+        "properties": {
+          "responses": {
+            "items": {
+              "$ref": "#/components/schemas/MockScenarioResponseSpec"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Responses",
+            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/MockScenarioRuleSpec"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Rules",
+            "description": "Ordered declarative rules evaluated before the fallback responses (#4744 PMR-2.1)."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 100.0,
+                "description": "Mock Scenario Operation Spec schema."
+              },
+              {
+                "type": "null",
+                "description": "Mock Scenario Operation Spec schema."
+              }
+            ],
+            "title": "Status",
+            "description": "Pin the response status, resolving the body from the spec (#5532 MSC-2.2)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MockScenarioOperationSpec",
+        "description": "Canned response(s) for one operation; 2+ responses form a sequence (#4454 SIM-4.2).\n\nRules (#4744 PMR-2.1) are evaluated in order against each request; the first match serves its\nresponses. Plain ``responses`` are the fallback when no rule matches, and with neither a\nmatching rule nor a fallback the request falls through to the default spec-driven mock flow.\n\n``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status but leaves the\n*body* to the spec, resolved the same way a request sending ``?__status=`` resolves it. It is\nwhat \"make this fail, with a body that still matches the contract\" needs \u2014 a canned response\nwith no body would serve an empty one."
+      },
       "MockScenarioResponseSpec": {
         "properties": {
           "status": {
@@ -251787,6 +252190,68 @@
         "type": "object",
         "title": "MockScenarioRule",
         "description": "One per-operation override inside a scenario: status code, latency, and/or response body.\n\nA rule targets an operation by ``operation`` (\"METHOD /template\", or \"*\" for every operation) or\nby separate ``method`` / ``path`` fields. Any subset of (``status``, ``latency_ms``, ``body``)\nmay be set; unset axes fall back to the generated success response."
+      },
+      "MockScenarioRuleSpec": {
+        "properties": {
+          "when": {
+            "$ref": "#/components/schemas/MockScenarioWhenSpec",
+            "description": "Request predicates; the first rule whose predicates all hold serves its responses."
+          },
+          "responses": {
+            "items": {
+              "$ref": "#/components/schemas/MockScenarioResponseSpec"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Responses",
+            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "when",
+          "responses"
+        ],
+        "title": "MockScenarioRuleSpec",
+        "description": "One declarative rule: request predicates plus the response(s) they select (#4744 PMR-2.1)."
+      },
+      "MockScenarioSpec": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "description": "Human summary of the situation.",
+            "default": "",
+            "example": "A pet available for adoption in the store."
+          },
+          "operations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MockScenarioOperationSpec"
+            },
+            "type": "object",
+            "title": "Operations",
+            "description": "Overrides keyed by \"METHOD /path/{template}\" operation identifiers, by a GraphQL root-field coordinate such as \"Query.user\", or by an AsyncAPI channel as \"PUBLISH /user/signedup\" (the canned body becomes the published event payload)."
+          },
+          "chaos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MockChaosSpec"
+              },
+              {
+                "type": "null",
+                "description": "Mock Scenario Spec schema."
+              }
+            ],
+            "description": "Scenario-scoped chaos knobs; replaces the version-level chaos while this scenario is selected (#4455 SIM-4.3)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MockScenarioSpec",
+        "description": "A named mock scenario mapping operations to canned responses (#4454 SIM-4.2)."
       },
       "MockScenarioSwitchRequest": {
         "properties": {
@@ -254408,6 +254873,21 @@
         "title": "OperationUsage",
         "description": "How many consumers call one operation, and which of its fields they use.\n\nAttributes:\n    pointer: ``/paths/<escaped path>/<method>``.\n    method: Lowercase HTTP method.\n    path: The specification's path template.\n    operation_id: Declared ``operationId``, when there is one.\n    consumer_count: Consumers that declared this operation.\n    consumers: Those consumers, or ``None`` when the reader may not see names.\n    fields: Per-field usage, ordered by pointer."
       },
+      "OpsEventNote": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Note",
+            "description": "The note, at most 2000 characters.",
+            "default": "",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "title": "OpsEventNote",
+        "description": "The note to put on an event; an empty text clears it."
+      },
       "OverlayLintFindingOut": {
         "properties": {
           "rule": {
@@ -256098,7 +256578,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this rollup was computed (it is computed on every read).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "counts": {
             "$ref": "#/components/schemas/PactHealthCounts",
@@ -256283,7 +256763,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -256504,7 +256984,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -258145,7 +258625,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this was computed.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "pair": {
             "$ref": "#/components/schemas/PactPairHealth",
@@ -266831,7 +267311,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the consent stops authorizing runs. Required, timezone-aware, in the future.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "profiles_allowed": {
             "items": {
@@ -266937,14 +267417,14 @@
             "format": "date-time",
             "title": "Approved At",
             "description": "When it was granted.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
             "title": "Expires At",
             "description": "When it stops authorizing runs.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "profiles_allowed": {
             "items": {
@@ -272345,7 +272825,7 @@
             "type": "string",
             "title": "Taken At",
             "description": "When the score was taken (ISO-8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "source": {
             "type": "string",
@@ -273109,7 +273589,7 @@
             "format": "date-time",
             "title": "Session Expires At",
             "description": "When the current session ends.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "additionalProperties": false,
@@ -273137,7 +273617,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "return_to": {
             "anyOf": [
@@ -280814,7 +281294,7 @@
             "format": "date-time",
             "title": "Resolved At",
             "description": "When the target was resolved.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "additionalProperties": false,
@@ -285485,14 +285965,14 @@
             "format": "date-time",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "last_seen_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "additionalProperties": false,
@@ -285654,7 +286134,7 @@
             "format": "date-time",
             "title": "Received At",
             "description": "Received At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "accepted": {
             "type": "integer",
@@ -297441,6 +297921,34 @@
         "title": "StyleGuideLadderLevelModel",
         "description": "One level of a maturity ladder (GVM-1.1, #5854).\n\nLevels are cumulative: a level lists only what it adds to the levels below it, and may not\nrelax any of their requirements."
       },
+      "StyleGuideLadderModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Ladder display name.",
+            "example": "Pet"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/StyleGuideLadderLevelModel"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Levels",
+            "description": "Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "levels"
+        ],
+        "title": "StyleGuideLadderModel",
+        "description": "A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854)."
+      },
       "StyleGuideLadderResponse": {
         "properties": {
           "guideId": {
@@ -297452,7 +297960,7 @@
           "ladder": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -297499,7 +298007,7 @@
           "template": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -298150,7 +298658,7 @@
           "ladder": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -298403,7 +298911,7 @@
           "ladder": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StyleGuideLadderModelOutput"
+                "$ref": "#/components/schemas/StyleGuideLadderModel"
               },
               {
                 "type": "null",
@@ -299315,13 +299823,13 @@
             "type": "string",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "last_seen_at": {
             "type": "string",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           }
         },
         "additionalProperties": false,
@@ -301581,7 +302089,7 @@
             "format": "date-time",
             "title": "Detected At",
             "description": "Detected At timestamp (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "detected_by": {
             "anyOf": [
@@ -303041,7 +303549,7 @@
             "type": "string",
             "title": "Requested At",
             "description": "When they asked (ISO 8601).",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "can_force_after": {
             "type": "string",
@@ -312806,14 +313314,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-28T02:29:41Z"
+            "example": "2026-12-31T07:14:35Z"
           },
           "outcome": {
             "anyOf": [
@@ -317898,7 +318406,7 @@
         "properties": {
           "scenarios": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioSpecInput"
+              "$ref": "#/components/schemas/MockScenarioSpec"
             },
             "type": "object",
             "title": "Scenarios",
@@ -317951,7 +318459,7 @@
         "properties": {
           "scenarios": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioSpecOutput"
+              "$ref": "#/components/schemas/MockScenarioSpec"
             },
             "type": "object",
             "title": "Scenarios",
@@ -323295,78 +323803,6 @@
         "title": "Body_import_members_v1_access__tenant_slug__members_import_post",
         "description": "Body_import_members_v1_access__tenant_slug__members_import_post schema."
       },
-      "MockScenarioSpecInput": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "description": "Human summary of the situation.",
-            "default": "",
-            "example": "A pet available for adoption in the store."
-          },
-          "operations": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioOperationSpecInput"
-            },
-            "type": "object",
-            "title": "Operations",
-            "description": "Overrides keyed by \"METHOD /path/{template}\" operation identifiers, by a GraphQL root-field coordinate such as \"Query.user\", or by an AsyncAPI channel as \"PUBLISH /user/signedup\" (the canned body becomes the published event payload)."
-          },
-          "chaos": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MockChaosSpec"
-              },
-              {
-                "type": "null",
-                "description": "Named mock scenario definition submitted with a version."
-              }
-            ],
-            "description": "Scenario-scoped chaos knobs; replaces the version-level chaos while this scenario is selected (#4455 SIM-4.3)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioSpec",
-        "description": "Named mock scenario definition submitted with a version."
-      },
-      "MockScenarioSpecOutput": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "description": "Human summary of the situation.",
-            "default": "",
-            "example": "A pet available for adoption in the store."
-          },
-          "operations": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/MockScenarioOperationSpecOutput"
-            },
-            "type": "object",
-            "title": "Operations",
-            "description": "Overrides keyed by \"METHOD /path/{template}\" operation identifiers, by a GraphQL root-field coordinate such as \"Query.user\", or by an AsyncAPI channel as \"PUBLISH /user/signedup\" (the canned body becomes the published event payload)."
-          },
-          "chaos": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MockChaosSpec"
-              },
-              {
-                "type": "null",
-                "description": "Named mock scenario definition returned from a version."
-              }
-            ],
-            "description": "Scenario-scoped chaos knobs; replaces the version-level chaos while this scenario is selected (#4455 SIM-4.3)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioSpec",
-        "description": "Named mock scenario definition returned from a version."
-      },
       "ImportResolutionInput": {
         "properties": {
           "action": {
@@ -323404,198 +323840,6 @@
         ],
         "title": "ImportResolution",
         "description": "How one declared import/include edge resolved.\n\n``MEMBER``\n    Resolved to another member of this bundle.\n``PROVIDED``\n    Not in the bundle, and not missing: the format's own toolchain supplies it\n    (protobuf well-known types, Cap'n Proto builtins).\n``UNRESOLVED``\n    Nothing was found. The edge carries every search path that was tried."
-      },
-      "MockScenarioOperationSpecInput": {
-        "properties": {
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          },
-          "rules": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioRuleSpecInput"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Rules",
-            "description": "Ordered declarative rules evaluated before the fallback responses (#4744 PMR-2.1)."
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 599.0,
-                "minimum": 100.0,
-                "description": "Mock Scenario Operation Spec Input schema."
-              },
-              {
-                "type": "null",
-                "description": "Mock Scenario Operation Spec Input schema."
-              }
-            ],
-            "title": "Status",
-            "description": "Pin the response status, resolving the body from the spec (#5532 MSC-2.2)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioOperationSpec",
-        "description": "Canned response(s) for one operation; 2+ responses form a sequence (#4454 SIM-4.2).\n\nRules (#4744 PMR-2.1) are evaluated in order against each request; the first match serves its\nresponses. Plain ``responses`` are the fallback when no rule matches, and with neither a\nmatching rule nor a fallback the request falls through to the default spec-driven mock flow.\n\n``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status but leaves the\n*body* to the spec, resolved the same way a request sending ``?__status=`` resolves it. It is\nwhat \"make this fail, with a body that still matches the contract\" needs \u2014 a canned response\nwith no body would serve an empty one."
-      },
-      "MockScenarioOperationSpecOutput": {
-        "properties": {
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          },
-          "rules": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioRuleSpecOutput"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Rules",
-            "description": "Ordered declarative rules evaluated before the fallback responses (#4744 PMR-2.1)."
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 599.0,
-                "minimum": 100.0,
-                "description": "Mock Scenario Operation Spec Output schema."
-              },
-              {
-                "type": "null",
-                "description": "Mock Scenario Operation Spec Output schema."
-              }
-            ],
-            "title": "Status",
-            "description": "Pin the response status, resolving the body from the spec (#5532 MSC-2.2)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "MockScenarioOperationSpec",
-        "description": "Canned response(s) for one operation; 2+ responses form a sequence (#4454 SIM-4.2).\n\nRules (#4744 PMR-2.1) are evaluated in order against each request; the first match serves its\nresponses. Plain ``responses`` are the fallback when no rule matches, and with neither a\nmatching rule nor a fallback the request falls through to the default spec-driven mock flow.\n\n``status`` (#5532 MSC-2.2) is the third and weakest layer: it pins the status but leaves the\n*body* to the spec, resolved the same way a request sending ``?__status=`` resolves it. It is\nwhat \"make this fail, with a body that still matches the contract\" needs \u2014 a canned response\nwith no body would serve an empty one."
-      },
-      "MockScenarioRuleSpecInput": {
-        "properties": {
-          "when": {
-            "$ref": "#/components/schemas/MockScenarioWhenSpec",
-            "description": "Request predicates; the first rule whose predicates all hold serves its responses."
-          },
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "when",
-          "responses"
-        ],
-        "title": "MockScenarioRuleSpec",
-        "description": "One declarative rule: request predicates plus the response(s) they select (#4744 PMR-2.1)."
-      },
-      "MockScenarioRuleSpecOutput": {
-        "properties": {
-          "when": {
-            "$ref": "#/components/schemas/MockScenarioWhenSpec",
-            "description": "Request predicates; the first rule whose predicates all hold serves its responses."
-          },
-          "responses": {
-            "items": {
-              "$ref": "#/components/schemas/MockScenarioResponseSpec"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Responses",
-            "description": "One response = fixed; several = per-call sequence (sticks on the last)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "when",
-          "responses"
-        ],
-        "title": "MockScenarioRuleSpec",
-        "description": "One declarative rule: request predicates plus the response(s) they select (#4744 PMR-2.1)."
-      },
-      "StyleGuideLadderModelInput": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name",
-            "description": "Ladder display name.",
-            "example": "Pet"
-          },
-          "levels": {
-            "items": {
-              "$ref": "#/components/schemas/StyleGuideLadderLevelModel"
-            },
-            "type": "array",
-            "maxItems": 10,
-            "title": "Levels",
-            "description": "Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "levels"
-        ],
-        "title": "StyleGuideLadderModel",
-        "description": "A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854)."
-      },
-      "StyleGuideLadderModelOutput": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name",
-            "description": "Ladder display name.",
-            "example": "Pet"
-          },
-          "levels": {
-            "items": {
-              "$ref": "#/components/schemas/StyleGuideLadderLevelModel"
-            },
-            "type": "array",
-            "maxItems": 10,
-            "title": "Levels",
-            "description": "Ordered levels, lowest first. An empty ladder is refused (`ladder-empty`)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "levels"
-        ],
-        "title": "StyleGuideLadderModel",
-        "description": "A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854)."
       },
       "ComponentLibraryRevisionBody": {
         "properties": {
