@@ -308,6 +308,22 @@ def series(history: History) -> Iterator[bytes]:
             rest,
         )
 
+    # SQL statements by route (REST): about 8 a request, and half as many again in an incident.
+    for number, (route, method, share, _median, _refused, failing) in enumerate(REST_ROUTES):
+        per_request = 3.0 + number % 5 * 2.5
+        yield h.line(
+            labels("apiome_http_sql_statements_total", "rest", route=route, method=method),
+            counter("rest", REST_PEAK_RPS * share * per_request, REST_PEAK_RPS * share * per_request * failing * 0.5),
+            rest,
+        )
+    # Database connections REST holds, of the most it may hold.
+    yield h.line(
+        labels("apiome_db_pool_connections_in_use", "rest"),
+        [round(min(40.0, max(0.0, 15 * day[i] + 3 * noise[2][i] + 22 * incident[i]))) for i in range(n)],
+        rest,
+    )
+    yield h.line(labels("apiome_db_pool_connections_max", "rest"), [40] * n, rest)
+
     # Open streams and sign-ins.
     for server, sessions in (("catalog", 52.0), ("agent", 12.0)):
         yield h.line(
@@ -409,6 +425,35 @@ def series(history: History) -> Iterator[bytes]:
         )
 
 
+#: A slow route's requests in its one minute, and the bucket most of them fall in (seconds).
+SLOW_ROUTE_REQUESTS = 40
+SLOW_ROUTE_BUCKET = 10.24
+
+
+def slow_route(route: str, end: int, interval: int = 15) -> Iterator[bytes]:
+    """One minute of a REST route that answers slowly, ending at ``end``: one import line a series.
+
+    It is for seeing a slow route arrive on the Operations page: 40 requests answered ``2xx``, 4 of
+    them in 2.56 to 5.12 seconds and the rest in 5.12 to 10.24. The route must be one the history
+    does not hold, or its running totals would go backwards.
+    """
+    times = [(end - 60 + step) * 1000 for step in range(0, 61, interval)]
+    share = [i / (len(times) - 1) for i in range(len(times))]
+    common = {"job": "rest", "instance": SERVICES["rest"], "route": route, "method": "GET", "status_class": "2xx"}
+    name = "apiome_http_request_duration_seconds"
+
+    def line(metric: Dict[str, str], total: float) -> bytes:
+        values = [round(total * part, 3) for part in share]
+        return (json.dumps({"metric": metric, "values": values, "timestamps": times}) + "\n").encode()
+
+    for upper in DURATION_BUCKETS + (math.inf,):
+        total = 0 if upper < SLOW_ROUTE_BUCKET / 2 else 4 if upper < SLOW_ROUTE_BUCKET else SLOW_ROUTE_REQUESTS
+        le = "+Inf" if upper == math.inf else f"{upper:g}"
+        yield line({"__name__": f"{name}_bucket", "le": le, **common}, total)
+    yield line({"__name__": f"{name}_count", **common}, SLOW_ROUTE_REQUESTS)
+    yield line({"__name__": f"{name}_sum", **common}, SLOW_ROUTE_REQUESTS * 7.0)
+
+
 def chunks(lines: Iterable[bytes], size: int = 4 << 20) -> Iterator[bytes]:
     """Group the lines into pieces of about ``size`` bytes for a chunked upload."""
     held: List[bytes] = []
@@ -429,6 +474,12 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("--days", type=float, default=35.0, help="days of history (default 35)")
     parser.add_argument("--interval", type=int, default=15, help="seconds between readings (default 15)")
     parser.add_argument("--end", type=int, default=None, help="the last reading, in epoch seconds (default now)")
+    parser.add_argument(
+        "--slow-route",
+        default=None,
+        metavar="ROUTE",
+        help="write no history: only one minute, ending now, of a REST route that answers in 5 to 10 seconds",
+    )
     args = parser.parse_args(argv)
     if args.days <= 0 or args.interval <= 0:
         parser.error("--days and --interval must be more than 0")
@@ -436,12 +487,13 @@ def main(argv: Sequence[str]) -> int:
     target = urllib.parse.urlsplit(args.url)
     if target.scheme != "http" or not target.hostname:
         parser.error("--url must be http://host:port")
-    history = History(args.end if args.end is not None else int(time.time()), args.days, args.interval)
+    end = args.end if args.end is not None else int(time.time())
+    history = None if args.slow_route else History(end, args.days, args.interval)
     began = time.monotonic()
     count = [0]
 
     def counted() -> Iterator[bytes]:
-        for line in series(history):
+        for line in series(history) if history else slow_route(args.slow_route, end, args.interval):
             count[0] += 1
             yield line
 
@@ -467,6 +519,9 @@ def main(argv: Sequence[str]) -> int:
         return 1
     finally:
         connection.close()
+    if history is None:
+        print(f"seed_metrics: wrote one slow minute of {args.slow_route} ({count[0]} series), ending now")
+        return 0
     print(
         f"seed_metrics: wrote {count[0]} series, {history.count} readings each "
         f"({args.days:g} days at {args.interval} s), in {time.monotonic() - began:.0f} s"

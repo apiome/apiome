@@ -333,6 +333,8 @@ class PanelContext:
         cache: The short cache.
         read_events: ``(since, until) -> events``, newest first (PostgreSQL); raises when it
             cannot be read.
+        read_backups: ``() -> {"age_seconds", "missed_nights", "days"}``, from the backup
+            manifests on disk.
     """
 
     def __init__(
@@ -340,10 +342,12 @@ class PanelContext:
         store: MetricsStore,
         cache: Optional[QueryCache] = None,
         read_events: Optional[Callable[[datetime, datetime], List[Dict[str, Any]]]] = None,
+        read_backups: Optional[Callable[[], Dict[str, Any]]] = None,
     ) -> None:
         self.store = store
         self.cache = cache if cache is not None else _cache
         self.read_events = read_events
+        self.read_backups = read_backups
 
     @staticmethod
     def _render(expr: str, window: TimeWindow) -> str:
@@ -489,6 +493,23 @@ Q_ROUTE_BUCKETS = 'sum by (route, le) (increase(apiome_http_request_duration_sec
 Q_ROUTE_ERRORS = (
     'sum by (route) (increase(apiome_http_request_duration_seconds_count{job="rest",status_class="5xx"}[$range]))'
 )
+#: Requests by route and response time bucket at each step of a coarse grid (REST): the trend
+#: column of the slowest routes.
+Q_ROUTE_TREND = 'sum by (route, le) (increase(apiome_http_request_duration_seconds_bucket{job="rest"}[$window]))'
+#: SQL statements by route over the whole range (REST).
+Q_ROUTE_STATEMENTS = 'sum by (route) (increase(apiome_http_sql_statements_total{job="rest"}[$range]))'
+#: Database connections the services hold, and the most they may hold.
+Q_CONNECTIONS = "sum(max_over_time(apiome_db_pool_connections_in_use[$window]))"
+Q_CONNECTIONS_MAX = "sum(max_over_time(apiome_db_pool_connections_max[$window]))"
+#: REST's requests by status class over the 30 days, the hour and the 6 hours that end at each
+#: time: the error budget and how fast it burns. The windows are fixed, whatever the range.
+Q_BUDGET_REQUESTS = (
+    'sum by (status_class) (increase(apiome_http_request_duration_seconds_count{job="rest"}[2592000s]))'
+)
+Q_BURN_HOUR = 'sum by (status_class) (increase(apiome_http_request_duration_seconds_count{job="rest"}[3600s]))'
+Q_BURN_SIX_HOURS = (
+    'sum by (status_class) (increase(apiome_http_request_duration_seconds_count{job="rest"}[21600s]))'
+)
 #: Import and export failures over the whole range.
 Q_IMPORT_EXPORT_FAILURES = "sum by (kind, code, adapter) (increase(apiome_import_export_failures_total[$range])) > 0"
 
@@ -511,6 +532,13 @@ REST_JOB = "rest"
 HEALTH_MIN_UP = 0.9
 HEALTH_MAX_ERROR_SHARE = 0.01
 HEALTH_MAX_P99_SECONDS = 1.0
+
+#: The share of REST's requests that must not answer 5xx, over 30 days: the target the error
+#: budget is measured against. 99.9% allows 1 request in 1,000 to fail.
+SLO_TARGET = 0.999
+
+#: About how many points the trend of a route has.
+TREND_POINTS = 24
 
 #: The most series a panel with no fixed legend returns (the ones with the highest peaks).
 MAX_DYNAMIC_SERIES = 8
@@ -543,7 +571,7 @@ class Panel:
         title: The panel's title in the design.
         section: The dashboard section it belongs to.
         unit: The unit of its values, one the chart kit formats (``n``, ``ms``, ``s``, ``pct``,
-            ``perSec``) or ``level`` (0 healthy, 1 slow, 2 failing).
+            ``perSec``, ``x``) or ``level`` (0 healthy, 1 slow, 2 failing).
         chart: How a ``series`` panel is drawn: ``line``, ``stack`` or ``strip``.
         source: ``metrics`` (the metrics database) or ``postgres``.
         limit: A line to draw: its value and its label.
@@ -659,6 +687,36 @@ def _error_rate_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> Li
     return [("5xx", "5xx", [None if value is None else value * 100 for value in share])]
 
 
+def _budget_share(ctx: PanelContext, window: TimeWindow, expr: str) -> Values:
+    """The share of REST's requests answered 5xx in the fixed window of ``expr``, at each time."""
+    return _error_share(_by_label(ctx.range(expr, window), window, "status_class"), window.count)
+
+
+def _error_budget_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The error budget left, in percent: 100 with no 5xx in 30 days, 0 once the target is missed."""
+    allowed = 1.0 - SLO_TARGET
+    share = _budget_share(ctx, window, Q_BUDGET_REQUESTS)
+    return [("budget", "Budget", [None if v is None else max(0.0, 100.0 * (1.0 - v / allowed)) for v in share])]
+
+
+def _error_budget_burn_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """How many times faster than allowed the budget burns: 1 is exactly the target's pace."""
+    allowed = 1.0 - SLO_TARGET
+    return [
+        (key, name, [None if v is None else v / allowed for v in _budget_share(ctx, window, expr)])
+        for (key, name), expr in zip(panel.legend, (Q_BURN_HOUR, Q_BURN_SIX_HOURS))
+    ]
+
+
+def _collector_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The share of collections each service answered, in percent; a gap when it was not collected."""
+    up = _by_label(ctx.range(Q_UP, window), window, "job")
+    return [
+        (job, name, [None if v is None else 100.0 * v for v in up.get(job, [None] * window.count)])
+        for job, name in SERVICES
+    ]
+
+
 def _service_health_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
     """Each service's level at each time: 0 healthy, 1 slow, 2 failing its target.
 
@@ -765,12 +823,37 @@ def _figures(ctx: PanelContext, window: TimeWindow) -> Dict[str, Optional[float]
         for value in _finite(values)
     ]
     read = _finite(total)
+    held = [v for series in ctx.range(Q_CONNECTIONS, window) for v in _grid(window, series.points) if v is not None]
     return {
         "availability": None if answered <= 0 else 100.0 * (1.0 - failed / answered),
         "requests_per_second": None if not read else sum(read) / len(read),
         "worst_p99": None if not _finite(p99) else max(_finite(p99)) * 1000,
         "longest_wait": None if not waits else max(waits),
+        "peak_connections": None if not held else max(held),
     }
+
+
+def _connections_allowed(ctx: PanelContext, window: TimeWindow) -> Optional[float]:
+    """The most connections the services may hold, or ``None`` when one of them has no limit set."""
+    limits = [v for series in ctx.range(Q_CONNECTIONS_MAX, window) for v in _grid(window, series.points) if v]
+    return max(limits) if limits else None
+
+
+def _last_backup(ctx: PanelContext) -> Dict[str, Any]:
+    """The last backup's age in seconds and a note on the nights missed; empty when none is found."""
+    if ctx.read_backups is None:
+        return {}
+    try:
+        backups = ctx.read_backups()
+    except Exception as exc:  # noqa: BLE001 - the backup directory must never fail the figures
+        _log.warning("monitor.backups_not_read", error=type(exc).__name__)
+        return {}
+    age = backups.get("age_seconds")
+    if age is None:
+        return {}
+    missed, days = int(backups.get("missed_nights") or 0), int(backups.get("days") or 30)
+    nights = "no night" if missed == 0 else "1 night" if missed == 1 else f"{missed} nights"
+    return {"value": _tidy(float(age)), "note": f"{nights} missed in {days}"}
 
 
 _FIGURES: Tuple[Tuple[str, str, str], ...] = (
@@ -778,6 +861,7 @@ _FIGURES: Tuple[Tuple[str, str, str], ...] = (
     ("requests_per_second", "Requests per second", "perSec"),
     ("worst_p99", "Worst p99", "ms"),
     ("longest_wait", "Longest wait in the queue", "s"),
+    ("peak_connections", "Peak connections", "n"),
 )
 
 
@@ -792,7 +876,11 @@ def _build_key_figures(
         cells: Dict[str, Any] = {"figure": name, "value": _tidy(now[key])}
         if compare:
             cells["previous"] = _tidy(before.get(key))
+        if key == "peak_connections":
+            cells["of"] = _tidy(_connections_allowed(ctx, window))
         rows.append({"id": key, "unit": unit, "cells": cells})
+    # The last backup is read now, from the manifests on disk: it has no range and no period before.
+    rows.append({"id": "last_backup", "unit": "s", "cells": {"figure": "Last backup", "value": None, **_last_backup(ctx)}})
     return {"columns": _columns(panel, compare), "rows": rows}, any(v is not None for v in now.values())
 
 
@@ -804,6 +892,7 @@ def _route_figures(ctx: PanelContext, window: TimeWindow) -> Dict[str, Dict[str,
         if upper is not None and sample.labels.get("route"):
             buckets.setdefault(sample.labels["route"], []).append((upper, sample.value))
     errors = {s.labels.get("route", ""): s.value for s in ctx.instant(Q_ROUTE_ERRORS, window)}
+    statements = {s.labels.get("route", ""): s.value for s in ctx.instant(Q_ROUTE_STATEMENTS, window)}
     out: Dict[str, Dict[str, Optional[float]]] = {}
     for route, column in buckets.items():
         requests = max((count for upper, count in column if math.isinf(upper)), default=0.0)
@@ -816,7 +905,29 @@ def _route_figures(ctx: PanelContext, window: TimeWindow) -> Dict[str, Dict[str,
             "p95": None if p95 is None else p95 * 1000,
             "p99": None if p99 is None else p99 * 1000,
             "errors": 100.0 * errors.get(route, 0.0) / requests,
+            "statements": None if route not in statements else statements[route] / requests,
         }
+    return out
+
+
+def _trend_window(window: TimeWindow) -> TimeWindow:
+    """The range again on a coarse grid of about :data:`TREND_POINTS` points, ending where it ends."""
+    step = max(window.step, int(math.ceil(window.span / TREND_POINTS / window.step)) * window.step)
+    return TimeWindow(window.end - (window.span // step) * step, window.end, step)
+
+
+def _route_trends(ctx: PanelContext, window: TimeWindow, routes: Sequence[str]) -> Dict[str, Values]:
+    """The p99 of each of ``routes`` in milliseconds, at each time of ``window``."""
+    by_route: Dict[str, Dict[float, Values]] = {route: {} for route in routes}
+    for series in ctx.range(Q_ROUTE_TREND, window):
+        upper = _upper(series.labels.get("le", ""))
+        route = series.labels.get("route", "")
+        if route in by_route and upper is not None:
+            by_route[route][upper] = _grid(window, series.points)
+    out: Dict[str, Values] = {}
+    for route, by_upper in by_route.items():
+        (p99,) = _quantiles(by_upper, window.count, (0.99,))
+        out[route] = [None if value is None else _tidy(value * 1000) for value in p99]
     return out
 
 
@@ -827,7 +938,7 @@ MAX_ROUTE_ROWS = 10
 def _build_slowest_routes(
     ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
 ) -> Tuple[Dict[str, Any], bool]:
-    """The ten REST routes with the highest p99 over the range."""
+    """The ten REST routes with the highest p99 over the range, each with its p99 over time."""
     routes = _route_figures(ctx, window)
     before = _route_figures(ctx, window.previous()) if compare else {}
     ranked = sorted(routes, key=lambda route: (-(routes[route]["p99"] or 0.0), route))[:MAX_ROUTE_ROWS]
@@ -837,6 +948,10 @@ def _build_slowest_routes(
         if compare:
             cells["p99_previous"] = _tidy((before.get(route) or {}).get("p99"))
         rows.append({"id": route, "cells": cells})
+    if rows:
+        trends = _route_trends(ctx, _trend_window(window), ranked)
+        for row in rows:
+            row["trend"] = trends[row["id"]]
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
 
 
@@ -904,7 +1019,13 @@ _PANELS: Tuple[Panel, ...] = (
         title="Key figures",
         section="overview",
         build=_build_key_figures,
-        columns=(("figure", "Figure", "text"), ("value", "In this range", "n"), ("previous", "The range before", "n")),
+        columns=(
+            ("figure", "Figure", "text"),
+            ("value", "In this range", "n"),
+            ("previous", "The range before", "n"),
+            ("of", "Out of", "n"),
+            ("note", "Note", "text"),
+        ),
     ),
     Panel(
         id="timeline",
@@ -913,6 +1034,15 @@ _PANELS: Tuple[Panel, ...] = (
         section="overview",
         source="postgres",
         build=_build_timeline,
+    ),
+    Panel(
+        id="collectors",
+        kind="series",
+        title="Collections answered by service",
+        section="overview",
+        unit="pct",
+        legend=SERVICES,
+        lines=_collector_lines,
     ),
     # Traffic: what users feel
     Panel(
@@ -962,6 +1092,25 @@ _PANELS: Tuple[Panel, ...] = (
         limit=(1.0, "Alert"),
         legend=(("5xx", "5xx"),),
         lines=_error_rate_lines,
+    ),
+    Panel(
+        id="error_budget",
+        kind="series",
+        title="Error budget left, 30 days at 99.9%",
+        section="traffic",
+        unit="pct",
+        legend=(("budget", "Budget"),),
+        lines=_error_budget_lines,
+    ),
+    Panel(
+        id="error_budget_burn",
+        kind="series",
+        title="How fast the budget is burning",
+        section="traffic",
+        unit="x",
+        limit=(14.4, "Page someone at"),
+        legend=(("hour", "Over the last hour"), ("six_hours", "Over the last 6 hours")),
+        lines=_error_budget_burn_lines,
     ),
     Panel(
         id="requests_in_flight",
@@ -1015,6 +1164,7 @@ _PANELS: Tuple[Panel, ...] = (
             ("p99", "p99", "ms"),
             ("p99_previous", "p99, the range before", "ms"),
             ("errors", "5xx", "pct"),
+            ("statements", "Statements", "n"),
         ),
     ),
     # Jobs: worker, scheduler and queue

@@ -117,8 +117,22 @@ curl -s -c /tmp/monitor.txt -H 'Content-Type: application/json' -H 'Origin: http
 curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/batch?range=6h&panel=key_figures&panel=error_rate'
 ```
 
+Or look at it: open `http://localhost:3000/monitor`, sign in with `apiome-monitor-dev`, and the
+[Operations dashboard](./operations-dashboard.mdx) draws the same history.
+
+To watch a slow route arrive on it, write one minute of a route that answers in 5 to 10 seconds:
+
+```bash
+python3 scripts/test-stack/seed_metrics.py --url http://127.0.0.1:8428 --slow-route '/v1/reports/{report_id}/render'
+```
+
+Within a minute, on the 1-hour or 6-hour range, the route is at the top of **Slowest routes in this
+range** and the top rows of **Response time distribution, REST** have new cells at the right edge.
+Name a route the history does not hold, and a new one each time.
+
 To see what a stopped metrics database looks like, stop it (`kill "$(cat .test-stack/default/metrics.pid)"`,
-or `docker stop apiome-test-stack-default-metrics`) and ask again: each panel answers `unavailable`.
+or `docker stop apiome-test-stack-default-metrics`) and ask again: each panel answers `unavailable`, and the dashboard says *The metrics database did
+not answer.*
 
 ## Two at once
 

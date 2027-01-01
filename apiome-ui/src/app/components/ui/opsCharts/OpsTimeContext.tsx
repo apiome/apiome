@@ -130,6 +130,17 @@ export interface OpsTimeProviderProps {
   timeZone?: string;
   /** Start with compare on. */
   defaultCompare?: boolean;
+  /**
+   * The zoom, held by the page (`null`: none). Give it with `onZoomChange` when the zoom lives
+   * outside the provider, such as in the address; a new `range` then leaves it alone.
+   */
+  zoom?: TimeSpan | null;
+  /** The reader zoomed, or reset the zoom. */
+  onZoomChange?: (zoom: TimeSpan | null) => void;
+  /** Compare, held by the page. Give it with `onCompareChange`. */
+  compare?: boolean;
+  /** The reader turned compare on or off. */
+  onCompareChange?: (compare: boolean) => void;
   /** A store to use (the gallery passes one so its frame meter can read it). */
   cursorStore?: CursorStore;
   /** The charts. */
@@ -140,6 +151,7 @@ export interface OpsTimeProviderProps {
  * Share one range, zoom, compare switch, event list and cursor with every chart inside.
  *
  * Changing `range` clears the zoom: a zoom into the last 6 hours means nothing in a 30-day view.
+ * A page that holds the zoom itself (`zoom` and `onZoomChange`) decides that on its own.
  *
  * @param props See {@link OpsTimeProviderProps}.
  * @returns The provider.
@@ -149,11 +161,18 @@ export function OpsTimeProvider({
   events = NO_EVENTS,
   timeZone,
   defaultCompare = false,
+  zoom: heldZoom,
+  onZoomChange,
+  compare: heldCompare,
+  onCompareChange,
   cursorStore,
   children,
 }: OpsTimeProviderProps) {
-  const [zoom, setZoomState] = React.useState<TimeSpan | null>(null);
-  const [compare, setCompare] = React.useState(defaultCompare);
+  const [ownZoom, setZoomState] = React.useState<TimeSpan | null>(null);
+  const [ownCompare, setOwnCompare] = React.useState(defaultCompare);
+  const zoomIsHeld = heldZoom !== undefined;
+  const zoom = zoomIsHeld ? heldZoom : ownZoom;
+  const compare = heldCompare ?? ownCompare;
   const [ownStore] = React.useState(createCursorStore);
   const cursor = cursorStore ?? ownStore;
   const [a, b] = range;
@@ -167,10 +186,19 @@ export function OpsTimeProvider({
 
   const setZoom = React.useCallback(
     (next: TimeSpan | null) => {
-      setZoomState(next);
+      if (zoomIsHeld) onZoomChange?.(next);
+      else setZoomState(next);
       cursor.set({ t: null, source: null, viaKeyboard: false });
     },
-    [cursor],
+    [cursor, zoomIsHeld, onZoomChange],
+  );
+
+  const setCompare = React.useCallback(
+    (next: boolean) => {
+      if (heldCompare === undefined) setOwnCompare(next);
+      onCompareChange?.(next);
+    },
+    [heldCompare, onCompareChange],
   );
 
   const value = React.useMemo<OpsTimeValue>(
@@ -185,7 +213,7 @@ export function OpsTimeProvider({
       timeZone,
       cursor,
     }),
-    [a, b, zoom, setZoom, compare, events, timeZone, cursor],
+    [a, b, zoom, setZoom, compare, setCompare, events, timeZone, cursor],
   );
   return <OpsTimeContext.Provider value={value}>{children}</OpsTimeContext.Provider>;
 }

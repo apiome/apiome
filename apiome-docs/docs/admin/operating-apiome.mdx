@@ -1765,17 +1765,20 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 
 | Panel | Kind | What it shows |
 | --- | --- | --- |
-| `key_figures` | table | Availability, requests per second, the worst p99 and the longest wait in the queue, over the range (and the one before, with `compare`) |
+| `key_figures` | table | Availability, requests per second, the worst p99, the longest wait in the queue and the most database connections held at once (`of`: the most the pools allow), over the range (and the one before, with `compare`). And the last backup: its age in seconds, with a `note` on the nights missed in 30; no value when no backup is found |
+| `collectors` | series | For the same seven services as `service_health`: the share of collections that answered, in percent; `null` when the service was not collected |
 | `timeline` | events | Deploys, changes and threshold marks, with their notes ([the timeline](#the-timeline-of-deploys-and-changes)). From PostgreSQL |
 | `service_health` | series | For the UI, Browse, REST, MCP, the mock, the worker and the scheduler: `0` healthy, `1` slow (p99 over 1 s), `2` failing (fewer than 9 in 10 collections answered, or more than 1% of requests `5xx`); `null` when it was not collected |
 | `response_time_heatmap` | heatmap | REST's requests by response time bucket |
 | `latency_percentiles` | series | REST's p50, p95 and p99, in milliseconds |
 | `requests_by_result` | series | REST's requests per second: 2xx and 3xx, 4xx, 5xx |
 | `error_rate` | series | REST's share of requests answered `5xx`, in percent |
+| `error_budget` | series | The error budget left, in percent, for a target of 99.9% over 30 days: at each time, from the requests of the 30 days before it, whatever the range |
+| `error_budget_burn` | series | How many times faster than the target allows the budget burns, over the hour and the 6 hours before each time (unit `x`). `1` uses the budget in exactly 30 days; the limit is `14.4` |
 | `requests_in_flight` | series | Requests being answered now, by service |
 | `sql_statements_per_request` | series | SQL statements a REST request sends, p95 |
 | `open_streams` | series | MCP sessions and mock event streams open |
-| `slowest_routes` | table | The ten REST routes with the highest p99 in the range, with requests, p50, p95 and the share of `5xx` |
+| `slowest_routes` | table | The ten REST routes with the highest p99 in the range, with requests, p50, p95, the share of `5xx` and the mean number of SQL statements a request sends. Each row has a `trend`: its p99 at up to 24 times across the range, `null` where it was not called |
 | `jobs_waiting` | series | Jobs due and waiting, by kind |
 | `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind |
 | `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent |
@@ -1809,8 +1812,9 @@ use) are added with the collectors that feed them.
 
 **How long the 30-day view takes.** Measured on the test stack's seeded history (35 days, a reading
 every 15 seconds, about 1,000 series) with the metrics database held to one processor and its own
-cache off: the slowest panel answers in 1.1 seconds, and all 20 in one batch in 1.0 second. To
-measure your own:
+cache off: the slowest panel answers in 1.1 seconds, and all 20 in one batch in 1.0 second. The three
+panels added since (`collectors`, `error_budget`, `error_budget_burn`) answer the 30-day view in under
+0.1 second each on the same history, measured without those two limits. To measure your own:
 
 ```bash
 scripts/test-stack.sh up --with metrics

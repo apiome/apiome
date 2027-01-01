@@ -32,6 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .backup_status import collect_backup_history, collect_backup_status
 from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import metrics_store
@@ -119,7 +120,9 @@ class MonitorPanelInfo(BaseModel):
     kind: str = Field(..., description="`series`, `heatmap`, `table` or `events`.")
     title: str
     section: str = Field(..., description="The dashboard section: `overview`, `traffic`, `jobs`, `safety`.")
-    unit: str = Field(..., description="`n`, `ms`, `s`, `pct`, `perSec`, or `level` (0 healthy, 1 slow, 2 failing).")
+    unit: str = Field(
+        ..., description="`n`, `ms`, `s`, `pct`, `perSec`, `x` (times), or `level` (0 healthy, 1 slow, 2 failing)."
+    )
     source: str = Field(..., description="`metrics` (the metrics database) or `postgres`.")
     chart: Optional[str] = Field(None, description="For `series`: `line`, `stack` or `strip`.")
     series: Optional[List[MonitorSeriesName]] = Field(
@@ -156,6 +159,10 @@ class MonitorRow(BaseModel):
     id: str
     unit: Optional[str] = Field(None, description="The unit of this row's numbers, when rows differ.")
     cells: Dict[str, Union[float, str, None]] = Field(..., description="The cells, by column id.")
+    trend: Optional[List[Optional[float]]] = Field(
+        None,
+        description="`slowest_routes`: the row's p99 over the range, about 24 evenly spaced values; `null` is a gap.",
+    )
 
 
 class MonitorEvent(BaseModel):
@@ -262,9 +269,20 @@ def _read_events(since: datetime, until: datetime) -> List[Dict[str, Any]]:
     return list_events(db, since=since, until=until, limit=MAX_EVENT_LIMIT)
 
 
+def _read_backups() -> Dict[str, Any]:
+    """The last backup's age and the nights missed, from the manifests in ``APIOME_BACKUP_DIR``."""
+    status = collect_backup_status(settings.backup_dir, stale_after_hours=settings.backup_stale_after_hours)
+    history = collect_backup_history(settings.backup_dir)
+    return {
+        "age_seconds": status.get("latest_age_seconds"),
+        "missed_nights": len(history["missed_nights"]),
+        "days": history["days"],
+    }
+
+
 def _context() -> PanelContext:
     """What the panels of a request answer from."""
-    return PanelContext(metrics_store(), read_events=_read_events)
+    return PanelContext(metrics_store(), read_events=_read_events, read_backups=_read_backups)
 
 
 def _one(kind: str, name: str, asked: _Asked) -> JSONResponse:

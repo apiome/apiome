@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.995.0] - 2026-12-31
+
+### Added
+- **What the Operations page needed from the monitor API** (OPS-1.8, #8179). OpenAPI 1.807.0. No migration.
+  - Panels `collectors` (the share of collections each service answered), `error_budget` (the budget
+    left for 99.9% over 30 days) and `error_budget_burn` (over the last hour and 6 hours; unit `x`,
+    limit 14.4).
+  - `key_figures` has two more rows: `peak_connections` (with `of`, the most the pools allow) and
+    `last_backup` (its age in seconds, with a `note` on the nights missed).
+  - `slowest_routes` has a `statements` cell and, on each row, a `trend`: its p99 at up to 24 times
+    across the range.
+
 ## [1.994.0] - 2026-12-31
 
 ### Added

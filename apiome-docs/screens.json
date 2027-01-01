@@ -1760,6 +1760,27 @@
       ]
     },
     {
+      "id": "monitor-operations",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-latency_percentiles\"] svg",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-operations-routes",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-slowest_routes\"] table",
+      "scrollTo": "[data-testid=\"monitor-panel-slowest_routes\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",

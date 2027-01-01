@@ -1,0 +1,50 @@
+---
+slug: operations-dashboard
+title: "Apiome 1.1: the Operations dashboard opens with service health and Traffic"
+description: "The monitor site's first page: six key figures, the health of seven services with deploys marked, and REST's traffic, with range, zoom, compare and live refresh."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The monitor site at `/monitor` now has its first page. **Operations**
+answers two questions: are users being served well now, and when did that change. (#8179)
+
+{/* truncate */}
+
+### For operators
+
+- **Six key figures** for the range: availability, requests per second, the worst p99, the longest
+  wait in the queue, peak database connections of the most allowed, and the age of the last backup.
+  Each is compared with the range before.
+- **Service health** for the UI, Browse, REST, MCP, the mock, the worker and the scheduler, with the
+  deploys, changes and alerts of the range listed under it and marked on every chart.
+- **Traffic:** REST's response time as a heatmap, its percentiles, requests by result, error rate,
+  the error budget left and how fast it burns, requests in flight, SQL statements per request, open
+  streams, and the ten slowest routes with a trend for each.
+- **One time range for every chart**: 1 hour to 30 days. Point at a chart to read all of them at
+  that moment, drag across one to zoom all of them, and compare with the period before.
+- **The address holds the range and the zoom.** Copy it to show someone the same view.
+- **Live refresh** every 15 seconds to 5 minutes, by the range. The previous drawing stays until the
+  new one is ready. A hidden tab asks nothing, and a panel out of view is not asked for.
+- **It says what is missing**: no readings yet, a service that is not collected, a metrics database
+  or a monitor API that does not answer. One failure does not blank the page.
+- It works from a 360-pixel phone to a wide monitor, in light and dark.
+- How to read each panel: [Read the Operations dashboard](/admin/operations-dashboard).
+
+Not on the page yet: the sections for jobs, the database, machines and the safety net, a count of
+alerts firing, and requests by client. They come with later parts of 1.1.
+
+### For people building on the API
+
+The monitor API gained what the page needed (OpenAPI 1.807.0, apiome-rest 1.995.0):
+
+- Three panels: `collectors` (the share of collections each service answered), `error_budget` and
+  `error_budget_burn` (unit `x`).
+- `key_figures` has two more rows, `peak_connections` (with `of`) and `last_backup` (with `note`).
+- `slowest_routes` has a `statements` cell, and each row a `trend`: its p99 across the range.
+- The panels and their columns: [The monitor API](/admin/operating-apiome#the-monitor-api).
+
+### For people testing a change
+
+`scripts/test-stack/seed_metrics.py --slow-route '<route>'` writes one minute of a slow route into
+the test stack's metrics database, to watch it arrive on the page
+([Test a change](/admin/test-a-change#the-metrics-database)).
