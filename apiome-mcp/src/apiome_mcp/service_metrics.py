@@ -6,7 +6,11 @@ mock **the same names, labels and buckets**, so one query covers every service:
 * ``apiome_http_request_duration_seconds`` — time to answer a request, a histogram by ``route``,
   ``method`` and ``status_class``, with REST's twelve buckets (:data:`REQUEST_DURATION_BUCKETS`);
 * ``apiome_http_requests_in_flight`` — requests being answered now;
-* ``apiome_http_server_errors`` — requests answered with a 5xx status, by ``route`` and ``method``.
+* ``apiome_http_server_errors`` — requests answered with a 5xx status, by ``route`` and ``method``;
+* ``apiome_event_loop_delay_seconds`` — how late the event loop runs a timer, a histogram without labels
+  (OPS-1.12, #8185). While the app is up, :meth:`HttpMetrics.watch_event_loop` sleeps
+  :data:`LOOP_DELAY_INTERVAL` over and over and records how much longer each sleep took: what anything
+  else waiting for the loop waited too.
 
 Each service adds its own families to the same registry (MCP: open sessions; the mock: open event
 streams and rate-limited requests).
@@ -26,6 +30,7 @@ the request goes on.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
 import time
 from collections.abc import Awaitable, Callable, MutableMapping
@@ -48,6 +53,8 @@ __all__ = [
     "CLIENT_CLOSED_REQUEST",
     "CONTENT_TYPE",
     "KNOWN_METHODS",
+    "LOOP_DELAY_BUCKETS",
+    "LOOP_DELAY_INTERVAL",
     "OTHER",
     "REQUEST_DURATION_BUCKETS",
     "UNMATCHED_ROUTE",
@@ -62,6 +69,13 @@ _log = structlog.get_logger(__name__)
 #: The status recorded for a request whose caller went away before it was answered (as nginx logs it):
 #: a ``4xx``, so a caller who gives up is never counted as a server error.
 CLIENT_CLOSED_REQUEST = 499
+
+#: Event loop delay bucket bounds in seconds: 1 ms doubling twelve times to 4.096 s. ``+Inf`` follows.
+#: The web servers use the same (``apiome-ui/lib/metrics/http-metrics.ts``).
+LOOP_DELAY_BUCKETS: tuple[float, ...] = tuple(round(0.001 * 2**i, 3) for i in range(13))
+
+#: Seconds between two readings of the event loop's delay.
+LOOP_DELAY_INTERVAL = 0.05
 
 #: An ASGI scope.
 Scope = MutableMapping[str, Any]
@@ -92,6 +106,12 @@ class HttpMetrics:
             "apiome_http_server_errors",
             "Requests answered with a 5xx status, by route template and method.",
             ("route", "method"),
+            registry=self.registry,
+        )
+        self.loop_delay = Histogram(
+            "apiome_event_loop_delay_seconds",
+            "How late the event loop ran a timer.",
+            buckets=LOOP_DELAY_BUCKETS,
             registry=self.registry,
         )
         self._lock = threading.Lock()
@@ -126,6 +146,17 @@ class HttpMetrics:
         if status == "5xx":
             self.server_errors.labels(route, method_name).inc()
 
+    async def watch_event_loop(self, interval: float = LOOP_DELAY_INTERVAL) -> None:
+        """Record how late the running event loop is, until cancelled.
+
+        Args:
+            interval: Seconds between two readings.
+        """
+        while True:
+            before = time.perf_counter()
+            await asyncio.sleep(interval)
+            self.loop_delay.observe(max(0.0, time.perf_counter() - before - interval))
+
 
 class _InFlightCollector:
     """``apiome_http_requests_in_flight``, read from :class:`HttpMetrics` at each scrape."""
@@ -144,7 +175,8 @@ class HttpMetricsMiddleware:
     """ASGI middleware that records every HTTP request in :class:`HttpMetrics`.
 
     A request is in flight from its first byte until the app returns, which for a stream is when
-    the stream closes (or the client goes away). WebSocket and lifespan scopes pass through untouched.
+    the stream closes (or the client goes away). WebSocket scopes pass through untouched; the lifespan
+    scope lasts as long as the app is up, and the event loop is watched meanwhile.
 
     Args:
         app: The ASGI app to wrap.
@@ -160,6 +192,15 @@ class HttpMetricsMiddleware:
 
     async def __call__(self, scope: Scope, receive: _Receive, send: _Send) -> None:
         """Run the app, counting the request in flight and recording how it ended."""
+        if scope.get("type") == "lifespan":
+            watch = asyncio.create_task(self._metrics.watch_event_loop())
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                watch.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await watch
+            return
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return

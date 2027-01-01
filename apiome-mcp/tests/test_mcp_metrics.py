@@ -8,14 +8,17 @@ from typing import Any
 
 import httpx
 import pytest
-from fastmcp import FastMCP
-from prometheus_client import generate_latest
+from fastmcp import Client, FastMCP
+from fastmcp.exceptions import ToolError
+from prometheus_client import CollectorRegistry, Counter, generate_latest
 from prometheus_client.parser import text_string_to_metric_families
 
 from apiome_mcp.http_app import build_http_app
 from apiome_mcp.mcp_metrics import (
+    QUESTION_TOOLS,
     ROUTES,
     McpSessionMiddleware,
+    QuestionMiddleware,
     SessionCounter,
     instrument,
     mcp_metrics,
@@ -103,7 +106,8 @@ def test_a_session_that_closes_is_no_longer_counted() -> None:
         {"catalog": 0, "agent": 0},
     ]
     text = "".join(f"{metric.name} {[s.value for s in metric.samples]}" for metric in counter.collect())
-    assert text == "apiome_mcp_sessions_open [0.0, 0.0]"
+    # Every request to an endpoint is an MCP client's, the one that went away too; the health check is not.
+    assert text == "apiome_mcp_sessions_open [0.0, 0.0]apiome_http_client_requests [2.0]"
 
 
 def test_the_process_registry_has_requests_and_sessions() -> None:
@@ -111,6 +115,66 @@ def test_the_process_registry_has_requests_and_sessions() -> None:
     assert _sample(text, "apiome_mcp_sessions_open", server="catalog") is not None
     assert _sample(text, "apiome_mcp_sessions_open", server="agent") is not None
     assert _sample(text, "apiome_http_requests_in_flight") is not None
+    assert _sample(text, "apiome_http_client_requests_total", client="mcp") is not None
+
+
+def _questions(registry: CollectorRegistry) -> dict[str, float]:
+    """Questions answered by tool: every series, 0 included."""
+    return {
+        sample.labels["tool"]: sample.value
+        for family in registry.collect()
+        for sample in family.samples
+        if sample.name == "apiome_mcp_questions_total"
+    }
+
+
+def test_an_answered_question_is_counted_by_tool_and_a_made_up_tool_adds_no_series() -> None:
+    registry = CollectorRegistry()
+    probe = FastMCP("questions-probe")
+    probe.add_middleware(
+        QuestionMiddleware(Counter("apiome_mcp_questions", "Questions.", ("tool",), registry=registry))
+    )
+
+    @probe.tool(name="spec.search")
+    def search(fail: bool = False) -> str:
+        if fail:
+            raise ToolError("no such project")
+        return "found"
+
+    @probe.tool(name="ping")
+    def ping() -> str:
+        return "pong"
+
+    @probe.tool(name="made_up_tool")
+    def made_up() -> str:
+        return "answer"
+
+    before = _questions(registry)
+
+    async def scenario() -> None:
+        async with Client(probe) as client:
+            await client.call_tool("spec.search", {})
+            await client.call_tool("made_up_tool", {})
+            await client.call_tool("ping", {})
+            with pytest.raises(ToolError):
+                await client.call_tool("spec.search", {"fail": True})
+            with pytest.raises(ToolError):
+                await client.call_tool("a tool nobody registered", {})
+
+    asyncio.run(scenario())
+    after = _questions(registry)
+    assert set(before) == set(after) == {*QUESTION_TOOLS, "other"}
+    assert set(before.values()) == {0.0}
+    assert {tool: count for tool, count in after.items() if count} == {"spec.search": 1.0, "other": 1.0}
+
+
+def test_the_api_library_counts_its_answers_outside_every_gate() -> None:
+    from apiome_mcp.server import mcp
+
+    # The last one added runs first: a call a gate refuses raises through it, and is not counted.
+    assert isinstance(mcp.middleware[-1], QuestionMiddleware)
+    text = generate_latest(mcp_metrics.registry).decode()
+    assert _sample(text, "apiome_mcp_questions_total", tool="spec.search") is not None
 
 
 def test_the_real_http_app_records_each_mount_and_lets_its_lifespan_run() -> None:

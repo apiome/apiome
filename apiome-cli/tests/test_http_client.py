@@ -7,11 +7,13 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
+from apiome_cli import __version__
 from apiome_cli.client.http import (
     DEFAULT_TIMEOUT,
     RestClient,
     _auth_headers,
     _session_headers,
+    user_agent,
 )
 from apiome_cli.config import API_KEY_HEADER, SESSION_AUTH_HEADER, CliSettings
 from apiome_cli.exit_codes import EXIT_SUCCESS
@@ -41,6 +43,32 @@ def _settings(
             "session_token": session_token,
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# user_agent
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("ci", "mark"),
+    [(None, ""), ("", ""), ("false", ""), ("true", " (ci)"), ("1", " (ci)"), ("True", " (ci)")],
+)
+def test_user_agent_names_the_cli_and_a_ci_job(monkeypatch: pytest.MonkeyPatch, ci: str | None, mark: str) -> None:
+    """apiome-rest counts requests by kind of client from this, and from nothing else."""
+    if ci is None:
+        monkeypatch.delenv("CI", raising=False)
+    else:
+        monkeypatch.setenv("CI", ci)
+    assert user_agent() == f"apiome-cli/{__version__}{mark}"
+
+
+@pytest.mark.parametrize("credential", [None, "api_key", "session_token"])
+def test_every_request_carries_the_user_agent(monkeypatch: pytest.MonkeyPatch, credential: str | None) -> None:
+    """The header is there with any credential, and holds none of it."""
+    monkeypatch.delenv("CI", raising=False)
+    sent = RestClient(_settings(**({credential: "x"} if credential else {})))._headers["User-Agent"]
+    assert sent == f"apiome-cli/{__version__}"
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +104,7 @@ def test_rest_client_session_mode_uses_bearer_not_api_key() -> None:
         _settings(api_key="workspace-key", session_token="obj_sess_xyz"),
         session=True,
     )
-    assert client._headers == {SESSION_AUTH_HEADER: "Bearer obj_sess_xyz"}
+    assert client._headers == {SESSION_AUTH_HEADER: "Bearer obj_sess_xyz", "User-Agent": user_agent()}
     assert API_KEY_HEADER not in client._headers
 
 

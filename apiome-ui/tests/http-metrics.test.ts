@@ -15,6 +15,7 @@ import {
   CLIENT_CLOSED_REQUEST,
   CONTENT_TYPE,
   HttpMetrics,
+  LOOP_DELAY_BUCKETS,
   REQUEST_DURATION_BUCKETS,
   httpMetrics,
   methodLabel,
@@ -23,6 +24,7 @@ import {
   startMetricsServer,
   statusClass,
   trackRequest,
+  watchEventLoop,
   watchRequests,
   type RequestStart,
 } from '../lib/metrics/http-metrics';
@@ -64,6 +66,13 @@ describe('names, labels and buckets match REST', () => {
     const source = readFileSync(path.resolve(__dirname, '../../apiome-rest/src/app/prometheus_metrics.py'), 'utf8');
     expect(source).toContain('tuple(round(0.005 * 2**i, 3) for i in range(12))');
     expect(REQUEST_DURATION_BUCKETS).toEqual(Array.from({ length: 12 }, (_, i) => Math.round(0.005 * 2 ** i * 1000) / 1000));
+  });
+
+  it('uses the event loop delay buckets of apiome-mcp/src/apiome_mcp/service_metrics.py', () => {
+    const source = readFileSync(path.resolve(__dirname, '../../apiome-mcp/src/apiome_mcp/service_metrics.py'), 'utf8');
+    expect(source).toContain('tuple(round(0.001 * 2**i, 3) for i in range(13))');
+    expect(source).toContain('"apiome_event_loop_delay_seconds"');
+    expect(LOOP_DELAY_BUCKETS).toEqual(Array.from({ length: 13 }, (_, i) => Math.round(0.001 * 2 ** i * 1000) / 1000));
   });
 
   it('renders the same metric and label names', () => {
@@ -122,6 +131,36 @@ describe('HttpMetrics', () => {
 
   it('is one per process, whichever bundle asks', () => {
     expect(httpMetrics()).toBe(httpMetrics());
+  });
+});
+
+describe('the event loop delay', () => {
+  it('keeps cumulative buckets without labels, from the start', () => {
+    const metrics = new HttpMetrics();
+    expect(sample(metrics.render(), 'apiome_event_loop_delay_seconds_count')).toBe(0);
+    for (const seconds of [-0.001, 0.003, 0.05, 9]) metrics.observeLoopDelay(seconds);
+    const text = metrics.render();
+    expect(text).toContain('# TYPE apiome_event_loop_delay_seconds histogram');
+    expect(sample(text, 'apiome_event_loop_delay_seconds_bucket', { le: '0.001' })).toBe(1);
+    expect(sample(text, 'apiome_event_loop_delay_seconds_bucket', { le: '0.004' })).toBe(2);
+    expect(sample(text, 'apiome_event_loop_delay_seconds_bucket', { le: '4.096' })).toBe(3);
+    expect(sample(text, 'apiome_event_loop_delay_seconds_bucket', { le: '+Inf' })).toBe(4);
+    expect(sample(text, 'apiome_event_loop_delay_seconds_sum')).toBeCloseTo(9.053);
+  });
+
+  it('sees a loop that was held', async () => {
+    const metrics = new HttpMetrics();
+    const stop = watchEventLoop(metrics, 10);
+    try {
+      const until = performance.now() + 200;
+      while (performance.now() < until);
+      await waitFor(() => (sample(metrics.render(), 'apiome_event_loop_delay_seconds_count') ?? 0) > 0);
+    } finally {
+      stop();
+    }
+    const text = metrics.render();
+    const all = sample(text, 'apiome_event_loop_delay_seconds_bucket', { le: '+Inf' }) ?? 0;
+    expect(all - (sample(text, 'apiome_event_loop_delay_seconds_bucket', { le: '0.128' }) ?? 0)).toBe(1);
   });
 });
 

@@ -12,7 +12,7 @@ Runtime configuration is loaded from the environment by [`Settings`](../src/apio
 | **`APIOME_MCP_TRANSPORT`** | No | `stdio` | `stdio` or `http`. Stored on `Settings`; **`apiome-mcp serve` still requires `--transport stdio` or `--transport http` to run a transport**—without those flags the CLI validates configuration and exits. |
 | **`APIOME_MCP_HTTP_HOST`** | No | `127.0.0.1` | Non-empty bind address when using HTTP transport (CLI `--host` overrides). |
 | **`APIOME_MCP_HTTP_PORT`** | No | `8765` | Integer **1–65535** (CLI `--port` overrides). |
-| **`APIOME_MCP_METRICS_PORT`** | No | *(unset)* | OPS-1.3 (#8174): port of the request and session metrics in the Prometheus format (HTTP transport only). Unset: none. Publish it nowhere; no proxy routes to it. |
+| **`APIOME_MCP_METRICS_PORT`** | No | *(unset)* | OPS-1.3 (#8174): port of the request, session, question and event loop metrics in the Prometheus format (HTTP transport only). Unset: none. Publish it nowhere; no proxy routes to it. |
 | **`APIOME_MCP_DATABASE_POOL_MIN_SIZE`** | No | `1` | Integer **1–256**. |
 | **`APIOME_MCP_DATABASE_POOL_MAX_SIZE`** | No | `10` | Integer **1–256**; must be **≥** `DATABASE_POOL_MIN_SIZE`. |
 | **`APIOME_MCP_DATABASE_POOL_TIMEOUT`** | No | `30` | Seconds to wait for a pool connection; **> 0** and **≤ 600**. Applies to both pools. |

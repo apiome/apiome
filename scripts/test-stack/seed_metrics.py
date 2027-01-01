@@ -8,8 +8,10 @@ production collects), under the names and labels the services really publish
 (``apiome-docs/docs/admin/operating-apiome.mdx`` › Metrics history):
 
 * requests of REST by route, method and status class as a histogram, and of the UI, Browse, MCP
-  and the mock; requests in flight; SQL statements per request; open streams; sign-ins;
-* the job queue by kind, worker slots, jobs finished, schedule lag, import and export failures;
+  and the mock; requests by client; requests in flight; SQL statements per request; open streams;
+  sign-ins; questions over MCP; event loop delay; REST's request threads;
+* the job queue by kind, worker slots, jobs finished, schedule lag, leases that ran out, imports by
+  outcome, import and export failures, webhook deliveries;
 * PostgreSQL's statistics, the containers' processor, memory and network, the disks, the proxy's answers
   and the certificates it holds, as the collectors of OPS-1.4 (#8175) publish them;
 * ``up`` for each of the seven services and the five collectors.
@@ -67,6 +69,9 @@ SERVICES = {
     "certificates": "certificate-exporter:9466",
 }
 
+#: How late an event loop runs a timer, in seconds: the web servers', MCP's and the mock's own buckets.
+LOOP_BUCKETS = tuple(round(0.001 * 2**i, 3) for i in range(13))
+
 # (route, method, share of the service's requests, median seconds, 4xx share, 5xx weight in an incident)
 REST_ROUTES = (
     ("/v1/projects/{tenant_slug}", "GET", 0.17, 0.021, 0.02, 0.6),
@@ -106,6 +111,25 @@ OTHER_SERVICES = {
     "mock": (18.0, (("/{tenant}/{project}/{version}/{path:path}", "GET", 1.0, 0.011, 0.07, 0.0),)),
 }
 REST_PEAK_RPS = 210.0
+
+#: Client of REST -> share of its requests. The rest are `other`: health checks, Browse, the services.
+REST_CLIENTS = (("web", 0.58), ("api_key", 0.20), ("ci", 0.11), ("cli", 0.10), ("other", 0.01))
+#: MCP tool -> questions a minute at its busiest.
+MCP_QUESTIONS = (
+    ("spec.search", 9.0),
+    ("spec.describe_operation", 8.0),
+    ("spec.describe", 6.0),
+    ("spec.describe_component", 6.0),
+    ("spec.list", 4.0),
+    ("contract_check", 2.0),
+    ("spec.list_tags", 0.5),
+)
+#: Job -> its event loop's delay in seconds: the median when calm, and in an incident.
+LOOP_DELAYS = {"studio": (0.0016, 0.012), "browse": (0.0011, 0.0013), "mcp": (0.0008, 0.0028), "mock": (0.0006, 0.0006)}
+#: Outcome -> imports an hour at its busiest, and more in an incident.
+IMPORTS = (("imported", 31.0, 0.0), ("imported_with_warnings", 6.0, 0.0), ("failed", 1.4, 5.0), ("other", 0.0, 0.0))
+#: Outcome -> webhook attempts a minute at its busiest, and more in an incident.
+WEBHOOKS = (("delivered", 12.0, 0.0), ("retried", 0.6, 1.5), ("gave_up", 0.05, 0.3), ("other", 0.0, 0.0))
 
 # kind -> jobs waiting when calm, share of the incident's queue
 JOB_KINDS = (
@@ -416,6 +440,42 @@ def series(history: History) -> Iterator[bytes]:
     )
     yield h.line(labels("apiome_db_pool_connections_max", "rest"), [40] * n, rest)
 
+    # Requests by client: REST's own, and the MCP server's agents.
+    for client, share in REST_CLIENTS:
+        yield h.line(
+            labels("apiome_http_client_requests_total", "rest", client=client),
+            counter("rest", REST_PEAK_RPS * share, 0.0),
+            rest,
+        )
+    yield h.line(
+        labels("apiome_http_client_requests_total", "mcp", client="mcp"),
+        counter("mcp", OTHER_SERVICES["mcp"][0] * 0.85, 0.0),
+        h.holes("mcp"),
+    )
+    # REST's request threads: about a fifth busy, nearly all in an incident.
+    yield h.line(labels("apiome_request_threads_max", "rest"), [20] * n, rest)
+    yield h.line(
+        labels("apiome_request_threads_busy", "rest"),
+        [round(min(20.0, max(0.0, 4.4 * day[i] * (1 + 0.4 * noise[7][i]) + 14 * incident[i]))) for i in range(n)],
+        rest,
+    )
+    # Event loop delay: 20 readings a second from each of the four.
+    for job, (median, hot_median) in LOOP_DELAYS.items():
+        for upper in LOOP_BUCKETS + (math.inf,):
+            at_calm = log_normal_cdf(upper, median, 0.6) if upper != math.inf else 1.0
+            at_hot = log_normal_cdf(upper, hot_median, 0.6) if upper != math.inf else 1.0
+            yield h.line(
+                labels("apiome_event_loop_delay_seconds_bucket", job, le="+Inf" if upper == math.inf else f"{upper:g}"),
+                counter(job, 20 * at_calm, 20 * (at_hot - at_calm)),
+                h.holes(job),
+            )
+    for tool, per_minute in MCP_QUESTIONS:
+        yield h.line(
+            labels("apiome_mcp_questions_total", "mcp", tool=tool),
+            counter("mcp", per_minute / 60, 0.0),
+            h.holes("mcp"),
+        )
+
     # Open streams and sign-ins.
     for server, sessions in (("catalog", 52.0), ("agent", 12.0)):
         yield h.line(
@@ -507,6 +567,24 @@ def series(history: History) -> Iterator[bytes]:
         yield h.line(
             labels("apiome_job_runner_jobs_total", "apiome-worker", outcome=outcome),
             counter("apiome-worker", k_calm, k_hot),
+            worker,
+        )
+    for outcome, per_hour, more in IMPORTS:
+        yield h.line(
+            labels("apiome_imports_total", "apiome-worker", outcome=outcome),
+            counter("apiome-worker", per_hour / HOUR, more / HOUR),
+            worker,
+        )
+    for outcome, per_minute, more in WEBHOOKS:
+        yield h.line(
+            labels("apiome_webhook_deliveries_total", "apiome-worker", outcome=outcome),
+            counter("apiome-worker", per_minute / MINUTE, more / MINUTE),
+            worker,
+        )
+    for kind, _waiting, share in JOB_KINDS:
+        yield h.line(
+            labels("apiome_job_leases_expired_total", "apiome-worker", kind=kind),
+            counter("apiome-worker", 0.05 / HOUR, 4.0 * share / HOUR),
             worker,
         )
     for kind, code, adapter, per_second in FAILURES:

@@ -105,6 +105,7 @@ def test_the_app_records_requests_by_route_template_never_by_path() -> None:
     for secret in ("acme-corp", "orders-api", "pets/42", "sk_secret"):
         assert secret not in text
     assert _value("apiome_http_requests_in_flight") == 0.0
+    assert _value("apiome_event_loop_delay_seconds_count") is not None
 
 
 @pytest.mark.usefixtures("app_env")

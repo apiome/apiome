@@ -179,6 +179,30 @@ class TestStackScriptTest(unittest.TestCase):
                 self.assert_no_state()
 
     @unittest.skipUnless(NODE, "needs node")
+    def test_each_services_metrics_port_is_checked_when_the_service_runs(self) -> None:
+        if any((ROOT / ".test-stack").glob("*/ui.pid")):
+            self.skipTest("a test stack runs from this checkout; up refuses a second one before the port check")
+        self.stub("uv")
+        self.stub("victoria-metrics-prod")
+        for service, options in (("UI", "metrics"), *((s, f"metrics,{s.lower()}") for s in ("BROWSE", "MCP", "MOCK"))):
+            setting = f"APIOME_TEST_STACK_{service}_METRICS_PORT"
+            with self.subTest(setting), socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen()
+                port = listener.getsockname()[1]
+                result = self.run_script(
+                    "up",
+                    "--with",
+                    options,
+                    APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
+                    **{setting: str(port)},
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"port {port} is in use", result.stderr)
+                self.assertIn(setting, result.stderr)
+                self.assert_no_state()
+
+    @unittest.skipUnless(NODE, "needs node")
     def test_the_worker_and_the_schedulers_ports_are_checked_before_creating_anything(self) -> None:
         if any((ROOT / ".test-stack").glob("*/ui.pid")):
             self.skipTest("a test stack runs from this checkout; up refuses a second one before the port check")
@@ -199,6 +223,18 @@ class TestStackScriptTest(unittest.TestCase):
             self.assertIn(f"port {port} is in use", result.stderr)
             self.assertIn(setting, result.stderr)
             self.assert_no_state()
+
+    def test_a_services_metrics_port_is_given_only_with_metrics(self) -> None:
+        source = SCRIPT.read_text()
+        function = source[source.index("metrics_port() {") :].split("\n}\n")[0] + "\n}\n"
+        for options, expected in (("browse,metrics", "<9466>"), ("browse,mcp", "<>"), ("", "<>")):
+            result = subprocess.run(
+                ["bash", "-c", f'{function}WITH="$1"; printf "<%s>" "$(metrics_port 9466)"', "test", options],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(result.stdout, expected, options)
 
     def test_status_names_the_worker_and_the_scheduler(self) -> None:
         state = ROOT / ".test-stack" / self.name

@@ -145,6 +145,15 @@ class SeedMetricsTest(unittest.TestCase):
         for _kind, _format, stage, _rate in seed_metrics.STAGE_FAILURES:
             self.assertIn(f'"{stage}"', stages)
 
+    def test_clients_outcomes_and_tools_have_the_names_the_services_use(self) -> None:
+        outcomes = (ROOT / "apiome-rest" / "src" / "app" / "outcome_metrics.py").read_text()
+        tools = (ROOT / "apiome-rest" / "src" / "app" / "mcp_tool_registry.py").read_text()
+        seeded = [name for rows in (seed_metrics.REST_CLIENTS, seed_metrics.IMPORTS, seed_metrics.WEBHOOKS) for name, *_ in rows]
+        for name in seeded:
+            self.assertIn(f'= "{name}"', outcomes)
+        for tool, _per_minute in seed_metrics.MCP_QUESTIONS:
+            self.assertIn(f'"{tool}"', tools)
+
     def test_the_same_end_gives_the_same_history(self) -> None:
         self.assertEqual(_lines(1.0), _lines(1.0))
 

@@ -58,6 +58,7 @@ describe('the shared module', () => {
     await (await fetch(`http://127.0.0.1:${port}/acme-corp/orders-api/1.1.0`)).text();
     await new Promise((resolve) => setTimeout(resolve, 20));
     const text = metrics.render();
+    expect(text).toContain('apiome_event_loop_delay_seconds_count 0');
     expect(text).toMatch(/^apiome_http_request_duration_seconds_count\{route="page",method="GET",status_class="2xx"\} 1/m);
     expect(text).not.toContain('acme-corp');
   });

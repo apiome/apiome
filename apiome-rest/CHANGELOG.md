@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1000.0] - 2027-01-01
+
+### Added
+- **Clients, outcomes and request threads in the metrics** (OPS-1.12, #8185). OpenAPI 1.812.0. No migration.
+  - Metrics `apiome_http_client_requests_total`, `apiome_imports_total`, `apiome_webhook_deliveries_total`,
+    `apiome_job_leases_expired_total`, `apiome_request_threads_busy` and `apiome_request_threads_max`.
+  - Panels `requests_by_client`, `imports_by_outcome`, `mcp_questions`, `webhook_deliveries`,
+    `event_loop_delay` and `rest_threads_busy`; section `product`.
+
+### Changed
+- Panel `job_lease_expiries` reads the new counter: the hour before each time.
+
 ## [1.999.0] - 2027-01-01
 
 ### Added

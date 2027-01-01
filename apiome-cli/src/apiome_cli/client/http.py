@@ -2,12 +2,28 @@
 
 from __future__ import annotations
 
+import os
+
 import httpx
 
+from apiome_cli import __version__
 from apiome_cli.client.errors import exit_on_api_error, exit_on_connection_error
 from apiome_cli.config import API_KEY_HEADER, SESSION_AUTH_HEADER, CliSettings
 
 DEFAULT_TIMEOUT = 30.0
+
+
+def user_agent() -> str:
+    """How the CLI names itself to apiome-rest, which counts requests by kind of client.
+
+    Returns
+    -------
+    str
+        ``apiome-cli/<version>``, with `` (ci)`` after it in a CI job: GitHub Actions, GitLab CI and most
+        others set ``CI=true``. Nothing about the user, the workspace or the machine.
+    """
+    in_ci = os.environ.get("CI", "").strip().lower() in ("1", "true")
+    return f"apiome-cli/{__version__}{' (ci)' if in_ci else ''}"
 
 
 class RestClient:
@@ -51,6 +67,7 @@ class RestClient:
             self._headers = _session_headers(settings)
         else:
             self._headers = _auth_headers(settings)
+        self._headers["User-Agent"] = user_agent()
 
     @property
     def base_url(self) -> str:

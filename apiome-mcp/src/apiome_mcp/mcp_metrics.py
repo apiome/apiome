@@ -5,7 +5,12 @@ What ``apiome-mcp serve --transport http`` publishes on ``APIOME_MCP_METRICS_POR
 * the request metrics every service publishes (:mod:`apiome_mcp.service_metrics`), with ``route``
   one of :data:`ROUTES` or ``unmatched``;
 * ``apiome_mcp_sessions_open`` — MCP sessions open now, by ``server`` (``catalog`` for ``/mcp``,
-  ``agent`` for ``/agent/mcp``).
+  ``agent`` for ``/agent/mcp``);
+* ``apiome_http_client_requests`` — requests to an MCP endpoint, ``client="mcp"`` (OPS-1.12, #8185).
+  REST publishes the same counter for its own clients, so one query covers both;
+* ``apiome_mcp_questions`` — questions the API Library answered, by ``tool``: a registered tool or
+  ``other`` (:class:`QuestionMiddleware`). A call that was refused or failed is not an answer, ``ping``
+  asks nothing, and the agent runtime's tools are a customer's own operations: none of them is counted.
 
 Both MCP apps are stateless (RCM-5, #7636, :mod:`apiome_mcp.http_app`): a session is one transport,
 opened when a request reaches the MCP endpoint and closed when it is answered or the caller goes
@@ -21,17 +26,25 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from prometheus_client.core import GaugeMetricFamily, Metric
+import mcp.types as mt
+from app.mcp_tool_registry import mcp_tool_ids
+from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
+from prometheus_client import Counter
+from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metric
 
-from apiome_mcp.service_metrics import UNMATCHED_ROUTE, HttpMetrics, HttpMetricsMiddleware, Scope
+from apiome_mcp.service_metrics import OTHER, UNMATCHED_ROUTE, HttpMetrics, HttpMetricsMiddleware, Scope
 
 __all__ = [
+    "MCP_CLIENT",
     "MCP_SERVERS",
+    "QUESTION_TOOLS",
     "ROUTES",
     "McpSessionMiddleware",
+    "QuestionMiddleware",
     "SessionCounter",
     "instrument",
     "mcp_metrics",
+    "questions",
     "route_label",
     "server_of",
     "sessions",
@@ -39,6 +52,12 @@ __all__ = [
 
 #: The MCP endpoints, by path, and the ``server`` label of their sessions.
 MCP_SERVERS: dict[str, str] = {"/mcp": "catalog", "/agent/mcp": "agent"}
+
+#: The ``client`` label of every request to an MCP endpoint.
+MCP_CLIENT = "mcp"
+
+#: The tools whose answers are counted: every registered one that asks something.
+QUESTION_TOOLS: tuple[str, ...] = tuple(tool for tool in mcp_tool_ids() if tool != "ping")
 
 #: Every ``route`` label MCP gives, besides ``unmatched``.
 ROUTES: frozenset[str] = frozenset({*MCP_SERVERS, "/health", "/.well-known"})
@@ -73,16 +92,18 @@ def server_of(scope: Scope) -> str | None:
 
 
 class SessionCounter:
-    """MCP sessions open now, by server; a collector for ``apiome_mcp_sessions_open``."""
+    """MCP sessions open now, by server, and how many were ever opened: one for each request."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._open: dict[str, int] = dict.fromkeys(MCP_SERVERS.values(), 0)
+        self._requests = 0
 
     def opened(self, server: str) -> None:
         """Count one session as open."""
         with self._lock:
             self._open[server] = self._open.get(server, 0) + 1
+            self._requests += 1
 
     def closed(self, server: str) -> None:
         """Count one session as closed."""
@@ -95,11 +116,17 @@ class SessionCounter:
             return dict(self._open)
 
     def collect(self) -> list[Metric]:
-        """The one gauge, with a sample for each server, 0 included."""
+        """The gauge, with a sample for each server, 0 included, and the requests from MCP clients."""
         family = GaugeMetricFamily("apiome_mcp_sessions_open", "MCP sessions open now, by server.", labels=("server",))
         for server, count in sorted(self.counts().items()):
             family.add_metric([server], float(count))
-        return [family]
+        requests = CounterMetricFamily(
+            "apiome_http_client_requests",
+            "Requests answered, by the kind of client that sent them.",
+            labels=("client",),
+        )
+        requests.add_metric([MCP_CLIENT], float(self._requests))
+        return [family, requests]
 
 
 class McpSessionMiddleware:
@@ -127,12 +154,45 @@ class McpSessionMiddleware:
             self._counter.closed(server)
 
 
+class QuestionMiddleware(Middleware):
+    """FastMCP middleware that counts each tool call the API Library answered.
+
+    Args:
+        counter: A counter with the one label ``tool``.
+    """
+
+    def __init__(self, counter: Counter) -> None:
+        self._counter = counter
+        for tool in (*QUESTION_TOOLS, OTHER):
+            counter.labels(tool)  # every tool has a series from the start, at 0
+
+    async def on_call_tool(
+        self,
+        context: MiddlewareContext[mt.CallToolRequestParams],
+        call_next: CallNext[mt.CallToolRequestParams, Any],
+    ) -> Any:
+        """Run the tool and count it once it answered; one that raises is not counted."""
+        result = await call_next(context)
+        tool = context.message.name
+        if tool != "ping":
+            self._counter.labels(tool if tool in QUESTION_TOOLS else OTHER).inc()
+        return result
+
+
 #: This process's request metrics; its registry is what the metrics port serves.
 mcp_metrics = HttpMetrics()
 
 #: This process's open sessions.
 sessions = SessionCounter()
 mcp_metrics.registry.register(sessions)
+
+#: Questions the API Library answered; :mod:`apiome_mcp.server` adds the middleware that counts them.
+questions = Counter(
+    "apiome_mcp_questions",
+    "Questions the API Library answered over MCP, by tool.",
+    ("tool",),
+    registry=mcp_metrics.registry,
+)
 
 
 def instrument(

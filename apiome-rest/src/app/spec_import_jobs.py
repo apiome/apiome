@@ -43,13 +43,14 @@ from typing import Any, Dict, Mapping
 from .config import settings
 from .job_contract import JobKind
 from .job_handlers import ON_LIMIT_FAIL, JobHandler
+from .outcome_metrics import IMPORT_JOB_KIND, count_import_job
 
 __all__ = ["IMPORT_SPEC", "import_handlers", "run_spec_import_job"]
 
 log = logging.getLogger(__name__)
 
 #: A specification import. One attempt: see *Running twice* above.
-IMPORT_SPEC = JobKind("import.spec", max_attempts=1)
+IMPORT_SPEC = JobKind(IMPORT_JOB_KIND, max_attempts=1)
 
 #: Exit code of a child stopped by ``SIGTERM`` (128 + 15).
 _EXIT_TERMINATED = 143
@@ -84,7 +85,8 @@ def run_spec_import_job(payload: Mapping[str, Any], info: Mapping[str, Any]) -> 
         info: The job's identity; ``info["job_id"]`` is the import job id callers poll.
 
     Returns:
-        ``{"state": <the import's final state>}`` — plus ``"replayed": True`` when the import had
+        ``{"state": <the import's final state>, "outcome": <how it ended, for the worker to count;
+        ``None`` when cancelled>}`` — plus ``"replayed": True`` when the import had
         already ended and nothing was run, or ``"interrupted": True`` when an earlier run was cut
         short and this one recorded the failure instead of repeating it. An import that fails
         (a document that does not parse, a refused target) is a job that *succeeded* in finding
@@ -111,5 +113,6 @@ def import_handlers() -> list[JobHandler]:
             time_limit_seconds=limit if limit > 0 else None,
             on_limit=ON_LIMIT_FAIL,
             max_running=int(settings.spec_import_max_concurrent_workers),
+            on_end=count_import_job,
         )
     ]

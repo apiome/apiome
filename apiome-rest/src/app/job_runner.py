@@ -50,7 +50,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set
 
 from .config import settings
 from .job_child import CHILD_ERROR, CHILD_OK, ChildJob
-from .job_contract import ClaimedJob, JobQueue, LeaseLostError
+from .job_contract import ClaimedJob, JobQueue, JobState, LeaseLostError
 from .job_handlers import (
     MODE_ASYNC,
     MODE_PROCESS,
@@ -165,6 +165,7 @@ class _Run:
         over_memory: The child went over its memory limit.
         rss_mb: The child's resident memory when it went over.
         child: The child process, for a ``process`` handler.
+        value: What the handler returned, once it has.
     """
 
     claimed: ClaimedJob
@@ -175,6 +176,7 @@ class _Run:
     over_memory: bool = False
     rss_mb: float = 0.0
     child: Optional[ChildJob] = None
+    value: Any = None
 
 
 class JobRunner:
@@ -445,6 +447,11 @@ class JobRunner:
 
         return await self._in_thread(self._work_threads, work)
 
+    async def _work(self, run: _Run) -> Any:
+        """:meth:`_execute`, keeping what the handler returned on ``run``."""
+        run.value = await self._execute(run)
+        return run.value
+
     async def _heartbeat(self, run: _Run) -> None:
         """Extend the lease three times per lease; pass on a cancel request or a lost lease."""
         claimed, lease = run.claimed, run.spec.kind.lease_seconds
@@ -515,7 +522,7 @@ class JobRunner:
         _mark_running(spec.name, True)
         began = time.monotonic()
         log.debug("job started")
-        work = asyncio.create_task(self._execute(run))
+        work = asyncio.create_task(self._work(run))
         stopper = asyncio.create_task(run.stop.wait())
         try:
             try:
@@ -557,7 +564,7 @@ class JobRunner:
             if run.context.cancel_requested:
                 _count("cancelled_total")
                 log.info("job cancelled after %.3f s", seconds)
-                await self._finish(claimed, self._queue.cancelled)
+                await self._finish(run, self._queue.cancelled)
                 return
             _count("succeeded_total")
             log.info("job succeeded in %.3f s", seconds)
@@ -565,18 +572,18 @@ class JobRunner:
             result, result_ref = await self._in_thread(
                 self._queue_threads, job_outcome, work.result(), claimed.job.tenant_id
             )
-            await self._finish(claimed, self._queue.complete, result, result_ref)
+            await self._finish(run, self._queue.complete, result, result_ref)
             return
         if isinstance(error, JobCancelledError):
             # The handler refused the job (its work is switched off here): cancelled, never retried.
             _count("cancelled_total")
             log.info("job cancelled by its handler: %s", error)
-            await self._finish(claimed, self._queue.cancelled, str(error))
+            await self._finish(run, self._queue.cancelled, str(error))
             return
         _count("failed_total")
         retryable = not isinstance(error, NonRetryableJobError)
         log.error("job attempt failed after %.3f s: %s", seconds, error, exc_info=error)
-        await self._finish(claimed, self._queue.fail, error, retryable=retryable, backoff=spec.kind.backoff)
+        await self._finish(run, self._queue.fail, error, retryable=retryable, backoff=spec.kind.backoff)
 
     async def _record_stopped(
         self, run: _Run, work: "asyncio.Task[Any]", watchers: Sequence["asyncio.Task[None]"]
@@ -597,7 +604,7 @@ class JobRunner:
 
     async def _record_stop_outcome(self, run: _Run) -> None:
         """Write what a stopped job ends as: nothing (lost lease), a failure at a limit, or cancelled."""
-        claimed, spec = run.claimed, run.spec
+        spec = run.spec
         if run.lost:
             return
         retryable = spec.on_limit == ON_LIMIT_RETRY
@@ -608,30 +615,30 @@ class JobRunner:
                 f"memory limit of {int(spec.memory_limit_mb or 0)} MiB exceeded (the job used {run.rss_mb:.0f} MiB)"
             )
             log.error("job stopped: %s", message)
-            await self._finish(claimed, self._queue.fail, message, retryable=retryable, backoff=spec.kind.backoff)
+            await self._finish(run, self._queue.fail, message, retryable=retryable, backoff=spec.kind.backoff)
             return
         if run.context.cancel_requested:
             _count("cancelled_total")
             log.info("job cancelled")
-            await self._finish(claimed, self._queue.cancelled)
+            await self._finish(run, self._queue.cancelled)
             return
         _count("timed_out_total")
         _count("failed_total")
         message = f"time limit of {float(spec.time_limit_seconds or 0):g} s exceeded"
         log.error("job stopped: %s", message)
-        await self._finish(claimed, self._queue.fail, message, retryable=retryable, backoff=spec.kind.backoff)
+        await self._finish(run, self._queue.fail, message, retryable=retryable, backoff=spec.kind.backoff)
 
-    async def _finish(self, claimed: ClaimedJob, call: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+    async def _finish(self, run: _Run, call: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         """Record a job's outcome; a lost lease or a database fault is logged, never raised.
 
         A fault (the database away, no connection free) is tried again :data:`FINISH_ATTEMPTS`
         times. After that the job stays ``running`` until its lease runs out and the stuck-job
-        rule ends it.
+        rule ends it. Once a final state is recorded, the handler's ``on_end`` is told.
         """
         for attempt in range(1, FINISH_ATTEMPTS + 1):
             try:
-                await self._q(call, claimed, *args, **kwargs)
-                return
+                job = await self._q(call, run.claimed, *args, **kwargs)
+                break
             except LeaseLostError:
                 log.warning("job lease lost before its outcome was recorded")
                 return
@@ -640,6 +647,12 @@ class JobRunner:
                     log.exception("job outcome could not be recorded; its lease will expire")
                     return
                 await asyncio.sleep(FINISH_RETRY_SECONDS)
+        if run.spec.on_end is None or job.state not in (JobState.SUCCEEDED, JobState.FAILED, JobState.CANCELLED):
+            return
+        try:
+            run.spec.on_end(job.state.value, run.value)
+        except Exception:
+            log.warning("job end hook failed", exc_info=True)
 
     # -- shutdown -------------------------------------------------------------------------------
 
