@@ -1,0 +1,42 @@
+---
+slug: alert-rules-and-incidents
+title: "Apiome 1.1: alert rules over time, and a record of incidents"
+description: "Ten alert rules are worked out every minute and recorded. Each time one fires is an incident, with what people saw, the cause and what changed."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** Apiome now remembers when something was wrong. Ten alert rules are worked out every minute,
+and each time off target is kept as an incident you can write three lines on. (#8190)
+
+{/* truncate */}
+
+### For operators
+
+- **Ten rules:** database unreachable, a job waiting too long, job leases expiring, scheduler lag, no worker answering,
+  slow requests (p99), failed requests (5xx), a disk filling up, a certificate about to end, and a missed backup.
+  [Each rule and its limit](/admin/operating-apiome#the-alert-rules).
+- **Incidents:** when each started, how long until it was noticed, and how long until things were back to normal.
+- **Three lines on each:** what people saw, the cause and what changed, written on the new **Incidents** page of the
+  admin console. [Write down an incident](/admin/incidents). The monitor site reads them and cannot write.
+- **A track record of 90 days:** time on target, incidents, deploys per week and how many of them needed a fix.
+- **Nothing is missed while PostgreSQL or the worker is down:** the rules are worked out from the metrics history afterwards.
+- **It tells nobody.** A rule is shown and recorded; no message is sent.
+
+The Operations dashboard does not draw these yet. The monitor API answers them.
+
+### Upgrade
+
+Run the migration, `V524__ops_incidents_8190.sql`, before the new REST starts. The worker now mounts the backup volume,
+read-only, for the missed-backup rule: `docker-compose.prod.yml` has it, so `dc up -d` recreates the worker with it. No new
+setting. The first run records the incidents of the history there is, up to 90 days.
+
+### For people building on the API
+
+OpenAPI 1.814.0, apiome-rest 1.1002.0. New: `GET /v1/admin/incidents` and `PUT /v1/admin/incidents/{incident_id}/lines`,
+with an admin session. New panels in the [monitor API](/admin/operating-apiome#the-panels): `alerts_firing`, `track_record`,
+`days_on_target`, `deploys_per_week` and `incidents`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` records the two incidents of its seeded history within a minute of its start, and
+seeds five deploys ([Test a change](/admin/test-a-change#the-metrics-database)).

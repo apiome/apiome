@@ -2851,6 +2851,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['/monitor', 'service health', 'traffic', 'p99', 'heatmap', 'error budget', 'slowest routes', 'zoom', 'compare', 'jobs', 'worker', 'queue', 'database', 'connections', 'disk', 'forecast', 'containers', 'backups', 'restore', 'certificates', 'sign-ins'],
   },
   {
+    id: 'incidents',
+    title: 'Write down an incident',
+    summary: 'Write what people saw, the cause and what changed on a time an alert rule fired, in the admin console.',
+    page: 'apiome-docs/docs/admin/incidents.mdx',
+    section: 'reference',
+    keywords: ['alert rules', 'outage', 'track record', 'time on target', 'postmortem', 'cause', 'super admin'],
+  },
+  {
     id: 'users',
     title: 'Users',
     summary: 'Create accounts, assign licenses and disable or delete users.',

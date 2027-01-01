@@ -2033,6 +2033,19 @@
       ]
     },
     {
+      "id": "admin-incidents",
+      "route": "/admin/dashboard/incidents",
+      "waitFor": "[data-testid=\"incident\"]",
+      "data": "fixture:hive-a11y/admin-incidents.html",
+      "sources": [
+        "apiome-ui/src/app/admin/dashboard/incidents",
+        "apiome-ui/lib/admin-incidents.ts"
+      ],
+      "tags": [
+        "legacy"
+      ]
+    },
+    {
       "id": "admin-document-store",
       "route": "/admin/dashboard/document-store",
       "waitFor": "[data-testid=\"document-store-probe\"]",

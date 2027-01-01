@@ -325,8 +325,13 @@ again.
 
 ## What is not on the page yet
 
+The alert rules and the incidents are recorded from now on, and the monitor API answers them
+([the alert rules](./operating-apiome.mdx#the-alert-rules)), so the history is there when the page draws it.
+Until then, read the incidents in the [admin console](./incidents.mdx).
+
 Later releases of 1.1 add a count of alerts firing among the key figures and a strip of alerts in
-Safety net, requests per second by client in Traffic, webhook deliveries and lost leases in Jobs, a
+Safety net, a track record of 90 days (time on target, incidents, deploys per week), requests per
+second by client in Traffic, webhook deliveries and lost leases in Jobs, a
 table of statements in Database, and a table of containers with their restarts in Machines and
 storage. A job type does not link to its jobs yet.
 
@@ -338,6 +343,7 @@ scripts/test-stack.sh up --with metrics
 
 Open `http://localhost:3000/monitor` and sign in with `apiome-monitor-dev`. The stack writes 35 days
 of history with a slow stretch 2 hours 40 minutes before now, so every panel has something to show.
+The alert rules find two [incidents](./incidents.mdx) in that history, within a minute of the start.
 It also writes 30 nights of backups with one night missed 12 nights ago and a restore practised 19 days
 ago ([Test a change](./test-a-change.mdx#the-backups)). The history holds a disk at 71% that gains 0.42
 points a day, and a certificate for `docs.customer.example` with 18 days left.

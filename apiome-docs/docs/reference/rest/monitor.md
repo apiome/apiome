@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.813.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.814.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `monitor` · 8 operations
 
@@ -22,7 +22,7 @@ Read several panels over one time range, in one request.
 Each panel answers on its own, in the order asked for: a panel whose source did not answer is
 `unavailable` and the others are unaffected; a name that is no panel is `unavailable` too. A
 panel still unanswered after twice the time limit of a query is `unavailable`; one that reads
-PostgreSQL (`timeline`), after 2 seconds.
+PostgreSQL (`timeline`, and the track record), after 2 seconds.
 
 Operation id: `get_monitor_batch_v1_monitor_batch_get`
 
@@ -252,6 +252,9 @@ Read the rows of a named table panel, worked out over the time range as a whole.
 (the night is over and none was) or `none` (before the first backup, or today with none yet).
 `restore` is the last practised restore. It is read from the backup directory, and is
 `unavailable` when none is set or it cannot be read.
+
+`track_record`, `days_on_target`, `deploys_per_week` and `incidents` have no range either: they are
+always the last 90 days. They are read from PostgreSQL, and are `unavailable` while that is down.
 
 Operation id: `get_monitor_table_v1_monitor_table__panel__get`
 

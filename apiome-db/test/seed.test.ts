@@ -23,6 +23,7 @@ describe("listSeedFiles", () => {
       "009_entitlements.sql",
       "010_test_stack.sql",
       "011_mcp_api_key.sql",
+      "012_ops_events.sql",
     ]);
   });
 });
@@ -149,6 +150,13 @@ describe("dev seed contents", () => {
     const devKey = "sk_devseed00000000000000000000000000000000000000000000000000000000";
     const digest = createHash("sha256").update(devKey, "utf8").digest();
     expect(await bcrypt.compare(digest, hash as string)).toBe(true);
+  });
+
+  it("seeds deploys at times relative to now, idempotently (OPS-1.17, #8190)", async () => {
+    const deploys = (await readFile(`${SEED_DIR}/012_ops_events.sql`, "utf8")).replace(/--[^\n]*/g, "");
+    expect(deploys).toContain("INSERT INTO apiome.ops_event");
+    expect(deploys.match(/now\(\) - interval '[^']+', 'deploy'/g)?.length).toBe(5);
+    expect(deploys).toContain("ON CONFLICT (id) DO NOTHING");
   });
 
   it("entitles the seed users to the commercial products (private-suite#2619)", async () => {

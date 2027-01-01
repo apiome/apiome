@@ -108,6 +108,10 @@ The history is the same each time, and has things to look at:
 | 11 days | The metrics database stopped for 8 hours: a gap in every series |
 | 23 days | An older incident of 18 minutes |
 
+The stack works out the [alert rules](./operating-apiome.mdx#the-alert-rules) over this history within a minute of
+its start: the [Incidents page](./incidents.mdx), `http://localhost:3000/admin/dashboard/incidents`, lists both incidents.
+Five deploys are seeded with them (`apiome-db/seed/dev/012_ops_events.sql`), two of them shortly before an incident.
+
 It needs **`victoria-metrics-prod`** (version 1.159.0, from its
 [releases](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)) on the `PATH` or
 named by `VICTORIA_METRICS_BIN`; without one, it runs the same version in **Docker**, on the host's
@@ -202,7 +206,17 @@ kill "$(cat .test-stack/default/worker.pid)"
 ```
 
 Within a minute **Worker slots in use** says *No worker since …*, and **Waiting jobs by type** and **Oldest
-waiting job by type** rise: the scheduler queues several jobs a minute and nobody takes them.
+waiting job by type** rise: the scheduler queues several jobs a minute and nobody takes them. After two
+minutes the rule **No worker answering** fires: `alerts_firing` of the monitor API says `2` for it, minute by minute.
+Start a worker again, in a terminal of its own, with the scheduler's settings (on Linux; **Ctrl+C** stops it):
+
+```bash
+cd apiome-rest
+xargs -0 -a "/proc/$(cat ../.test-stack/default/scheduler.pid)/environ" sh -c \
+  'exec env "$@" APIOME_ROLE=worker PORT=8001 APIOME_ROLE_HEALTH_PORT=8001 uv run --frozen python -m app' sh
+```
+
+Within two minutes the time it was gone is recorded as an [incident](./incidents.mdx), with the same minutes.
 
 ## Two at once
 

@@ -1,6 +1,6 @@
 ---
 title: "Ops"
-description: "REST endpoints tagged ops: 20 operations."
+description: "REST endpoints tagged ops: 22 operations."
 sidebar_position: 72
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.813.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.814.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `ops` · 20 operations
+Tag: `ops` · 22 operations
 
 ## `GET /health` {#health-check-health-get}
 
@@ -119,6 +119,66 @@ Operation id: `admin_test_document_store_v1_admin_document_store_test_post`
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for admin test document store. | `application/json` [`DocumentStoreProbeResult`](#schema-documentstoreproberesult) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/admin/incidents` {#get-incidents-v1-admin-incidents-get}
+
+**List incidents**
+
+The latest incidents, newest first, with their three lines. Needs an admin console session.
+
+Operation id: `get_incidents_v1_admin_incidents_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | query | integer | no | The most incidents to return. |
+| `X-Admin-Session` | header | string or null | no | Header parameter: X Admin Session. |
+| `admin_session` | cookie | string or null | no | Cookie parameter: admin session. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list incidents. | `application/json` [`OpsIncidentList`](#schema-opsincidentlist) |
+| 401 | No admin session | — |
+| 403 | Invalid or expired admin session | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/admin/incidents/{incident_id}/lines` {#put-incident-lines-v1-admin-incidents-incident-id-lines-put}
+
+**Write an incident's lines**
+
+Add, change or clear an incident's three lines; the time is recorded.
+
+Needs an admin console session. The monitor site shows the lines and cannot write them.
+
+Operation id: `put_incident_lines_v1_admin_incidents__incident_id__lines_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `incident_id` | path | string (uuid) | yes | Path parameter identifying the incident id segment. |
+| `X-Admin-Session` | header | string or null | no | Header parameter: X Admin Session. |
+| `admin_session` | cookie | string or null | no | Cookie parameter: admin session. |
+
+**Request body** (required)
+
+Request body for write an incident's lines.
+
+- `application/json` — [`OpsIncidentLines`](#schema-opsincidentlines)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for write an incident's lines. | `application/json` [`OpsIncident`](#schema-opsincident) |
+| 401 | No admin session | — |
+| 403 | Invalid or expired admin session | — |
+| 404 | No such incident | — |
+| 405 | The request carries a monitor session | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/ops/backups` {#ops-backups-v1-ops-backups-get}
@@ -621,3 +681,37 @@ The note to put on an event; an empty text clears it.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `note` | string | no | The note, at most 2000 characters. |
+
+### `OpsIncident` {#schema-opsincident}
+
+A period off target in which an alert rule fired.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes | Stable resource identifier. |
+| `started_at` | string (date-time) | yes | The first minute a rule's line was crossed. |
+| `noticed_at` | string (date-time) | yes | When the first rule fired. |
+| `ended_at` | string (date-time) or null | no | When the last rule was back; null while it goes on. |
+| `rules` | array of `OpsIncidentRule` | yes | The rules that fired. |
+| `saw` | string or null | no | What people saw. |
+| `cause` | string or null | no | The cause. |
+| `changed` | string or null | no | What changed because of it. |
+| `lines_updated_at` | string (date-time) or null | no | When one of the three lines was last written. |
+
+### `OpsIncidentLines` {#schema-opsincidentlines}
+
+The lines to write on an incident. Give at least one.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `saw` | string or null | no | What people saw. At most 200 characters, on one line. Empty clears it; left out, it stays as it is. |
+| `cause` | string or null | no | The cause. At most 200 characters, on one line. Empty clears it; left out, it stays as it is. |
+| `changed` | string or null | no | What changed. At most 200 characters, on one line. Empty clears it; left out, it stays as it is. |
+
+### `OpsIncidentList` {#schema-opsincidentlist}
+
+The latest incidents, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `incidents` | array of [`OpsIncident`](#schema-opsincident) | yes | Incidents. |

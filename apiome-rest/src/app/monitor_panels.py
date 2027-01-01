@@ -47,13 +47,14 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, SeriesData
+from .ops_rules import MINUTE, NOT_READ, RULES, Period, advance, evaluate_rules, levels, rule_name
 
 __all__ = [
     "MAX_POINTS",
@@ -354,6 +355,11 @@ class PanelContext:
             manifests on disk.
         read_backup_history: ``(now) -> history``, the backups of the last 30 days as
             :func:`app.backup_status.collect_backup_history` returns them.
+        read_rules: ``(since) -> periods``, the alert rules' recorded periods as
+            :func:`app.ops_incidents.read_rule_periods` returns them (PostgreSQL); raises when they
+            cannot be read.
+        read_record: ``() -> record``, :func:`app.ops_incidents.read_record` (PostgreSQL); raises when it
+            cannot be read.
     """
 
     def __init__(
@@ -363,12 +369,16 @@ class PanelContext:
         read_events: Optional[Callable[[datetime, datetime], List[Dict[str, Any]]]] = None,
         read_backups: Optional[Callable[[], Dict[str, Any]]] = None,
         read_backup_history: Optional[Callable[[datetime], Dict[str, Any]]] = None,
+        read_rules: Optional[Callable[[datetime], Optional[Dict[str, Any]]]] = None,
+        read_record: Optional[Callable[[], Dict[str, Any]]] = None,
     ) -> None:
         self.store = store
         self.cache = cache if cache is not None else _cache
         self.read_events = read_events
         self.read_backups = read_backups
         self.read_backup_history = read_backup_history
+        self.read_rules = read_rules
+        self.read_record = read_record
 
     @staticmethod
     def _render(expr: str, window: TimeWindow) -> str:
@@ -1097,6 +1107,65 @@ def _service_health_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -
     return lines
 
 
+#: The most minutes of the alert rules worked out for a request: the ones not recorded yet. They are
+#: recorded every minute, so there are more only after the worker or PostgreSQL was down.
+MAX_LIVE_RULE_SECONDS = 86400
+
+#: How far before its first minute a rule is worked out, so that one already firing is known to.
+RULE_LEAD_SECONDS = 10 * MINUTE
+
+
+def _alert_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """Each alert rule's level at each time: 0 quiet, 1 warning, 2 firing; a gap when it was not read.
+
+    What was recorded comes from PostgreSQL, and the minutes since are worked out from the metrics
+    database, at most the last day of them: a longer stretch nobody recorded is a gap in between. While
+    PostgreSQL does not answer, only the last day of the range is worked out.
+    """
+    recorded = None
+    if ctx.read_rules is not None and _postgres_down(ctx) is None:
+        try:
+            recorded = ctx.read_rules(datetime.fromtimestamp(window.start, tz=timezone.utc))
+        except Exception as exc:  # noqa: BLE001 - the metrics database still has the last day
+            _log.warning("monitor.rules_not_read", error=type(exc).__name__)
+    newest = min(window.end, int(time.time()) - MINUTE) // MINUTE * MINUTE
+    periods: List[Period] = list(recorded["periods"]) if recorded else []
+    read_from = recorded["from"] if recorded else newest
+    read_until = recorded["until"] if recorded else newest - MINUTE
+    if newest > read_until:
+        oldest = max(newest - MAX_LIVE_RULE_SECONDS, window.start // MINUTE * MINUTE - RULE_LEAD_SECONDS)
+        gap = read_until + MINUTE  # the first minute not recorded
+        start = max(gap, oldest) if recorded else oldest
+        flags, times = _rules_now(ctx, start, newest), range(start, newest + 1, MINUTE)
+        still_open = {p.rule: p for p in periods if p.ended is None}
+        periods = [p for p in periods if p.ended is not None]
+        if not recorded:
+            read_from = start
+        elif start > gap:
+            # What was off target is not known to have gone on: from the gap on, nothing was read.
+            periods += [replace(p, ended=gap) for p in still_open.values() if p.state != NOT_READ]
+            unread = {rule.id: Period(rule.id, NOT_READ, gap) for rule in RULES}
+            still_open = {**unread, **{p.rule: p for p in still_open.values() if p.state == NOT_READ}}
+        for rule in RULES:
+            periods += advance(rule, flags[rule.id], times, still_open.get(rule.id))
+        read_until = newest
+
+    def strip(rule_id: str) -> Values:
+        own = [p for p in periods if p.rule == rule_id]
+        return levels(own, window.start, window.step, window.count, read_from, read_until)
+
+    return [(rule.id, rule_name(rule.id), strip(rule.id)) for rule in RULES]
+
+
+def _rules_now(ctx: PanelContext, start: int, end: int) -> Dict[str, List[Optional[bool]]]:
+    """Each rule's flag at every minute from ``start`` to ``end``, from the metrics database."""
+    minutes = TimeWindow(start, end, MINUTE)
+    backups: Dict[str, Any] = {}
+    if ctx.read_backup_history is not None:
+        backups = ctx.read_backup_history(datetime.now(timezone.utc))
+    return evaluate_rules(lambda expr: ctx.range(expr, minutes), range(start, end + 1, MINUTE), backups)
+
+
 def _build_series(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
     """A ``series`` panel's data: its times and its series, with the period before when asked."""
     lines_of = panel.lines or _plain_lines
@@ -1598,6 +1667,95 @@ def _build_database(ctx: PanelContext, panel: Panel, window: TimeWindow, compare
         "last_reading": None if last is None else datetime.fromtimestamp(last, tz=timezone.utc).isoformat(),
     }
     return {"columns": _columns(panel, compare), "rows": [{"id": "postgres", "cells": cells}]}, True
+
+
+def _record(ctx: PanelContext) -> Dict[str, Any]:
+    """The track record of the last 90 days, whatever range is on screen (PostgreSQL)."""
+    if ctx.read_record is None:
+        raise MetricsUnavailableError("no track record reader")
+    if _postgres_down(ctx) is not None:
+        raise MetricsUnavailableError("PostgreSQL cannot be reached; it is not asked")
+    # Four panels show it: asked for together, they read it once.
+    return ctx.cache.get(("record",), STATE_CACHE_SECONDS, ctx.read_record, ctx.store.timeout_seconds + 1)
+
+
+def _build_track_record(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The figures of the last 90 days: time on target, incidents and deploys."""
+    figures = _record(ctx)["figures"]
+    fix_share = figures["needing_fix_share"]
+    rows = [
+        ("time_on_target", "Time on target", "pct", f"{figures['minutes_off']} minutes off"),
+        ("incidents", "Incidents", "n", None),
+        ("noticed_after", "Noticed after", "s", "median"),
+        ("back_after", "Back to normal after", "s", "median"),
+        ("deploys", "Deploys", "n", f"{figures['deploys_a_week']:.1f} a week"),
+        (
+            "deploys_needing_fix",
+            "Deploys that needed a fix",
+            "n",
+            None if fix_share is None else f"{fix_share:.0f}% of them",
+        ),
+    ]
+    data = {
+        "columns": _columns(panel, compare),
+        "rows": [
+            {
+                "id": key,
+                "unit": unit,
+                # Not rounded as a chart's reading is: 99.9662% must not become 99.97 or 100.
+                "cells": {"figure": name, "value": figures[key], "note": None if figures[key] is None else note},
+            }
+            for key, name, unit, note in rows
+        ],
+    }
+    return data, figures["time_on_target"] is not None or figures["deploys"] > 0
+
+
+def _build_days_on_target(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """Today and the 89 days before it, one row a UTC day."""
+    days = _record(ctx)["days"]
+    rows = [{"id": day["day"], "cells": day} for day in days]
+    return {"columns": _columns(panel, compare), "rows": rows}, any(day["state"] != "none" for day in days)
+
+
+def _build_deploys_per_week(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """This week and the 12 before it: deploys, and how many of them needed a fix."""
+    weeks = _record(ctx)["weeks"]
+    rows = [{"id": week["week"], "cells": week} for week in weeks]
+    return {"columns": _columns(panel, compare), "rows": rows}, any(week["deploys"] for week in weeks)
+
+
+def _build_incidents(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """The incidents of the last 90 days, newest first, with the lines written in the admin console.
+
+    No incident is an answer (``ok`` without rows) once the rules are worked out.
+    """
+    record = _record(ctx)
+    rows = []
+    for incident in record["incidents"]:
+        started, noticed, ended = (
+            None if incident[key] is None else datetime.fromisoformat(incident[key]).timestamp()
+            for key in ("started_at", "noticed_at", "ended_at")
+        )
+        cells = {
+            "started": incident["started_at"],
+            "ended": incident["ended_at"],
+            "saw": incident["saw"],
+            "noticed_after": noticed - started,
+            "back_after": None if ended is None else ended - started,
+            "cause": incident["cause"],
+            "changed": incident["changed"],
+            "rules": ", ".join(rule["name"] for rule in incident["rules"]),
+            "lines_updated": incident["lines_updated_at"],
+        }
+        rows.append({"id": incident["id"], "cells": cells})
+    return {"columns": _columns(panel, compare), "rows": rows}, record["figures"]["time_on_target"] is not None
 
 
 # ----- events -------------------------------------------------------------------------------
@@ -2279,6 +2437,69 @@ _PANELS: Tuple[Panel, ...] = (
         legend=(("succeeded", "Succeeded"), ("failed", "Failed")),
         zero_where_read=True,
         queries=(SeriesQuery("60 * sum by (outcome) (rate(apiome_auth_sign_ins_total[$window]))", by="outcome"),),
+    ),
+    Panel(
+        id="alerts_firing",
+        kind="series",
+        title="Alerts firing",
+        section="safety",
+        unit="level",
+        chart="strip",
+        legend=tuple((rule.id, rule_name(rule.id)) for rule in RULES),
+        lines=_alert_lines,
+    ),
+    # Track record: the last 90 days
+    Panel(
+        id="track_record",
+        kind="table",
+        title="Track record",
+        section="record",
+        source="postgres",
+        build=_build_track_record,
+        columns=(("figure", "Figure", "text"), ("value", "In 90 days", "n"), ("note", "Note", "text")),
+    ),
+    Panel(
+        id="days_on_target",
+        kind="table",
+        title="On target, day by day",
+        section="record",
+        source="postgres",
+        build=_build_days_on_target,
+        columns=(
+            ("day", "Day", "text"),
+            ("state", "State", "text"),
+            ("minutes_off", "Minutes off target", "n"),
+            ("incidents", "Incidents", "n"),
+            ("longest", "Longest incident, minutes", "n"),
+        ),
+    ),
+    Panel(
+        id="deploys_per_week",
+        kind="table",
+        title="Deploys per week",
+        section="record",
+        source="postgres",
+        build=_build_deploys_per_week,
+        columns=(("week", "Week of", "text"), ("deploys", "Deploys", "n"), ("needed_fix", "Needed a fix", "n")),
+    ),
+    Panel(
+        id="incidents",
+        kind="table",
+        title="Incidents",
+        section="record",
+        source="postgres",
+        build=_build_incidents,
+        columns=(
+            ("started", "Started", "text"),
+            ("ended", "Ended", "text"),
+            ("saw", "What people saw", "text"),
+            ("noticed_after", "Noticed after", "s"),
+            ("back_after", "Back to normal after", "s"),
+            ("cause", "Cause", "text"),
+            ("changed", "What changed", "text"),
+            ("rules", "Rules that fired", "text"),
+            ("lines_updated", "Lines written", "text"),
+        ),
     ),
 )
 

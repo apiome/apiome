@@ -55,6 +55,7 @@ from .monitor_panels import (
 from .monitor_routes import MONITOR_PREFIX
 from .monitor_session import require_monitor_session
 from .ops_events import MAX_EVENT_LIMIT, list_events
+from .ops_incidents import read_record, read_rule_periods
 
 __all__ = ["MAX_BATCH_PANELS", "router"]
 
@@ -126,7 +127,8 @@ class MonitorPanelInfo(BaseModel):
     title: str
     section: str = Field(
         ...,
-        description="The dashboard section: `overview`, `traffic`, `product`, `jobs`, `database`, `machines`, `safety`.",
+        description="The dashboard section: `overview`, `traffic`, `product`, `jobs`, `database`, `machines`, "
+        "`safety`, `record`.",
     )
     unit: str = Field(
         ...,
@@ -320,6 +322,24 @@ def _read_backup_history(now: datetime) -> Dict[str, Any]:
     return collect_backup_history(settings.backup_dir, now=now)
 
 
+def _read_rules(since: datetime) -> Optional[Dict[str, Any]]:
+    """The alert rules' recorded periods, from PostgreSQL, waited for as long as the timeline is.
+
+    Raises:
+        TimeoutError: PostgreSQL did not answer in time.
+    """
+    from .database import db
+
+    return _postgres_executor().submit(read_rule_periods, db, since).result(timeout=POSTGRES_WAIT_SECONDS)
+
+
+def _read_record() -> Dict[str, Any]:
+    """The track record of the last 90 days, from PostgreSQL."""
+    from .database import db
+
+    return read_record(db)
+
+
 def _context() -> PanelContext:
     """What the panels of a request answer from."""
     return PanelContext(
@@ -327,6 +347,8 @@ def _context() -> PanelContext:
         read_events=_read_events,
         read_backups=_read_backups,
         read_backup_history=_read_backup_history,
+        read_rules=_read_rules,
+        read_record=_read_record,
     )
 
 
@@ -408,6 +430,9 @@ def get_monitor_table(panel: str = _PANEL, asked: _Asked = Depends(_asked)) -> J
     (the night is over and none was) or `none` (before the first backup, or today with none yet).
     `restore` is the last practised restore. It is read from the backup directory, and is
     `unavailable` when none is set or it cannot be read.
+
+    `track_record`, `days_on_target`, `deploys_per_week` and `incidents` have no range either: they are
+    always the last 90 days. They are read from PostgreSQL, and are `unavailable` while that is down.
     """
     return _one("table", panel, asked)
 
@@ -469,7 +494,7 @@ def get_monitor_batch(
     Each panel answers on its own, in the order asked for: a panel whose source did not answer is
     `unavailable` and the others are unaffected; a name that is no panel is `unavailable` too. A
     panel still unanswered after twice the time limit of a query is `unavailable`; one that reads
-    PostgreSQL (`timeline`), after 2 seconds.
+    PostgreSQL (`timeline`, and the track record), after 2 seconds.
     """
     names = list(dict.fromkeys(panel))
     ctx = _context()
