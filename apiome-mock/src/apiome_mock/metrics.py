@@ -4,7 +4,7 @@ What ``apiome-mock serve`` publishes on ``APIOME_MOCK_METRICS_PORT`` (unset: not
 
 * the request metrics every service publishes (:mod:`apiome_mcp.service_metrics`), with ``route``
   the template the request matched (``/{tenant}/{project}/{version}/{path:path}``, never the path
-  asked for) or ``unmatched``;
+  asked for) or ``unmatched``, and the event loop's delay (OPS-1.12, #8185);
 * ``apiome_mock_streams_open`` — event streams open now, SSE, WebSocket and gRPC alike, read from
   the stream budget (:func:`apiome_mock.stream_budget.open_stream_count`) at each scrape, so a stream
   that closes is no longer counted at the next one;

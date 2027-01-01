@@ -1568,10 +1568,31 @@ Requests, from each REST replica:
 | `apiome_http_server_errors_total` | Counter | Requests | `route`, `method` | Requests answered with a 5xx status |
 | `apiome_http_request_sql_statements` | Histogram | Statements | none | SQL statements one request sent to PostgreSQL. Buckets 0, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, then `+Inf` |
 | `apiome_http_sql_statements_total` | Counter | Statements | `route`, `method` | SQL statements requests sent, by route. Divided by the route's request count, the statements per request |
+| `apiome_http_client_requests_total` | Counter | Requests | `client` (`web`, `api_key`, `ci`, `cli`, `other`) | Requests by [the kind of client](#which-client-sent-a-request) that sent them |
+| `apiome_request_threads_busy` | Gauge | Threads | none | Request worker threads busy now, without the one that answers the collection |
+| `apiome_request_threads_max` | Gauge | Threads | none | The most there can be: `REQUEST_THREAD_POOL_SIZE`, or less when `DB_POOL_MAX_IN_USE` is small. At the most, the next request waits for a thread |
 
 The request histograms add up across replicas. The p99 of every replica together is
 `histogram_quantile(0.99, sum by (le) (rate(apiome_http_request_duration_seconds_bucket[5m])))`; add
-`route` to the `by` for each route's p99. Recording a request costs a few microseconds.
+`route` to the `by` for each route's p99. Recording a request costs about 3 microseconds: measured, 0.12%
+of the p95 of `/livez`, the cheapest request REST answers. A test fails at 1%.
+
+#### Which client sent a request
+
+`client` is one of a fixed list, worked out by the server from what the request carries. It is never a key,
+a user or the `User-Agent` itself, and a name nobody knows is `other`:
+
+| `client` | What it is | How it is told |
+| --- | --- | --- |
+| `web` | The web app | A session token (`Authorization: Bearer` with a JWT) |
+| `mcp` | An MCP agent | A request to an MCP endpoint. MCP counts these itself, under the same name |
+| `cli` | The command line | It names itself in its `User-Agent` (`apiome-cli/<version>`) |
+| `ci` | A CI action | The command line, run where `CI` is `true` or `1`, as GitHub Actions and GitLab CI set it |
+| `api_key` | Anything else with an API key | `X-API-Key`, or the key as `Authorization: Bearer` or `Basic` |
+| `other` | The rest | Health checks, calls between the services, requests without a credential |
+
+The credential is read, not checked: a refused request counts for the client that sent it. A command line
+older than this release does not name itself and counts as `api_key`.
 
 The database pool, from REST, the worker and the scheduler:
 
@@ -1593,6 +1614,14 @@ Imports and exports, from each process that runs them (REST and the worker):
 `adapter` and `format` are the registered import sources and export formats, `stage` and `code` the
 documented stages and error codes; anything else is `other`. `GET /v1/ops/import-export` lists every value.
 
+How imports and webhook deliveries ended, from REST, the worker and the scheduler (each counts what it
+did itself):
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_imports_total` | Counter | Imports | `outcome` (`imported`, `imported_with_warnings`, `failed`, `other`) | Imports that ended. A cancelled one is not counted |
+| `apiome_webhook_deliveries_total` | Counter | Attempts | `outcome` (`delivered`, `retried`, `gave_up`, `other`) | Attempts at a webhook delivery: it arrived, it will be tried again, or it was the last one. An attempt lost with its worker counts too, once it is taken back |
+
 The job runner, from each worker:
 
 | Metric | Type | Unit | Labels | What it counts |
@@ -1610,6 +1639,12 @@ The scheduler, from each scheduler:
 | `apiome_scheduler_last_pass_age_seconds` | Gauge | Seconds | none | Since it last looked for due schedules; absent before its first pass |
 | `apiome_scheduler_enqueued_total` | Counter | Jobs | none | Scheduled jobs it queued |
 | `apiome_scheduler_skipped_total` | Counter | Runs | none | Scheduled runs it skipped because the last one was still queued |
+
+Leases, from each worker and scheduler:
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_job_leases_expired_total` | Counter | Jobs | `kind` | Jobs this process took back because their lease ran out: their worker stopped or hung. The alert on `apiome_jobs_lease_expiries_in_window` is unchanged |
 
 The job queue, read from the shared job table at each collection by the **active scheduler only**, so it
 is counted once for the whole installation. With `APIOME_ROLE=all` the API process is the scheduler and
@@ -1656,6 +1691,7 @@ Requests, from each of the four:
 | `apiome_http_request_duration_seconds` | Histogram | Seconds | `route`, `method`, `status_class` | Time to answer a request, as REST's: 12 buckets, 5 ms doubling to 10.24 s, then `+Inf`. A stream counts until it closes |
 | `apiome_http_requests_in_flight` | Gauge | Requests | none | Requests being answered now, streams included |
 | `apiome_http_server_errors_total` | Counter | Requests | `route`, `method` | Requests answered with a 5xx status |
+| `apiome_event_loop_delay_seconds` | Histogram | Seconds | none | How late the service's event loop runs a timer, read 20 times a second. Everything else that waits for the loop waits as long. 13 buckets, 1 ms doubling to 4.096 s, then `+Inf` |
 
 A caller who goes away before an answer is recorded with status `499`, a `4xx`, never as a server error.
 
@@ -1676,6 +1712,8 @@ And what each one adds:
 | Metric | Service | Type | Labels | What it counts |
 | --- | --- | --- | --- | --- |
 | `apiome_mcp_sessions_open` | MCP | Gauge | `server` (`catalog`, `agent`) | MCP sessions open now. Both servers are stateless ([MCP sessions](#mcp-sessions)): a session lives while its request runs, so one that closes is gone at the next collection |
+| `apiome_http_client_requests_total` | MCP | Counter | `client` (`mcp`) | Requests to an MCP endpoint, under [REST's name](#which-client-sent-a-request) so one query covers both |
+| `apiome_mcp_questions_total` | MCP | Counter | `tool` (a tool of the API Library, or `other`) | Questions answered, by tool. A call that was refused or failed is no answer, `ping` asks nothing, and the agent runtime's tools are not counted |
 | `apiome_mock_streams_open` | Mock | Gauge | none | Event streams open now: SSE, WebSocket and gRPC. Read at each collection, so a stream that closes is gone at the next one |
 | `apiome_mock_rate_limited_total` | Mock | Counter | `limit` (`rps`, `monthly`, `sessions`, `streams`, `other`) | Requests the mock refused with `429` because one of its [limits](#mock-rate-limits) was reached. A `429` that a spec's own example answers is not counted |
 | `apiome_auth_sign_ins_total` | Studio | Counter | `outcome` (`succeeded`, `failed`) | Sign-ins. `succeeded`: a session was issued, so a sign-in with a second factor counts once, when the factor is checked. `failed`: a password, one-time code, second factor or provider sign-in was refused, or the provider sent the browser back with an error |
@@ -1853,19 +1891,23 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `latency_percentiles` | series | REST's p50, p95 and p99, in milliseconds |
 | `requests_by_result` | series | REST's requests per second: 2xx and 3xx, 4xx, 5xx |
 | `error_rate` | series | REST's share of requests answered `5xx`, in percent |
+| `requests_by_client` | series | Requests per second by [client](#which-client-sent-a-request): the web app, MCP agents, API keys, CI actions and the command line. `other` is not drawn |
 | `error_budget` | series | The error budget left, in percent, for a target of 99.9% over 30 days: at each time, from the requests of the 30 days before it, whatever the range |
 | `error_budget_burn` | series | How many times faster than the target allows the budget burns, over the hour and the 6 hours before each time (unit `x`). `1` uses the budget in exactly 30 days; the limit is `14.4` |
 | `requests_in_flight` | series | Requests being answered now, by service |
 | `sql_statements_per_request` | series | SQL statements a REST request sends, p95 |
 | `open_streams` | series | MCP sessions and mock event streams open |
 | `slowest_routes` | table | The ten REST routes with the highest p99 in the range, with requests, p50, p95, the share of `5xx` and the mean number of SQL statements a request sends. Each row has a `trend`: its p99 at up to 24 times across the range, `null` where it was not called |
+| `imports_by_outcome` | series | Imports in the hour before each time: imported, imported with warnings, failed |
+| `mcp_questions` | series | Questions answered over MCP per minute, by tool |
 | `jobs_waiting` | series | Jobs due and waiting, by kind |
 | `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind. The limit is `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` |
 | `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent, of the workers that answer. `null` as soon as none does |
 | `job_run_time` | series | Run time of finished jobs, p95, by kind |
 | `jobs_finished` | series | Jobs finished per minute, by outcome |
 | `scheduler_lag` | series | The longest a schedule has been due without being queued. The limit is `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` |
-| `job_lease_expiries` | series | Jobs whose lease ran out, per hour |
+| `webhook_deliveries` | series | Webhook delivery attempts per minute: delivered, retried, gave up |
+| `job_lease_expiries` | series | Jobs whose lease ran out in the hour before each time |
 | `failures_by_stage` | table | Failed imports and exports in the range: a row a format, the 12 with the most failures and the rest as `Other`, and a column a step (`fetch`, `parse`, `convert`, `validate`, `write`, `deliver`, and `unknown` when it counts something). `ok` without rows when none failed |
 | `import_export_failures` | table | Import and export failures in the range, by error code and source or target |
 | `sign_ins` | series | Sign-ins per minute, succeeded and failed |
@@ -1880,14 +1922,17 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `container_cpu`, `container_memory` | series | Each container's processor and memory, in percent of its limit. A container without a limit is in percent of the whole machine, and its name ends in `(of the machine)` |
 | `disk_used` | series | Each disk, in percent |
 | `proxy_network` | series | Traffic out of and into the proxy, in megabytes per second. Traffic to the services behind it counts too |
+| `event_loop_delay` | series | How late the event loop of the UI, Browse, MCP and the mock runs a timer, p99, in milliseconds. The limit is 100 ms |
+| `rest_threads_busy` | series | Share of REST's request threads that are busy, in percent, over every replica: the most in each step. The limit is 90% |
 | `backups` | table | Today and the 29 nights before it (UTC days), one row a night: `state` is `taken`, `missed` or `none` (before the first backup, or today with none yet), with the size in bytes and the duration of the night's full backup. `restore` is the last practised restore. It has no range and is read from `APIOME_BACKUP_DIR`: `unavailable` when none is set or it cannot be read |
 | `certificates` | table | Days left of each hostname's certificate, the soonest to end first, by its last reading in the day before the end of the range. Negative once it has expired |
 | `proxy_refusals` | series | Requests per minute answered `404` by the proxy itself (an internal path), and every `413` and `429`, whether the proxy or a service gave it |
 
-A panel whose series are not fixed (jobs by kind, slots by pool, statements, tables with dead rows,
+A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the two container panels return every container. The
-panels of the outside probe and of product use are added with the collectors that
-feed them.
+panels of the outside probe are added with the collector that feeds them. The dashboard does not draw
+`requests_by_client`, `imports_by_outcome`, `mcp_questions`, `webhook_deliveries`, `job_lease_expiries`,
+`event_loop_delay` and `rest_threads_busy` yet: the API answers them.
 
 ### Cache, time limit and settings
 
@@ -1912,7 +1957,8 @@ every 15 seconds, about 1,000 series at the time) with the metrics database held
 cache off: the slowest panel answers in 1.1 seconds, and all 20 in one batch in 1.0 second. The three
 panels added since (`collectors`, `error_budget`, `error_budget_burn`) answer the 30-day view in under
 0.1 second each on the same history, measured without those two limits; so do the database, machine and
-safety net panels, on about 1,150 series. To measure your own:
+safety net panels, on about 1,150 series, and the clients, imports, questions, webhooks and runtime
+panels, on about 1,250. To measure your own:
 
 ```bash
 scripts/test-stack.sh up --with metrics

@@ -931,7 +931,11 @@ def _record_terminal_import_metrics(job_id: str, payload: Dict[str, Any]) -> Non
             duration_ms = (time.monotonic() - rec.started_monotonic) * 1000.0
 
         from .import_export_metrics import import_export_metrics
+        from .outcome_metrics import import_outcome, imports
 
+        ended = import_outcome(status)
+        if ended is not None:
+            imports.add(ended)
         import_export_metrics.record_job(
             kind="import",
             adapter_or_target=adapter,

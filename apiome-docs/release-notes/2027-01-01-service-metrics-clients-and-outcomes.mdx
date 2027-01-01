@@ -1,0 +1,50 @@
+---
+slug: service-metrics-clients-and-outcomes
+title: "Apiome 1.1: who is calling, how imports and webhooks end, and how busy each service is"
+description: "New metrics: requests by client, imports and webhook deliveries by outcome, questions answered over MCP by tool, expired job leases, event loop delay and busy request threads."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The services already said how fast they answer. Now they also say who is
+calling, how the work ended, and how close each one is to being busy. (#8185)
+
+{/* truncate */}
+
+### For operators
+
+- **Requests by client:** the web app, MCP agents, API keys, CI actions and the command line. The server
+  works it out; no key, user or `User-Agent` is kept.
+- **Imports by outcome:** imported, imported with warnings, failed.
+- **Webhook deliveries by outcome:** delivered, retried, gave up.
+- **Questions answered over MCP**, by tool.
+- **Jobs whose lease ran out**, as a counter. The alert on them is unchanged.
+- **Event loop delay** of Studio, Browse, MCP and the mock, and the **share of REST's request threads** that
+  are busy.
+- Every label is one of a fixed list, so a made-up client, tool or outcome adds nothing to the history.
+- Each metric, its unit and its labels: [Operating Apiome](/admin/operating-apiome#metrics-history).
+
+The Operations dashboard does not draw these yet. The monitor API answers them.
+
+### Upgrade
+
+Nothing to run. The metrics are on the paths and ports the history already collects.
+
+### For people using the command line
+
+`apiome` now names itself to the server as `apiome-cli/<version>`, with `(ci)` after it where `CI` is `true`
+or `1`. Nothing about you, your workspace or your machine is in it. Until you upgrade the command line, its
+requests count as API keys.
+
+### For people building on the API
+
+OpenAPI 1.812.0, apiome-rest 1.1000.0:
+
+- New panels in the [monitor API](/admin/operating-apiome#the-panels): `requests_by_client`,
+  `imports_by_outcome`, `mcp_questions`, `webhook_deliveries`, `event_loop_delay` and `rest_threads_busy`.
+- A panel's `section` can now be `product`.
+- `job_lease_expiries` counts the hour before each time, from the new counter.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` seeds the new metrics, and collects the app, Browse, the mock and the
+MCP server while they run ([Test a change](/admin/test-a-change#the-metrics-database)).

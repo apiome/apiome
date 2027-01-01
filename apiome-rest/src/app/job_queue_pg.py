@@ -39,6 +39,7 @@ from app.job_contract import (
     encode_bounded,
     truncate_error,
 )
+from .outcome_metrics import job_leases_expired
 
 __all__ = ["DEFAULT_JOB_TABLE", "PostgresJobQueue"]
 
@@ -431,10 +432,12 @@ class PostgresJobQueue:
                 updated_at = now()
             FROM expired e
             WHERE j.id = e.id
-            RETURNING j.id
+            RETURNING j.kind
             """,
             {"limit": max(1, int(limit)), "error": _LEASE_EXPIRED},
         )
+        for row in rows:
+            job_leases_expired.add(row["kind"])
         return len(rows)
 
     # -- reads --------------------------------------------------------------------------------

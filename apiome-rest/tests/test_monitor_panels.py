@@ -264,7 +264,7 @@ def test_no_parameter_reaches_the_metrics_database_as_a_query(store):
     client.get(
         f"{MONITOR_PREFIX}/batch", params={"panel": ["error_rate", injected], "query": injected}, headers=_session()
     )
-    held = {_without_windows(expr.replace("$window", "1s").replace("$range", "1s")) for expr in _held_queries()}
+    held = {_without_windows(expr.replace("$window", "1s").replace("$hour", "1s").replace("$range", "1s")) for expr in _held_queries()}
     assert store.asked
     assert {_without_windows(expr) for expr in store.asked} <= held
 
@@ -302,8 +302,15 @@ _PUBLISHED = {
     "apiome_jobs_waiting",
     "apiome_jobs_oldest_waiting_seconds",
     "apiome_jobs_run_time_seconds",
-    "apiome_jobs_lease_expiries_in_window",
     "apiome_jobs_window_seconds",
+    "apiome_http_client_requests_total",
+    "apiome_imports_total",
+    "apiome_webhook_deliveries_total",
+    "apiome_job_leases_expired_total",
+    "apiome_request_threads_busy",
+    "apiome_request_threads_max",
+    "apiome_mcp_questions_total",
+    "apiome_event_loop_delay_seconds_bucket",
     "apiome_job_queue_read_ok",
     "apiome_job_pool_slots",
     "apiome_job_pool_slots_busy",
@@ -363,6 +370,8 @@ def test_rests_own_metric_names_are_the_ones_the_queries_read():
         "apiome_mcp_sessions_open",
         "apiome_mock_streams_open",
         "apiome_auth_sign_ins_total",
+        "apiome_mcp_questions_total",
+        "apiome_event_loop_delay_seconds_bucket",
     }:
         family = re.sub(r"_(bucket|count|total)$", "", name)
         assert f'"{family}"' in source, name
@@ -934,9 +943,13 @@ def test_with_the_metrics_database_stopped_each_panel_says_it_is_unavailable(mon
             assert body["detail"] == "No backup directory is set for this installation."
         else:
             assert body["status"] == "no_data", name
-    response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": list(PANELS)}, headers=_session())
-    statuses = {answer["panel"]: answer["status"] for answer in response.json()["panels"]}
-    assert response.status_code == 200
+    statuses = {}
+    names = list(PANELS)
+    for first in range(0, len(names), monitor_panel_routes.MAX_BATCH_PANELS):
+        asked = names[first : first + monitor_panel_routes.MAX_BATCH_PANELS]
+        response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": asked}, headers=_session())
+        assert response.status_code == 200
+        statuses.update({answer["panel"]: answer["status"] for answer in response.json()["panels"]})
     assert statuses.pop("timeline") == "no_data"
     assert set(statuses.values()) == {"unavailable"}
     # A refusal is not waited for once for each query.
@@ -1368,7 +1381,15 @@ def test_every_panel_of_database_and_machines_is_there():
         "dead_rows",
         "table_sizes",
     }
-    assert sections["machines"] == {"container_cpu", "container_memory", "disk_used", "proxy_network"}
+    assert sections["machines"] == {
+        "container_cpu",
+        "container_memory",
+        "disk_used",
+        "proxy_network",
+        "event_loop_delay",
+        "rest_threads_busy",
+    }
+    assert sections["product"] == {"imports_by_outcome", "mcp_questions"}
     assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins"}
 
 
@@ -1547,6 +1568,50 @@ def test_a_limit_set_to_zero_draws_no_line(monkeypatch, name, setting, metric, l
     assert answer["status"] == "ok"
     assert "limit" not in answer
     assert "limit" not in {panel["id"]: panel for panel in monitor_panels.catalogue()}[name]
+
+
+@pytest.mark.parametrize(
+    "name, metric, label, values",
+    [
+        ("requests_by_client", "apiome_http_client_requests_total", "client", ["web", "mcp", "api_key", "ci", "cli"]),
+        ("imports_by_outcome", "apiome_imports_total", "outcome", ["imported", "imported_with_warnings", "failed"]),
+        ("webhook_deliveries", "apiome_webhook_deliveries_total", "outcome", ["delivered", "retried", "gave_up"]),
+        ("event_loop_delay", "apiome_event_loop_delay_seconds_bucket", "job", ["studio", "browse", "mcp", "mock"]),
+    ],
+)
+def test_a_closed_set_is_drawn_band_by_band_and_other_is_not(name, metric, label, values):
+    fake = FakeStore()
+    fake.data[metric] = _both(*(_flat({label: value}, 2.0) for value in [*values, "other"]))
+    answer = _answer(fake, name)
+    assert answer["status"] == "ok"
+    assert [series["id"] for series in answer["series"]] == values
+    assert all(set(series["values"]) == {2.0} for series in answer["series"])
+
+
+def test_questions_over_mcp_are_told_by_tool():
+    fake = FakeStore()
+    fake.data["apiome_mcp_questions_total"] = _both(
+        _flat({"tool": "spec.search"}, 9.0), _flat({"tool": "spec.describe"}, 4.0)
+    )
+    assert {series["id"] for series in _answer(fake, "mcp_questions")["series"]} == {"spec.search", "spec.describe"}
+
+
+def test_request_threads_are_a_share_of_the_most_over_every_replica():
+    fake = FakeStore()
+    fake.data["apiome_request_threads_busy"] = _flat({}, 22.0)
+    answer = _answer(fake, "rest_threads_busy")
+    assert answer["unit"] == "pct" and answer["series"][0]["values"][0] == 22.0
+    (asked,) = fake.asked
+    assert "apiome_request_threads_max" in asked
+
+
+@pytest.mark.parametrize("step, window", [(15, "3600s"), (3600, "3600s"), (10800, "10800s")])
+def test_a_count_per_hour_looks_back_an_hour_or_a_whole_step(step, window):
+    for name in ("imports_by_outcome", "job_lease_expiries"):
+        fake = FakeStore()
+        _answer(fake, name, _window(step * 10, step))
+        assert f"[{window}]" in fake.asked[0]
+        assert "$" not in fake.asked[0]
 
 
 def test_worker_slots_read_only_the_workers_that_answered_last():

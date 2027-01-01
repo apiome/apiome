@@ -25,7 +25,7 @@ from .axis_score import (
     evaluation_row,
     mcp_axis_evaluation,
 )
-from . import authz_cache
+from . import authz_cache, outcome_metrics
 from .rate_limit import note_verified_credential
 from .catalog_graph import GraphScope
 from .config import WEBHOOK_MAX_DELIVERY_ATTEMPTS, settings
@@ -20017,7 +20017,7 @@ class Database:
                             updated_at = CURRENT_TIMESTAMP
                         FROM lost
                         WHERE e.id = lost.id
-                        RETURNING e.id, e.attempt_count
+                        RETURNING e.id, e.attempt_count, e.status
                     ),
                     recorded AS (
                         INSERT INTO apiome.push_webhook_delivery_attempts
@@ -20028,13 +20028,18 @@ class Database:
                         ON CONFLICT DO NOTHING
                         RETURNING 1
                     )
-                    SELECT count(*)::int AS n FROM reclaimed
+                    SELECT count(*)::int AS n,
+                           count(*) FILTER (WHERE status = 'dead_letter')::int AS gave_up
+                    FROM reclaimed
                     """,
                     (lease, batch, budget, budget, budget, error, error),
                 )
-                row = cursor.fetchone()
+                row = cursor.fetchone() or {}
                 conn.commit()
-                return int((row or {}).get("n") or 0)
+            taken, gave_up = int(row.get("n") or 0), int(row.get("gave_up") or 0)
+            outcome_metrics.count_webhook_delivery("dead_letter", gave_up)
+            outcome_metrics.count_webhook_delivery("retrying", taken - gave_up)
+            return taken
         except Exception:
             conn.rollback()
             raise
@@ -20150,6 +20155,7 @@ class Database:
                     (new_status, new_attempt_count, next_retry_at, last_error, event_id),
                 )
                 conn.commit()
+            outcome_metrics.count_webhook_delivery(new_status)
         except Exception as e:
             conn.rollback()
             raise e
@@ -42781,6 +42787,8 @@ class Database:
                 cursor.execute(query, params)
                 row = cursor.fetchone()
             conn.commit()
+            if row:
+                outcome_metrics.count_webhook_delivery(status)
             return dict(row) if row else None
         except Exception as e:
             conn.rollback()

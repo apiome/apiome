@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import time
 import urllib.request
 from typing import Any
 
@@ -18,7 +19,12 @@ from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from apiome_mcp.service_metrics import HttpMetrics, HttpMetricsMiddleware, start_metrics_server
+from apiome_mcp.service_metrics import (
+    LOOP_DELAY_BUCKETS,
+    HttpMetrics,
+    HttpMetricsMiddleware,
+    start_metrics_server,
+)
 
 
 def _ok(_request: Request) -> PlainTextResponse:
@@ -163,6 +169,45 @@ def test_websocket_and_lifespan_scopes_pass_through_uncounted() -> None:
         asyncio.run(middleware({"type": kind}, None, None))  # type: ignore[arg-type]
     assert seen == ["websocket", "lifespan"]
     assert "apiome_http_request_duration_seconds_count" not in _text(metrics)
+
+
+def test_a_busy_event_loop_is_late_and_a_free_one_is_not() -> None:
+    def count(text: str, le: str) -> float:
+        return _sample(text, "apiome_event_loop_delay_seconds_bucket", le=le) or 0.0
+
+    async def watched(metrics: HttpMetrics, hold: float) -> str:
+        watch = asyncio.create_task(metrics.watch_event_loop(interval=0.01))
+        await asyncio.sleep(0.03)
+        time.sleep(hold)  # a call that holds the loop
+        await asyncio.sleep(0.03)
+        watch.cancel()
+        return _text(metrics)
+
+    busy = asyncio.run(watched(HttpMetrics(), 0.3))
+    assert count(busy, "+Inf") - count(busy, "0.128") >= 1.0
+    free = asyncio.run(watched(HttpMetrics(), 0.0))
+    assert count(free, "+Inf") >= 2.0
+    assert len(LOOP_DELAY_BUCKETS) == 13
+
+
+def test_the_event_loop_is_watched_while_the_app_is_up() -> None:
+    metrics = HttpMetrics()
+    up = asyncio.Event()
+
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        await up.wait()
+
+    async def scenario() -> tuple[float, int]:
+        middleware = HttpMetricsMiddleware(app, metrics=metrics, route=lambda _scope: "/x")
+        running = asyncio.create_task(middleware({"type": "lifespan"}, None, None))  # type: ignore[arg-type]
+        await asyncio.sleep(0.15)
+        up.set()
+        await running
+        return _sample(_text(metrics), "apiome_event_loop_delay_seconds_count") or 0.0, len(asyncio.all_tasks())
+
+    readings, tasks = asyncio.run(scenario())
+    assert readings >= 1.0
+    assert tasks == 1, "the watch ends with the app"
 
 
 def test_a_failing_route_label_never_fails_the_request() -> None:

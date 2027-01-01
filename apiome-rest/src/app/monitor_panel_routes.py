@@ -125,7 +125,8 @@ class MonitorPanelInfo(BaseModel):
     kind: str = Field(..., description="`series`, `heatmap`, `table` or `events`.")
     title: str
     section: str = Field(
-        ..., description="The dashboard section: `overview`, `traffic`, `jobs`, `database`, `machines`, `safety`."
+        ...,
+        description="The dashboard section: `overview`, `traffic`, `product`, `jobs`, `database`, `machines`, `safety`.",
     )
     unit: str = Field(
         ...,

@@ -15,14 +15,19 @@ loop's own executor (``asyncio.to_thread``).
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Optional, Tuple
 
+import anyio
 import anyio.to_thread
 
 from .config import settings
 
 #: Share of ``db_pool_max_in_use`` request threads may take; the rest stays free for background work.
 REQUEST_SHARE_OF_CONNECTION_CAP = 0.5
+
+#: The pool :func:`configure_request_thread_pool` sized. Only the event loop can look it up, and the
+#: metrics are read from a worker thread, so it is kept here.
+_pool: Optional[anyio.CapacityLimiter] = None
 
 
 def request_thread_limit(configured: int, max_in_use: int) -> int:
@@ -53,10 +58,12 @@ def configure_request_thread_pool(log: Optional[logging.Logger] = None) -> int:
     Returns:
         The number of request worker threads now allowed.
     """
+    global _pool
     configured = int(settings.request_thread_pool_size)
     cap = int(settings.db_pool_max_in_use)
     limit = request_thread_limit(configured, cap)
-    anyio.to_thread.current_default_thread_limiter().total_tokens = limit
+    _pool = anyio.to_thread.current_default_thread_limiter()
+    _pool.total_tokens = limit
     if log is not None:
         if limit < max(configured, 1):
             log.warning(
@@ -69,3 +76,14 @@ def configure_request_thread_pool(log: Optional[logging.Logger] = None) -> int:
             )
         log.info("request thread pool: %d worker threads (DB_POOL_MAX_IN_USE=%d)", limit, cap)
     return limit
+
+
+def request_threads_in_use() -> Optional[Tuple[int, int]]:
+    """Request worker threads that are busy now, and the most there can be.
+
+    Returns:
+        ``(busy, most)``, or ``None`` when this process sized no pool (it serves no requests).
+    """
+    if _pool is None:
+        return None
+    return int(_pool.borrowed_tokens), int(_pool.total_tokens)

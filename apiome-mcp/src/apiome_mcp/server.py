@@ -31,6 +31,7 @@ from apiome_mcp.database_role import MCP_ROLE, warn_if_owner_role
 from apiome_mcp.export_tools import build_export_targets_response, build_version_export_response
 from apiome_mcp.logging_config import configure_logging
 from apiome_mcp.mcp_auth import McpAuthContext, require_mcp_auth
+from apiome_mcp.mcp_metrics import QuestionMiddleware, questions
 from apiome_mcp.pact_tools import (
     build_pact_can_i_deploy_response,
     build_pact_list_response,
@@ -97,7 +98,7 @@ async def database_lifespan(server: Any) -> Any:
 # meant for the client is a ToolError (see apiome_mcp.tool_errors).
 mcp = FastMCP("Apiome", lifespan=database_lifespan, mask_error_details=True)
 # Middleware run order is reversed on the way in (last added runs first).
-# Inbound: Stash Bearer → key gate → registry fail-closed → capability gate → tool.
+# Inbound: count of answers (OPS-1.12, #8185) → Stash Bearer → key gate → registry fail-closed → capability gate → tool.
 # The key gate refuses every request but ping (and a stdio initialize) without a valid MCP API key.
 # MTG-2.1 (#4770): never strip tools from tools/list by enable-set (contrast AGX-3.1).
 # MTG-5.5 (#4789): do not merge AGX list-filtering into catalog middleware — AGX_COORDINATION.md.
@@ -105,6 +106,7 @@ mcp = FastMCP("Apiome", lifespan=database_lifespan, mask_error_details=True)
 mcp.add_middleware(CapabilityCallGateMiddleware())
 mcp.add_middleware(RegistryFailClosedMiddleware())
 mcp.add_middleware(McpKeyRequiredMiddleware())
+mcp.add_middleware(QuestionMiddleware(questions))
 
 # MCP is read-only (docs/decisions/0002-mcp-is-read-only.md, #8127): every tool says so in its annotations,
 # and tests/test_tools_are_read_only.py fails for one that does not. Writing goes through REST or the CLI.

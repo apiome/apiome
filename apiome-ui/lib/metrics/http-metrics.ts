@@ -8,7 +8,9 @@
  * - `apiome_http_request_duration_seconds`: time to answer a request, a histogram by `route`, `method` and
  *   `status_class`, with REST's twelve buckets ({@link REQUEST_DURATION_BUCKETS});
  * - `apiome_http_requests_in_flight`: requests being answered now;
- * - `apiome_http_server_errors_total`: requests answered with a 5xx status, by `route` and `method`.
+ * - `apiome_http_server_errors_total`: requests answered with a 5xx status, by `route` and `method`;
+ * - `apiome_event_loop_delay_seconds`: how late the event loop runs a timer, a histogram without labels
+ *   ({@link watchEventLoop}; OPS-1.12, #8185).
  *
  * A server adds counters of its own ({@link HttpMetrics.counter}); apiome-ui counts sign-ins.
  *
@@ -36,6 +38,14 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 export const REQUEST_DURATION_BUCKETS: readonly number[] = [
   0.005, 0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1.28, 2.56, 5.12, 10.24,
 ];
+
+/** Event loop delay bucket bounds in seconds, as MCP's and the mock's: 1 ms doubling to 4.096 s. `+Inf` follows. */
+export const LOOP_DELAY_BUCKETS: readonly number[] = [
+  0.001, 0.002, 0.004, 0.008, 0.016, 0.032, 0.064, 0.128, 0.256, 0.512, 1.024, 2.048, 4.096,
+];
+
+/** Milliseconds between two readings of the event loop's delay. */
+export const LOOP_DELAY_INTERVAL_MS = 50;
 
 /** The HTTP methods that keep their name as a label; any other is {@link OTHER}. */
 export const KNOWN_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
@@ -160,6 +170,7 @@ export class HttpMetrics {
   private readonly histogram = new Map<string, HistogramCell>();
   private readonly serverErrors = new Map<string, { labels: [string, string]; count: number }>();
   private readonly counters = new Map<string, CounterFamily>();
+  private readonly loopDelay = { buckets: LOOP_DELAY_BUCKETS.map(() => 0), count: 0, sum: 0 };
 
   /** Requests being answered now. */
   get inFlight(): number {
@@ -200,6 +211,20 @@ export class HttpMetrics {
       errors.count += 1;
       this.serverErrors.set(errorKey, errors);
     }
+  }
+
+  /**
+   * Record how late the event loop ran a timer.
+   *
+   * @param seconds - The delay; below 0 counts as 0.
+   */
+  observeLoopDelay(seconds: number): void {
+    const delay = Math.max(0, Number(seconds) || 0);
+    LOOP_DELAY_BUCKETS.forEach((bound, index) => {
+      if (delay <= bound) this.loopDelay.buckets[index] += 1;
+    });
+    this.loopDelay.count += 1;
+    this.loopDelay.sum += delay;
   }
 
   /**
@@ -253,6 +278,15 @@ export class HttpMetrics {
     lines.push('# HELP apiome_http_requests_in_flight Requests being answered now.');
     lines.push('# TYPE apiome_http_requests_in_flight gauge');
     lines.push(`apiome_http_requests_in_flight ${numberText(this.inFlightCount)}`);
+    const delay = 'apiome_event_loop_delay_seconds';
+    lines.push(`# HELP ${delay} How late the event loop ran a timer.`);
+    lines.push(`# TYPE ${delay} histogram`);
+    LOOP_DELAY_BUCKETS.forEach((bound, index) => {
+      lines.push(`${delay}_bucket${labelText([['le', numberText(bound)]])} ${numberText(this.loopDelay.buckets[index])}`);
+    });
+    lines.push(`${delay}_bucket${labelText([['le', '+Inf']])} ${numberText(this.loopDelay.count)}`);
+    lines.push(`${delay}_count ${numberText(this.loopDelay.count)}`);
+    lines.push(`${delay}_sum ${numberText(this.loopDelay.sum)}`);
     for (const family of this.counters.values()) {
       const name = `${family.name}_total`;
       lines.push(`# HELP ${name} ${family.help}`);
@@ -352,6 +386,29 @@ export function watchRequests(options: WatchOptions): () => void {
 }
 
 /**
+ * Record how late the event loop is, every {@link LOOP_DELAY_INTERVAL_MS}: a repeating timer, and how much
+ * later than asked each run came. Whatever else waits for the loop waits as long. The timer never keeps
+ * the process alive.
+ *
+ * @param metrics - Where to record; the process's {@link httpMetrics} by default.
+ * @param intervalMs - Milliseconds between two readings.
+ * @returns A function that stops watching (tests).
+ */
+export function watchEventLoop(
+  metrics: HttpMetrics = httpMetrics(),
+  intervalMs: number = LOOP_DELAY_INTERVAL_MS
+): () => void {
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    metrics.observeLoopDelay((now - last - intervalMs) / 1000);
+    last = now;
+  }, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+/**
  * The port `APIOME_METRICS_PORT` names.
  *
  * @param raw - The variable's value.
@@ -398,7 +455,8 @@ export function startMetricsServer(
 }
 
 /**
- * Publish this process's metrics: count its requests and, when `APIOME_METRICS_PORT` is set, serve them.
+ * Publish this process's metrics: count its requests and, when `APIOME_METRICS_PORT` is set, watch the event
+ * loop and serve them.
  *
  * @param route - The server's route labeller.
  * @param port - The metrics port; `APIOME_METRICS_PORT` by default.
@@ -413,6 +471,7 @@ export function publishMetrics(
   const published: { server: Server | null } = { server: null };
   store[PUBLISHED_KEY] = published;
   watchRequests({ route, ignore: () => published.server });
+  if (port !== null) watchEventLoop();
   published.server = startMetricsServer(port);
   return published.server;
 }

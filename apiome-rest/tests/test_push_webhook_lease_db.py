@@ -20,6 +20,7 @@ from typing import Any, Dict, Tuple
 import psycopg2
 import pytest
 
+from app import outcome_metrics
 from app.database import Database
 from app.push_webhook_delivery import LEASE_EXPIRED_ERROR, MAX_DELIVERY_ATTEMPTS, reclaim_lost_push_webhook_deliveries
 from tests import test_usage_index_db as index_db
@@ -103,6 +104,22 @@ def test_a_delivery_lost_on_its_last_attempt_is_dead_lettered(seeded: Dict[str, 
 
     row = _row(cursor, lost)
     assert (row["status"], row["attempt_count"], row["next_retry_at"]) == ("dead_letter", MAX_DELIVERY_ATTEMPTS, None)
+
+
+def test_deliveries_taken_back_are_counted_by_what_became_of_them(seeded: Dict[str, Any]) -> None:
+    """The dashboard's webhook counter (OPS-1.12, #8185): two go back to the queue, one gives up."""
+    cursor, tenant = seeded["cursor"], seeded["tenant"]
+    for attempts in (0, 1, MAX_DELIVERY_ATTEMPTS - 1):
+        _event(cursor, tenant, status="processing", attempts=attempts, claimed_seconds_ago=_LEASE + 60)
+    before = outcome_metrics.webhook_deliveries.counts()
+
+    assert reclaim_lost_push_webhook_deliveries(seeded["db"], lease_seconds=_LEASE) == 3
+
+    after = outcome_metrics.webhook_deliveries.counts()
+    assert {name: after[name] - before[name] for name in after if after[name] != before[name]} == {
+        "retried": 2,
+        "gave_up": 1,
+    }
 
 
 def test_deliveries_within_the_lease_and_in_other_states_are_left_alone(seeded: Dict[str, Any]) -> None:

@@ -88,10 +88,12 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,160
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,250
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
-2 to 3 GB of memory. The stack's REST API and its PostgreSQL are then collected every 15 seconds, so
-their newest numbers are real (and those of the worker and the scheduler, with [`worker`](#a-worker-of-its-own)); the other services, the containers, the disks, the proxy and its
+2 to 3 GB of memory. The stack's REST API, its app and its PostgreSQL are then collected every 15 seconds, so
+their newest numbers are real. So are those of Browse, the mock and the MCP server when
+[they run](#browse-the-mock-and-the-mcp-server), and of the worker and the scheduler with
+[`worker`](#a-worker-of-its-own). A service that does not run, the containers, the disks, the proxy and its
 certificates have the seeded history only. PostgreSQL is read by
 `scripts/test-stack/postgres_exporter.py`, which runs production's queries.
 
@@ -110,7 +112,9 @@ It needs **`victoria-metrics-prod`** (version 1.159.0, from its
 named by `VICTORIA_METRICS_BIN`; without one, it runs the same version in **Docker**, on the host's
 network. `APIOME_TEST_STACK_METRICS_DAYS` (1 to 60) sets the days of history, and
 `APIOME_TEST_STACK_METRICS_PORT` the port. `APIOME_TEST_STACK_PG_METRICS_PORT` (9187) is where PostgreSQL's
-numbers are read from.
+numbers are read from. The app, Browse, the MCP server and the mock publish theirs on `9464` to `9467`
+(`APIOME_TEST_STACK_UI_METRICS_PORT`, `_BROWSE_METRICS_PORT`, `_MCP_METRICS_PORT`, `_MOCK_METRICS_PORT`):
+`curl -s http://127.0.0.1:9464/metrics`.
 
 Sign in to the monitor site and ask for panels:
 

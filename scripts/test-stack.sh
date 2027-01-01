@@ -26,6 +26,9 @@
 #   kill "$(cat .test-stack/default/worker.pid)"
 # With `metrics` too, the metrics database collects both.
 #
+# With `metrics`, the UI, Browse, the mock and the MCP server publish their numbers on ports of their own and the
+# metrics database collects each one that runs (OPS-1.12, #8185).
+#
 # The database:
 #   * APIOME_TEST_STACK_PG_URL set: a scratch database on that PostgreSQL (16, with pgvector). The
 #     stack creates it, marks it, and drops it on `down`; it never touches a database it did not
@@ -47,6 +50,7 @@
 #   APIOME_TEST_STACK_METRICS_PORT default 8428     APIOME_TEST_STACK_METRICS_DAYS  days of seeded history (default 35)
 #   APIOME_TEST_STACK_PG_METRICS_PORT default 9187  PostgreSQL's numbers, for the metrics database
 #   APIOME_TEST_STACK_WORKER_PORT  default 8001     APIOME_TEST_STACK_SCHEDULER_PORT  default 8002 (health and metrics)
+#   APIOME_TEST_STACK_{UI,BROWSE,MCP,MOCK}_METRICS_PORT  default 9464 to 9467 (with metrics only)
 #   VICTORIA_METRICS_BIN           the metrics database's binary, instead of one on the PATH or Docker
 #   APIOME_TEST_STACK_TIMEOUT      seconds to wait for each service (default 300)
 #   UV_PYTHON                      Python for the uv services (default 3.12, as in their Docker images)
@@ -126,6 +130,10 @@ load_settings() {
   PG_METRICS_PORT="$(int_setting APIOME_TEST_STACK_PG_METRICS_PORT $((9187 + offset)))"
   WORKER_PORT="$(int_setting APIOME_TEST_STACK_WORKER_PORT $((8001 + offset)))"
   SCHEDULER_PORT="$(int_setting APIOME_TEST_STACK_SCHEDULER_PORT $((8002 + offset)))"
+  UI_METRICS_PORT="$(int_setting APIOME_TEST_STACK_UI_METRICS_PORT $((9464 + offset)))"
+  BROWSE_METRICS_PORT="$(int_setting APIOME_TEST_STACK_BROWSE_METRICS_PORT $((9465 + offset)))"
+  MCP_METRICS_PORT="$(int_setting APIOME_TEST_STACK_MCP_METRICS_PORT $((9466 + offset)))"
+  MOCK_METRICS_PORT="$(int_setting APIOME_TEST_STACK_MOCK_METRICS_PORT $((9467 + offset)))"
   METRICS_DAYS="$(int_setting APIOME_TEST_STACK_METRICS_DAYS 35)"
   ((METRICS_DAYS >= 1 && METRICS_DAYS <= 60)) || die "APIOME_TEST_STACK_METRICS_DAYS must be from 1 to 60, got \"$METRICS_DAYS\"."
   TIMEOUT="$(int_setting APIOME_TEST_STACK_TIMEOUT 300)"
@@ -419,6 +427,19 @@ metrics_up() {
       '    static_configs:' \
       "      - targets: [\"127.0.0.1:$SCHEDULER_PORT\"]" >>"$scrape"
   fi
+  # The UI, and each of Browse, the MCP server and the mock that runs: job in scrape.yml, port.
+  local target
+  for target in "ui studio $UI_METRICS_PORT" "browse browse $BROWSE_METRICS_PORT" \
+    "mcp mcp $MCP_METRICS_PORT" "mock mock $MOCK_METRICS_PORT"; do
+    local -a part
+    read -ra part <<<"$target"
+    [[ "${part[0]}" == "ui" || ",$WITH," == *",${part[0]},"* ]] || continue
+    printf '%s\n' \
+      "  - job_name: ${part[1]}" \
+      '    metrics_path: /metrics' \
+      '    static_configs:' \
+      "      - targets: [\"127.0.0.1:${part[2]}\"]" >>"$scrape"
+  done
   # As docker-compose.prod.yml starts it, but with a small memory limit: it shares this machine.
   local -a flags=(
     -retentionPeriod=60d "-httpListenAddr=$address" -selfScrapeInterval=15s
@@ -485,6 +506,13 @@ backups_up() {
   }
 }
 
+# A service's own metrics port with --with metrics, and nothing without it. MCP and the mock refuse a
+# port that is set but empty, so they are given none.
+#   $1 the port
+metrics_port() {
+  if [[ ",$WITH," == *",metrics,"* ]]; then printf '%s' "$1"; fi
+}
+
 # Start apiome-rest in one role. Every role reads the same settings.
 #   $1 service   $2 role (APIOME_ROLE)   $3 port it listens on: the API's, or the role's health port
 start_app_role() {
@@ -541,6 +569,7 @@ start_ui() {
     "APIOME_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
     "ADMIN_PASSWORD=$DEV_ADMIN_PASSWORD" \
     "MONITOR_PASSWORD=$DEV_MONITOR_PASSWORD" \
+    "APIOME_METRICS_PORT=$(metrics_port "$UI_METRICS_PORT")" \
     NEXT_PUBLIC_BETA_MODE= \
     node "$next" dev --port "$UI_PORT" --hostname 127.0.0.1
   wait_for ui "http://127.0.0.1:$UI_PORT/login"
@@ -555,25 +584,32 @@ start_browse() {
     "APIOME_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
     "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
     "BROWSE_PUBLIC_URL=http://localhost:$BROWSE_PORT" \
+    "APIOME_METRICS_PORT=$(metrics_port "$BROWSE_METRICS_PORT")" \
     node "$next" dev --port "$BROWSE_PORT" --hostname 127.0.0.1
   wait_for browse "http://127.0.0.1:$BROWSE_PORT/"
 }
 
 start_mock() {
+  local metrics
+  metrics="$(metrics_port "$MOCK_METRICS_PORT")"
   start_service mock "$ROOT/apiome-mock" env \
     "APIOME_MOCK_DATABASE_URL=$DATABASE_URL" APIOME_MOCK_HTTP_HOST=127.0.0.1 "APIOME_MOCK_HTTP_PORT=$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_TOKEN=$MOCK_TOKEN" \
     "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
+    ${metrics:+"APIOME_MOCK_METRICS_PORT=$metrics"} \
     uv run --frozen apiome-mock serve
   wait_for mock "http://127.0.0.1:$MOCK_PORT/health"
 }
 
 start_mcp() {
+  local metrics
+  metrics="$(metrics_port "$MCP_METRICS_PORT")"
   start_service mcp "$ROOT/apiome-mcp" env \
     "APIOME_MCP_DATABASE_URL=$DATABASE_URL" APIOME_MCP_HTTP_HOST=127.0.0.1 "APIOME_MCP_HTTP_PORT=$MCP_PORT" \
     "APIOME_MCP_INTERNAL_SECRET=$MCP_SECRET" \
     "APIOME_MCP_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
     "APIOME_MCP_REST_INTERNAL_URL=http://127.0.0.1:$REST_PORT" \
+    ${metrics:+"APIOME_MCP_METRICS_PORT=$metrics"} \
     uv run --frozen apiome-mcp serve --transport http
   wait_for mcp "http://127.0.0.1:$MCP_PORT/health"
 }
@@ -713,7 +749,12 @@ cmd_up() {
   done
   if [[ ",$WITH," == *",worker,"* ]]; then vars="$vars SCHEDULER_PORT"; fi
   if [[ "$BACKEND" == "docker" ]]; then vars="$vars DB_PORT"; fi
-  if [[ ",$WITH," == *",metrics,"* ]]; then vars="$vars PG_METRICS_PORT"; fi
+  if [[ ",$WITH," == *",metrics,"* ]]; then
+    vars="$vars PG_METRICS_PORT UI_METRICS_PORT"
+    for item in browse mcp mock; do
+      if [[ ",$WITH," == *",$item,"* ]]; then vars="$vars $(printf '%s' "$item" | tr '[:lower:]' '[:upper:]')_METRICS_PORT"; fi
+    done
+  fi
   for var in $vars; do
     port="${!var}"
     port_busy "$port" && die "port $port is in use. Set APIOME_TEST_STACK_$var, or APIOME_TEST_STACK_PORT_OFFSET, to another."

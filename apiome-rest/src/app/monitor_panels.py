@@ -149,6 +149,11 @@ class TimeWindow:
         """The window a rate is taken over: the step, and never fewer than four readings."""
         return max(self.step, 4 * SCRAPE_INTERVAL_SECONDS)
 
+    @property
+    def hour_window(self) -> int:
+        """The window of a count "per hour": an hour, and never less than the step, so none is missed."""
+        return max(self.step, 3600)
+
     def times_ms(self) -> List[int]:
         """The grid's times, in epoch milliseconds."""
         return [(self.start + i * self.step) * 1000 for i in range(self.count)]
@@ -367,8 +372,13 @@ class PanelContext:
 
     @staticmethod
     def _render(expr: str, window: TimeWindow) -> str:
-        """Put the window into a query: ``$window`` for a rate, ``$range`` for the whole range."""
-        return expr.replace("$window", f"{window.rate_window}s").replace("$range", f"{window.span}s")
+        """Put the window into a query: ``$window`` for a rate, ``$hour`` for a count per hour and
+        ``$range`` for the whole range."""
+        return (
+            expr.replace("$window", f"{window.rate_window}s")
+            .replace("$hour", f"{window.hour_window}s")
+            .replace("$range", f"{window.span}s")
+        )
 
     def range(self, expr: str, window: TimeWindow) -> List[SeriesData]:
         """``expr`` at every step of ``window``, from the cache when it has it."""
@@ -535,6 +545,20 @@ Q_BUDGET_REQUESTS = (
 Q_BURN_HOUR = 'sum by (status_class) (increase(apiome_http_request_duration_seconds_count{job="rest"}[3600s]))'
 Q_BURN_SIX_HOURS = (
     'sum by (status_class) (increase(apiome_http_request_duration_seconds_count{job="rest"}[21600s]))'
+)
+#: Requests a second by the kind of client that sent them. REST counts its own, and MCP its agents'.
+Q_CLIENTS = "sum by (client) (rate(apiome_http_client_requests_total[$window]))"
+#: Events too rare for a rate over a minute: each time shows the hour before it.
+Q_IMPORTS = "3600 * sum by (outcome) (rate(apiome_imports_total[$hour]))"
+Q_LEASES_EXPIRED = "3600 * sum(rate(apiome_job_leases_expired_total[$hour]))"
+#: How late a timer runs on a service's event loop, in milliseconds.
+Q_EVENT_LOOP_DELAY = (
+    "1000 * histogram_quantile(0.99, sum by (job, le) (rate(apiome_event_loop_delay_seconds_bucket[$window])))"
+)
+#: The share of REST's request threads that are busy, over every replica: the most in each step.
+Q_REQUEST_THREADS = (
+    "100 * sum(max_over_time(apiome_request_threads_busy[$window])) "
+    "/ sum(max_over_time(apiome_request_threads_max[$window]))"
 )
 #: The share of each pool's slots that run a job. A worker whose last collection in a step failed is
 #: left out of that step, so a stopped worker is a gap at once, not a minute or a step later.
@@ -1513,6 +1537,23 @@ _PANELS: Tuple[Panel, ...] = (
         lines=_error_rate_lines,
     ),
     Panel(
+        id="requests_by_client",
+        kind="series",
+        title="Requests per second by client",
+        section="traffic",
+        unit="perSec",
+        chart="stack",
+        legend=(
+            ("web", "Web app"),
+            ("mcp", "MCP agents"),
+            ("api_key", "API keys"),
+            ("ci", "CI actions"),
+            ("cli", "Command line"),
+        ),
+        zero_where_read=True,
+        queries=(SeriesQuery(Q_CLIENTS, by="client"),),
+    ),
+    Panel(
         id="error_budget",
         kind="series",
         title="Error budget left, 30 days at 99.9%",
@@ -1586,6 +1627,30 @@ _PANELS: Tuple[Panel, ...] = (
             ("statements", "Statements", "n"),
         ),
     ),
+    # Product use: what people do with Apiome
+    Panel(
+        id="imports_by_outcome",
+        kind="series",
+        title="Imports per hour by outcome",
+        section="product",
+        chart="stack",
+        legend=(
+            ("imported", "Imported"),
+            ("imported_with_warnings", "Imported with warnings"),
+            ("failed", "Failed"),
+        ),
+        zero_where_read=True,
+        queries=(SeriesQuery(Q_IMPORTS, by="outcome"),),
+    ),
+    Panel(
+        id="mcp_questions",
+        kind="series",
+        title="Questions answered over MCP, per minute",
+        section="product",
+        chart="stack",
+        zero_where_read=True,
+        queries=(SeriesQuery("60 * sum by (tool) (rate(apiome_mcp_questions_total[$window]))", by="tool"),),
+    ),
     # Jobs: worker, scheduler and queue
     Panel(
         id="jobs_waiting",
@@ -1657,20 +1722,23 @@ _PANELS: Tuple[Panel, ...] = (
         queries=(SeriesQuery("max(max_over_time(apiome_schedule_lag_seconds[$window]))", id="lag", name="Lag"),),
     ),
     Panel(
+        id="webhook_deliveries",
+        kind="series",
+        title="Webhook deliveries per minute by outcome",
+        section="jobs",
+        chart="stack",
+        legend=(("delivered", "Delivered"), ("retried", "Retried"), ("gave_up", "Gave up")),
+        zero_where_read=True,
+        queries=(SeriesQuery("60 * sum by (outcome) (rate(apiome_webhook_deliveries_total[$window]))", by="outcome"),),
+    ),
+    Panel(
         id="job_lease_expiries",
         kind="series",
         title="Jobs whose lease ran out, per hour",
         section="jobs",
         from_postgres=True,
         limit=(5.0, "Alert"),
-        queries=(
-            SeriesQuery(
-                "3600 * sum(avg_over_time(apiome_jobs_lease_expiries_in_window[$window])) "
-                "/ max(avg_over_time(apiome_jobs_window_seconds[$window]))",
-                id="expired",
-                name="Leases expired",
-            ),
-        ),
+        queries=(SeriesQuery(Q_LEASES_EXPIRED, id="expired", name="Leases expired"),),
     ),
     Panel(
         id="failures_by_stage",
@@ -1848,6 +1916,25 @@ _PANELS: Tuple[Panel, ...] = (
                 name="In",
             ),
         ),
+    ),
+    Panel(
+        id="event_loop_delay",
+        kind="series",
+        title="Event loop delay, p99",
+        section="machines",
+        unit="ms",
+        limit=(100.0, "Warn"),
+        legend=(("studio", "UI"), ("browse", "Browse"), ("mcp", "MCP"), ("mock", "Mock")),
+        queries=(SeriesQuery(Q_EVENT_LOOP_DELAY, by="job"),),
+    ),
+    Panel(
+        id="rest_threads_busy",
+        kind="series",
+        title="REST worker threads busy",
+        section="machines",
+        unit="pct",
+        limit=(90.0, "Warn"),
+        queries=(SeriesQuery(Q_REQUEST_THREADS, id="busy", name="Busy"),),
     ),
     # Safety net
     Panel(

@@ -11,11 +11,15 @@ What each process publishes:
 
 * **Requests** (REST only, :class:`HttpMetrics`): request time as a histogram by route template,
   method and status class, so the replicas' buckets add up to one correct percentile; requests in
-  flight; 5xx answers; SQL statements per request, and their sum by route.
+  flight; 5xx answers; SQL statements per request, and their sum by route; requests by client; and
+  request threads busy, of the most there can be (OPS-1.12, #8185).
 * **Database pool** (every process): connections in use, the most allowed, and connections refused
   because the most were in use.
 * **Import and export** (every process that runs them): jobs, stage runs and failures by format,
-  stage and outcome, from :mod:`app.import_export_metrics`.
+  stage and outcome, from :mod:`app.import_export_metrics`; imports by outcome, from
+  :mod:`app.outcome_metrics`.
+* **Webhooks** (every process that delivers them): attempts by outcome.
+* **Leases** (a process that runs jobs or the scheduler): jobs whose lease ran out, by kind.
 * **Job runner** (a process that runs jobs): jobs finished by outcome, and slots by pool.
 * **Scheduler** (a process that runs the scheduler): whether it is the active one, its passes.
 * **Job queue** (the active scheduler only, so one process publishes it): waiting, oldest waiting,
@@ -24,7 +28,8 @@ What each process publishes:
 
 **Labels are bounded.** A route is the template the request matched (``/v1/projects/{tenant_slug}``)
 or ``unmatched``; a method is one of :data:`KNOWN_METHODS` or ``other``; a job kind is a registered
-kind or ``other``; a schedule is one this release runs. No label ever holds a workspace, a user, a
+kind or ``other``; a schedule is one this release runs; a client is one of
+:data:`app.outcome_metrics.CLIENTS`. No label ever holds a workspace, a user, a
 URL, an id or an error text, so an unknown path adds no series.
 
 Recording a request costs a few microseconds and never fails the request (:func:`observe_request`).
@@ -40,6 +45,7 @@ from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metri
 from prometheus_client.exposition import CONTENT_TYPE_LATEST, generate_latest
 
 from .logging_config import get_logger
+from .outcome_metrics import CLIENTS, client_label, imports, job_leases_expired, webhook_deliveries
 
 # No ``*_created`` series beside each counter and histogram: they would double the series kept and
 # no graph reads them.
@@ -162,6 +168,14 @@ class HttpMetrics:
             ("route", "method"),
             registry=None,
         )
+        self.client_requests = Counter(
+            "apiome_http_client_requests",
+            "Requests answered, by the kind of client that sent them.",
+            ("client",),
+            registry=None,
+        )
+        # Every client has a series from the start, at 0. Kept, so a request looks none up.
+        self._by_client = {client: self.client_requests.labels(client) for client in CLIENTS}
 
     def collectors(self) -> List[Any]:
         """The metric objects, to register in a registry."""
@@ -170,7 +184,9 @@ class HttpMetrics:
             self.server_errors,
             self.sql_statements,
             self.sql_statements_by_route,
+            self.client_requests,
             _InFlightCollector(),
+            _RequestThreadsCollector(),
         ]
 
     def observe(
@@ -181,6 +197,7 @@ class HttpMetrics:
         status_code: int,
         seconds: float,
         sql_statements: int,
+        client: str = OTHER,
     ) -> None:
         """Record one answered request.
 
@@ -190,6 +207,7 @@ class HttpMetrics:
             status_code: The status answered.
             seconds: Time to answer, in seconds.
             sql_statements: SQL statements the request ran.
+            client: The client that sent it (:func:`app.outcome_metrics.client_label`).
         """
         method_name = method_label(method)
         status = status_class(status_code)
@@ -200,6 +218,7 @@ class HttpMetrics:
             self.sql_statements_by_route.labels(route, method_name).inc(statements)
         if status == "5xx":
             self.server_errors.labels(route, method_name).inc()
+        self._by_client.get(client, self._by_client[OTHER]).inc()
 
 
 class _InFlightCollector:
@@ -215,6 +234,25 @@ class _InFlightCollector:
         family = GaugeMetricFamily("apiome_http_requests_in_flight", "Requests being answered now.")
         family.add_metric([], float(metrics.in_flight))
         yield family
+
+
+class _RequestThreadsCollector:
+    """Request threads busy and the most there can be (:func:`app.request_threads.request_threads_in_use`)."""
+
+    def collect(self) -> Iterator[Metric]:
+        from .request_threads import request_threads_in_use
+
+        threads = request_threads_in_use()
+        if threads is None:
+            return
+        busy, most = threads
+        family = GaugeMetricFamily("apiome_request_threads_busy", "Request worker threads busy now.")
+        # Less the one this collection is answered on (app.internal_metrics_routes is a plain function).
+        family.add_metric([], float(max(0, busy - 1)))
+        yield family
+        limit = GaugeMetricFamily("apiome_request_threads_max", "The most request worker threads there can be.")
+        limit.add_metric([], float(most))
+        yield limit
 
 
 # -------------------------------------------------------------------------------------------------
@@ -261,12 +299,14 @@ class ServiceCollector:
     def collect(self) -> Iterator[Metric]:
         """Every family; one that cannot be read is left out and logged, never raised."""
         tasks = set(self._tasks())
-        parts: List[Callable[[], Iterable[Metric]]] = [_db_pool_families, _import_export_families]
+        parts: List[Callable[[], Iterable[Metric]]] = [_db_pool_families, _import_export_families, _outcome_families]
         if "job_runner" in tasks:
             parts.append(_runner_families)
         if "job_scheduler" in tasks:
             parts.append(_scheduler_families)
             parts.append(self._queue_families)
+        if tasks & {"job_runner", "job_scheduler"}:
+            parts.append(_lease_families)
         for part in parts:
             try:
                 yield from list(part())
@@ -341,6 +381,35 @@ def _import_export_families() -> Iterable[Metric]:
     for labels, count in sorted(import_export_metrics.failures_by_stage().items()):
         stage_failures.add_metric(list(labels), float(count))
     return [jobs, stages, failures, stage_failures]
+
+
+def _outcome_families() -> Iterable[Metric]:
+    """Imports and webhook deliveries by outcome (:mod:`app.outcome_metrics`), every outcome listed."""
+    ended = CounterMetricFamily("apiome_imports", "Imports that ended, by outcome.", labels=("outcome",))
+    for outcome, count in imports.counts().items():
+        ended.add_metric([outcome], float(count))
+    attempts = CounterMetricFamily(
+        "apiome_webhook_deliveries", "Attempts at a webhook delivery, by outcome.", labels=("outcome",)
+    )
+    for outcome, count in webhook_deliveries.counts().items():
+        attempts.add_metric([outcome], float(count))
+    return [ended, attempts]
+
+
+def _lease_families() -> Iterable[Metric]:
+    """Jobs this process took back because their lease ran out, every registered kind listed."""
+    from .job_metrics import registered_kind_names
+
+    registered = frozenset(registered_kind_names())
+    by_kind = dict.fromkeys((*sorted(registered), OTHER), 0)
+    for kind, count in job_leases_expired.counts().items():
+        by_kind[_kind_label(kind, registered)] += count
+    family = CounterMetricFamily(
+        "apiome_job_leases_expired", "Jobs taken back because their lease ran out, by kind.", labels=("kind",)
+    )
+    for kind, count in by_kind.items():
+        family.add_metric([kind], float(count))
+    return [family]
 
 
 #: Job runner counters (:func:`app.job_runner.runner_status`) and their ``outcome`` label.
@@ -573,7 +642,7 @@ def observe_request(
     """Record one answered request in :data:`http_metrics`; never raises.
 
     Args:
-        scope: The request's ASGI scope, after routing (gives the route template).
+        scope: The request's ASGI scope, after routing (gives the route template and the client).
         method: The request's method.
         status_code: The status answered.
         seconds: Time to answer, in seconds.
@@ -586,6 +655,7 @@ def observe_request(
             status_code=status_code,
             seconds=seconds,
             sql_statements=sql_statements,
+            client=client_label(scope),
         )
     except Exception as exc:  # noqa: BLE001 - a metric must never fail the request it measures
         _log.warning("metrics.observe_failed", error=type(exc).__name__)

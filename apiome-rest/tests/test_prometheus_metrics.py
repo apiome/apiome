@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from prometheus_client.parser import text_string_to_metric_families
 
+from app import outcome_metrics, request_threads
 from app import prometheus_metrics as pm
 from app.import_export_metrics import import_export_metrics
 from app.main import app
@@ -141,6 +142,37 @@ def test_an_unknown_path_adds_no_new_series():
     assert UNMATCHED_ROUTE in {labels.get("route") for _, labels, _ in _samples(text)}
 
 
+def _by_client(text: str) -> Dict[str, float]:
+    """Requests by client in an exposition."""
+    return {labels["client"]: v for n, labels, v in _samples(text) if n == "apiome_http_client_requests_total"}
+
+
+def test_requests_are_counted_by_the_kind_of_client_that_sent_them():
+    before = _by_client(_rest_text())
+    assert set(before) == set(outcome_metrics.CLIENTS)
+    jwt = {"Authorization": "Bearer aaa.bbb.ccc"}
+    client.get("/livez", headers=jwt)
+    client.get("/livez", headers={"X-API-Key": "sk_x"})
+    client.get("/livez", headers={"X-API-Key": "sk_x", "User-Agent": "apiome-cli/1.2.3"})
+    client.get("/livez", headers={**jwt, "User-Agent": "apiome-cli/1.2.3 (ci)"})
+    after = _by_client(_rest_text())
+    grown = {name: after[name] - before[name] for name in after}
+    # `other`: the first reading of the metrics itself.
+    assert grown == {"web": 1.0, "api_key": 1.0, "cli": 1.0, "ci": 1.0, "other": 1.0}
+
+
+def test_a_made_up_client_adds_no_new_series():
+    client.get("/livez", headers={"User-Agent": "first"})
+    before = _series(_rest_text())
+    for _ in range(20):
+        made_up = uuid.uuid4().hex
+        client.get("/livez", headers={"User-Agent": f"{made_up}/1.0", "Authorization": f"{made_up} x"})
+        client.get("/livez", headers={"User-Agent": f"apiome-cli/{made_up}", "X-API-Key": made_up})
+    text = _rest_text()
+    assert _series(text) - before == set()
+    assert made_up not in text
+
+
 def test_a_failing_recorder_never_fails_the_request(monkeypatch):
     def boom(**_kwargs):
         raise RuntimeError("broken metric")
@@ -220,7 +252,10 @@ def test_two_rest_replicas_add_up_to_one_correct_p99():
 
 
 def test_collection_costs_under_one_percent_of_p95_request_time():
-    scope = {"route": app.routes[0]}
+    # The headers a browser's request reaches REST with: the client is worked out from them.
+    headers = [(f"x-header-{i}".encode(), b"a value of some length") for i in range(12)]
+    headers += [(b"user-agent", b"node"), (b"authorization", b"Bearer " + b"a" * 300 + b"." + b"b" * 600 + b".c")]
+    scope = {"route": app.routes[0], "path": "/livez", "headers": headers}
     for _ in range(200):  # warm up: the series exists, as it does after a replica's first request
         pm.observe_request(scope, method="GET", status_code=200, seconds=0.01, sql_statements=3)
     calls = 20000
@@ -236,7 +271,9 @@ def test_collection_costs_under_one_percent_of_p95_request_time():
         client.get("/livez")
         durations.append(time.perf_counter() - started)
     p95 = sorted(durations)[int(0.95 * len(durations)) - 1]
-    assert cost < 0.01 * p95, f"recording costs {cost * 1e6:.1f} µs, p95 of /livez is {p95 * 1e6:.0f} µs"
+    measured = f"recording costs {cost * 1e6:.1f} µs, p95 of /livez is {p95 * 1e6:.0f} µs"
+    print(measured)
+    assert cost < 0.01 * p95, measured
 
 
 # ── Every process: pool, import and export ──────────────────────────────────────────────────────
@@ -261,6 +298,78 @@ def test_import_and_export_failures_by_format_and_stage():
     assert failures == [{"kind": "import", "code": OTHER, "adapter": OTHER}]
     by_stage = [(labels, v) for n, labels, v in samples if n == "apiome_import_export_stage_failures_total"]
     assert by_stage == [({"kind": "import", "format": OTHER, "stage": OTHER}, 1.0)]
+
+
+def test_imports_and_webhook_deliveries_by_outcome_and_no_made_up_one():
+    def read() -> Dict[Tuple[str, str], float]:
+        return {
+            (n, labels["outcome"]): v
+            for n, labels, v in _samples(render(build_registry(service=_quiet_service())).decode())
+            if n in ("apiome_imports_total", "apiome_webhook_deliveries_total")
+        }
+
+    outcome_metrics.imports.reset()
+    outcome_metrics.webhook_deliveries.reset()
+    try:
+        before = read()
+        outcome_metrics.imports.add("imported_with_warnings")
+        outcome_metrics.imports.add(f"made-up-{uuid.uuid4().hex}")
+        outcome_metrics.count_webhook_delivery("retrying", 3)
+        outcome_metrics.count_webhook_delivery("dead_letter")
+        outcome_metrics.count_webhook_delivery("made-up")
+        after = read()
+    finally:
+        outcome_metrics.imports.reset()
+        outcome_metrics.webhook_deliveries.reset()
+    assert set(before) == {
+        *(("apiome_imports_total", o) for o in ("imported", "imported_with_warnings", "failed", OTHER)),
+        *(("apiome_webhook_deliveries_total", o) for o in ("delivered", "retried", "gave_up", OTHER)),
+    }
+    assert set(before.values()) == {0.0}
+    assert {key: v for key, v in after.items() if v} == {
+        ("apiome_imports_total", "imported_with_warnings"): 1.0,
+        ("apiome_imports_total", OTHER): 1.0,
+        ("apiome_webhook_deliveries_total", "retried"): 3.0,
+        ("apiome_webhook_deliveries_total", "gave_up"): 1.0,
+        ("apiome_webhook_deliveries_total", OTHER): 1.0,
+    }
+    assert set(after) == set(before)
+
+
+def test_request_threads_busy_out_of_the_most(monkeypatch):
+    import anyio
+
+    def read() -> Dict[str, float]:
+        text = render(build_registry(http=HttpMetrics(), service=_quiet_service())).decode()
+        return {n: v for n, _, v in _samples(text) if n.startswith("apiome_request_threads_")}
+
+    monkeypatch.setattr(request_threads, "_pool", None)
+    assert read() == {}, "a process that serves no requests has no such series"
+
+    async def busy() -> Dict[str, float]:
+        pool = anyio.CapacityLimiter(8)
+        monkeypatch.setattr(request_threads, "_pool", pool)
+        for borrower in range(4):
+            pool.acquire_on_behalf_of_nowait(borrower)
+        return read()
+
+    # The thread that answers the collection is not counted.
+    assert anyio.run(busy) == {"apiome_request_threads_busy": 3.0, "apiome_request_threads_max": 8.0}
+
+
+def test_the_request_threads_published_are_the_pool_rest_sized(monkeypatch):
+    import anyio
+    import anyio.to_thread
+
+    monkeypatch.setattr(request_threads, "_pool", None)
+
+    async def serve() -> Tuple[int, Tuple[int, int]]:
+        limit = request_threads.configure_request_thread_pool()
+        # Read where REST answers a collection: on a thread of that pool.
+        return limit, await anyio.to_thread.run_sync(request_threads.request_threads_in_use)
+
+    limit, in_use = anyio.run(serve)
+    assert in_use == (1, limit)
 
 
 def test_pool_exhaustion_is_counted(monkeypatch):
@@ -288,6 +397,28 @@ def test_pool_exhaustion_is_counted(monkeypatch):
 def test_no_job_metrics_without_job_tasks():
     names = {n for n, _, _ in _samples(render(build_registry(service=_quiet_service())).decode())}
     assert not any(n.startswith(("apiome_job", "apiome_scheduler", "apiome_schedule_")) for n in names)
+
+
+@pytest.mark.parametrize("task", ["job_runner", "job_scheduler"])
+def test_leases_that_ran_out_by_kind_and_no_made_up_one(task):
+    service = ServiceCollector(tasks=lambda: [task], queue_reader=lambda _w: ([], [], []))
+
+    def read() -> Dict[str, float]:
+        text = render(build_registry(service=service)).decode()
+        return {labels["kind"]: v for n, labels, v in _samples(text) if n == "apiome_job_leases_expired_total"}
+
+    outcome_metrics.job_leases_expired.reset()
+    try:
+        before = read()
+        outcome_metrics.job_leases_expired.add("export.run", 2)
+        outcome_metrics.job_leases_expired.add("made.up")
+        outcome_metrics.job_leases_expired.add("made.up.too")
+        after = read()
+    finally:
+        outcome_metrics.job_leases_expired.reset()
+    assert set(before.values()) == {0.0} and {"export.run", OTHER} <= set(before)
+    assert set(after) == set(before)
+    assert {kind: v for kind, v in after.items() if v} == {"export.run": 2.0, OTHER: 2.0}
 
 
 def test_worker_publishes_jobs_by_outcome_and_slots_by_pool(monkeypatch):
