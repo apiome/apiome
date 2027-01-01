@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.810.0
+  version: 1.811.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -57710,7 +57710,7 @@ paths:
                         type: string
                         format: date-time
                         description: Observed At timestamp (ISO 8601).
-                        example: '2027-01-01T06:38:26Z'
+                        example: '2027-01-01T07:17:26Z'
                       method:
                         type: string
                         example: GET
@@ -126403,8 +126403,23 @@ paths:
       tags:
       - monitor
       summary: Read a table panel
-      description: Read the rows of a named table panel, worked out over the time
+      description: 'Read the rows of a named table panel, worked out over the time
         range as a whole.
+
+
+        `backups` has no range: it is always today and the 29 nights before it (UTC
+        days), one row a night.
+
+        `state` is `taken` (a full backup was made; the row has its size and how long
+        it took), `missed`
+
+        (the night is over and none was) or `none` (before the first backup, or today
+        with none yet).
+
+        `restore` is the last practised restore. It is read from the backup directory,
+        and is
+
+        `unavailable` when none is set or it cannot be read.'
       operationId: get_monitor_table_v1_monitor_table__panel__get
       parameters:
       - name: panel
@@ -133024,13 +133039,13 @@ components:
           format: date-time
           title: Started At
           description: When the step's first send began.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the step's last send finished.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       additionalProperties: false
       type: object
       required:
@@ -133186,13 +133201,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run finished.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         steps:
           items:
             $ref: '#/components/schemas/ArazzoStepResult'
@@ -138844,7 +138859,7 @@ components:
           format: date-time
           title: Captured At
           description: Captured At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         via:
           type: string
           enum:
@@ -139014,7 +139029,7 @@ components:
           format: date-time
           title: Last Reported At
           description: Last Reported At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       type: object
       required:
       - operation
@@ -139159,7 +139174,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         revoked_at:
           anyOf:
           - type: string
@@ -139288,7 +139303,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         revoked_at:
           anyOf:
           - type: string
@@ -139396,13 +139411,13 @@ components:
           format: date-time
           title: First Call At
           description: First Call At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         last_call_at:
           type: string
           format: date-time
           title: Last Call At
           description: Last Call At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         call_count:
           type: integer
           title: Call Count
@@ -139424,7 +139439,7 @@ components:
           format: date-time
           title: Expires At
           description: When the session goes, unless more calls arrive.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         field_usage:
           $ref: '#/components/schemas/CaptureFieldUsageTotals'
           description: 'Field-usage reports received (PFX-9.8); `operations: 0` means
@@ -143637,7 +143652,7 @@ components:
           format: date-time
           title: Started At
           description: Started At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         completed_at:
           anyOf:
           - type: string
@@ -145076,7 +145091,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       type: object
       required:
       - api_key
@@ -145119,7 +145134,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         workspaces:
           items:
             $ref: '#/components/schemas/CliLoginWorkspace'
@@ -145607,7 +145622,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -145790,7 +145805,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -147163,13 +147178,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         duration_ms:
           type: integer
           minimum: 0.0
@@ -150151,7 +150166,7 @@ components:
           type: string
           title: Operation Uuid
           description: The apiome.path_operation UUID.
-          example: da8a7bb2-ec33-450a-be70-9a0f796612e1
+          example: 9678252c-58bf-4de7-9835-29747261288a
         method:
           type: string
           title: Method
@@ -155262,7 +155277,7 @@ components:
           type: string
           title: Deleted At
           description: Deleted At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         deleted_by:
           anyOf:
           - type: string
@@ -155503,7 +155518,7 @@ components:
           type: string
           title: Generated At
           description: Statement timestamp (ISO-8601, UTC).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         envelope:
           additionalProperties: true
           type: object
@@ -157743,7 +157758,7 @@ components:
           format: date-time
           title: Synchronized At
           description: When `commit_sha` / `source_digest` last moved.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         browse_url:
           anyOf:
           - type: string
@@ -164622,7 +164637,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         reports:
           items:
             $ref: '#/components/schemas/ExportRunTargetReport'
@@ -164847,7 +164862,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       additionalProperties: false
       type: object
       required:
@@ -166421,7 +166436,7 @@ components:
           format: date-time
           title: Last Activity At
           description: Last Activity At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         comments:
           items:
             $ref: '#/components/schemas/FeedbackComment'
@@ -176211,7 +176226,7 @@ components:
           format: date-time
           title: Started At
           description: When the run started.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         finished_at:
           anyOf:
           - type: string
@@ -176375,12 +176390,12 @@ components:
           type: string
           title: Acquired At
           description: When it was taken (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         expires_at:
           type: string
           title: Expires At
           description: When it lapses without a heartbeat (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         takeover:
           anyOf:
           - $ref: '#/components/schemas/TakeoverRecord'
@@ -183264,7 +183279,7 @@ components:
           format: date-time
           title: Checked At
           description: Checked At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         status:
           type: string
           title: Status
@@ -184409,7 +184424,7 @@ components:
           type: string
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         client_id:
           type: string
           title: Client Id
@@ -191843,7 +191858,7 @@ components:
         unit:
           type: string
           title: Unit
-          description: '`text`, or the unit of its numbers.'
+          description: '`text`, `bytes`, or the unit of its numbers.'
           example: example
       type: object
       required:
@@ -192107,6 +192122,13 @@ components:
             description: Monitor Panel Answer schema.
           title: Events
           description: '`events`: the events, oldest first.'
+        restore:
+          anyOf:
+          - $ref: '#/components/schemas/MonitorRestore'
+          - type: 'null'
+            description: Monitor Panel Answer schema.
+          description: '`backups`: the last practised restore; absent when none was
+            ever practised.'
       type: object
       required:
       - panel
@@ -192146,7 +192168,8 @@ components:
         source:
           type: string
           title: Source
-          description: '`metrics` (the metrics database) or `postgres`.'
+          description: '`metrics` (the metrics database), `postgres` or `backups`
+            (the backup directory).'
           example: human
         chart:
           anyOf:
@@ -192233,6 +192256,35 @@ components:
       - retention_days
       title: MonitorPanelList
       description: The panels and the ranges.
+    MonitorRestore:
+      properties:
+        backup_id:
+          anyOf:
+          - type: string
+            description: Monitor Restore schema.
+          - type: 'null'
+            description: Monitor Restore schema.
+          title: Backup Id
+          description: The backup that was restored.
+        practised_at:
+          type: string
+          title: Practised At
+          description: When it finished, ISO 8601.
+          example: '2027-01-01T07:17:26Z'
+        result:
+          anyOf:
+          - type: string
+            description: Monitor Restore schema.
+          - type: 'null'
+            description: Monitor Restore schema.
+          title: Result
+          description: '`pass`, `warn` (over the time or data-loss target) or `fail`.'
+      type: object
+      required:
+      - practised_at
+      title: MonitorRestore
+      description: The last practised restore, from the record `backup drill` writes
+        beside the backup.
     MonitorRow:
       properties:
         id:
@@ -192346,7 +192398,7 @@ components:
           format: date-time
           title: Expires At
           description: When the session ends by itself.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       type: object
       required:
       - subject
@@ -194963,7 +195015,7 @@ components:
           type: string
           title: Generated At
           description: When this rollup was computed (it is computed on every read).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         counts:
           $ref: '#/components/schemas/PactHealthCounts'
           description: Pairs per state.
@@ -195103,7 +195155,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -195261,7 +195313,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -196526,7 +196578,7 @@ components:
           type: string
           title: Generated At
           description: When this was computed.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         pair:
           $ref: '#/components/schemas/PactPairHealth'
           description: The pair's health over the whole window.
@@ -203062,7 +203114,7 @@ components:
           title: Expires At
           description: When the consent stops authorizing runs. Required, timezone-aware,
             in the future.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         profiles_allowed:
           items:
             type: string
@@ -203137,13 +203189,13 @@ components:
           format: date-time
           title: Approved At
           description: When it was granted.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         expires_at:
           type: string
           format: date-time
           title: Expires At
           description: When it stops authorizing runs.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         profiles_allowed:
           items:
             type: string
@@ -207211,7 +207263,7 @@ components:
           type: string
           title: Taken At
           description: When the score was taken (ISO-8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         source:
           type: string
           title: Source
@@ -207765,7 +207817,7 @@ components:
           format: date-time
           title: Session Expires At
           description: When the current session ends.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       additionalProperties: false
       type: object
       required:
@@ -207788,7 +207840,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         return_to:
           anyOf:
           - type: string
@@ -213745,7 +213797,7 @@ components:
           format: date-time
           title: Resolved At
           description: When the target was resolved.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       additionalProperties: false
       type: object
       required:
@@ -217383,13 +217435,13 @@ components:
           format: date-time
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         last_seen_at:
           type: string
           format: date-time
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       additionalProperties: false
       type: object
       required:
@@ -217532,7 +217584,7 @@ components:
           format: date-time
           title: Received At
           description: Received At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         accepted:
           type: integer
           title: Accepted
@@ -228005,12 +228057,12 @@ components:
           type: string
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         last_seen_at:
           type: string
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
       additionalProperties: false
       type: object
       required:
@@ -229720,7 +229772,7 @@ components:
           format: date-time
           title: Detected At
           description: Detected At timestamp (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         detected_by:
           anyOf:
           - type: string
@@ -230804,7 +230856,7 @@ components:
           type: string
           title: Requested At
           description: When they asked (ISO 8601).
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         can_force_after:
           type: string
           title: Can Force After
@@ -238177,13 +238229,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2027-01-01T06:38:26Z'
+          example: '2027-01-01T07:17:26Z'
         outcome:
           anyOf:
           - type: string

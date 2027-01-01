@@ -1,6 +1,6 @@
 ---
 title: Read the Operations dashboard
-description: Key figures, service health, Traffic, Jobs and Database on the monitor site.
+description: Service health, Traffic, Jobs, Database, machines and the safety net on the monitor site.
 sidebar_position: 3.6
 tags: [admin, operations]
 ---
@@ -58,6 +58,8 @@ is ready:
   moment in the past you are reading.
 - **While the tab is hidden** it asks nothing. It reads again at once when you come back.
 - **Panels out of view are not asked for.** A panel is first read when you scroll near it.
+- **Two panels do not follow the range**: the disk forecast and the backups always show the last 30
+  days.
 
 ## The six key figures
 
@@ -74,7 +76,8 @@ Each figure is for the whole range. The line under it compares it with the range
 
 *No reading* means the range holds no reading for that figure. **Last backup** reads the manifests
 the backup tooling writes to its directory (the runbook `docs/runbooks/BACKUP_AND_DR.md`); it says
-*No reading* when no directory is set or no backup is found there.
+*No reading* when no directory is set or no backup is found there. [Safety net](#safety-net) shows
+each of the 30 nights.
 
 ## Service health
 
@@ -181,6 +184,87 @@ PostgreSQL, as it sees itself. These panels need the collector for PostgreSQL
 | **Dead rows by table** | Dead rows in percent of the live ones. The dashed line is where PostgreSQL vacuums a table by itself (`autovacuum_vacuum_scale_factor`) |
 | **Size by table** | The largest tables with their indexes, and every other table as *Other* |
 
+## Machines and storage
+
+Each container against its own limit, the disks and the network. These panels need the collectors for
+the containers and the machine ([Metrics history](./operating-apiome.mdx#metrics-history)).
+
+<Screenshot id="monitor-operations-machines" alt="The Machines and storage section of the Operations page: a small chart of processor use and one of memory for each of ten containers, the disk used over 30 days with a dashed forecast and the words 71% now, 90% in about 46 days, between 31 and 79, and the network at the proxy" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Processor by container, % of its limit** | One small chart for each container, all on the same scale from 0 to 100%. At 100% the container is held back. Each says its value now and its peak in the range |
+| **Memory by container, % of its limit** | The same for memory. A container that reaches 100% is stopped and started again |
+| **Disk used, with 30-day forecast** | The fullest disk over the last 30 days, and where it is heading. See below |
+| **Network at the proxy** | Megabytes per second out of and into the proxy |
+
+- **▲ before a peak** means the container reached 85% of its limit or more in the range.
+- **A name that ends in *(of the machine)*** is a container with no limit set. Its chart is in percent
+  of the whole machine, so it stays low.
+- Pointing at one small chart reads every container at that moment.
+
+### The disk forecast
+
+The solid line is what was measured. The dashed line carries the trend of the last 30 days on from
+today. The shaded band is how far off that may be: it widens with distance. The dashed line across
+is 90%, the level to act by.
+
+The words on the chart are the answer: ***71% now, 90% in about 46 days, between 31 and 79***.
+
+| The chart says | It means |
+| --- | --- |
+| *90% in about 46 days, between 31 and 79* | The trend reaches 90% in 46 days. The band reaches it in 31 days at the soonest and 79 at the latest. Plan for the soonest |
+| *already over 90%* | Act now |
+| *not heading for 90%* | The disk is level or emptying |
+| *90% more than a year away* | It fills too slowly to give a date |
+| *No forecast yet: 3 days of readings, and it takes 7* | Under a week of history. The page draws what was measured and forecasts nothing |
+
+- **The range is narrow when the disk fills steadily** and wide when its readings jump about. A large
+  file that lands in one day moves the starting point at once and the trend slowly.
+- **With more than one disk the panel draws one**, and names it beside the title: a disk already over
+  90% first, then the one that reaches 90% soonest, then the fullest.
+- **It always reads 30 days**, whatever range the page shows. It does not zoom.
+- **Data** lists the measured readings, then the forecast a week at a time with its range.
+
+## Safety net
+
+What fails quietly, weeks before anybody feels it: backups, certificates and the public edge.
+
+<Screenshot id="monitor-operations-safety" alt="The Safety net section of the Operations page: a bar for each of 30 nights of backups with a cross on the night that was missed and the words One night missed, last restore practised 19 days ago; certificate days left for seven hostnames with a warning on the one that has 22 days; requests refused at the proxy; and sign-ins per minute" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Backups, last 30 nights** | A bar for each night with a full backup, as tall as the backup is large. A red **✕** marks a night with none. The line under the bars counts the missed nights and says when a restore was last practised |
+| **Certificate days left** | Each hostname the proxy holds a certificate for, the soonest to end first. A full bar is 90 days |
+| **Refused at the proxy, per minute** | `404` for an internal path, `413` for a body over the size limit, and `429` for a rate limit, stacked |
+| **Sign-ins per minute** | Succeeded and failed, stacked. Many failures at once is someone guessing passwords |
+
+### Backups
+
+- **A night is a day in UTC.** It counts when a **full** backup was taken on it. A data-record export
+  does not count.
+- **A skipped backup shows as missed the next day.** Today has no bar until its backup is taken, and
+  no cross before the day is over.
+- **Nights before the first backup are empty**, not missed.
+- **Point at a bar** to read its night, size and how long the backup took. **Data** lists all 30.
+- ***Last restore practised 19 days ago*** comes from the record each `apiome-db backup drill` writes.
+  The line adds *and it failed* when the restore failed, and *over its time or data-loss target* when
+  it passed too slowly or from a backup that was too old. *No restore has been practised* means
+  that a backup has never been tried.
+
+This panel reads the backup directory (`APIOME_BACKUP_DIR`), not the metrics database, so it works when
+the metrics database is down. How to take a backup and practise a restore: the runbook
+`docs/runbooks/BACKUP_AND_DR.md`.
+
+### Certificates
+
+A certificate with **under 30 days left** is marked **⚠** beside its days, its bar turns amber, and the
+line under the list names it: *Under 30 days left: mock.example.com. The proxy should have renewed it by
+now.* The proxy renews a certificate about 30 days before it ends, so a marked one means that renewal
+is failing. Check the proxy's log for that hostname.
+
+*Ended* means that the certificate has expired: browsers refuse that hostname now.
+
 ## Limit lines
 
 A dashed line with a name is a limit. In Jobs and Database it is the value your installation is set
@@ -223,6 +307,12 @@ out, and then nobody can tell.
 | --- | --- | --- |
 | *Loading…* in a panel | Its first answer has not arrived | Wait |
 | *No readings in this range yet.* | The metrics database answers and holds nothing for this panel in the range | On a new installation, wait for the first collections. Otherwise check that the service publishes ([Metrics history](./operating-apiome.mdx#metrics-history)) |
+| *No disk has been read in the last 30 days.* | The machine's collector has sent no disk reading | Check the `node` collector ([Metrics history](./operating-apiome.mdx#metrics-history)) |
+| *No forecast yet: … days of readings, and it takes 7* | The disk has under a week of history | Wait. The forecast appears by itself |
+| *Unavailable. No backup directory is set for this installation.* | `APIOME_BACKUP_DIR` is not set for apiome-rest | Set it to the directory the backup tooling writes to |
+| *Unavailable. The backup directory could not be read.* | apiome-rest cannot open that directory | Check that it is mounted into apiome-rest and readable |
+| *No backup yet.* | The directory holds no backup | Take the first backup (the runbook `docs/runbooks/BACKUP_AND_DR.md`) |
+| *No certificate is being read.* | The certificate collector sent nothing in the range | Check the `certificates` collector ([Metrics history](./operating-apiome.mdx#metrics-history)) |
 | *REST is not being collected* (or another service) | The metrics database got no answer from that service at the end of the range. Its lines show a gap | Check that the service runs, then its target in the metrics database |
 | *Database unreachable since …* | PostgreSQL does not answer. Its panels stop there; the others carry on | [When the database cannot be reached](#when-the-database-cannot-be-reached) |
 | *No readings* on a shaded part of a chart | PostgreSQL gave no reading after that moment | The same |
@@ -235,9 +325,10 @@ again.
 
 ## What is not on the page yet
 
-Later releases of 1.1 add the sections for machines and storage and the safety net, a count of alerts
-firing among the key figures, requests per second by client in Traffic, webhook deliveries and lost
-leases in Jobs, and a table of statements in Database. A job type does not link to its jobs yet.
+Later releases of 1.1 add a count of alerts firing among the key figures and a strip of alerts in
+Safety net, requests per second by client in Traffic, webhook deliveries and lost leases in Jobs, a
+table of statements in Database, and a table of containers with their restarts in Machines and
+storage. A job type does not link to its jobs yet.
 
 ## Try it on the test stack
 
@@ -247,6 +338,9 @@ scripts/test-stack.sh up --with metrics
 
 Open `http://localhost:3000/monitor` and sign in with `apiome-monitor-dev`. The stack writes 35 days
 of history with a slow stretch 2 hours 40 minutes before now, so every panel has something to show.
+It also writes 30 nights of backups with one night missed 12 nights ago and a restore practised 19 days
+ago ([Test a change](./test-a-change.mdx#the-backups)). The history holds a disk at 71% that gains 0.42
+points a day, and a certificate for `docs.customer.example` with 18 days left.
 To stop a worker and watch it arrive, start the stack [with a worker of its own](./test-a-change.mdx#a-worker-of-its-own).
 [Test a change](./test-a-change.mdx#the-metrics-database) lists what else the history holds, and how to
 write a slow route into it while the page is open.

@@ -23,6 +23,7 @@ import '@testing-library/jest-dom';
 
 import {
   ForecastChart,
+  forecast,
   HealthStrip,
   HeatmapChart,
   MatrixChart,
@@ -536,27 +537,54 @@ describe('ForecastChart', () => {
   const DAY = 86_400_000;
   const times = Array.from({ length: 31 }, (_, i) => START + (i - 30) * DAY);
 
-  it('says when the trend crosses the threshold, on the chart and in its label', () => {
+  it('says when the trend crosses the threshold and how sure that is, on the chart and in its label', () => {
     renderPage(
       <ForecastChart title="Disk" times={times} values={times.map((_, i) => 50 + i)} threshold={{ value: 90, label: 'Act by' }} />,
     );
     const panel = screen.getByRole('region', { name: 'Disk' });
-    expect(panel).toHaveTextContent('80% now, 90% in about 10 days');
+    expect(panel).toHaveTextContent('80% now, 90% in about 10 days, between 7 and 17');
     expect(panel).toHaveTextContent('Act by 90%');
-    expect(panel.querySelector('svg')!.getAttribute('aria-label')).toBe('Disk: 80% now, 90% in about 10 days');
+    expect(panel.querySelector('svg')!.getAttribute('aria-label')).toBe('Disk: 80% now, 90% in about 10 days, between 7 and 17');
+    expect(panel.querySelector('.ops-forecast__band')!.getAttribute('d')).toMatch(/^M/);
     fireEvent.click(screen.getByRole('button', { name: 'Data for Disk' }));
     expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
       'Day',
       'Measured',
       'Forecast',
     ]);
+    // Four weeks ahead fit in the 30 days drawn, each with its range.
+    const ahead = within(screen.getByRole('table')).getAllByRole('row').filter((row) => / to /.test(row.textContent ?? ''));
+    expect(ahead).toHaveLength(4);
   });
 
-  it('forecastSentence covers over, flat, soon and beyond the drawn horizon', () => {
-    expect(forecastSentence('pct', 95, null, 0, 90)).toBe('95% now, already over 90%');
-    expect(forecastSentence('pct', 50, null, 0, 90)).toBe('50% now, not heading for 90%');
-    expect(forecastSentence('pct', 73, 39 * DAY, 0, 90)).toBe('73% now, 90% in about 39 days');
-    expect(forecastSentence('pct', 89, DAY / 3, 0, 90)).toBe('89% now, 90% in about 1 day');
+  it('draws no forecast from under a week of readings, and says how many days there are', () => {
+    const few = times.slice(0, 4);
+    renderPage(<ForecastChart title="Disk" times={few} values={few.map((_, i) => 50 + i)} threshold={{ value: 90, label: 'Act by' }} />);
+    const panel = screen.getByRole('region', { name: 'Disk' });
+    expect(panel).toHaveTextContent('53% now. No forecast yet: 3 days of readings, and it takes 7');
+    expect(panel.querySelector('.ops-forecast__band')!.getAttribute('d')).toBe('');
+    expect(panel.querySelector('.ops-line--previous')!.getAttribute('d')).toBe('');
+    // What was measured is still drawn, and still in the table; no forecast row is.
+    expect(panel.querySelector('.ops-line:not(.ops-line--previous)')!.getAttribute('d')).toMatch(/^M/);
+    fireEvent.click(screen.getByRole('button', { name: 'Data for Disk' }));
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(1 + few.length);
+    expect(screen.getByRole('dialog')).toHaveTextContent('A forecast takes a week of them');
+  });
+
+  it('forecastSentence covers over, flat, soon, far, a short history and no reading', () => {
+    const at = (values: (number | null)[]) => forecast(values.map((_, i) => i * DAY), values, 90);
+    const rising = (from: number, perDay: number, count = 31) => Array.from({ length: count }, (_, i) => from + i * perDay);
+    expect(forecastSentence('pct', at(rising(65, 1)), 90)).toBe('95% now, already over 90%');
+    expect(forecastSentence('pct', at(rising(50, 0)), 90)).toBe('50% now, not heading for 90%');
+    expect(forecastSentence('pct', at(rising(80, -1)), 90)).toBe('50% now, not heading for 90%');
+    expect(forecastSentence('pct', at(rising(58, 0.5)), 90)).toBe('73% now, 90% in about 34 days, between 24 and 57');
+    expect(forecastSentence('pct', at(rising(59, 1)), 90)).toBe('89% now, 90% in about 1 day, between 1 and 2');
+    expect(forecastSentence('pct', at(rising(20, 0.3)), 90)).toBe('29% now, 90% in about 203 days, between 145 and 339');
+    expect(forecastSentence('pct', at(rising(20, 0.2)), 90)).toBe('26% now, 90% in about 320 days, between 229 and more than a year');
+    expect(forecastSentence('pct', at(rising(20, 0.01)), 90)).toBe('20% now, 90% more than a year away');
+    expect(forecastSentence('pct', at(rising(50, 1, 2)), 90)).toBe('51% now. No forecast yet: 1 day of readings, and it takes 7');
+    expect(forecastSentence('pct', at([null, null]), 90)).toBe('No readings yet');
   });
 });
 

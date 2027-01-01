@@ -10,8 +10,11 @@
  * rate, error budget, requests in flight, statements per request, open streams and the slowest
  * routes. Then (OPS-1.9, #8180) **Jobs**: the queue, the worker's slots, run time, outcomes, scheduler
  * lag and failures by format and stage; and **Database**: connections, statements, locks, cache,
- * transactions, the write-ahead log and the tables. A limit line is the value the monitor API
- * answers with the panel, which reads it from the installation's own settings.
+ * transactions, the write-ahead log and the tables. Then (OPS-1.10, #8181) **Machines and storage**:
+ * processor and memory by container against its limit, the disk with its 30-day forecast, and the
+ * network at the proxy; and **Safety net**: 30 nights of backups with the last practised restore,
+ * certificate days left, requests refused at the proxy and sign-ins. A limit line is the value the
+ * monitor API answers with the panel, which reads it from the installation's own settings.
  *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
  *   (`useMonitorPanels.ts`). Only the panels in view are asked for.
@@ -36,11 +39,13 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@lib/utils';
 import {
+  ForecastChart,
   HealthStrip,
   HeatmapChart,
   MatrixChart,
   OpsTimeProvider,
   OpsTimeToolbar,
+  SmallMultiples,
   TimeChart,
   formatReading,
   formatTime,
@@ -56,16 +61,18 @@ import {
   COLLECTORS_PANEL,
   DATABASE_CHECK_MS,
   DATABASE_PANEL,
+  DISK_ACT_BY,
   KEY_FIGURES_PANEL,
+  METRICS_PANELS,
   OPERATIONS_RANGES,
   OPERATIONS_SECTIONS,
-  SECTION_PANELS,
   TIMELINE_PANEL,
   alignedSeries,
   answerableZoom,
   axisStart,
   chartSeries,
   databaseState,
+  diskToForecast,
   eventMarks,
   healthRows,
   keyFigures,
@@ -73,6 +80,7 @@ import {
   listInWords,
   matrixCounts,
   metricsDatabaseDown,
+  multipleItems,
   noWorkerSince,
   panelsToAsk,
   parseView,
@@ -88,6 +96,7 @@ import {
   type PanelSpec,
   type RangeId,
 } from './operationsModel';
+import { BackupNights, CertificateDays } from './SafetyPanels';
 import { useInView, useMonitorPanels, type WatchSlot } from './useMonitorPanels';
 
 /** The guide to this page, on the documentation site. */
@@ -98,6 +107,9 @@ const RANGE_CHOICES = OPERATIONS_RANGES.map(({ id, label }) => ({ id, label }));
 
 /** What a chart calls the source of the panels that stop when it does. */
 const POSTGRES = 'PostgreSQL';
+
+/** What the disk forecast says when the machine has reported no disk. */
+const NO_DISK = 'No disk has been read in the last 30 days.';
 
 /** The grid class of a slot, by its columns. */
 const SLOT_CLASS: Readonly<Record<number, string>> = {
@@ -291,9 +303,7 @@ function Operations({
   }, []);
 
   const notCollected = servicesNotCollected(answers[COLLECTORS_PANEL]);
-  const databaseDown = metricsDatabaseDown(
-    [KEY_FIGURES_PANEL, COLLECTORS_PANEL, ...SECTION_PANELS.map((panel) => panel.id)].map((name) => answers[name]),
-  );
+  const databaseDown = metricsDatabaseDown(METRICS_PANELS.map((name) => answers[name]));
   const clock = (t: number) => formatTime(t, 0, timeZone);
 
   return (
@@ -371,7 +381,7 @@ function Operations({
                   busy={stale.has(spec.id)}
                   className={SLOT_CLASS[spec.span]}
                 >
-                  <Panel spec={spec} answers={answers} clock={clock} />
+                  <Panel spec={spec} answers={answers} clock={clock} now={now} />
                 </Slot>
               ))}
             </div>
@@ -453,16 +463,19 @@ function KeyFigures({ answer }: { answer: PanelAnswer | undefined }) {
  * @param props.spec The panel.
  * @param props.answers Every answer the page holds (a panel may draw from another's).
  * @param props.clock Writes a time as the rest of the page does.
+ * @param props.now When the page last asked, in epoch milliseconds.
  * @returns The panel.
  */
 function Panel({
   spec,
   answers,
   clock,
+  now,
 }: {
   spec: PanelSpec;
   answers: Readonly<Record<string, PanelAnswer>>;
   clock: (t: number) => string;
+  now: number;
 }) {
   const answer = answers[spec.id];
   const testId = `monitor-panel-${spec.id}`;
@@ -510,7 +523,13 @@ function Panel({
   if (answer.status === 'no_data' && !stopped) {
     return (
       <PanelWords spec={spec} state="no-data" testId={testId}>
-        No readings in this range yet. They appear here once the services have been collected.
+        {spec.draw === 'backups'
+          ? 'No backup yet. The nights appear here once the first backup is taken.'
+          : spec.draw === 'certificates'
+            ? 'No certificate is being read. They appear here once the proxy holds one.'
+            : spec.draw === 'forecast'
+              ? NO_DISK
+              : 'No readings in this range yet. They appear here once the services have been collected.'}
       </PanelWords>
     );
   }
@@ -546,6 +565,31 @@ function Panel({
         </PanelWords>
       );
     }
+    case 'multiples':
+      return <SmallMultiples title={spec.title} times={times} items={multipleItems(answer)} span={spec.span} testId={testId} />;
+    case 'forecast': {
+      const disk = diskToForecast(answer);
+      return disk ? (
+        <ForecastChart
+          title={spec.title}
+          source={disk.why}
+          times={times}
+          values={disk.values}
+          threshold={{ value: DISK_ACT_BY, label: 'Act by' }}
+          height={spec.height}
+          span={spec.span}
+          testId={testId}
+        />
+      ) : (
+        <PanelWords spec={spec} state="no-data" testId={testId}>
+          {NO_DISK}
+        </PanelWords>
+      );
+    }
+    case 'backups':
+      return <BackupNights title={spec.title} answer={answer} now={now} span={spec.span} testId={testId} />;
+    case 'certificates':
+      return <CertificateDays title={spec.title} answer={answer} span={spec.span} testId={testId} />;
     default: {
       const silentSince = spec.id === 'worker_slots_in_use' ? noWorkerSince(answer) : null;
       return (

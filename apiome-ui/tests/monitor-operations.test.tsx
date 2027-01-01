@@ -8,6 +8,9 @@
  *     design's order;
  *   - Jobs and Database (OPS-1.9, #8180): their panels in the design's order, limit lines at the value
  *     the answer carries, one cursor across every section, a stopped worker, no failure to count;
+ *   - Machines and storage, and Safety net (OPS-1.10, #8181): their panels in the design's order, the disk
+ *     forecast with its range and the 30 days it is asked for in every view, a missed night, the last
+ *     practised restore, and a certificate under 30 days marked with an icon and words;
  *   - **a copied address opens the same range and zoom**, and the address follows the view;
  *   - **panels out of view are not asked for**;
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
@@ -35,7 +38,16 @@ jest.mock('next/navigation', () => ({
 import OperationsDashboard from '../src/app/monitor/operations/OperationsDashboard';
 import { RETRY_AFTER_MS } from '../src/app/monitor/operations/useMonitorPanels';
 import type { PanelAnswer } from '../src/app/monitor/operations/operationsModel';
-import { ANSWERS_END, ANSWER_TIMES, askedPanels, databaseRow, jsonAnswer, monitorAnswers, stopPostgres } from './helpers/monitor-answers';
+import {
+  ANSWERS_END,
+  ANSWER_TIMES,
+  MISSED_NIGHT,
+  askedPanels,
+  databaseRow,
+  jsonAnswer,
+  monitorAnswers,
+  stopPostgres,
+} from './helpers/monitor-answers';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
 const HOUR = 3_600_000;
@@ -229,6 +241,8 @@ describe('Jobs and Database', () => {
       'Traffic what users feel',
       'Jobs worker, scheduler and queue',
       'Database PostgreSQL',
+      'Machines and storage each container against its limit',
+      'Safety net backups, certificates and the public edge',
     ]);
     expect(headings('monitor-jobs')).toEqual([
       'Waiting jobs by type',
@@ -340,14 +354,207 @@ describe('Jobs and Database', () => {
   });
 });
 
+describe('Machines and storage, and Safety net', () => {
+  const panel = (name: string) => screen.getByTestId(`monitor-panel-${name}`);
+  const headings = (section: string) =>
+    within(screen.getByTestId(section)).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+
+  it('draws both sections last, in the design’s order', async () => {
+    await open();
+    await settle();
+    expect(headings('monitor-machines')).toEqual([
+      'Processor by container, % of its limit',
+      'Memory by container, % of its limit',
+      'Disk used, with 30-day forecast',
+      'Network at the proxy',
+    ]);
+    expect(headings('monitor-safety')).toEqual([
+      'Backups, last 30 nights',
+      'Certificate days left',
+      'Refused at the proxy, per minute',
+      'Sign-ins per minute',
+    ]);
+  });
+
+  it('draws each container against its limit, and flags one that came close to it', async () => {
+    await open('?range=1h');
+    await settle();
+    const cells = [...panel('container_cpu').querySelectorAll('.ops-multiples__cell')].map((cell) => cell.textContent);
+    expect(cells).toHaveLength(10);
+    expect(cells).toContain('workernow 42%, peak ▲ 97%');
+    expect(cells).toContain('schedulernow 3%, peak 4%');
+    // A container without a limit is measured against the machine, and says so.
+    expect(cells).toContain('caddy (of the machine)now 1%, peak 2%');
+    expect(within(panel('container_memory')).getByText('now 58%, peak ▲ 88%')).toBeInTheDocument();
+  });
+
+  it('forecasts the disk from 30 days in every view, and says how sure it is', async () => {
+    await open('?range=1h');
+    await settle();
+    const disk = panel('disk_used');
+    const sentence = '71% now, 90% in about 46 days, between 31 and 79';
+    expect(disk).toHaveTextContent(sentence);
+    expect(disk.querySelector('svg')).toHaveAttribute('aria-label', `Disk used, with 30-day forecast: ${sentence}`);
+    expect(disk).toHaveTextContent('Act by 90%');
+    // Two disks are read: the panel says which one it draws, and why.
+    expect(disk).toHaveTextContent('/, the first to fill of 2 disks');
+    const thirtyDays = requests.map((url) => new URL(url, 'http://localhost').searchParams).filter((query) => query.get('range') === '30d');
+    expect(thirtyDays.map((query) => query.getAll('panel'))).toEqual([['disk_used', 'backups']]);
+
+    // Another range asks the view's panels again, and leaves the 30 days as they are.
+    const before = requests.length;
+    fireEvent.click(screen.getByRole('button', { name: '24h' }));
+    await settle();
+    const after = requests.slice(before).flatMap(askedPanels);
+    expect(after).toContain('proxy_network');
+    expect(after).not.toContain('disk_used');
+    expect(after).not.toContain('backups');
+    expect(panel('disk_used').closest('[data-panel]')).not.toHaveAttribute('data-busy');
+    expect(disk).toHaveTextContent(sentence);
+  });
+
+  it('forecasts nothing from under a week of readings', async () => {
+    const times = world.disk_used.times!;
+    const since = times[times.length - 1] - 3 * 86_400_000;
+    world.disk_used.series!.forEach((each) => (each.values = each.values.map((value, i) => (times[i] < since ? null : value))));
+    await open();
+    await settle();
+    expect(panel('disk_used')).toHaveTextContent('71% now. No forecast yet: 3 days of readings, and it takes 7');
+    expect(panel('disk_used').querySelector('.ops-forecast__band')).toHaveAttribute('d', '');
+    expect(panel('disk_used')).not.toHaveTextContent('in about');
+  });
+
+  it('says so when no disk was read', async () => {
+    world.disk_used = { ...world.disk_used, status: 'no_data', series: [] };
+    await open();
+    await settle();
+    expect(panel('disk_used')).toHaveAttribute('data-state', 'no-data');
+    expect(panel('disk_used')).toHaveTextContent('No disk has been read in the last 30 days.');
+    // The same when the answer holds series and none of them has a reading.
+    world.disk_used = { ...world.disk_used, status: 'ok', series: [{ id: '/', name: '/', values: world.disk_used.times!.map(() => null) }] };
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await settle();
+    expect(panel('disk_used')).toHaveTextContent('No disk has been read in the last 30 days.');
+  });
+
+  it('marks a night without a backup, and says the last practised restore', async () => {
+    await open();
+    await settle();
+    const backups = panel('backups');
+    expect(backups.querySelectorAll('.ops-backups__bar')).toHaveLength(29);
+    const missed = backups.querySelectorAll('.ops-backups__missed');
+    expect(missed).toHaveLength(1);
+    expect(missed[0]).toHaveTextContent('✕12 Dec: no backup');
+    expect(backups).toHaveTextContent('One night missed. Last restore practised 19 days ago.');
+    // The axis is in whole gigabytes once a backup is that large.
+    expect([...backups.querySelectorAll('.ops-axis__label')].map((label) => label.textContent)).toEqual(['0 GB', '10 GB', '20 GB', '30 GB']);
+    expect(backups.querySelector('svg')).toHaveAttribute(
+      'aria-label',
+      'Backups, last 30 nights: One night missed. Last restore practised 19 days ago.',
+    );
+    // The same as a table, for a reader who cannot point at a bar.
+    fireEvent.click(screen.getByRole('button', { name: 'Data for Backups, last 30 nights' }));
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(31);
+    expect(rows[18]).toHaveTextContent('12 DecMissed');
+    expect(rows[30]).toHaveTextContent('24 DecTaken26.4 GB13 min');
+  });
+
+  it('shows a backup skipped last night as missed today', async () => {
+    const last = world.backups.rows!.length - 1;
+    Object.assign(world.backups.rows![last - 1].cells, { state: 'missed', size_bytes: null, duration_seconds: null });
+    Object.assign(world.backups.rows![last].cells, { state: 'none', size_bytes: null, duration_seconds: null });
+    await open();
+    await settle();
+    const crosses = [...panel('backups').querySelectorAll('.ops-backups__missed')].map((cross) => cross.textContent);
+    expect(crosses).toEqual(['✕12 Dec: no backup', '✕23 Dec: no backup']);
+    // Today is not judged before it is over: no bar, and no cross.
+    expect(panel('backups').querySelectorAll('.ops-backups__bar')).toHaveLength(27);
+    expect(panel('backups')).toHaveTextContent('2 nights missed.');
+    expect(MISSED_NIGHT).toBe('2026-12-12');
+  });
+
+  it('says why there are no backups to show', async () => {
+    world.backups = { panel: 'backups', kind: 'table', status: 'unavailable', detail: 'No backup directory is set for this installation.' };
+    await open();
+    await settle();
+    expect(panel('backups')).toHaveTextContent('Unavailable. No backup directory is set for this installation.');
+    // It is not the metrics database's: the page does not say that is down.
+    expect(screen.queryByTestId('monitor-database-down')).not.toBeInTheDocument();
+    expect(panel('certificates')).not.toHaveAttribute('data-state');
+
+    world.backups = { panel: 'backups', kind: 'table', status: 'no_data', rows: [] };
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await settle();
+    expect(panel('backups')).toHaveTextContent('No backup yet. The nights appear here once the first backup is taken.');
+  });
+
+  it('marks a certificate with under 30 days left with an icon and words', async () => {
+    await open();
+    await settle();
+    const rows = within(panel('certificates')).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'mock.example.com⚠ 22 days, under 30 days left',
+      'docs.acme.example41 days',
+      'studio.example.com58 days',
+      'api.example.com64 days',
+      'mcp.example.com64 days',
+      'app.example.com71 days',
+      'browse.example.com71 days',
+    ]);
+    expect(rows[0]).toHaveClass('ops-certs__row--soon');
+    expect(rows[1]).not.toHaveClass('ops-certs__row--soon');
+    expect(within(panel('certificates')).getByRole('status')).toHaveTextContent(
+      '⚠ Under 30 days left: mock.example.com. The proxy should have renewed it by now.',
+    );
+  });
+
+  it('says every certificate is fine when none ends soon, and that none is read when there is none', async () => {
+    world.certificates.rows = world.certificates.rows!.filter((row) => row.id !== 'mock.example.com');
+    await open();
+    await settle();
+    expect(within(panel('certificates')).getByRole('status')).toHaveTextContent('Every certificate has 30 days or more.');
+    expect(panel('certificates')).not.toHaveTextContent('⚠');
+
+    world.certificates = { ...world.certificates, status: 'no_data', rows: [] };
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await settle();
+    expect(panel('certificates')).toHaveTextContent('No certificate is being read.');
+  });
+
+  it('stacks what the proxy refused and the sign-ins, and draws the network as lines', async () => {
+    await open();
+    await settle();
+    const legend = (name: string) =>
+      within(within(panel(name)).getByRole('group', { name: /^Series in/ }))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    expect(legend('proxy_refusals')).toEqual(['404 internal path', '413 body too large', '429 rate limited']);
+    expect(legend('sign_ins')).toEqual(['Succeeded', 'Failed']);
+    expect(legend('proxy_network')).toEqual(['Out', 'In']);
+    expect(panel('proxy_refusals').querySelectorAll('.ops-legend__swatch--box')).toHaveLength(3);
+    expect(panel('proxy_network').querySelectorAll('.ops-legend__swatch--box')).toHaveLength(0);
+  });
+});
+
 describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
     await settle();
     // The page-wide three go first, before anything is known to be in view.
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(4);
     expect(askedPanels(requests[0])).toEqual(['timeline', 'collectors', 'database']);
-    const [always, charts] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
+    const [always, charts, thirtyDays] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
+    // The disk forecast and the backups are of 30 days, whatever the page shows.
+    expect(thirtyDays.getAll('panel')).toEqual(['disk_used', 'backups']);
+    expect(thirtyDays.get('range')).toBe('30d');
+    expect(thirtyDays.get('compare')).toBeNull();
     expect(always.getAll('panel')).toEqual(['key_figures', 'slowest_routes']);
     expect(always.get('compare')).toBe('true');
     expect(always.get('range')).toBe('6h');
@@ -378,6 +585,12 @@ describe('what is asked for', () => {
       'write_ahead_log',
       'dead_rows',
       'table_sizes',
+      'container_cpu',
+      'container_memory',
+      'proxy_network',
+      'certificates',
+      'proxy_refusals',
+      'sign_ins',
     ]);
   });
 
@@ -437,7 +650,8 @@ describe('the address', () => {
     await settle();
     expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Compare with previous period' })).toHaveAttribute('aria-pressed', 'true');
-    const query = new URL(requests[2], 'http://localhost').searchParams;
+    // With the comparison on, every panel of the view goes in one request.
+    const query = new URL(requests[1], 'http://localhost').searchParams;
     expect(query.get('start')).toBe(new Date(from).toISOString());
     expect(query.get('end')).toBe(new Date(to).toISOString());
     expect(query.get('range')).toBeNull();
@@ -516,7 +730,7 @@ describe('live refresh', () => {
     await act(async () => {
       jest.advanceTimersByTime(30_000);
     });
-    expect(requests.length).toBe(before + 2);
+    expect(requests.length).toBe(before + 3);
     expect(screen.getByText('99.912%')).toBeInTheDocument();
     expect(within(screen.getByTestId('monitor-panel-error_rate')).getByRole('img')).toBeInTheDocument();
     expect(screen.getByTestId('monitor-panel-error_rate')).not.toHaveAttribute('data-state');
@@ -541,11 +755,11 @@ describe('live refresh', () => {
     expect(requests.length).toBe(before);
     setTab('visible');
     await settle();
-    expect(requests.length).toBe(before + 2);
+    expect(requests.length).toBe(before + 3);
     await act(async () => {
       jest.advanceTimersByTime(30_000);
     });
-    expect(requests.length).toBe(before + 4);
+    expect(requests.length).toBe(before + 6);
   });
 
   it('does not refresh a zoom: it is a fixed span', async () => {

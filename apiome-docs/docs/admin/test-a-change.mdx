@@ -142,6 +142,31 @@ To see the dashboard **without PostgreSQL**, open it, then stop the stack's data
 uses it. Within a minute the page says *Database unreachable since …*. Start it again
 (`docker start apiome-test-stack-default-db`) and the bar goes by itself.
 
+## The backups
+
+Every stack has a backup directory, `.test-stack/<name>/backups`, which REST reads as
+`APIOME_BACKUP_DIR`. `scripts/test-stack/seed_backups.py` writes into it what the backup tooling
+leaves behind, with no dump behind it:
+
+| What | Where it shows |
+| --- | --- |
+| A full backup at 02:10 UTC on each of the last 30 days, 20 to 26 GB | **Backups, last 30 nights** on the monitor site, and the **Last backup** key figure |
+| No backup 12 nights ago | A red **✕** on that night, and *One night missed* |
+| A restore practised 19 days ago, which passed | *Last restore practised 19 days ago* |
+
+To watch a skipped backup arrive, delete a night's manifest and wait for the page to read again (at
+most 5 minutes; 15 seconds on the 1-hour range):
+
+```bash
+ls .test-stack/default/backups/*.manifest.json | tail -n 2 | head -n 1 | xargs rm
+```
+
+That removes yesterday's backup once today's is written, after 02:10 UTC. Before then the newest
+file is yesterday's: remove it with `tail -n 1` instead. Only nights that are over count as missed.
+
+The backups need no `--with`. The other Safety net panels and Machines and storage need
+[`--with metrics`](#the-metrics-database).
+
 ## A worker of its own
 
 Jobs run inside the REST process by default. With `--with worker` they run as in production, in a

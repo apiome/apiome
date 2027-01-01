@@ -115,7 +115,7 @@ class MonitorColumn(BaseModel):
 
     id: str
     name: str
-    unit: str = Field(..., description="`text`, or the unit of its numbers.")
+    unit: str = Field(..., description="`text`, `bytes`, or the unit of its numbers.")
 
 
 class MonitorPanelInfo(BaseModel):
@@ -134,7 +134,9 @@ class MonitorPanelInfo(BaseModel):
             "or `level` (0 healthy, 1 slow, 2 failing)."
         ),
     )
-    source: str = Field(..., description="`metrics` (the metrics database) or `postgres`.")
+    source: str = Field(
+        ..., description="`metrics` (the metrics database), `postgres` or `backups` (the backup directory)."
+    )
     chart: Optional[str] = Field(None, description="For `series`: `line`, `stack` or `strip`.")
     series: Optional[List[MonitorSeriesName]] = Field(
         None, description="For `series`: its series when they are fixed; empty when they come from the data."
@@ -188,6 +190,14 @@ class MonitorEvent(BaseModel):
     note: Optional[str] = Field(None, description="A note an administrator added in the admin console.")
 
 
+class MonitorRestore(BaseModel):
+    """The last practised restore, from the record `backup drill` writes beside the backup."""
+
+    backup_id: Optional[str] = Field(None, description="The backup that was restored.")
+    practised_at: str = Field(..., description="When it finished, ISO 8601.")
+    result: Optional[str] = Field(None, description="`pass`, `warn` (over the time or data-loss target) or `fail`.")
+
+
 class MonitorPanelAnswer(BaseModel):
     """One panel's answer. The fields after `step` depend on `kind`."""
 
@@ -230,6 +240,9 @@ class MonitorPanelAnswer(BaseModel):
     columns: Optional[List[MonitorColumn]] = Field(None, description="`table`: the columns.")
     rows: Optional[List[MonitorRow]] = Field(None, description="`table`: the rows.")
     events: Optional[List[MonitorEvent]] = Field(None, description="`events`: the events, oldest first.")
+    restore: Optional[MonitorRestore] = Field(
+        None, description="`backups`: the last practised restore; absent when none was ever practised."
+    )
 
 
 class MonitorBatchAnswer(BaseModel):
@@ -298,9 +311,19 @@ def _read_backups() -> Dict[str, Any]:
     }
 
 
+def _read_backup_history(now: datetime) -> Dict[str, Any]:
+    """The backups of the last 30 days and the last practised restore, from ``APIOME_BACKUP_DIR``."""
+    return collect_backup_history(settings.backup_dir, now=now)
+
+
 def _context() -> PanelContext:
     """What the panels of a request answer from."""
-    return PanelContext(metrics_store(), read_events=_read_events, read_backups=_read_backups)
+    return PanelContext(
+        metrics_store(),
+        read_events=_read_events,
+        read_backups=_read_backups,
+        read_backup_history=_read_backup_history,
+    )
 
 
 def _one(kind: str, name: str, asked: _Asked) -> JSONResponse:
@@ -374,7 +397,14 @@ def get_monitor_heatmap(panel: str = _PANEL, asked: _Asked = Depends(_asked)) ->
     responses=_RESPONSES,
 )
 def get_monitor_table(panel: str = _PANEL, asked: _Asked = Depends(_asked)) -> JSONResponse:
-    """Read the rows of a named table panel, worked out over the time range as a whole."""
+    """Read the rows of a named table panel, worked out over the time range as a whole.
+
+    `backups` has no range: it is always today and the 29 nights before it (UTC days), one row a night.
+    `state` is `taken` (a full backup was made; the row has its size and how long it took), `missed`
+    (the night is over and none was) or `none` (before the first backup, or today with none yet).
+    `restore` is the last practised restore. It is read from the backup directory, and is
+    `unavailable` when none is set or it cannot be read.
+    """
     return _one("table", panel, asked)
 
 

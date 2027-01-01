@@ -35,7 +35,7 @@ Done when every section of the first design is on real data, and the page still 
 | --- | --- | --- | --- | --- | --- |
 | 9 | ✅ [#8175](https://github.com/apiome/apiome/issues/8175) | M | OPS1.4 · deploy | Y | Collect PostgreSQL, container, disk and proxy metrics. After #8172. |
 | 10 | ✅ [#8180](https://github.com/apiome/apiome/issues/8180) | M | OPS1.9 · ui | N | Operations page: Jobs and Database. After #8175, #8179. |
-| 11 | ⬜ [#8181](https://github.com/apiome/apiome/issues/8181) | M | OPS1.10 · ui | N | Operations page: Machines and storage, and Safety net. After #8175, #8176, #8179. |
+| 11 | ✅ [#8181](https://github.com/apiome/apiome/issues/8181) | M | OPS1.10 · ui | N | Operations page: Machines and storage, and Safety net. After #8175, #8176, #8179. |
 | 12 | ✅ [#8196](https://github.com/apiome/apiome/issues/8196) | M | OPS1.23 · ui | N | The page keeps working when PostgreSQL cannot be reached: a "Database unreachable" banner, the last hour first, PostgreSQL panels stop at their last reading (owner decision, 2026-12-24). After #8177, #8179. |
 
 > **Checkpoint:** Stop PostgreSQL on the test stack: the page loads for a signed-in operator, says so, and shows what led up to it.

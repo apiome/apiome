@@ -9,15 +9,16 @@
  *   view is not asked for**: opening the page costs the panels on the first screen, not all of
  *   them.
  * - {@link useMonitorPanels}: the answers. It asks `GET /api/monitor/batch` for the panels in view
- *   that it has no answer for at this view and this beat, in one request (two when some panels
- *   always carry the period before). An answer is **kept until the next one arrives**: a refresh
+ *   that it has no answer for at this view and this beat, in one request (one more when some panels
+ *   always carry the period before, and one more for those with a range of their own: the disk
+ *   forecast and the backups are of 30 days in every view). An answer is **kept until the next one arrives**: a refresh
  *   never blanks a chart, and neither does a change of range. An answer that arrives for a view
  *   the reader has already left is dropped. Whether PostgreSQL answers (`database`) is asked at a
  *   beat of its own, for it is the same question in every view.
  */
 
 import * as React from 'react';
-import { ALWAYS_COMPARED, DATABASE_PANEL, isPanelAnswer, viewQuery, type OperationsView, type PanelAnswer } from './operationsModel';
+import { DATABASE_PANEL, isPanelAnswer, panelQuery, type OperationsView, type PanelAnswer } from './operationsModel';
 
 /** How far outside the screen a slot already counts as in view, as in the design. */
 const VIEW_MARGIN = '300px 0px';
@@ -107,12 +108,16 @@ export interface MonitorPanels {
   answeredAt: number | null;
 }
 
+/** The request a panel goes in: one for each time range and comparison. */
+function requestKey(view: OperationsView, name: string): string {
+  const { time, compare } = panelQuery(view, name);
+  return `${JSON.stringify(time)}|${compare ? 1 : 0}`;
+}
+
 /** What identifies the view a panel was asked for: its time range, and whether it compares. */
 function viewKey(view: OperationsView, name: string): string {
   // Whether PostgreSQL answers is about now: no view changes it.
-  if (name === DATABASE_PANEL) return 'now';
-  const compare = ALWAYS_COMPARED.has(name) || view.compare;
-  return `${JSON.stringify(viewQuery(view))}|${compare ? 1 : 0}`;
+  return name === DATABASE_PANEL ? 'now' : requestKey(view, name);
 }
 
 /**
@@ -165,9 +170,9 @@ export function useMonitorPanels(
     if (need.length === 0) return;
     need.forEach((name) => asked.current.set(name, stampOf(name)));
 
-    const ask = async (group: string[], compare: boolean) => {
-      if (group.length === 0) return;
-      const query = new URLSearchParams(viewQuery(view));
+    const ask = async (group: string[]) => {
+      const { time, compare } = panelQuery(view, group[0]);
+      const query = new URLSearchParams(time);
       group.forEach((name) => query.append('panel', name));
       if (compare) query.set('compare', 'true');
       const stamps = new Map(group.map((name) => [name, stampOf(name)]));
@@ -218,8 +223,14 @@ export function useMonitorPanels(
       }
     };
 
-    void ask(need.filter((name) => ALWAYS_COMPARED.has(name)), true);
-    void ask(need.filter((name) => !ALWAYS_COMPARED.has(name)), view.compare);
+    // One request for each time range and comparison: the view's, the view's with the period
+    // before (for the panels that always carry it), and a range of a panel's own.
+    const groups = new Map<string, string[]>();
+    for (const name of need) {
+      const key = requestKey(view, name);
+      groups.set(key, [...(groups.get(key) ?? []), name]);
+    }
+    groups.forEach((group) => void ask(group));
     // `view` is covered by the stamps: the effect runs again whenever one of them changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [namesKey, beat, databaseBeat, retry, view.range, view.zoom?.[0], view.zoom?.[1], view.compare]);

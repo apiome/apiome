@@ -6,7 +6,9 @@
  * The mockup's "Disk used, with 30-day forecast": the history as a solid line, a straight-line
  * fit carried forward as a dashed one, a shaded band for how sure that is (it widens with
  * distance), and the threshold to act by. The answer the chart exists for is printed on it in
- * words — `71% now, 90% in about 27 days` — so nobody has to read it off the slope.
+ * words — `71% now, 90% in about 27 days, between 19 and 45` — so nobody has to read it off the
+ * slope, and the range is where the band meets the threshold. With under a week of readings there
+ * is no forecast (OPS-1.10, #8181): the history is drawn, and the words say how much more it takes.
  *
  * It has its own time axis (the past and the future), so it does not follow the page's zoom or
  * cursor.
@@ -17,13 +19,13 @@ import { ChartPanel, type PanelSpan } from './ChartPanel';
 import { useOpsTime } from './OpsTimeContext';
 import {
   bandPath,
-  crossingTime,
+  forecast,
+  forecastSpread,
   formatReading,
-  isReading,
   linePath,
-  linearFit,
   linearScale,
   OPS_FORMAT,
+  type Forecast,
   type OpsUnit,
   type Reading,
 } from './opsChartModel';
@@ -61,29 +63,39 @@ export interface ForecastChartProps {
   testId?: string;
 }
 
+/** Past this, a date is not worth saying. */
+const FAR_DAYS = 365;
+
+/** Whole days from the last reading to a time, at least one. */
+const daysTo = (t: number, last: number) => Math.max(1, Math.round((t - last) / DAY));
+
 /**
- * The forecast in words.
+ * The forecast in words: the answer, and how sure it is.
  *
  * @param unit Unit.
- * @param now The latest reading.
- * @param crossing When the threshold is reached, or `null`.
- * @param last The latest time.
+ * @param result The forecast.
  * @param threshold The threshold.
- * @returns E.g. `"71% now, 90% in about 27 days"` — also past the drawn horizon, as the mockup
- *   says it: the date is the answer, whether or not the chart reaches it.
+ * @returns E.g. `"71% now, 90% in about 45 days, between 32 and 75"`, also past the drawn horizon,
+ *   as the mockup says it: the date is the answer, whether or not the chart reaches it. With under
+ *   a week of readings it gives the reading and no date.
  */
-export function forecastSentence(
-  unit: OpsUnit,
-  now: number,
-  crossing: number | null,
-  last: number,
-  threshold: number,
-): string {
+export function forecastSentence(unit: OpsUnit, result: Forecast, threshold: number): string {
   const f = OPS_FORMAT[unit];
-  if (now >= threshold) return `${f(now)} now, already over ${f(threshold)}`;
-  if (crossing === null) return `${f(now)} now, not heading for ${f(threshold)}`;
-  const days = Math.max(1, Math.round((crossing - last) / DAY));
-  return `${f(now)} now, ${f(threshold)} in about ${days} day${days === 1 ? '' : 's'}`;
+  if (result.now === null) return 'No readings yet';
+  const now = `${f(result.now)} now`;
+  if (result.state === 'short') {
+    const days = Math.floor(result.history / DAY);
+    return `${now}. No forecast yet: ${days} day${days === 1 ? '' : 's'} of readings, and it takes 7`;
+  }
+  if (result.state === 'over') return `${now}, already over ${f(threshold)}`;
+  if (result.state !== 'heading' || result.crossing === null) return `${now}, not heading for ${f(threshold)}`;
+  const days = daysTo(result.crossing, result.last);
+  if (days > FAR_DAYS) return `${now}, ${f(threshold)} more than a year away`;
+  const soonest = daysTo(result.earliest ?? result.crossing, result.last);
+  const latest = daysTo(result.latest ?? result.crossing, result.last);
+  const about = `${now}, ${f(threshold)} in about ${days} day${days === 1 ? '' : 's'}`;
+  if (soonest === latest) return about;
+  return `${about}, between ${soonest} and ${latest > FAR_DAYS ? 'more than a year' : latest}`;
 }
 
 /**
@@ -108,13 +120,11 @@ export function ForecastChart({
   const [ref, width] = useMeasuredWidth<HTMLDivElement>();
   const format = OPS_FORMAT[unit];
   const first = times[0] ?? 0;
-  const last = times[times.length - 1] ?? 0;
+  const result = React.useMemo(() => forecast(times, values, threshold.value), [times, values, threshold.value]);
+  // The future starts at the latest reading; with none, at the end of the times asked for.
+  const { fit, now: nowValue, last } = result;
   const end = last + horizon;
-  const fit = React.useMemo(() => linearFit(times, values), [times, values]);
-  const nowValue = [...values].reverse().find(isReading) ?? null;
-  const crossing = fit ? crossingTime(fit, threshold.value, last) : null;
-  const sentence =
-    nowValue === null ? 'No readings yet' : forecastSentence(unit, nowValue, crossing, last, threshold.value);
+  const sentence = forecastSentence(unit, result, threshold.value);
   const day = (t: number) => new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone }).format(t);
 
   const x = linearScale(first, end, PLOT_LEFT, width - PLOT_RIGHT);
@@ -122,7 +132,7 @@ export function ForecastChart({
   const frame = { width, height, left: PLOT_LEFT, x, span: [first, end] as const };
   const project = (t: number) => (fit && nowValue !== null ? nowValue + fit.slope * (t - last) : null);
   const ahead = [last, last + horizon / 2, end];
-  const spreadAt = (t: number) => (fit ? 2 * fit.spread + Math.abs(fit.slope) * (t - last) * 0.4 : 0);
+  const spreadAt = (t: number) => (fit ? forecastSpread(fit, t - last) : 0);
   const projected = ahead.map(project);
   const high = ahead.map((t, i) => (projected[i] === null ? null : Math.min(max, (projected[i] as number) + spreadAt(t))));
   const low = ahead.map((t, i) => (projected[i] === null ? null : Math.max(0, (projected[i] as number) - spreadAt(t))));
@@ -132,7 +142,7 @@ export function ForecastChart({
     const step = Math.max(1, Math.floor(times.length / 30));
     const rows: string[][] = [];
     for (let i = 0; i < times.length; i += step) rows.push([day(times[i]), formatReading(unit, values[i]), '']);
-    for (let d = 7; d * DAY <= horizon; d += 7) {
+    for (let d = 7; fit && d * DAY <= horizon; d += 7) {
       const t = last + d * DAY;
       const p = project(t);
       rows.push([day(t), '', p === null ? '' : `${format(Math.max(0, p - spreadAt(t)))} to ${format(Math.min(max, p + spreadAt(t)))}`]);
@@ -146,7 +156,9 @@ export function ForecastChart({
       source={source}
       span={span}
       table={table}
-      tableNote={`Measured readings, then the forecast a week at a time. ${threshold.label}: ${format(threshold.value)}.`}
+      tableNote={`${
+        fit ? 'Measured readings, then the forecast a week at a time' : 'Measured readings. A forecast takes a week of them'
+      }. ${threshold.label}: ${format(threshold.value)}.`}
       testId={testId}
     >
       <div ref={ref}>

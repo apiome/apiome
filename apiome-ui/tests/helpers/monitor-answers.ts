@@ -1,6 +1,7 @@
 /**
  * Answers of the monitor API (`GET /v1/monitor/batch`) for the Operations page's tests
- * (OPS-1.8, #8179): one hour of a calm service with one slow stretch, on one grid.
+ * (OPS-1.8, #8179): one hour of a calm service with one slow stretch, on one grid. The disk
+ * forecast and the backups (OPS-1.10, #8181) are of 30 days, as the page asks for them.
  */
 import type { PanelAnswer } from '../../src/app/monitor/operations/operationsModel';
 
@@ -206,6 +207,122 @@ function databaseAnswers(): PanelAnswer[] {
   ];
 }
 
+const DAY = 86_400_000;
+/** The disk forecast's times: 30 days to {@link ANSWERS_END}, three hours apart, as the monitor API steps them. */
+export const DISK_TIMES = Array.from({ length: 241 }, (_, i) => ANSWERS_END - (240 - i) * (DAY / 8));
+/** The night of {@link ANSWERS_END} and the 29 before it, oldest first. */
+export const BACKUP_NIGHTS = Array.from({ length: 30 }, (_, i) => new Date(ANSWERS_END - (29 - i) * DAY).toISOString().slice(0, 10));
+/** The night the sample backups skip: 12 December. */
+export const MISSED_NIGHT = BACKUP_NIGHTS[17];
+
+/** Machines and storage (#8181): ten containers, two disks and the proxy's network. */
+function machinesAnswers(): PanelAnswer[] {
+  const containers: [name: string, cpu: number, cpuHot: number, memory: number, memoryHot: number][] = [
+    ['browse', 9, 12, 41, 43],
+    ['caddy (of the machine)', 1.2, 2.4, 0.4, 0.4],
+    ['mcp', 12, 31, 38, 44],
+    ['mock', 7, 9, 29, 30],
+    ['postgres', 31, 78, 62, 71],
+    ['rest', 34, 91, 55, 68],
+    ['scheduler', 3, 4, 22, 22],
+    ['ui', 18, 26, 47, 52],
+    ['victoriametrics', 8, 9, 37, 38],
+    ['worker', 42, 97, 58, 88],
+  ];
+  // A disk that fills by 0.42 points a day over a daily wobble, and one that hardly moves.
+  const disk = (now: number, perDay: number, wobble: number) =>
+    DISK_TIMES.map((t, i) => Math.round((now - (perDay * (ANSWERS_END - t)) / DAY + wobble * Math.sin(i * 0.8)) * 100) / 100);
+  return [
+    // A container cannot use more than its limit: the noise of the smooth shape stops there.
+    series('container_cpu', 'pct', containers.map(([name, cpu, hot]) => [name.split(' ')[0], name, wave(cpu, hot).map((v) => Math.min(100, v))])),
+    series('container_memory', 'pct', containers.map(([name, , , memory, hot]) => [name.split(' ')[0], name, wave(memory, hot)])),
+    {
+      ...head('disk_used', 'series', 'pct'),
+      start: DISK_TIMES[0],
+      step: DAY / 8,
+      chart: 'line',
+      times: DISK_TIMES,
+      series: [
+        { id: '/', name: '/', values: disk(71, 0.42, 0.5) },
+        { id: '/mnt/backups', name: '/mnt/backups', values: disk(38, 0.2, 0.2) },
+      ],
+    },
+    series('proxy_network', 'mbs', [
+      ['out', 'Out', wave(14, 23)],
+      ['in', 'In', wave(3, 8)],
+    ]),
+  ];
+}
+
+/** Safety net (#8181): one night missed, a restore practised 19 days ago, one certificate ending soon. */
+function safetyAnswers(): PanelAnswer[] {
+  const certificates: [hostname: string, days: number][] = [
+    ['mock.example.com', 22.4],
+    ['docs.acme.example', 41.2],
+    ['studio.example.com', 58.1],
+    ['api.example.com', 64.6],
+    ['mcp.example.com', 64.6],
+    ['app.example.com', 71.3],
+    ['browse.example.com', 71.3],
+  ];
+  return [
+    {
+      ...head('backups', 'table'),
+      columns: [
+        { id: 'night', name: 'Night', unit: 'text' },
+        { id: 'state', name: 'State', unit: 'text' },
+        { id: 'size_bytes', name: 'Size', unit: 'bytes' },
+        { id: 'duration_seconds', name: 'Took', unit: 's' },
+      ],
+      rows: BACKUP_NIGHTS.map((night, i) => {
+        const gigabytes = 20 + i * 0.21 + ((i * 7) % 5) * 0.11;
+        const taken = night !== MISSED_NIGHT;
+        return {
+          id: night,
+          cells: {
+            night,
+            state: taken ? 'taken' : 'missed',
+            size_bytes: taken ? Math.round(gigabytes * 1024 ** 3) : null,
+            duration_seconds: taken ? Math.round((6 + gigabytes / 4) * 60) : null,
+          },
+        };
+      }),
+      restore: {
+        backup_id: 'full-2026-12-05',
+        practised_at: new Date(ANSWERS_END - 19 * DAY - 2 * 3_600_000).toISOString(),
+        result: 'pass',
+      },
+    },
+    {
+      ...head('certificates', 'table'),
+      columns: [
+        { id: 'hostname', name: 'Hostname', unit: 'text' },
+        { id: 'days_left', name: 'Days left', unit: 'n' },
+      ],
+      rows: certificates.map(([hostname, days_left]) => ({ id: hostname, cells: { hostname, days_left } })),
+    },
+    series(
+      'proxy_refusals',
+      'n',
+      [
+        ['404', '404 internal path', wave(1.6, 31)],
+        ['413', '413 body too large', wave(0.3, 0.4)],
+        ['429', '429 rate limited', wave(4, 6)],
+      ],
+      { chart: 'stack' },
+    ),
+    series(
+      'sign_ins',
+      'n',
+      [
+        ['succeeded', 'Succeeded', wave(3.4, 3)],
+        ['failed', 'Failed', wave(0.5, 7.5)],
+      ],
+      { chart: 'stack' },
+    ),
+  ];
+}
+
 /**
  * Every panel the page asks for, answered.
  *
@@ -328,6 +445,8 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
     },
     ...jobsAnswers(),
     ...databaseAnswers(),
+    ...machinesAnswers(),
+    ...safetyAnswers(),
   ];
   return Object.fromEntries(answers.map((answer) => [answer.panel, answer]));
 }

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.810.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.811.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `monitor` · 8 operations
 
@@ -247,6 +247,12 @@ Operation id: `delete_monitor_session_v1_monitor_session_delete`
 
 Read the rows of a named table panel, worked out over the time range as a whole.
 
+`backups` has no range: it is always today and the 29 nights before it (UTC days), one row a night.
+`state` is `taken` (a full backup was made; the row has its size and how long it took), `missed`
+(the night is over and none was) or `none` (before the first backup, or today with none yet).
+`restore` is the last practised restore. It is read from the backup directory, and is
+`unavailable` when none is set or it cannot be read.
+
 Operation id: `get_monitor_table_v1_monitor_table__panel__get`
 
 **Parameters**
@@ -316,6 +322,7 @@ One panel's answer. The fields after `step` depend on `kind`.
 | `columns` | array of `MonitorColumn` or null | no | `table`: the columns. |
 | `rows` | array of `MonitorRow` or null | no | `table`: the rows. |
 | `events` | array of `MonitorEvent` or null | no | `events`: the events, oldest first. |
+| `restore` | `MonitorRestore` or null | no | `backups`: the last practised restore; absent when none was ever practised. |
 
 ### `MonitorPanelList` {#schema-monitorpanellist}
 

@@ -48,7 +48,7 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .config import settings
@@ -347,6 +347,8 @@ class PanelContext:
             cannot be read.
         read_backups: ``() -> {"age_seconds", "missed_nights", "days"}``, from the backup
             manifests on disk.
+        read_backup_history: ``(now) -> history``, the backups of the last 30 days as
+            :func:`app.backup_status.collect_backup_history` returns them.
     """
 
     def __init__(
@@ -355,11 +357,13 @@ class PanelContext:
         cache: Optional[QueryCache] = None,
         read_events: Optional[Callable[[datetime, datetime], List[Dict[str, Any]]]] = None,
         read_backups: Optional[Callable[[], Dict[str, Any]]] = None,
+        read_backup_history: Optional[Callable[[datetime], Dict[str, Any]]] = None,
     ) -> None:
         self.store = store
         self.cache = cache if cache is not None else _cache
         self.read_events = read_events
         self.read_backups = read_backups
+        self.read_backup_history = read_backup_history
 
     @staticmethod
     def _render(expr: str, window: TimeWindow) -> str:
@@ -672,7 +676,7 @@ class Panel:
         unit: The unit of its values, one the chart kit formats (``n``, ``ms``, ``s``, ``pct``,
             ``perSec``, ``x``, ``mbs``, ``gb``) or ``level`` (0 healthy, 1 slow, 2 failing).
         chart: How a ``series`` panel is drawn: ``line``, ``stack`` or ``strip``.
-        source: ``metrics`` (the metrics database) or ``postgres``.
+        source: ``metrics`` (the metrics database), ``postgres`` or ``backups`` (the backup directory).
         limit: A line to draw: its value and its label.
         limit_query: A line at a value the installation configures: the query that reads it, and its
             label. The last reading in the range is the line; without one there is no line.
@@ -1320,6 +1324,52 @@ def _build_certificates(
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
 
 
+#: How many nights the backups panel shows: today and the 29 before it.
+BACKUP_NIGHTS = 30
+
+
+class PanelUnavailableError(Exception):
+    """A panel's source cannot be read, for a reason worth saying: the message is the answer's ``detail``."""
+
+
+def _build_backups(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """The last 30 nights of backups, one row a night, and the last practised restore. It has no range.
+
+    A night is a UTC day. It is ``taken`` when a full backup was made on it (the row has the size and the
+    duration of the last one), ``missed`` when it is over and none was, and ``none`` otherwise: before
+    the first backup, or today with none yet.
+    """
+    if ctx.read_backup_history is None:
+        raise PanelUnavailableError("No backup directory is set for this installation.")
+    now = datetime.now(timezone.utc)
+    history = ctx.read_backup_history(now)
+    if history.get("status") == "unconfigured":
+        raise PanelUnavailableError("No backup directory is set for this installation.")
+    if history.get("status") != "ok":
+        raise PanelUnavailableError("The backup directory could not be read.")
+    # Newest first: the first full backup met on a day is its last.
+    last_of: Dict[str, Dict[str, Any]] = {}
+    for backup in history["backups"]:
+        if backup.get("kind") == "full":
+            last_of.setdefault(str(backup["created_at"])[:10], backup)
+    missed = set(history["missed_nights"])
+    rows = []
+    for back in range(BACKUP_NIGHTS - 1, -1, -1):
+        night = (now.date() - timedelta(days=back)).isoformat()
+        backup = last_of.get(night)
+        state = "taken" if backup else "missed" if night in missed else "none"
+        cells: Dict[str, Any] = {"night": night, "state": state, "size_bytes": None, "duration_seconds": None}
+        if backup:
+            cells["size_bytes"] = backup.get("size_bytes")
+            cells["duration_seconds"] = _tidy(backup.get("duration_seconds"))
+        rows.append({"id": night, "cells": cells})
+    restore = history.get("last_restore_drill")
+    data: Dict[str, Any] = {"columns": _columns(panel, compare), "rows": rows}
+    if restore:
+        data["restore"] = restore
+    return data, bool(restore) or any(row["cells"]["state"] != "none" for row in rows)
+
+
 def _build_database(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
     """Whether PostgreSQL can be reached now, and when it last answered. It has no range."""
     state = postgres_state(ctx)
@@ -1809,6 +1859,20 @@ _PANELS: Tuple[Panel, ...] = (
         columns=(("hostname", "Hostname", "text"), ("days_left", "Days left", "n")),
     ),
     Panel(
+        id="backups",
+        kind="table",
+        title="Backups, last 30 nights",
+        section="safety",
+        source="backups",
+        build=_build_backups,
+        columns=(
+            ("night", "Night", "text"),
+            ("state", "State", "text"),
+            ("size_bytes", "Size", "bytes"),
+            ("duration_seconds", "Took", "s"),
+        ),
+    ),
+    Panel(
         id="proxy_refusals",
         kind="series",
         title="Refused at the proxy, per minute",
@@ -1837,6 +1901,7 @@ _BUILDERS: Mapping[str, Callable[..., Tuple[Dict[str, Any], bool]]] = {"series":
 _UNAVAILABLE = {
     "metrics": "The metrics database did not answer.",
     "postgres": "PostgreSQL did not answer.",
+    "backups": "The backup directory could not be read.",
 }
 
 
@@ -1920,6 +1985,8 @@ def evaluate(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool 
         if panel.source == "metrics" and not ctx.store.configured:
             detail = "No metrics database is set for this installation."
         return {**head, "status": STATUS_UNAVAILABLE, "detail": detail}
+    except PanelUnavailableError as exc:
+        return {**head, "status": STATUS_UNAVAILABLE, "detail": str(exc)}
     except Exception as exc:  # noqa: BLE001 - one panel's failure must never blank the page
         _log.warning("monitor.panel_failed", panel=panel.id, error=repr(exc))
         return {**head, "status": STATUS_UNAVAILABLE, "detail": _UNAVAILABLE[panel.source]}
