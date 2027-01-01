@@ -44,7 +44,7 @@
     "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "gray-matter": "^4.0.3",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^5.9.3"
   },
   "browserslist": {

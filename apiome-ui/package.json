@@ -103,7 +103,7 @@
   "devDependencies": {
     "@asyncapi/react-component": "3.3.6",
     "@axe-core/playwright": "^4.14.1",
-    "@graphql-tools/mock": "10.1.6",
+    "@graphql-tools/mock": "10.1.7",
     "@jest/globals": "^30.5.2",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
@@ -136,7 +136,7 @@
     "tailwindcss": "^4.3.5",
     "ts-jest": "^29.4.16",
     "ts-node": "^10.9.2",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^5.9.3"
   }
 }
