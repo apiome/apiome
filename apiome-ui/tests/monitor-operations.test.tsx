@@ -6,6 +6,8 @@
  *
  *   - the six key figures, the health strip with its events and the Traffic panels, in the
  *     design's order;
+ *   - Jobs and Database (OPS-1.9, #8180): their panels in the design's order, limit lines at the value
+ *     the answer carries, one cursor across every section, a stopped worker, no failure to count;
  *   - **a copied address opens the same range and zoom**, and the address follows the view;
  *   - **panels out of view are not asked for**;
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
@@ -13,8 +15,7 @@
  *   - the states: loading, no data yet, a service that is not collected, a metrics database that
  *     is down, a monitor API that does not answer, a session that ended.
  *
- * The page is captured for the docs (`apiome-docs/screens.json`, `monitor-operations` and
- * `monitor-operations-routes`) from the markup the last test here writes. jsdom has no layout, so
+ * The page is captured for the docs (`apiome-docs/screens.json`, the `monitor-operations` screens) from the markup the last test here writes. jsdom has no layout, so
  * that test gives each plot the width its slot has in a 1440 px window.
  */
 import React from 'react';
@@ -215,6 +216,128 @@ describe('the page', () => {
   });
 });
 
+describe('Jobs and Database', () => {
+  const headings = (section: string) =>
+    within(screen.getByTestId(section)).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+
+  it('draws both sections after Traffic, in the design’s order', async () => {
+    await open();
+    await settle();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Traffic what users feel',
+      'Jobs worker, scheduler and queue',
+      'Database PostgreSQL',
+    ]);
+    expect(headings('monitor-jobs')).toEqual([
+      'Waiting jobs by type',
+      'Oldest waiting job by type',
+      'Worker slots in use',
+      'Run time by type, p95',
+      'Finished per minute by outcome',
+      'Scheduler lag',
+      'Failures by format and stage',
+    ]);
+    expect(headings('monitor-database')).toEqual([
+      'Connections by service',
+      'Time spent by statement',
+      'Sessions waiting on a lock',
+      'Cache hit ratio',
+      'Longest open transaction',
+      'Write-ahead log',
+      'Dead rows by table',
+      'Size by table',
+    ]);
+  });
+
+  it('draws each limit line at the value the answer carries, and none without one', async () => {
+    world.jobs_oldest_waiting.limit = { value: 90, label: 'Alert' };
+    world.connections_by_service.limit = { value: 110, label: 'max_connections' };
+    delete world.scheduler_lag.limit;
+    await open();
+    await settle();
+    const panel = (name: string) => within(screen.getByTestId(`monitor-panel-${name}`));
+    expect(panel('jobs_oldest_waiting').getByText('Alert 1.5 min')).toBeInTheDocument();
+    expect(panel('connections_by_service').getByText('max_connections 110')).toBeInTheDocument();
+    expect(panel('longest_transaction').getByText('Warn 2.5 min')).toBeInTheDocument();
+    expect(panel('dead_rows').getByText('Vacuum 25%')).toBeInTheDocument();
+    expect(panel('scheduler_lag').queryByText(/^Alert \d/)).not.toBeInTheDocument();
+  });
+
+  it('marks the moment pointed at in Traffic on every chart of both sections', async () => {
+    await open();
+    await settle();
+    expect(screen.queryAllByTestId('ops-cursor')).toHaveLength(0);
+    const svg = within(screen.getByTestId('monitor-panel-error_rate')).getByRole('img').closest('.ops-plot')!.querySelector('svg')!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, right: 640, bottom: 150, width: 640, height: 150, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerMove(svg, { clientX: 400, clientY: 50, pointerType: 'mouse' });
+    const mark = (within(screen.getByTestId('monitor-panel-error_rate')).getByTestId('ops-cursor').getAttribute('d') ?? '').split(' ')[0];
+    expect(mark).toMatch(/^M\d/);
+    // jsdom gives every plot one width, so the same moment is the same place.
+    const marked = (section: string) =>
+      within(screen.getByTestId(section))
+        .getAllByTestId('ops-cursor')
+        .map((line) => (line.getAttribute('d') ?? '').split(' ')[0]);
+    // Every chart; the matrix is a table of the whole range and has no time.
+    expect(marked('monitor-jobs')).toEqual(Array(6).fill(mark));
+    expect(marked('monitor-database')).toEqual(Array(8).fill(mark));
+  });
+
+  it('shows a worker that stopped in Waiting, Oldest waiting and Worker slots', async () => {
+    await open();
+    await settle();
+    expect(screen.queryByText(/No worker since/)).not.toBeInTheDocument();
+    const drawing = (name: string) => screen.getByTestId(`monitor-panel-${name}`).querySelector('.ops-series')!.innerHTML;
+    const before = ['jobs_waiting', 'jobs_oldest_waiting', 'worker_slots_in_use'].map(drawing);
+
+    // The worker stops two minutes before the end: no reading of its slots, and the queue grows.
+    const last = ANSWER_TIMES.length - 1;
+    world.worker_slots_in_use.series!.forEach((pool) => pool.values.fill(null, last - 1));
+    world.jobs_waiting.series![0].values.splice(last - 1, 2, 40, 80);
+    world.jobs_oldest_waiting.series![0].values.splice(last - 1, 2, 60, 120);
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await settle();
+    expect(within(screen.getByTestId('monitor-panel-worker_slots_in_use')).getByText(/^No worker since \d/)).toBeInTheDocument();
+    ['jobs_waiting', 'jobs_oldest_waiting', 'worker_slots_in_use'].forEach((name, i) => {
+      expect(drawing(name)).not.toBe(before[i]);
+    });
+  });
+
+  it('prints failures by format and stage as a table of counts', async () => {
+    await open();
+    await settle();
+    const table = within(screen.getByTestId('monitor-panel-failures_by_stage'));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Format',
+      'Fetch',
+      'Parse',
+      'Convert',
+      'Validate',
+      'Write',
+      'Deliver',
+    ]);
+    const first = within(table.getAllByRole('row')[1]);
+    expect(first.getByRole('rowheader')).toHaveTextContent('OpenAPI / Swagger');
+    expect(first.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['23', '41', '2', '9', '5', '17']);
+  });
+
+  it('says so when no import or export failed', async () => {
+    world.failures_by_stage.rows = [];
+    await open();
+    await settle();
+    const panel = screen.getByTestId('monitor-panel-failures_by_stage');
+    expect(panel).toHaveAttribute('data-state', 'nothing');
+    expect(within(panel).getByRole('status')).toHaveTextContent('No import or export failed in this range.');
+  });
+
+  it('links no job type: the Jobs pages are not there yet', async () => {
+    await open();
+    await settle();
+    expect(within(screen.getByTestId('monitor-jobs')).queryAllByRole('link')).toHaveLength(0);
+  });
+});
+
 describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
@@ -238,6 +361,21 @@ describe('what is asked for', () => {
       'requests_in_flight',
       'sql_statements_per_request',
       'open_streams',
+      'jobs_waiting',
+      'jobs_oldest_waiting',
+      'worker_slots_in_use',
+      'job_run_time',
+      'jobs_finished',
+      'scheduler_lag',
+      'failures_by_stage',
+      'connections_by_service',
+      'statement_time',
+      'lock_waits',
+      'cache_hit_ratio',
+      'longest_transaction',
+      'write_ahead_log',
+      'dead_rows',
+      'table_sizes',
     ]);
   });
 

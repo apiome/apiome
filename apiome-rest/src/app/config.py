@@ -995,6 +995,14 @@ class Settings(BaseSettings):
         le=16,
         validation_alias=AliasChoices("APIOME_MONITOR_QUERY_CONCURRENCY", "monitor_query_concurrency"),
     )
+    #: Where the dashboard draws the warning line of the longest open transaction, in seconds. 0: no line.
+    monitor_long_transaction_seconds: int = Field(
+        default=120,
+        ge=0,
+        validation_alias=AliasChoices(
+            "APIOME_MONITOR_LONG_TRANSACTION_SECONDS", "monitor_long_transaction_seconds"
+        ),
+    )
 
     # Internal service-to-service token gating the resolved auth-provider read path (OLO-8.5,
     # #4971). The DB-over-env merge resolver in apiome-ui reads decrypted provider config from

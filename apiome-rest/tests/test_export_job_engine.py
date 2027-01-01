@@ -1363,6 +1363,8 @@ async def test_failed_export_counts_the_taxonomy_code_and_carries_the_correlatio
     (target_key,) = failures["SOURCE_LOAD_FAILED"].keys()
     assert target_key.startswith("openapi")
     assert failures["SOURCE_LOAD_FAILED"][target_key] == 1
+    # And by the stage it stopped in (#8180).
+    assert registry.failures_by_stage() == {("export", target_key, "loading-source"): 1}
     # The failed job also lands in the job totals under its outcome.
     jobs = await _wait_for_job_totals(registry, "failed")
     assert jobs[target_key][target_key]["failed"]["count"] == 1

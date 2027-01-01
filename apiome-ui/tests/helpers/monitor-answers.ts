@@ -71,6 +71,129 @@ const SERVICES: [string, string][] = [
   ['apiome-scheduler', 'Scheduler'],
 ];
 
+/** The Jobs section (#8180): the queue grows while the slow stretch lasts. */
+function jobsAnswers(): PanelAnswer[] {
+  const kinds: [kind: string, waiting: number, oldest: number, run: number][] = [
+    ['export.run', 110, 540, 62],
+    ['convert.preview', 62, 410, 48],
+    ['mcp.discovery', 24, 160, 31],
+    ['sweep.repository_refresh', 18, 95, 12],
+    ['import.spec', 14, 70, 9],
+    ['lint.revision', 6, 30, 4],
+  ];
+  const outcomes: [id: string, name: string, calm: number, hot: number][] = [
+    ['succeeded', 'Succeeded', 22, 13],
+    ['failed', 'Failed', 0.4, 2.6],
+    ['cancelled', 'Cancelled', 0.1, 0.1],
+    ['timed_out', 'Timed out', 0, 0.6],
+    ['memory_killed', 'Out of memory', 0, 0.1],
+    ['released', 'Given back', 0.1, 1.9],
+  ];
+  const stages = ['Fetch', 'Parse', 'Convert', 'Validate', 'Write', 'Deliver'];
+  const failures: [format: string, counts: number[]][] = [
+    ['OpenAPI / Swagger', [23, 41, 2, 9, 5, 17]],
+    ['RAML', [0, 19, 4, 0, 0, 0]],
+    ['GraphQL', [11, 0, 0, 4, 0, 0]],
+    ['Protocol Buffers', [8, 0, 0, 0, 0, 0]],
+    ['WSDL', [0, 4, 0, 0, 2, 0]],
+  ];
+  return [
+    series('jobs_waiting', 'n', kinds.map(([kind, waiting], n) => [kind, kind, wave(6 - n, waiting)]), { chart: 'stack' }),
+    series('jobs_oldest_waiting', 's', kinds.map(([kind, , oldest], n) => [kind, kind, wave(8 - n, oldest)]), {
+      limit: { value: 420, label: 'Alert' },
+    }),
+    series('worker_slots_in_use', 'pct', [
+      ['export', 'export', wave(36, 100).map((v) => Math.min(100, v))],
+      ['import', 'import', wave(25, 48)],
+      ['scheduled', 'scheduled', wave(18, 24)],
+    ]),
+    series('job_run_time', 's', kinds.map(([kind, , , run], n) => [kind, kind, wave(12 - n, run)])),
+    series('jobs_finished', 'n', outcomes.map(([id, name, calm, hot]) => [id, name, wave(calm, hot)]), { chart: 'stack' }),
+    series('scheduler_lag', 's', [['lag', 'Lag', wave(2.2, 19)]], { limit: { value: 240, label: 'Alert' } }),
+    {
+      ...head('failures_by_stage', 'table'),
+      columns: [
+        { id: 'format', name: 'Format', unit: 'text' },
+        ...stages.map((name) => ({ id: name.toLowerCase(), name, unit: 'n' })),
+      ],
+      rows: failures.map(([format, counts]) => ({
+        id: format,
+        cells: { format, ...Object.fromEntries(stages.map((name, i) => [name.toLowerCase(), counts[i]])) },
+      })),
+    },
+  ];
+}
+
+/** The Database section (#8180): a slow stretch holds connections, locks and a long transaction. */
+function databaseAnswers(): PanelAnswer[] {
+  return [
+    series(
+      'connections_by_service',
+      'n',
+      [
+        ['rest', 'REST', wave(11, 24)],
+        ['worker', 'Worker', wave(4, 9)],
+        ['scheduler', 'Scheduler', wave(2, 2)],
+        ['mcp', 'MCP', wave(3, 5)],
+        ['mock', 'Mock', wave(2, 3)],
+        ['ui', 'UI', wave(3, 4)],
+        ['browse', 'Browse', wave(1, 2)],
+        ['other', 'Other', wave(1, 1)],
+      ],
+      { chart: 'stack', limit: { value: 80, label: 'max_connections' } },
+    ),
+    series(
+      'statement_time',
+      'ms',
+      [
+        ['11', 'SELECT versions', wave(64, 210)],
+        ['12', 'UPDATE job (claim)', wave(38, 260)],
+        ['13', 'SELECT classes', wave(31, 74)],
+        ['14', 'INSERT agent_invocations', wave(22, 30)],
+        ['15', 'SELECT projects', wave(14, 20)],
+      ],
+      { chart: 'stack' },
+    ),
+    series('lock_waits', 'n', [['waiting', 'Waiting', wave(0, 13)]]),
+    {
+      ...head('cache_hit_ratio', 'series', 'pct'),
+      chart: 'line',
+      times: ANSWER_TIMES,
+      series: [
+        {
+          id: 'hit_ratio',
+          name: 'Hit ratio',
+          values: ANSWER_TIMES.map((_, i) => 99.4 - 4.6 * heat(i)),
+          previous: ANSWER_TIMES.map(() => 99.1),
+        },
+      ],
+    },
+    series('longest_transaction', 's', [['longest', 'Longest', wave(3, 88)]], { limit: { value: 150, label: 'Warn' } }),
+    series('write_ahead_log', 'mbs', [['wal', 'WAL', wave(1.9, 8.4)]]),
+    series(
+      'dead_rows',
+      'pct',
+      [
+        ['job', 'job', wave(9, 17)],
+        ['agent_invocations', 'agent_invocations', wave(7, 8)],
+        ['versions', 'versions', wave(3, 4)],
+      ],
+      { limit: { value: 25, label: 'Vacuum' } },
+    ),
+    series(
+      'table_sizes',
+      'gb',
+      [
+        ['stored_documents', 'stored_documents', wave(24, 24)],
+        ['agent_invocations', 'agent_invocations', wave(11, 11)],
+        ['quality_snapshots', 'quality_snapshots', wave(4, 4)],
+        ['other', 'Other', wave(9, 9)],
+      ],
+      { chart: 'stack' },
+    ),
+  ];
+}
+
 /**
  * Every panel the page asks for, answered.
  *
@@ -190,6 +313,8 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
           : []),
       ].sort((a, b) => b.cells.p99 - a.cells.p99),
     },
+    ...jobsAnswers(),
+    ...databaseAnswers(),
   ];
   return Object.fromEntries(answers.map((answer) => [answer.panel, answer]));
 }

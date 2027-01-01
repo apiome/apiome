@@ -135,10 +135,19 @@ async def test_several_items_export_to_one_archive_with_a_folder_per_item():
 
 
 async def test_an_unknown_item_fails_only_its_items():
+    from app.import_export_metrics import import_export_metrics
+
+    import_export_metrics.reset()
     _job_id, status = await _run_items(_items_request({"artifact": "art-pets"}, {"artifact": "art-gone"}))
     assert status["state"] == "completed", status["error"]
     items = status["result"]["batch"]["items"]
     assert [(i["artifact"], i["state"]) for i in items] == [("art-pets", "completed"), ("art-gone", "failed")]
+    # The item's failure counts at the stage the job was in (#8180).
+    try:
+        ((kind, _format, stage),) = import_export_metrics.failures_by_stage()
+        assert (kind, stage) == ("export", "loading-source")
+    finally:
+        import_export_metrics.reset()
 
 
 async def test_a_name_lookup_failure_falls_back_to_the_artifact_id():

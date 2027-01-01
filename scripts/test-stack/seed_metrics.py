@@ -109,12 +109,12 @@ REST_PEAK_RPS = 210.0
 
 # kind -> jobs waiting when calm, share of the incident's queue
 JOB_KINDS = (
-    ("import", 2.0, 0.25),
-    ("export", 3.1, 1.0),
-    ("auto_export", 4.4, 0.55),
-    ("lint", 1.1, 0.12),
-    ("mcp_discovery", 6.6, 0.2),
-    ("repository_poll", 5.3, 0.3),
+    ("import.spec", 2.0, 0.25),
+    ("export.run", 3.1, 1.0),
+    ("convert.preview", 4.4, 0.55),
+    ("lint.revision", 1.1, 0.12),
+    ("mcp.discovery", 6.6, 0.2),
+    ("sweep.repository_refresh", 5.3, 0.3),
 )
 JOB_POOLS = (("export", 4, 34.0, 78.0), ("import", 4, 24.0, 24.0), ("scheduled", 2, 18.0, 6.0))
 RUNNER_OUTCOMES = (
@@ -131,6 +131,23 @@ FAILURES = (
     ("import", "FETCH_FAILED", "url", 0.002),
     ("export", "TARGET_REJECTED", "github", 0.001),
     ("export", "TIMEOUT", "s3", 0.0005),
+)
+#: (kind, format, stage that failed, failures a second when calm; 30 times as many in an incident)
+STAGE_FAILURES = (
+    ("import", "openapi", "parse", 0.0021),
+    ("import", "openapi", "intake", 0.0011),
+    ("import", "openapi", "lint", 0.0004),
+    ("export", "openapi-3.1", "emitting", 0.0003),
+    ("export", "openapi-3.1", "packaging", 0.0008),
+    ("import", "asyncapi", "parse", 0.0006),
+    ("import", "asyncapi", "normalize", 0.0002),
+    ("import", "graphql", "remote-refs", 0.0005),
+    ("export", "graphql", "validating", 0.0002),
+    ("import", "protobuf", "remote-refs", 0.0004),
+    ("import", "raml", "parse", 0.0009),
+    ("import", "raml", "normalize", 0.0002),
+    ("import", "wsdl", "parse", 0.0002),
+    ("import", "wsdl", "persist", 0.0001),
 )
 
 GIB = 1024**3
@@ -495,6 +512,12 @@ def series(history: History) -> Iterator[bytes]:
     for kind, code, adapter, per_second in FAILURES:
         yield h.line(
             labels("apiome_import_export_failures_total", "apiome-worker", kind=kind, code=code, adapter=adapter),
+            counter("apiome-worker", per_second, per_second * 30),
+            worker,
+        )
+    for kind, fmt, stage, per_second in STAGE_FAILURES:
+        yield h.line(
+            labels("apiome_import_export_stage_failures_total", "apiome-worker", kind=kind, format=fmt, stage=stage),
             counter("apiome-worker", per_second, per_second * 30),
             worker,
         )

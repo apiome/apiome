@@ -164,6 +164,9 @@ class Composition(unittest.TestCase):
     def test_it_scrapes_every_service_each_15_seconds(self) -> None:
         self.assertRegex(SCRAPE.read_text(), r"(?m)^  scrape_interval: 15s$")
         self.assertEqual(flag("selfScrapeInterval"), "15s")
+        # A stopped worker is on the Operations page within a minute (#8180): collected every 15 s,
+        # answered 10 s later, asked for every 15 s.
+        self.assertEqual(flag("search.latencyOffset"), "10s")
         jobs = scrape_jobs()
         self.assertEqual(set(jobs), SCRAPED | set(COLLECTED))
         for name, (target, _path) in jobs.items():

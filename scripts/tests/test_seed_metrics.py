@@ -129,9 +129,20 @@ class SeedMetricsTest(unittest.TestCase):
         worst = max(range(history.count), key=lambda i: history.incident[i])
         self.assertAlmostEqual(history.incident[worst], 1.0)
         self.assertEqual(history.incident[0], 0.0)
-        waiting = self.one("apiome_jobs_oldest_waiting_seconds", kind="export")
+        waiting = self.one("apiome_jobs_oldest_waiting_seconds", kind="export.run")
         self.assertGreater(max(waiting["values"]), 300)
         self.assertLess(waiting["values"][0], 60)
+
+    def test_job_types_and_failure_stages_have_the_names_the_app_uses(self) -> None:
+        # A type seeded under another name would be drawn beside the live one of `--with worker`.
+        app = ROOT / "apiome-rest" / "src" / "app"
+        sources = "".join(path.read_text() for path in app.glob("*.py"))
+        for kind, _waiting, _share in seed_metrics.JOB_KINDS:
+            group, name = kind.split(".", 1)
+            self.assertTrue(f'"{kind}"' in sources or (group == "sweep" and f'"{name}"' in sources), kind)
+        stages = (app / "import_export_metrics.py").read_text()
+        for _kind, _format, stage, _rate in seed_metrics.STAGE_FAILURES:
+            self.assertIn(f'"{stage}"', stages)
 
     def test_the_same_end_gives_the_same_history(self) -> None:
         self.assertEqual(_lines(1.0), _lines(1.0))

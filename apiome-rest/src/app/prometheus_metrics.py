@@ -333,7 +333,14 @@ def _import_export_families() -> Iterable[Metric]:
         for code, adapters in sorted(codes.items()):
             for adapter, count in sorted(adapters.items()):
                 failures.add_metric([kind, code, adapter], float(count))
-    return [jobs, stages, failures]
+    stage_failures = CounterMetricFamily(
+        "apiome_import_export_stage_failures",
+        "Import and export failures, by kind, format and the stage that failed.",
+        labels=("kind", "format", "stage"),
+    )
+    for labels, count in sorted(import_export_metrics.failures_by_stage().items()):
+        stage_failures.add_metric(list(labels), float(count))
+    return [jobs, stages, failures, stage_failures]
 
 
 #: Job runner counters (:func:`app.job_runner.runner_status`) and their ``outcome`` label.

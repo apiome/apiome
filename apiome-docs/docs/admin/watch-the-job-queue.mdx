@@ -61,7 +61,9 @@ Each kind reports:
 The worker's and scheduler's own `/status` on port `8001` still reports what that one process is
 doing. See [Process roles](./operating-apiome.mdx#process-roles). The same figures are kept over time in the
 [metrics history](./operating-apiome.mdx#what-rest-the-worker-and-the-scheduler-publish), published by the active
-scheduler.
+scheduler, and drawn on the **Jobs** section of the
+[Operations dashboard](./operations-dashboard.mdx#jobs): open it to see when a queue started to grow and
+what else changed at that moment.
 
 ## Alerts
 
@@ -93,7 +95,9 @@ curl -s -H "X-API-Key: $OPS_KEY" "$APIOME_API/v1/ops/jobs?tenant_slug=$TENANT&te
   | jq -e '.status == "ok"' > /dev/null || echo "job queue alert"
 ```
 
-Change the thresholds on the REST API. `0` turns an alert off.
+Change the thresholds on the REST API. `0` turns an alert off. The Operations dashboard draws
+`APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` and `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` as the limit lines of
+**Oldest waiting job by type** and **Scheduler lag**; a kind's own limit has no line.
 
 | Setting | Default | Means |
 | --- | --- | --- |
