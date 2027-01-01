@@ -25,8 +25,9 @@ from app.ops_incidents import (
     process_alert_rules,
     set_lines,
     track_record,
+    unread_spans,
 )
-from app.ops_rules import NOT_READ, OFF_TARGET, Period
+from app.ops_rules import NOT_READ, OFF_TARGET, RULES, Period
 from tests.test_monitor_panels import _ADMIN_SECRET, _MONITOR_SECRET, _mint
 
 M = 60
@@ -148,6 +149,46 @@ def test_a_young_installation_is_measured_over_the_time_it_has():
     record = track_record([Incident(T0 - 60 * M, T0 - 59 * M, T0 - 30 * M, ("no_worker",))], [], T0 - 300 * M, T0)
     assert record["figures"]["time_on_target"] == pytest.approx(90.0)
     assert [d["state"] for d in record["days"][-2:]] == ["none", "off_target"]
+
+
+def _unread(start: int, end: Optional[int], but: str = "") -> List[Period]:
+    """Every incident rule but one not read, in epoch seconds."""
+    return [Period(r.id, NOT_READ, start, None, end) for r in RULES if r.incident and r.id != but]
+
+
+def test_a_time_is_unread_only_while_no_incident_rule_was_read():
+    assert unread_spans(_unread(T0, T0 + 10 * M), T0 + 60 * M) == [(T0, T0 + 10 * M)]
+    assert unread_spans(_unread(T0, None), T0 + 60 * M) == [(T0, T0 + 60 * M)]
+    partly = _unread(T0, T0 + 30 * M, but="no_worker")
+    assert unread_spans(partly, T0 + 60 * M) == []
+    late = Period("no_worker", NOT_READ, T0 + 20 * M, None, T0 + 50 * M)
+    assert unread_spans([*partly, late], T0 + 60 * M) == [(T0 + 20 * M, T0 + 30 * M)]
+
+
+def test_time_nothing_was_read_for_counts_neither_way():
+    incident = Incident(_at(1, 0), _at(1, 2), _at(1, 72), ("no_worker",))
+    # Nine whole days and half of another were not read.
+    unread = unread_spans(_unread(_at(20), _at(11, 720)), T0)
+    record = track_record([incident], [], _at(200), T0, unread)
+    watched = 89 * 1440 + 720 - 9 * 1440 - 720
+    assert record["figures"]["time_on_target"] == pytest.approx(100 * (1 - 72 / watched))
+    days = {d["day"]: (d["state"], d["minutes_off"]) for d in record["days"]}
+    assert [day for day, (state, _) in days.items() if state == "none"] == [f"2026-12-{n}" for n in range(13, 22)]
+    assert days["2026-12-13"] == ("none", None)
+    assert days["2026-12-22"] == ("on_target", 0), "half of it was read"
+
+
+def test_an_unread_minute_inside_an_incident_stays_off_target():
+    incident = Incident(T0 - 60 * M, T0 - 58 * M, T0 - 30 * M, ("no_worker",))
+    record = track_record([incident], [], T0 - 100 * M, T0, [(T0 - 50 * M, T0 - 47 * M), (T0 - 20 * M, T0 - 10 * M)])
+    assert record["figures"]["minutes_off"] == 30
+    assert record["figures"]["time_on_target"] == pytest.approx(100 * (1 - 30 / 90))
+
+
+def test_nothing_read_at_all_has_no_time_on_target():
+    record = track_record([], [], _at(200), T0, [(_at(200), T0)])
+    assert record["figures"]["time_on_target"] is None and record["figures"]["incidents"] is None
+    assert {d["state"] for d in record["days"]} == {"none"}
 
 
 def test_nothing_worked_out_has_no_time_on_target():

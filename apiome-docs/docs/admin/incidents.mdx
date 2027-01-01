@@ -46,7 +46,8 @@ An incident is a time off target in which a rule fired.
 - **Rules that overlap are one incident**, and so are two times off target 5 minutes apart or less.
 - **Three rules make no incident**: a disk filling up, a certificate about to end and a missed backup warn
   of trouble to come, and nobody is badly served yet.
-- **Time nothing was read for** does not count as off target. It counts neither way in the record.
+- **Time nothing was read for** does not count as off target. It counts neither way in the record:
+  time on target is worked out over the time at least one of the rules that make an incident could be read.
 
 Which rules there are and where their limits lie: [The alert rules](./operating-apiome.mdx#the-alert-rules).
 

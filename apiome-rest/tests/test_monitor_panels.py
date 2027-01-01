@@ -2015,6 +2015,38 @@ def test_recorded_minutes_come_from_postgresql_and_the_rest_from_the_metrics_dat
     assert asked[0].timestamp() == _window().start
 
 
+def test_a_record_more_than_a_day_behind_keeps_its_history_and_shows_a_gap(at_now):
+    """The worker stopped recording 30 hours ago: the record, a gap of six hours, then the last day."""
+    hour, now = 3600, int(_NOW)
+    window = _window(7 * 86400, 1800)
+
+    def recorded(_since: Any) -> Dict[str, Any]:
+        off, unread = ops_rules.OFF_TARGET, ops_rules.NOT_READ
+        fired = now - 72 * hour
+        periods = [
+            ops_rules.Period("no_worker", off, fired, fired + 120, fired + 2 * hour),
+            ops_rules.Period("no_worker", off, now - 31 * hour, now - 31 * hour + 120, None),
+            ops_rules.Period("slow_requests", unread, now - 40 * hour, None, None),
+        ]
+        return {"from": now - 30 * 86400, "until": now - 30 * hour, "periods": periods}
+
+    series = _series_of(_answer(_worker_down(range(0)), "alerts_firing", window, read_rules=recorded))
+
+    def strip(rule: str) -> Dict[float, Any]:
+        """Its level by the hours before now."""
+        values = series[rule]["values"]
+        return {(now - window.start - i * window.step) / hour: value for i, value in enumerate(values)}
+
+    worker = strip("no_worker")
+    assert [worker[h] for h in (100, 73, 71, 70.5, 69)] == [0, 0, 2, 2, 0], "what was recorded is kept"
+    assert [worker[h] for h in (30.5, 30)] == [2, 2], "off target up to the last minute recorded"
+    assert {worker[h / 2] for h in range(49, 60)} == {None}, "nobody recorded these"
+    assert {worker[h / 2] for h in range(0, 48)} == {0}
+    # Not read before, in and after the gap: one gap, without a quiet step where the parts meet.
+    slow = strip("slow_requests")
+    assert slow[41] == 0 and {slow[h / 2] for h in range(0, 80)} == {None}
+
+
 _RECORD = {
     "figures": {
         "time_on_target": 99.9662,

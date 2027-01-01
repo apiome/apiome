@@ -34,7 +34,7 @@ from .backup_status import MAX_HISTORY_DAYS, collect_backup_history
 from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, metrics_store
-from .ops_rules import MINUTE, OFF_TARGET, RULES, RULES_BY_ID, Period, advance, evaluate_rules, rule_name
+from .ops_rules import MINUTE, NOT_READ, OFF_TARGET, RULES, RULES_BY_ID, Period, advance, evaluate_rules, rule_name
 
 __all__ = [
     "LINE_FIELDS",
@@ -50,6 +50,7 @@ __all__ = [
     "read_rule_periods",
     "set_lines",
     "track_record",
+    "unread_spans",
 ]
 
 _log = get_logger("app.ops_incidents")
@@ -448,11 +449,36 @@ def deploys_from_events(events: Iterable[Mapping[str, Any]], incidents: Sequence
     return deploys
 
 
+def unread_spans(periods: Iterable[Period], until: int) -> List[Tuple[int, int]]:
+    """The times no rule that makes an incident could be read, as ``(start, end)``, oldest first.
+
+    While one of them was read, somebody was watching: that time is not in it.
+
+    Args:
+        periods: Periods of any rules, each rule's own not overlapping.
+        until: The end of the last minute worked out, where a period that is still open ends.
+    """
+    wanted = {rule.id for rule in RULES if rule.incident}
+    edges: List[Tuple[int, int]] = []
+    for p in periods:
+        if p.state == NOT_READ and p.rule in wanted:
+            edges += [(p.started, 1), (until if p.ended is None else p.ended, -1)]
+    spans: List[Tuple[int, int]] = []
+    unread, began = 0, 0
+    for at, change in sorted(edges):  # at one time, the ends before the starts
+        if unread == len(wanted) and at > began:
+            spans.append((began, at))
+        unread += change
+        began = at
+    return spans
+
+
 def track_record(
     incidents: Sequence[Incident],
     deploys: Sequence[Mapping[str, Any]],
     watched_from: Optional[int],
     watched_until: int,
+    unread: Sequence[Tuple[int, int]] = (),
 ) -> Dict[str, Any]:
     """The figures, days and weeks of the track record.
 
@@ -461,6 +487,8 @@ def track_record(
         deploys: :func:`deploys_from_events`.
         watched_from: The first minute the rules were worked out for; ``None`` when they never were.
         watched_until: The end of the last minute they were, in epoch seconds.
+        unread: :func:`unread_spans`. They count neither as on target nor as off, except the minutes
+            inside an incident (a gap between two of its rules' periods), which are off target.
 
     Returns:
         ``figures``, ``days`` (today and the 89 UTC days before it, oldest first) and ``weeks`` (this
@@ -474,12 +502,23 @@ def track_record(
     def minutes_off(start: int, end: int) -> int:
         return sum(max(0, min(b, end) - max(a, start)) for a, b in spans) // MINUTE
 
+    def watched_seconds(start: int, end: int) -> int:
+        if watched_from is None:
+            return 0
+        start, end = max(start, watched_from), min(end, watched_until)
+        seconds = max(0, end - start)
+        for a, b in unread:
+            a, b = max(a, start), min(b, end)
+            if a < b:
+                seconds -= b - a - sum(max(0, min(d, b) - max(c, a)) for c, d in spans)
+        return seconds
+
     days = []
     for n in range(RECORD_DAYS):
         day = first_day + timedelta(days=n)
         start, end = _midnight(day), _midnight(day) + DAY
         on_it = [b - a for a, b in spans if a < end and b > start]
-        watched = watched_from is not None and watched_from < end
+        watched = watched_seconds(start, end) > 0
         days.append(
             {
                 "day": day.isoformat(),
@@ -500,14 +539,14 @@ def track_record(
         weeks.append({"week": week.isoformat(), "deploys": len(of_week), "needed_fix": fixed})
 
     in_range = [i for i, (_, b) in zip(incidents, spans) if b > since]
-    watched_seconds = watched_until - max(since, watched_from) if watched_from is not None else 0
+    watched = watched_seconds(since, watched_until)
     off = minutes_off(since, watched_until)
     deployed, fixed = sum(w["deploys"] for w in weeks), sum(w["needed_fix"] for w in weeks)
     return {
         "figures": {
-            "time_on_target": 100.0 * (1 - off * MINUTE / watched_seconds) if watched_seconds > 0 else None,
+            "time_on_target": 100.0 * (1 - off * MINUTE / watched) if watched > 0 else None,
             "minutes_off": off,
-            "incidents": len(in_range) if watched_seconds > 0 else None,
+            "incidents": len(in_range) if watched > 0 else None,
             "noticed_after": _median([i.noticed - i.started for i in in_range]),
             "back_after": _median([i.ended - i.started for i in in_range if i.ended is not None]),
             "deploys": deployed,
@@ -558,5 +597,11 @@ def read_record(db: Any, now: Optional[datetime] = None) -> Dict[str, Any]:
     starts = [
         e for e in (_epoch(evaluated[0]["evaluated_from"]) if evaluated else None, *(i.started for i in incidents)) if e
     ]
-    record = track_record(incidents, deploys_from_events(events, incidents), min(starts, default=None), until)
+    periods = db.execute_query(
+        f"SELECT {_PERIOD_COLUMNS} FROM apiome.ops_rule_period "
+        "WHERE state = 'not_read' AND (ended_at IS NULL OR ended_at > %s)",
+        (since,),
+    )
+    unread = unread_spans((_period(row) for row in periods), until)
+    record = track_record(incidents, deploys_from_events(events, incidents), min(starts, default=None), until, unread)
     return {**record, "incidents": [_present(row) for row in rows]}

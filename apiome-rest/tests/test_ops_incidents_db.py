@@ -161,6 +161,8 @@ def test_a_gap_in_the_history_is_not_quiet_and_ends_an_incident(db):
     assert [_times(i) for i in list_incidents(db)] == [(10, 12, 20)]
     recorded = read_rule_periods(db, datetime.fromtimestamp(T0, tz=timezone.utc))
     assert [p.state for p in recorded["periods"] if p.rule == "no_worker"] == ["off_target", "not_read"]
+    # 60 minutes worked out, 20 of them not read, 10 off target.
+    assert read_record(db)["figures"]["time_on_target"] == pytest.approx(100 * (1 - 10 / 40))
 
 
 def test_two_runs_at_once_record_the_minutes_once(db, monkeypatch):

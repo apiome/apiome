@@ -1978,6 +1978,8 @@ panels of the outside probe are added with the collector that feeds them. The da
 
 The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
 without it they are `unavailable`. `alerts_firing` works without it, for the last 24 hours of the range.
+When the rules were last recorded more than 24 hours ago, `alerts_firing` shows what was recorded and the last
+24 hours, and `null` in between.
 
 ### The alert rules
 

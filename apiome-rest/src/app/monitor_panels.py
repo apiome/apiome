@@ -47,14 +47,14 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, SeriesData
-from .ops_rules import MINUTE, RULES, Period, advance, evaluate_rules, levels, rule_name
+from .ops_rules import MINUTE, NOT_READ, RULES, Period, advance, evaluate_rules, levels, rule_name
 
 __all__ = [
     "MAX_POINTS",
@@ -1119,7 +1119,8 @@ def _alert_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Li
     """Each alert rule's level at each time: 0 quiet, 1 warning, 2 firing; a gap when it was not read.
 
     What was recorded comes from PostgreSQL, and the minutes since are worked out from the metrics
-    database. While PostgreSQL does not answer, the last day of the range is, all of it.
+    database, at most the last day of them: a longer stretch nobody recorded is a gap in between. While
+    PostgreSQL does not answer, only the last day of the range is worked out.
     """
     recorded = None
     if ctx.read_rules is not None and _postgres_down(ctx) is None:
@@ -1133,15 +1134,18 @@ def _alert_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Li
     read_until = recorded["until"] if recorded else newest - MINUTE
     if newest > read_until:
         oldest = max(newest - MAX_LIVE_RULE_SECONDS, window.start // MINUTE * MINUTE - RULE_LEAD_SECONDS)
-        # Right after the recorded minutes the periods go on; from anywhere else they begin anew.
-        goes_on = recorded is not None and read_until + MINUTE >= oldest
-        start = read_until + MINUTE if goes_on else oldest
+        gap = read_until + MINUTE  # the first minute not recorded
+        start = max(gap, oldest) if recorded else oldest
         flags, times = _rules_now(ctx, start, newest), range(start, newest + 1, MINUTE)
-        still_open = {p.rule: p for p in periods if p.ended is None} if goes_on else {}
-        if goes_on:
-            periods = [p for p in periods if p.ended is not None]
-        else:
-            periods, read_from = [], start
+        still_open = {p.rule: p for p in periods if p.ended is None}
+        periods = [p for p in periods if p.ended is not None]
+        if not recorded:
+            read_from = start
+        elif start > gap:
+            # What was off target is not known to have gone on: from the gap on, nothing was read.
+            periods += [replace(p, ended=gap) for p in still_open.values() if p.state != NOT_READ]
+            unread = {rule.id: Period(rule.id, NOT_READ, gap) for rule in RULES}
+            still_open = {**unread, **{p.rule: p for p in still_open.values() if p.state == NOT_READ}}
         for rule in RULES:
             periods += advance(rule, flags[rule.id], times, still_open.get(rule.id))
         read_until = newest
