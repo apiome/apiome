@@ -716,6 +716,25 @@ describe('states', () => {
     expect(requests.length).toBeGreaterThan(before);
   });
 
+  it('keeps one retry waiting, however many requests fail', async () => {
+    const start = Date.now();
+    const askedAt = new Set<number>();
+    mockFetch.mockImplementation(async () => {
+      askedAt.add((Date.now() - start) / 1000);
+      throw new TypeError('Failed to fetch');
+    });
+    await open(`?from=${ANSWERS_END - 2 * HOUR}&to=${ANSWERS_END - HOUR}`);
+    await settle();
+    for (let second = 0; second < 60; second += 1) {
+      await act(async () => {
+        jest.advanceTimersByTime(1_000);
+      });
+      await settle();
+    }
+    // Every 10 seconds, and when `database` is due at 15 and 45: that failure starts no loop of its own.
+    expect([...askedAt]).toEqual([0, 10, 15, 20, 30, 40, 45, 50, 60]);
+  });
+
   it('goes back to the password when the session has ended', async () => {
     mockFetch.mockImplementation(async (input) => {
       requests.push(String(input));

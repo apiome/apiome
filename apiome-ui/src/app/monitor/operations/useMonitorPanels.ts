@@ -205,11 +205,14 @@ export function useMonitorPanels(
           if (asked.current.get(name) === stamps.get(name)) asked.current.delete(name);
         });
         setProblem('unreachable');
-        const timer = setTimeout(() => {
-          timers.current.delete(timer);
-          setRetry((count) => count + 1);
-        }, RETRY_AFTER_MS);
-        timers.current.add(timer);
+        // One retry at a time: it asks again for everything that failed.
+        if (timers.current.size === 0) {
+          const timer = setTimeout(() => {
+            timers.current.delete(timer);
+            setRetry((count) => count + 1);
+          }, RETRY_AFTER_MS);
+          timers.current.add(timer);
+        }
       } finally {
         requests.current.delete(request);
       }
