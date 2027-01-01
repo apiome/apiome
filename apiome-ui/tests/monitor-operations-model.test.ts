@@ -22,11 +22,14 @@ import {
   multipleItems,
   panelQuery,
   DEFAULT_RANGE,
+  ALERTS_PANEL,
+  JOBS_PANELS,
   KEY_FIGURES,
   OPERATIONS_SECTIONS,
   SECTION_PANELS,
   TRAFFIC_PANELS,
   againstPrevious,
+  alertsFigure,
   alignedSeries,
   answerableZoom,
   axisStart,
@@ -137,6 +140,7 @@ describe('what is asked for', () => {
       ['latency_percentiles', 4],
       ['requests_by_result', 4],
       ['error_rate', 4],
+      ['requests_by_client', 4],
       ['error_budget', 4],
       ['error_budget_burn', 4],
       ['requests_in_flight', 4],
@@ -149,32 +153,74 @@ describe('what is asked for', () => {
 });
 
 describe('key figures', () => {
-  it('are six, in the design’s order, each against the period before', () => {
-    const figures = keyFigures(monitorAnswers().key_figures);
+  it('are seven, in the design’s order, each against the period before', () => {
+    const answers = monitorAnswers();
+    const figures = keyFigures(answers.key_figures, answers.alerts_firing);
     expect(figures.map((figure) => figure.label)).toEqual(KEY_FIGURES.map((figure) => figure.label));
-    expect(figures).toHaveLength(6);
+    expect(figures).toHaveLength(7);
     expect(figures.map((figure) => [figure.value, figure.note])).toEqual([
       ['99.912%', '▼ 0.04 points against previous'],
       ['182', '▲ 14% against previous'],
       ['2.3 s', '▲ 6 times the previous'],
       ['6.9 min', 'same as previous'],
       ['37 of 40', '▲ 76% against previous'],
+      ['1', 'Certificate under 30 days'],
       ['7.2 h ago', '1 night missed in 30'],
     ]);
   });
 
   it('say so when there is no reading, and when the panel is unavailable', () => {
-    const none = keyFigures({ panel: 'key_figures', kind: 'table', status: 'no_data', rows: [] });
-    expect(none.map((figure) => figure.value)).toEqual(Array(6).fill('No reading'));
-    const down = keyFigures({ panel: 'key_figures', kind: 'table', status: 'unavailable', detail: 'x' });
-    expect(down.map((figure) => figure.value)).toEqual(Array(6).fill('Unavailable'));
-    expect(keyFigures(undefined)).toHaveLength(6);
+    const none = keyFigures({ panel: 'key_figures', kind: 'table', status: 'no_data', rows: [] }, { ...monitorAnswers().alerts_firing, status: 'no_data', series: [] });
+    expect(none.map((figure) => figure.value)).toEqual(Array(7).fill('No reading'));
+    const down = keyFigures(
+      { panel: 'key_figures', kind: 'table', status: 'unavailable', detail: 'x' },
+      { panel: 'alerts_firing', kind: 'series', status: 'unavailable', detail: 'x' },
+    );
+    expect(down.map((figure) => figure.value)).toEqual(Array(7).fill('Unavailable'));
+    expect(keyFigures(undefined, undefined).map((figure) => figure.value)).toEqual(Array(7).fill('Loading…'));
   });
 
   it('show connections without a limit as a count alone', () => {
     const answer = monitorAnswers().key_figures;
     answer.rows![4].cells.of = null;
-    expect(keyFigures(answer)[4].value).toBe('37');
+    expect(keyFigures(answer, undefined)[4].value).toBe('37');
+  });
+
+  it('name the rules that warn or fire at the end of the range, and say none when all are quiet', () => {
+    const answer = monitorAnswers().alerts_firing;
+    const last = ANSWER_TIMES.length - 1;
+    // The last two times have no level yet: the one before them counts.
+    answer.series![0].values[last - 2] = 2;
+    expect(alertsFigure(answer)).toEqual({ value: '2', note: 'Database unreachable, Certificate under 30 days' });
+    answer.series!.forEach((rule) => (rule.values[last - 2] = 0));
+    expect(alertsFigure(answer)).toEqual({ value: '0', note: 'none' });
+    // A rule that could not be read then is not counted; the others still are.
+    answer.series![0].values[last - 2] = null;
+    answer.series![9].values[last - 2] = 2;
+    expect(alertsFigure(answer)).toEqual({ value: '1', note: 'Backup missed' });
+  });
+
+  it('count no rule from readings that stopped long before the end of the range', () => {
+    const answer = monitorAnswers().alerts_firing;
+    const stop = (minutes: number) =>
+      answer.series!.forEach((rule) => rule.values.fill(null, ANSWER_TIMES.length - minutes));
+    stop(5);
+    expect(alertsFigure(answer).value).toBe('1');
+    stop(6);
+    expect(alertsFigure(answer)).toEqual({ value: 'No reading', note: '' });
+    stop(ANSWER_TIMES.length);
+    expect(alertsFigure(answer).value).toBe('No reading');
+  });
+
+  it('count the step before, on a long range whose newest step has only begun', () => {
+    const answer = monitorAnswers().alerts_firing;
+    answer.times = ANSWER_TIMES.map((_, i) => ANSWERS_END - (ANSWER_TIMES.length - 1 - i) * HOUR);
+    answer.series!.forEach((rule) => (rule.values = rule.values.map((_, i) => (i === ANSWER_TIMES.length - 1 ? null : 0))));
+    expect(alertsFigure(answer)).toEqual({ value: '0', note: 'none' });
+  });
+
+  it('ask for the alert rules with them: one figure is counted from those', () => {
+    expect(panelsToAsk(['key_figures'])).toEqual(['timeline', 'collectors', 'database', 'key_figures', 'alerts_firing']);
   });
 
   it('compare by ratio, by points, or not at all', () => {
@@ -394,6 +440,27 @@ describe('Jobs and Database', () => {
     for (const panel of SECTION_PANELS) expect(panel).not.toHaveProperty('limit');
   });
 
+  it('has the design’s Jobs panels in the design’s order', () => {
+    expect(JOBS_PANELS.map((panel) => [panel.id, panel.span])).toEqual([
+      ['jobs_waiting', 6],
+      ['jobs_oldest_waiting', 6],
+      ['worker_slots_in_use', 4],
+      ['job_run_time', 4],
+      ['jobs_finished', 4],
+      ['scheduler_lag', 4],
+      ['failures_by_stage', 8],
+      ['webhook_deliveries', 6],
+      ['job_lease_expiries', 6],
+    ]);
+  });
+
+  it('fit in one request with everything in view and compared: the monitor API takes 40 panels', () => {
+    const everything = panelsToAsk(['key_figures', ...SECTION_PANELS.map((panel) => panel.id)]);
+    const view = { range: '6h', zoom: null, compare: true } as const;
+    const together = everything.filter((name) => panelQuery(view, name).time.range === '6h');
+    expect(together.length).toBeLessThanOrEqual(40);
+  });
+
   it('start an axis where the design does, unless a reading is lower', () => {
     const spec = SECTION_PANELS.find((panel) => panel.id === 'cache_hit_ratio')!;
     expect(axisStart(spec, at([99, null, 95]))).toBe(90);
@@ -443,7 +510,7 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
   it('come last, in the design’s order', () => {
     expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(3)).toEqual([
       ['machines', 'Machines and storage', 'each container against its limit'],
-      ['safety', 'Safety net', 'backups, certificates and the public edge'],
+      ['safety', 'Safety net', 'alerts, backups, certificates and the public edge'],
     ]);
     expect(MACHINES_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
       ['container_cpu', 'multiples', 12],
@@ -452,6 +519,7 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
       ['proxy_network', 'chart', 4],
     ]);
     expect(SAFETY_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
+      ['alerts_firing', 'alerts', 12],
       ['backups', 'backups', 6],
       ['certificates', 'certificates', 6],
       ['proxy_refusals', 'chart', 6],
@@ -478,6 +546,10 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
     const answers = monitorAnswers();
     const down = METRICS_PANELS.map((name) => ({ ...answers[name], status: 'unavailable' as const }));
     expect(metricsDatabaseDown(down)).toBe('The metrics database did not answer.');
+  });
+
+  it('does not take the alert rules for it either: a past zoom is read from what PostgreSQL recorded', () => {
+    expect(METRICS_PANELS).not.toContain(ALERTS_PANEL);
   });
 
   it('draws one small chart per container, named as the monitor API names it', () => {

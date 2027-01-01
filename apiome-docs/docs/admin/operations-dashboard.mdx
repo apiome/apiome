@@ -11,7 +11,7 @@ The **Operations** page answers two questions: are users being served well now, 
 change. It is the first page of [the monitor site](./monitor-site.mdx), at **`/monitor`**, behind the
 monitor password. It is read-only.
 
-<Screenshot id="monitor-operations" alt="The Operations page over one hour: the range buttons, six key figures, the health of seven services with a slow stretch on REST, the response time distribution and the latency percentiles" />
+<Screenshot id="monitor-operations" alt="The Operations page over one hour: the range buttons, a button to each section, seven key figures, the health of seven services with a slow stretch on REST, the response time distribution and the latency percentiles" />
 
 The page reads everything from [the monitor API](./operating-apiome.mdx#the-monitor-api), which
 answers from the [metrics history](./operating-apiome.mdx#metrics-history). It shows nothing until
@@ -24,6 +24,9 @@ that history is collected.
 
 The bar stays at the top while you scroll. Beside the range it says which span is on screen and when
 the page last read it.
+
+**To go to a section, click its name in the bar**: **Traffic**, **Jobs**, **Database**, **Machines and
+storage** or **Safety net**. The range and the zoom stay as they are.
 
 ## The time range, zoom and compare
 
@@ -61,9 +64,10 @@ is ready:
 - **Two panels do not follow the range**: the disk forecast and the backups always show the last 30
   days.
 
-## The six key figures
+## The seven key figures
 
-Each figure is for the whole range. The line under it compares it with the range before.
+The first five figures are for the whole range, and the line under each compares it with the range before.
+**Alerts firing** is about the end of the range, and **Last backup** about now.
 
 | Figure | What it is |
 | --- | --- |
@@ -72,12 +76,16 @@ Each figure is for the whole range. The line under it compares it with the range
 | **Worst p99** | The highest 99th-percentile response time REST reached |
 | **Longest wait in the queue** | The longest a due job waited before a worker took it |
 | **Peak connections** | The most database connections the services held at once, of the most their pools allow |
+| **Alerts firing** | How many [alert rules](./operating-apiome.mdx#the-alert-rules) are off target at the end of the range, and their names. A rule that only warns counts too. *none* when every rule is quiet |
 | **Last backup** | How long ago the last backup finished, and how many nights were missed in the last 30 |
 
 *No reading* means the range holds no reading for that figure. **Last backup** reads the manifests
 the backup tooling writes to its directory (the runbook `docs/runbooks/BACKUP_AND_DR.md`); it says
 *No reading* when no directory is set or no backup is found there. [Safety net](#safety-net) shows
 each of the 30 nights.
+
+**Alerts firing** is the end of the [Alerts firing strip](#alerts-firing), so on a long range it covers the
+last step: a rule that fired within the last 3 hours still counts on **30d**. Choose **1h** to read it to the minute.
 
 ## Service health
 
@@ -96,7 +104,7 @@ deploy before it. They come from [the timeline](./operating-apiome.mdx#the-timel
 
 ## Traffic
 
-All of Traffic is REST, except *Requests in flight* and *Open streams*.
+All of Traffic is REST, except *Requests in flight*, *Open streams* and the MCP agents in *Requests per second by client*.
 
 | Panel | How to read it |
 | --- | --- |
@@ -104,6 +112,7 @@ All of Traffic is REST, except *Requests in flight* and *Open streams*.
 | **Latency percentiles** | p50, p95 and p99. The dashed line is the target: p99 of 1 second |
 | **Requests per second by result** | 2xx and 3xx, 4xx and 5xx, stacked |
 | **Error rate (5xx)** | The share of requests answered `5xx`. The dashed line is the alert level, 1% |
+| **Requests per second by client** | Who sends the requests, stacked: the web app, MCP agents, API keys, CI actions and the command line. It shows whose traffic a peak is. [How a client is told](./operating-apiome.mdx#which-client-sent-a-request) |
 | **Error budget left, 30 days at 99.9%** | 100% when no request failed in the last 30 days, 0% when one in a thousand did. It moves slowly |
 | **How fast the budget is burning** | How many times faster than allowed, over the last hour and the last 6 hours. At 1× the budget lasts exactly 30 days. The dashed line, 14.4×, is where to page someone |
 | **Requests in flight by service** | Requests being answered now. A rise without a rise in requests per second means requests are getting slower |
@@ -111,7 +120,7 @@ All of Traffic is REST, except *Requests in flight* and *Open streams*.
 | **Open streams** | MCP sessions and mock event streams open |
 | **Slowest routes in this range** | The ten routes with the highest p99 |
 
-<Screenshot id="monitor-operations-routes" alt="The lower half of the Operations page: budget burn, requests in flight, SQL statements per request, open streams and the table of slowest routes with a p99 trend for each" />
+<Screenshot id="monitor-operations-routes" alt="The end of Traffic on the Operations page: SQL statements per request, open streams and the table of slowest routes with a p99 trend for each" />
 
 The columns of **Slowest routes**:
 
@@ -144,6 +153,10 @@ says what to do when one of these goes wrong.
 | **Finished per minute by outcome** | Succeeded, failed, cancelled, timed out, out of memory, and given back (a worker that was stopped returned them to the queue) |
 | **Scheduler lag** | The longest a schedule has been due without being queued. The dashed line is the `scheduler_lag` alert, `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` |
 | **Failures by format and stage** | How many imports and exports failed in the range: a row a format, a column a stage |
+| **Webhook deliveries per minute by outcome** | Attempts to deliver a webhook: delivered, retried (it failed and is tried again), and gave up (that was the last try), stacked |
+| **Jobs whose lease ran out, per hour** | Jobs taken back from a worker that stopped renewing them, in the hour before each moment. The worker crashed, or was too busy to answer. The dashed line is 5 an hour |
+
+<Screenshot id="monitor-operations-webhooks" alt="The end of the Jobs section: webhook deliveries per minute, stacked as delivered, retried and gave up, beside the jobs whose lease ran out per hour with a peak over the alert line at 5" />
 
 The panels by type name the eight types with the highest peaks in the range. The names are the job
 kinds of [Background jobs](./background-jobs.mdx).
@@ -228,16 +241,35 @@ The words on the chart are the answer: ***71% now, 90% in about 46 days, between
 
 ## Safety net
 
-What fails quietly, weeks before anybody feels it: backups, certificates and the public edge.
+What fails quietly, weeks before anybody feels it: the alert rules, backups, certificates and the public edge.
 
-<Screenshot id="monitor-operations-safety" alt="The Safety net section of the Operations page: a bar for each of 30 nights of backups with a cross on the night that was missed and the words One night missed, last restore practised 19 days ago; certificate days left for seven hostnames with a warning on the one that has 22 days; requests refused at the proxy; and sign-ins per minute" />
+<Screenshot id="monitor-operations-safety" alt="The Safety net section of the Operations page: a strip with a row for each of ten alert rules, most of them a flat line; a bar for each of 30 nights of backups with a cross on the night that was missed and the words One night missed, last restore practised 19 days ago; certificate days left for seven hostnames with a warning on the one that has 22 days; requests refused at the proxy; and sign-ins per minute" />
 
 | Panel | How to read it |
 | --- | --- |
+| **Alerts firing** | A row for each alert rule, over the range. See below |
 | **Backups, last 30 nights** | A bar for each night with a full backup, as tall as the backup is large. A red **✕** marks a night with none. The line under the bars counts the missed nights and says when a restore was last practised |
 | **Certificate days left** | Each hostname the proxy holds a certificate for, the soonest to end first. A full bar is 90 days |
 | **Refused at the proxy, per minute** | `404` for an internal path, `413` for a body over the size limit, and `429` for a rate limit, stacked |
 | **Sign-ins per minute** | Succeeded and failed, stacked. Many failures at once is someone guessing passwords |
+
+### Alerts firing
+
+One row for each of the ten [alert rules](./operating-apiome.mdx#the-alert-rules), always all of them: a rule
+that never fired is a flat line, not a missing row.
+
+| Block | Meaning |
+| --- | --- |
+| Flat line | Quiet |
+| Thin | Warning: its limit is crossed, and not yet for long enough to fire. **Certificate under 30 days** only ever warns |
+| Tall | Firing |
+| Outline | No reading: the rule could not be worked out then, or its limit is set to `0` |
+
+- **Each block shows the worst of its time**, so a short alert is still seen on a long range.
+- **Point at the strip** to read which rules were not quiet at that moment. *Every rule: quiet* when none was.
+- **The last minute or two are an outline** on a short range: a rule is worked out once a minute is over.
+- **No message is sent** when a rule fires. Each time one fires is recorded as an [incident](./incidents.mdx), except
+  for the disk, certificate and backup rules.
 
 ### Backups
 
@@ -287,7 +319,7 @@ stay signed in, and a new sign-in works too.
   opened from an address that names a range or a zoom keeps it.
 - **The panels PostgreSQL feeds stop at its last reading.** What comes after is shaded, with *No
   readings* on it. It is never drawn as zero. These are the whole Database section and,
-  of Jobs, the waiting jobs, the run time and the scheduler lag.
+  of Jobs, the waiting jobs, the run time, the scheduler lag and the jobs whose lease ran out.
 - **Everything else carries on**: the key figures, Traffic, and what the worker itself counts.
 - **Deploys and changes** known before stay marked. A page opened while PostgreSQL is down has none, and says so.
 
@@ -325,9 +357,8 @@ again.
 
 ## What is not on the page yet
 
-The alert rules and the incidents are recorded from now on, and the monitor API answers them
-([the alert rules](./operating-apiome.mdx#the-alert-rules)), so the history is there when the page draws it.
-Until then, read the incidents in the [admin console](./incidents.mdx).
+The incidents are recorded, and the monitor API answers them, so the history is there when the page draws
+it. Until then, read them in the [admin console](./incidents.mdx).
 
 Later releases of 1.1 add a count of alerts firing among the key figures and a strip of alerts in
 Safety net, a track record of 90 days (time on target, incidents, deploys per week), requests per

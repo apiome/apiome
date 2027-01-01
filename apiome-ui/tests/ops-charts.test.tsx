@@ -34,6 +34,7 @@ import {
   createCursorStore,
   forecastSentence,
   useOpsTime,
+  blockCount,
   worstLevel,
   type CursorStore,
   type OpsEvent,
@@ -448,6 +449,40 @@ describe('HealthStrip', () => {
     fireEvent.pointerMove(plotOf('Alerts'), { clientX: 400 });
     expect(screen.getByTestId('ops-readout')).toHaveTextContent('Every rule');
     expect(screen.getByRole('region', { name: 'Alerts' })).toHaveTextContent('Flat line: quiet');
+  });
+
+  it('draws no gap between readings that are further apart than a block is wide, and keeps a real one', () => {
+    // Eleven readings over ten minutes, in a strip with room for some eighty blocks.
+    renderPage(
+      <HealthStrip
+        title="Alerts"
+        times={TIMES}
+        rows={[
+          { name: 'Disk', levels: TIMES.map(() => 0) },
+          { name: 'Worker', levels: TIMES.map((_, i) => (i === 4 ? null : 0)) },
+        ]}
+        calm
+      />,
+    );
+    const blocks = (name: string) => [
+      ...screen.getByRole('region', { name: 'Alerts' }).querySelectorAll('.ops-strip__name'),
+    ]
+      .find((label) => label.textContent === name)!
+      .parentElement!.querySelectorAll('.ops-strip__block');
+    expect(blocks('Disk')).toHaveLength(TIMES.length - 1);
+    expect([...blocks('Disk')].filter((block) => block.classList.contains('ops-strip__block--gap'))).toHaveLength(0);
+    expect([...blocks('Worker')].map((block) => block.classList.contains('ops-strip__block--gap')).indexOf(true)).toBe(4);
+    expect([...blocks('Worker')].filter((block) => block.classList.contains('ops-strip__block--gap'))).toHaveLength(1);
+  });
+
+  it('has as many blocks as fit, and no more than there are readings', () => {
+    const grid = (count: number, step: number) => Array.from({ length: count }, (_, i) => START + i * step);
+    // Seven days on an hourly step, in 1,190 px and in 400 px.
+    expect(blockCount(grid(169, 60 * MIN), [START, START + 168 * 60 * MIN], 1190)).toBe(168);
+    expect(blockCount(grid(169, 60 * MIN), [START, START + 168 * 60 * MIN], 400)).toBe(57);
+    // Nothing to tell the step by, and a span shorter than one step.
+    expect(blockCount([], RANGE, 700)).toBe(100);
+    expect(blockCount(grid(3, 60 * MIN), RANGE, 700)).toBe(1);
   });
 
   it('worstLevel takes the worst reading in a slice, and null when there is none', () => {

@@ -134,6 +134,17 @@ function jobsAnswers(): PanelAnswer[] {
         cells: { format, ...Object.fromEntries(stages.map((name, i) => [name.toLowerCase(), counts[i]])) },
       })),
     },
+    series(
+      'webhook_deliveries',
+      'n',
+      [
+        ['delivered', 'Delivered', wave(12, 11)],
+        ['retried', 'Retried', wave(0.6, 2.1)],
+        ['gave_up', 'Gave up', wave(0.05, 0.35)],
+      ],
+      { chart: 'stack' },
+    ),
+    series('job_lease_expiries', 'n', [['expired', 'Leases expired', wave(0.2, 9)]], { limit: { value: 5, label: 'Alert' } }),
   ];
 }
 
@@ -254,6 +265,34 @@ function machinesAnswers(): PanelAnswer[] {
   ];
 }
 
+/** The last two times have no level yet: the rules are worked out up to the last whole minute. */
+const unfinished = (values: number[]) => values.map((value, i) => (i > values.length - 3 ? null : value));
+
+/**
+ * The alert rules (#8193), in the monitor API's order: four fire in the slow stretch, the
+ * certificate warns throughout, and the others never leave quiet.
+ */
+function alertsAnswer(): PanelAnswer {
+  const rules: [id: string, name: string, values: number[]][] = [
+    ['database_unreachable', 'Database unreachable', levels(0)],
+    ['job_waiting', 'Job waiting over 7 min', levels(2)],
+    ['job_leases_expiring', 'Job leases expiring', levels(2)],
+    ['scheduler_lag', 'Scheduler lag over 4 min', levels(0)],
+    ['no_worker', 'No worker answering', levels(0)],
+    ['slow_requests', 'p99 over 1 s', levels(2)],
+    ['failed_requests', '5xx over 1%', levels(2)],
+    ['disk_full', 'Disk over 90%', levels(0)],
+    ['certificate_ending', 'Certificate under 30 days', ANSWER_TIMES.map(() => 1)],
+    ['backup_missed', 'Backup missed', levels(0)],
+  ];
+  return {
+    ...head('alerts_firing', 'series', 'level'),
+    chart: 'strip',
+    times: ANSWER_TIMES,
+    series: rules.map(([id, name, values]) => ({ id, name, values: unfinished(values) })),
+  };
+}
+
 /** Safety net (#8181): one night missed, a restore practised 19 days ago, one certificate ending soon. */
 function safetyAnswers(): PanelAnswer[] {
   const certificates: [hostname: string, days: number][] = [
@@ -266,6 +305,7 @@ function safetyAnswers(): PanelAnswer[] {
     ['browse.example.com', 71.3],
   ];
   return [
+    alertsAnswer(),
     {
       ...head('backups', 'table'),
       columns: [
@@ -393,6 +433,18 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
       { chart: 'stack' },
     ),
     series('error_rate', 'pct', [['5xx', '5xx', wave(0.06, 2.3)]], { limit: { value: 1, label: 'Alert' } }),
+    series(
+      'requests_by_client',
+      'perSec',
+      [
+        ['web', 'Web app', wave(84, 79)],
+        ['mcp', 'MCP agents', wave(38, 36)],
+        ['api_key', 'API keys', wave(29, 27)],
+        ['ci', 'CI actions', wave(16, 15)],
+        ['cli', 'Command line', wave(15, 14)],
+      ],
+      { chart: 'stack' },
+    ),
     series('error_budget', 'pct', [['budget', 'Budget', ANSWER_TIMES.map((_, i) => (i < 30 ? 88 : 88 - Math.min(10, i - 30) * 1.9))]]),
     series(
       'error_budget_burn',
@@ -457,6 +509,7 @@ const POSTGRES_PANELS = [
   'jobs_oldest_waiting',
   'job_run_time',
   'scheduler_lag',
+  'job_lease_expiries',
   'connections_by_service',
   'statement_time',
   'lock_waits',

@@ -14,6 +14,8 @@
  * - **Machines and storage, and Safety net** (OPS-1.10, #8181): which disk the forecast is of, the
  *   30 nights of backups with the missed ones, and the certificates that end soon
  *   ({@link diskToForecast}, {@link backupNights}, {@link certificateRows});
+ * - **the alert rules** (OPS-1.20, #8193): which of them are off target at the end of the range
+ *   ({@link alertsFigure});
  * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
  *   that is not being collected, no worker answering ({@link metricsDatabaseDown},
  *   {@link databaseState}, {@link servicesNotCollected}, {@link noWorkerSince}).
@@ -276,6 +278,9 @@ export const COLLECTORS_PANEL = 'collectors';
 /** Whether PostgreSQL answers, told by the metrics database. */
 export const DATABASE_PANEL = 'database';
 
+/** Each alert rule over time: the strip in the Safety net, and the **Alerts firing** figure. */
+export const ALERTS_PANEL = 'alerts_firing';
+
 /** Asked for with the page, whatever is in view: the marks and the banners are on every screen. */
 export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL, DATABASE_PANEL];
 
@@ -286,7 +291,17 @@ export interface PanelSpec {
   /** Its title in the design. */
   title: string;
   /** What draws it. */
-  draw: 'strip' | 'heatmap' | 'chart' | 'routes' | 'matrix' | 'multiples' | 'forecast' | 'backups' | 'certificates';
+  draw:
+    | 'strip'
+    | 'alerts'
+    | 'heatmap'
+    | 'chart'
+    | 'routes'
+    | 'matrix'
+    | 'multiples'
+    | 'forecast'
+    | 'backups'
+    | 'certificates';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
@@ -339,6 +354,14 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
     tones: { ok: 'blue', '4xx': 'amber', '5xx': 'red' },
   },
   { id: 'error_rate', title: 'Error rate (5xx)', draw: 'chart', span: 4, room: 150, tones: { '5xx': 'red' } },
+  {
+    id: 'requests_by_client',
+    title: 'Requests per second by client',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { web: 'blue', mcp: 'amber', api_key: 'emerald', ci: 'violet', cli: 'orange' },
+  },
   {
     id: 'error_budget',
     title: 'Error budget left, 30 days at 99.9%',
@@ -421,6 +444,22 @@ export const JOBS_PANELS: readonly PanelSpec[] = [
     tones: { lag: 'violet' },
   },
   { id: 'failures_by_stage', title: 'Failures by format and stage', draw: 'matrix', span: 8, room: 225 },
+  {
+    id: 'webhook_deliveries',
+    title: 'Webhook deliveries per minute by outcome',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { delivered: 'blue', retried: 'amber', gave_up: 'red' },
+  },
+  {
+    id: 'job_lease_expiries',
+    title: 'Jobs whose lease ran out, per hour',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { expired: 'red' },
+  },
 ];
 
 /** The Database section: PostgreSQL. */
@@ -495,6 +534,7 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
 
 /** The Safety net section: what fails quietly, weeks before anybody feels it. */
 export const SAFETY_PANELS: readonly PanelSpec[] = [
+  { id: ALERTS_PANEL, title: 'Alerts firing', draw: 'alerts', span: 12, room: 10 * 20 + 22 },
   { id: 'backups', title: 'Backups, last 30 nights', draw: 'backups', span: 6, room: 150, fixedRange: '30d' },
   { id: 'certificates', title: 'Certificate days left', draw: 'certificates', span: 6, room: 150 },
   {
@@ -534,7 +574,7 @@ export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
   { id: 'jobs', title: 'Jobs', about: 'worker, scheduler and queue', panels: JOBS_PANELS },
   { id: 'database', title: 'Database', about: 'PostgreSQL', panels: DATABASE_PANELS },
   { id: 'machines', title: 'Machines and storage', about: 'each container against its limit', panels: MACHINES_PANELS },
-  { id: 'safety', title: 'Safety net', about: 'backups, certificates and the public edge', panels: SAFETY_PANELS },
+  { id: 'safety', title: 'Safety net', about: 'alerts, backups, certificates and the public edge', panels: SAFETY_PANELS },
 ];
 
 /** Every panel of every section. */
@@ -542,12 +582,13 @@ export const SECTION_PANELS: readonly PanelSpec[] = OPERATIONS_SECTIONS.flatMap(
 
 /**
  * The panels the metrics database answers: when every one of them is unavailable, it is down. The
- * backups are read from the backup directory, and say nothing of it either way.
+ * backups are read from the backup directory, and the alert rules of a past zoom from what
+ * PostgreSQL recorded: neither says anything of it either way.
  */
 export const METRICS_PANELS: readonly string[] = [
   KEY_FIGURES_PANEL,
   COLLECTORS_PANEL,
-  ...SECTION_PANELS.filter((panel) => panel.draw !== 'backups').map((panel) => panel.id),
+  ...SECTION_PANELS.filter((panel) => panel.draw !== 'backups' && panel.draw !== 'alerts').map((panel) => panel.id),
 ];
 
 /** Panels whose answer always carries the period before, whatever the compare switch says. */
@@ -585,6 +626,7 @@ export function panelsToAsk(inView: Iterable<string>): string[] {
   const names = new Set<string>(PAGE_PANELS);
   for (const id of inView) {
     names.add(id);
+    if (id === KEY_FIGURES_PANEL) names.add(ALERTS_PANEL);
     SECTION_PANELS.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
   }
   return [...names];
@@ -593,6 +635,9 @@ export function panelsToAsk(inView: Iterable<string>): string[] {
 // ---------------------------------------------------------------------------------------------
 // Key figures
 // ---------------------------------------------------------------------------------------------
+
+/** What a tile says before its answer arrives. */
+const LOADING = 'Loading…';
 
 /** One tile above the charts. */
 export interface KeyFigure {
@@ -606,13 +651,14 @@ export interface KeyFigure {
   note: string;
 }
 
-/** The six key figures, in the design's order. */
+/** The seven key figures, in the design's order. */
 export const KEY_FIGURES: readonly { id: string; label: string }[] = [
   { id: 'availability', label: 'Availability' },
   { id: 'requests_per_second', label: 'Requests per second' },
   { id: 'worst_p99', label: 'Worst p99' },
   { id: 'longest_wait', label: 'Longest wait in the queue' },
   { id: 'peak_connections', label: 'Peak connections' },
+  { id: ALERTS_PANEL, label: 'Alerts firing' },
   { id: 'last_backup', label: 'Last backup' },
 ];
 
@@ -646,18 +692,51 @@ function numberCell(row: AnswerRow | undefined, column: string): number | null {
 }
 
 /**
- * The six tiles above the charts.
+ * How old the rules' newest reading may be and still be about the end of the range. The monitor API
+ * works the rules out up to the last whole minute, so on a short range the last times have none yet.
+ * On a long one the newest step may have only begun: there the step before it still counts.
+ */
+const ALERTS_CURRENT_MS = 5 * 60_000;
+
+/**
+ * The alert rules that are not quiet at the end of the range: how many, and which.
+ *
+ * A rule that warns counts like one that fires, as in the design: both are off target.
+ *
+ * @param answer The `alerts_firing` panel's answer, or `undefined` before it arrives.
+ * @returns The value, and the rules' names under it (`none` when every rule is quiet). Without a
+ *   reading near the end of the range there is no count: what was known long before is not "now".
+ */
+export function alertsFigure(answer: PanelAnswer | undefined): Pick<KeyFigure, 'value' | 'note'> {
+  if (!answer) return { value: LOADING, note: '' };
+  if (answer.status === 'unavailable') return { value: 'Unavailable', note: '' };
+  const times = answer.times ?? [];
+  const rules = answer.series ?? [];
+  let last = times.length - 1;
+  while (last >= 0 && !rules.some((rule) => isReading(rule.values[last]))) last--;
+  const step = times.length > 1 ? times[1] - times[0] : 0;
+  const age = last < 0 ? Infinity : times[times.length - 1] - times[last];
+  if (age > Math.max(ALERTS_CURRENT_MS, step)) return { value: NO_READING, note: '' };
+  const off = rules.filter((rule) => (rule.values[last] ?? 0) >= 1).map((rule) => rule.name);
+  return { value: String(off.length), note: off.join(', ') || 'none' };
+}
+
+/**
+ * The seven tiles above the charts.
  *
  * @param answer The `key_figures` panel's answer, or `undefined` before it arrives.
- * @returns One tile per figure, always six: a figure without a reading says so.
+ * @param alerts The `alerts_firing` panel's answer, which the **Alerts firing** tile is counted from.
+ * @returns One tile per figure, always seven: a figure without a reading says so.
  */
-export function keyFigures(answer: PanelAnswer | undefined): KeyFigure[] {
+export function keyFigures(answer: PanelAnswer | undefined, alerts: PanelAnswer | undefined): KeyFigure[] {
   const rows = new Map((answer?.rows ?? []).map((row) => [row.id, row]));
   return KEY_FIGURES.map(({ id, label }) => {
+    if (id === ALERTS_PANEL) return { id, label, ...alertsFigure(alerts) };
+    if (!answer) return { id, label, value: LOADING, note: '' };
     const row = rows.get(id);
     const value = numberCell(row, 'value');
     const previous = numberCell(row, 'previous');
-    if (answer?.status === 'unavailable') return { id, label, value: 'Unavailable', note: '' };
+    if (answer.status === 'unavailable') return { id, label, value: 'Unavailable', note: '' };
     if (value === null) return { id, label, value: NO_READING, note: '' };
     switch (id) {
       case 'availability':
@@ -757,10 +836,11 @@ export function matrixCounts(answer: PanelAnswer): MatrixCounts {
 }
 
 /**
- * The health strip's rows.
+ * A strip's rows: the services' health, or the alert rules.
  *
- * @param answer The `service_health` panel's answer.
- * @returns One row per service: 0 healthy, 1 slow, 2 failing, `null` not collected.
+ * @param answer The `service_health` or `alerts_firing` panel's answer.
+ * @returns One row per series, whatever it reads: 0 healthy (quiet), 1 slow (warning), 2 failing
+ *   (firing), `null` not read.
  */
 export function healthRows(answer: PanelAnswer): HealthRow[] {
   return (answer.series ?? []).map((series) => ({

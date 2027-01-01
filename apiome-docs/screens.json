@@ -1813,6 +1813,17 @@
       ]
     },
     {
+      "id": "monitor-operations-webhooks",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-webhook_deliveries\"] svg",
+      "scrollTo": "[data-testid=\"monitor-panel-webhook_deliveries\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "monitor-operations-database",
       "route": "/monitor",
       "waitFor": "[data-testid=\"monitor-panel-connections_by_service\"] svg",

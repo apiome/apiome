@@ -10,7 +10,8 @@
  * **State is shape first, colour second.** Healthy is a full block, a warning a thin one,
  * failing a tall one (in `calm` mode — alerts — quiet is a flat line instead, so a page of quiet
  * rules is quiet to look at). The key under the strip says so in words, and the readout and the
- * Data table name each state. A slice with no readings is an empty outline: a gap.
+ * Data table name each state. A slice with no readings is an empty outline: a gap. A slice is never
+ * shorter than the time between two readings, so an outline always means that one is missing.
  */
 
 import * as React from 'react';
@@ -90,6 +91,22 @@ export function worstLevel(times: readonly number[], levels: readonly HealthLeve
 }
 
 /**
+ * How many blocks a row has: as many as fit, and no more than there are readings to fill them.
+ *
+ * @param times Reading times, ascending.
+ * @param span The span on screen.
+ * @param room The width the blocks share, in pixels.
+ * @returns The number of blocks, at least one.
+ */
+export function blockCount(times: readonly number[], span: readonly [number, number], room: number): number {
+  const fit = Math.max(8, Math.floor(room / BLOCK));
+  let step = Infinity;
+  for (let i = 1; i < times.length; i++) step = Math.min(step, times[i] - times[i - 1]);
+  if (!Number.isFinite(step) || step <= 0) return fit;
+  return Math.max(1, Math.min(fit, Math.floor((span[1] - span[0]) / step)));
+}
+
+/**
  * Render a health strip. See {@link HealthStripProps}.
  *
  * @returns The panel.
@@ -116,10 +133,12 @@ export function HealthStrip({
   const frame = React.useMemo(() => plotFrame(span, width, height, left), [span, width, height, left]);
 
   const drawing = React.useMemo(() => {
-    const n = Math.max(8, Math.floor((width - left - PLOT_RIGHT) / BLOCK));
+    const n = blockCount(times, span, width - left - PLOT_RIGHT);
     const cw = (width - left - PLOT_RIGHT) / n;
     const [a, b] = span;
     const heights = calm ? CALM_HEIGHTS : HEIGHTS;
+    // Whole milliseconds, as the readings are: a rounding error must not move one to the next block.
+    const edge = (k: number) => Math.round(a + ((b - a) * k) / n);
     return (
       <>
         {rows.map((row, r) => (
@@ -128,7 +147,7 @@ export function HealthStrip({
               {row.name}
             </text>
             {Array.from({ length: n }, (_, k) => {
-              const level = worstLevel(times, row.levels, a + ((b - a) * k) / n, a + ((b - a) * (k + 1)) / n);
+              const level = worstLevel(times, row.levels, edge(k), edge(k + 1));
               const h = level === null ? 13 : heights[level];
               return (
                 <rect

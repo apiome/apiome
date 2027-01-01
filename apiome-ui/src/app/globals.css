@@ -53804,6 +53804,16 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   background: var(--bg-canvas);
 }
 
+/* A button to each section. Where they do not fit, the row scrolls sideways in itself;
+   the padding keeps a focus ring inside it. */
+.ops-page__jump {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow: auto hidden;
+}
+
 .ops-page__live {
   color: var(--fg-muted);
   font-size: var(--fs-sm);

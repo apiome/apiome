@@ -5,15 +5,17 @@
  * changed.
  *
  * Built like `docs/mockups/ops-dashboard/index.html`, the design the owner approved on 2026-12-24:
- * a sticky bar (range, zoom, compare), six key figures, then **Traffic**: the health strip of seven
- * services with its events, the response time heatmap, percentiles, requests by result, error
+ * a sticky bar (range, zoom, compare, a button to each section), seven key figures, then
+ * **Traffic**: the health strip of seven services with its events, the response time heatmap, percentiles, requests by result, error
  * rate, error budget, requests in flight, statements per request, open streams and the slowest
  * routes. Then (OPS-1.9, #8180) **Jobs**: the queue, the worker's slots, run time, outcomes, scheduler
  * lag and failures by format and stage; and **Database**: connections, statements, locks, cache,
  * transactions, the write-ahead log and the tables. Then (OPS-1.10, #8181) **Machines and storage**:
  * processor and memory by container against its limit, the disk with its 30-day forecast, and the
  * network at the proxy; and **Safety net**: 30 nights of backups with the last practised restore,
- * certificate days left, requests refused at the proxy and sign-ins. A limit line is the value the
+ * certificate days left, requests refused at the proxy and sign-ins. The extended design (OPS-1.20,
+ * #8193) adds requests by client, webhook deliveries, jobs whose lease ran out, and the strip of
+ * alert rules with its key figure. A limit line is the value the
  * monitor API answers with the panel, which reads it from the installation's own settings.
  *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
@@ -57,7 +59,9 @@ import {
 import { chartSeriesStyle } from '@/app/components/ui/mcp/charts/chartTokens';
 import { buildDocsHref } from '@/app/utils/docsLinks';
 import MonitorSignOutButton from '../MonitorSignOutButton';
+import { Button } from '@/app/components/ui/Button';
 import {
+  ALERTS_PANEL,
   COLLECTORS_PANEL,
   DATABASE_CHECK_MS,
   DATABASE_PANEL,
@@ -108,8 +112,25 @@ const RANGE_CHOICES = OPERATIONS_RANGES.map(({ id, label }) => ({ id, label }));
 /** What a chart calls the source of the panels that stop when it does. */
 const POSTGRES = 'PostgreSQL';
 
+/** What an alert rule's level is called: as the monitor API has it, 0, 1 and 2. */
+const ALERT_WORDS = ['quiet', 'warning', 'firing'] as const;
+
+/** Room for the alert rules' names, as in the design. */
+const ALERT_NAMES_WIDTH = 176;
+
 /** What the disk forecast says when the machine has reported no disk. */
 const NO_DISK = 'No disk has been read in the last 30 days.';
+
+/** Space between the bar and the heading it jumped to, in pixels. */
+const JUMP_GAP = 8;
+
+/**
+ * The id of a section's heading: what names the section, and what its button jumps to.
+ *
+ * @param section The section's id.
+ * @returns The heading's id.
+ */
+const sectionHeadingId = (section: string) => `ops-${section}-heading`;
 
 /** The grid class of a slot, by its columns. */
 const SLOT_CLASS: Readonly<Record<number, string>> = {
@@ -192,6 +213,7 @@ function Operations({
   const [beat, setBeat] = React.useState(0);
   const [databaseBeat, setDatabaseBeat] = React.useState(0);
   const [inView, watch] = useInView();
+  const bar = React.useRef<HTMLElement | null>(null);
   const names = React.useMemo(() => panelsToAsk(inView), [inView]);
   const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat, databaseBeat);
 
@@ -302,6 +324,16 @@ function Operations({
     setView((current) => ({ ...current, compare }));
   }, []);
 
+  // The bar stays at the top, and is taller where it wraps or carries a banner: the heading stops
+  // under it. The focus goes along, so the keyboard carries on from the section.
+  const onJump = React.useCallback((id: string) => {
+    const heading = document.getElementById(sectionHeadingId(id));
+    if (!heading) return;
+    if (bar.current) heading.style.scrollMarginTop = `${bar.current.offsetHeight + JUMP_GAP}px`;
+    heading.scrollIntoView();
+    heading.focus({ preventScroll: true });
+  }, []);
+
   const notCollected = servicesNotCollected(answers[COLLECTORS_PANEL]);
   const databaseDown = metricsDatabaseDown(METRICS_PANELS.map((name) => answers[name]));
   const clock = (t: number) => formatTime(t, 0, timeZone);
@@ -316,7 +348,7 @@ function Operations({
       onCompareChange={onCompare}
       timeZone={timeZone}
     >
-      <nav className="ops-page__nav" aria-label="Dashboard controls">
+      <nav ref={bar} className="ops-page__nav" aria-label="Dashboard controls">
         <OpsTimeToolbar ranges={RANGE_CHOICES} selected={view.range} onRange={onRange} />
         <span className="ops-page__live" data-testid="monitor-live">
           {view.zoom
@@ -325,6 +357,13 @@ function Operations({
               ? `Live, updated ${clock(answeredAt)}`
               : 'Live'}
         </span>
+        <div className="ops-page__jump" role="group" aria-label="Go to section">
+          {OPERATIONS_SECTIONS.map((section) => (
+            <Button key={section.id} size="sm" variant="ghost" onClick={() => onJump(section.id)}>
+              {section.title}
+            </Button>
+          ))}
+        </div>
         {problem === 'unreachable' ? (
           <p className="ops-page__banner ops-page__banner--down" role="status" data-testid="monitor-unreachable">
             The monitor API did not answer.{' '}
@@ -360,16 +399,16 @@ function Operations({
 
       <main className="ops-page__main">
         <Slot id={KEY_FIGURES_PANEL} watch={watch} busy={stale.has(KEY_FIGURES_PANEL)} bare>
-          <KeyFigures answer={answers[KEY_FIGURES_PANEL]} />
+          <KeyFigures answer={answers[KEY_FIGURES_PANEL]} alerts={answers[ALERTS_PANEL]} />
         </Slot>
 
         {OPERATIONS_SECTIONS.map((section) => (
           <section
             key={section.id}
-            aria-labelledby={`ops-${section.id}-heading`}
+            aria-labelledby={sectionHeadingId(section.id)}
             data-testid={`monitor-${section.id}`}
           >
-            <h2 id={`ops-${section.id}-heading`} className="ops-page__section">
+            <h2 id={sectionHeadingId(section.id)} className="ops-page__section" tabIndex={-1}>
               {section.title} <small>{section.about}</small>
             </h2>
             <div className="ops-grid">
@@ -438,19 +477,20 @@ function Slot({
 }
 
 /**
- * The six figures above the charts.
+ * The seven figures above the charts.
  *
  * @param props.answer The `key_figures` panel's answer, or `undefined` before it arrives.
+ * @param props.alerts The `alerts_firing` panel's answer, or `undefined` before it arrives.
  * @returns The tiles.
  */
-function KeyFigures({ answer }: { answer: PanelAnswer | undefined }) {
+function KeyFigures({ answer, alerts }: { answer: PanelAnswer | undefined; alerts: PanelAnswer | undefined }) {
   return (
     <dl className="ops-kpi" aria-label="Key figures" data-testid="monitor-key-figures">
-      {keyFigures(answer).map((figure) => (
+      {keyFigures(answer, alerts).map((figure) => (
         <div key={figure.id} className="ops-kpi__tile" data-figure={figure.id}>
           <dt className="ops-kpi__label">{figure.label}</dt>
-          <dd className="ops-kpi__value">{answer ? figure.value : 'Loading…'}</dd>
-          {answer && figure.note ? <dd className="ops-kpi__note">{figure.note}</dd> : null}
+          <dd className="ops-kpi__value">{figure.value}</dd>
+          {figure.note ? <dd className="ops-kpi__note">{figure.note}</dd> : null}
         </div>
       ))}
     </dl>
@@ -538,6 +578,20 @@ function Panel({
   switch (spec.draw) {
     case 'strip':
       return <HealthStrip title={spec.title} times={times} rows={healthRows(answer)} more={more} testId={testId} />;
+    case 'alerts':
+      // The events are listed under the health strip; here they are only marked.
+      return (
+        <HealthStrip
+          title={spec.title}
+          times={times}
+          rows={healthRows(answer)}
+          words={ALERT_WORDS}
+          calm
+          labelWidth={ALERT_NAMES_WIDTH}
+          listEvents={false}
+          testId={testId}
+        />
+      );
     case 'heatmap': {
       const p99 = alignedSeries(answer.times, latency, 'p99');
       return (
