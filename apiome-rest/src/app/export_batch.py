@@ -394,7 +394,10 @@ async def _fail_item(
     )
     try:
         import_export_metrics.record_failure(
-            kind="export", code=run.error.code, adapter_or_target=run.target
+            kind="export",
+            code=run.error.code,
+            adapter_or_target=run.target,
+            stage=engine.current_stage(ctx.job_id),
         )
     except Exception:  # noqa: BLE001 - metrics must never affect the job
         logger.debug("Failed to record batch item failure metric", exc_info=True)

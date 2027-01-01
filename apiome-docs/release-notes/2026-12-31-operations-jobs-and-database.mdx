@@ -1,0 +1,51 @@
+---
+slug: operations-jobs-and-database
+title: "Apiome 1.1: Jobs and Database on the Operations dashboard"
+description: "Two new sections on the monitor site: the job queue, its worker and its failures, and PostgreSQL, with limit lines at the values your installation is set to."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The [Operations dashboard](/admin/operations-dashboard) now shows what is
+behind a slow moment: whether jobs are waiting, and what the database was doing. (#8180)
+
+{/* truncate */}
+
+### For operators
+
+- **Jobs:** waiting jobs and the oldest waiting job by type, worker slots in use, run time, jobs
+  finished by outcome, scheduler lag, and failed imports and exports by format and stage.
+- **Database:** connections by service, time spent by statement, sessions waiting on a lock, the
+  cache hit ratio, the longest open transaction, the write-ahead log, and dead rows and size by table.
+- **A stopped worker shows within a minute** on the 1-hour range. *Worker slots in use* says since when no
+  worker has answered.
+- **Limit lines show your settings**, not fixed values: the job alerts'
+  `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` and `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS`, the server's
+  `max_connections`, and PostgreSQL's own vacuum threshold. The line for a long transaction is a new setting,
+  `APIOME_MONITOR_LONG_TRANSACTION_SECONDS` (2 minutes).
+- **One moment everywhere:** pointing at a chart in Traffic marks the same moment in Jobs and Database.
+- What to do about a queue that grows: [Watch and run the job queue](/admin/watch-the-job-queue).
+
+Not on the page yet: machines and storage, the safety net, webhook deliveries, a table of statements, and links from a job
+type to its jobs.
+
+### Upgrade
+
+`docker-compose.prod.yml` starts the metrics database with `-search.latencyOffset=10s`, so a reading can
+be asked for 10 seconds after it was collected instead of 30. Recreate `victoriametrics` with the upgrade; its
+history stays.
+
+### For people building on the API
+
+OpenAPI 1.809.0, apiome-rest 1.997.0:
+
+- A new panel, `failures_by_stage`, and a new metric, `apiome_import_export_stage_failures_total`, with the labels
+  `kind`, `format` and `stage`.
+- `jobs_oldest_waiting`, `scheduler_lag` and `longest_transaction` carry the configured `limit`, and none when the
+  setting is `0`. The first two were fixed at 5 minutes and 1 minute before.
+- `worker_slots_in_use` is `null` as soon as no worker answers.
+- A job kind, statement or table that appeared during the range no longer leaves a gap in its stack.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with worker` runs the worker and the scheduler in processes of their own, so either
+can be stopped ([Test a change](/admin/test-a-change#a-worker-of-its-own)).

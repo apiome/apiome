@@ -88,10 +88,10 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,150
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,160
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
 2 to 3 GB of memory. The stack's REST API and its PostgreSQL are then collected every 15 seconds, so
-their newest numbers are real; the other services, the containers, the disks, the proxy and its
+their newest numbers are real (and those of the worker and the scheduler, with [`worker`](#a-worker-of-its-own)); the other services, the containers, the disks, the proxy and its
 certificates have the seeded history only. PostgreSQL is read by
 `scripts/test-stack/postgres_exporter.py`, which runs production's queries.
 
@@ -142,6 +142,28 @@ To see the dashboard **without PostgreSQL**, open it, then stop the stack's data
 uses it. Within a minute the page says *Database unreachable since …*. Start it again
 (`docker start apiome-test-stack-default-db`) and the bar goes by itself.
 
+## A worker of its own
+
+Jobs run inside the REST process by default. With `--with worker` they run as in production, in a
+worker and a scheduler of their own, and the REST API only answers requests:
+
+```bash
+scripts/test-stack.sh up --with metrics,worker
+```
+
+The worker answers its health and its metrics on `http://127.0.0.1:8001` and the scheduler on
+`http://127.0.0.1:8002`; with `metrics`, both are collected every 15 seconds.
+
+To see what a stopped worker looks like, open `http://localhost:3000/monitor?range=1h`, scroll to
+**Jobs**, and stop it:
+
+```bash
+kill "$(cat .test-stack/default/worker.pid)"
+```
+
+Within a minute **Worker slots in use** says *No worker since …*, and **Waiting jobs by type** and **Oldest
+waiting job by type** rise: the scheduler queues several jobs a minute and nobody takes them.
+
 ## Two at once
 
 Two stacks run side by side when each has its own name and ports. Start the second from **another
@@ -161,7 +183,7 @@ That one serves the app on `3100` and the REST API on `8100`. `status` and `down
 | `APIOME_TEST_STACK_PG_URL` | unset: use Docker |
 | `APIOME_TEST_STACK_DB_NAME` | `apiome_test_stack_<name>` |
 | `APIOME_TEST_STACK_PORT_OFFSET` | `0`, added to every default port |
-| `APIOME_TEST_STACK_UI_PORT`, `_REST_PORT`, `_BROWSE_PORT`, `_MOCK_PORT`, `_MCP_PORT`, `_DB_PORT` | `3000`, `8000`, `3001`, `8775`, `8765`, `55432` |
+| `APIOME_TEST_STACK_UI_PORT`, `_REST_PORT`, `_BROWSE_PORT`, `_MOCK_PORT`, `_MCP_PORT`, `_DB_PORT`, `_WORKER_PORT`, `_SCHEDULER_PORT` | `3000`, `8000`, `3001`, `8775`, `8765`, `55432`, `8001`, `8002` |
 | `APIOME_TEST_STACK_TIMEOUT` | `300` seconds to wait for each service |
 | `UV_PYTHON` | `3.12`, the Python the Docker images use |
 

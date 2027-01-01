@@ -10,9 +10,10 @@
  * - **what is asked for**: the query of a view, and how often it is asked again
  *   ({@link viewQuery}, {@link refreshEvery});
  * - **the key figures** and their change against the period before ({@link keyFigures});
+ * - **the sections** and their panels ({@link OPERATIONS_SECTIONS});
  * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
- *   that is not being collected ({@link metricsDatabaseDown}, {@link databaseState},
- *   {@link servicesNotCollected}).
+ *   that is not being collected, no worker answering ({@link metricsDatabaseDown},
+ *   {@link databaseState}, {@link servicesNotCollected}, {@link noWorkerSince}).
  *
  * The design is `docs/mockups/ops-dashboard/index.html`: same panels, order and words.
  */
@@ -271,20 +272,22 @@ export const DATABASE_PANEL = 'database';
 /** Asked for with the page, whatever is in view: the marks and the banners are on every screen. */
 export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL, DATABASE_PANEL];
 
-/** How a panel of the Traffic section is drawn. */
+/** How a panel is drawn. */
 export interface PanelSpec {
   /** The monitor API's name for it. */
   id: string;
   /** Its title in the design. */
   title: string;
   /** What draws it. */
-  draw: 'strip' | 'heatmap' | 'chart' | 'routes';
+  draw: 'strip' | 'heatmap' | 'chart' | 'routes' | 'matrix';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
   height?: number;
   /** Room kept before it is drawn, so the page does not jump when it is. */
   room: number;
+  /** Start the value axis here, unless a reading is lower. */
+  min?: number;
   /** Pin the top of the value axis. */
   max?: number;
   /** Each series' colour, by id; the others follow the categorical order. */
@@ -375,10 +378,111 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   },
 ];
 
+/** The Jobs section: the worker, the scheduler and the queue. */
+export const JOBS_PANELS: readonly PanelSpec[] = [
+  { id: 'jobs_waiting', title: 'Waiting jobs by type', draw: 'chart', span: 6, height: 190, room: 212 },
+  { id: 'jobs_oldest_waiting', title: 'Oldest waiting job by type', draw: 'chart', span: 6, height: 190, room: 212 },
+  { id: 'worker_slots_in_use', title: 'Worker slots in use', draw: 'chart', span: 4, room: 172, max: 100 },
+  { id: 'job_run_time', title: 'Run time by type, p95', draw: 'chart', span: 4, room: 172 },
+  {
+    id: 'jobs_finished',
+    title: 'Finished per minute by outcome',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: {
+      succeeded: 'blue',
+      failed: 'red',
+      cancelled: 'neutral',
+      timed_out: 'orange',
+      memory_killed: 'violet',
+      released: 'amber',
+    },
+  },
+  {
+    id: 'scheduler_lag',
+    title: 'Scheduler lag',
+    draw: 'chart',
+    span: 4,
+    height: 225,
+    room: 225,
+    tones: { lag: 'violet' },
+  },
+  { id: 'failures_by_stage', title: 'Failures by format and stage', draw: 'matrix', span: 8, room: 225 },
+];
+
+/** The Database section: PostgreSQL. */
+export const DATABASE_PANELS: readonly PanelSpec[] = [
+  {
+    id: 'connections_by_service',
+    title: 'Connections by service',
+    draw: 'chart',
+    span: 6,
+    height: 190,
+    room: 212,
+    // A service has the colour it has in Traffic; eight need every tone there is.
+    tones: {
+      rest: 'emerald',
+      worker: 'violet',
+      scheduler: 'red',
+      mcp: 'amber',
+      mock: 'pink',
+      ui: 'blue',
+      browse: 'orange',
+      other: 'neutral',
+    },
+  },
+  { id: 'statement_time', title: 'Time spent by statement', draw: 'chart', span: 6, height: 190, room: 212 },
+  { id: 'lock_waits', title: 'Sessions waiting on a lock', draw: 'chart', span: 4, room: 150, tones: { waiting: 'red' } },
+  {
+    id: 'cache_hit_ratio',
+    title: 'Cache hit ratio',
+    draw: 'chart',
+    span: 4,
+    room: 150,
+    min: 90,
+    max: 100,
+    tones: { hit_ratio: 'blue' },
+  },
+  {
+    id: 'longest_transaction',
+    title: 'Longest open transaction',
+    draw: 'chart',
+    span: 4,
+    room: 150,
+    tones: { longest: 'orange' },
+  },
+  { id: 'write_ahead_log', title: 'Write-ahead log', draw: 'chart', span: 4, room: 150, tones: { wal: 'emerald' } },
+  { id: 'dead_rows', title: 'Dead rows by table', draw: 'chart', span: 4, room: 172 },
+  { id: 'table_sizes', title: 'Size by table', draw: 'chart', span: 4, room: 172, tones: { other: 'neutral' } },
+];
+
+/** One section of the page: a heading, what it is about, and its panels. */
+export interface SectionSpec {
+  /** Names it in the page: `ops-<id>-heading`, `monitor-<id>`. */
+  id: string;
+  /** Its heading. */
+  title: string;
+  /** What it is about, beside the heading. */
+  about: string;
+  /** Its panels, in the design's order. */
+  panels: readonly PanelSpec[];
+}
+
+/** The page's sections, in the design's order. */
+export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
+  { id: 'traffic', title: 'Traffic', about: 'what users feel', panels: TRAFFIC_PANELS },
+  { id: 'jobs', title: 'Jobs', about: 'worker, scheduler and queue', panels: JOBS_PANELS },
+  { id: 'database', title: 'Database', about: 'PostgreSQL', panels: DATABASE_PANELS },
+];
+
+/** Every panel of every section. */
+export const SECTION_PANELS: readonly PanelSpec[] = OPERATIONS_SECTIONS.flatMap((section) => section.panels);
+
 /** Panels whose answer always carries the period before, whatever the compare switch says. */
 export const ALWAYS_COMPARED: ReadonlySet<string> = new Set([
   KEY_FIGURES_PANEL,
-  ...TRAFFIC_PANELS.filter((panel) => panel.alwaysCompare).map((panel) => panel.id),
+  ...SECTION_PANELS.filter((panel) => panel.alwaysCompare).map((panel) => panel.id),
 ]);
 
 /**
@@ -391,7 +495,7 @@ export function panelsToAsk(inView: Iterable<string>): string[] {
   const names = new Set<string>(PAGE_PANELS);
   for (const id of inView) {
     names.add(id);
-    TRAFFIC_PANELS.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
+    SECTION_PANELS.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
   }
   return [...names];
 }
@@ -519,6 +623,47 @@ export function chartSeries(spec: PanelSpec, answer: PanelAnswer): TimeSeries[] 
     previous: series.previous,
     tone: spec.tones?.[series.id],
   }));
+}
+
+/**
+ * Where a chart's value axis starts.
+ *
+ * @param spec The panel.
+ * @param answer Its answer.
+ * @returns The panel's own start, or `undefined` (the chart's choice) when it has none or a reading
+ *   is under it: a bad hour is drawn, not cut off.
+ */
+export function axisStart(spec: PanelSpec, answer: PanelAnswer): number | undefined {
+  const start = spec.min;
+  if (start === undefined) return undefined;
+  const under = (value: Reading) => isReading(value) && value < start;
+  const lower = (answer.series ?? []).some((each) => each.values.some(under) || (each.previous ?? []).some(under));
+  return lower ? undefined : start;
+}
+
+/** A table of counts, as the matrix chart takes it. */
+export interface MatrixCounts {
+  rowHeading: string;
+  rows: string[];
+  columns: string[];
+  counts: number[][];
+}
+
+/**
+ * A `table` panel whose first column names the row and whose others are counts.
+ *
+ * @param answer The panel's answer.
+ * @returns Its names and counts, in the order the monitor API gave them.
+ */
+export function matrixCounts(answer: PanelAnswer): MatrixCounts {
+  const [heading, ...columns] = (answer.columns ?? []).filter((column) => !column.id.endsWith('_previous'));
+  const rows = answer.rows ?? [];
+  return {
+    rowHeading: heading?.name ?? '',
+    rows: rows.map((row) => String(row.cells[heading?.id ?? ''] ?? row.id)),
+    columns: columns.map((column) => column.name),
+    counts: rows.map((row) => columns.map((column) => numberCell(row, column.id) ?? 0)),
+  };
 }
 
 /**
@@ -727,6 +872,25 @@ export function servicesNotCollected(answer: PanelAnswer | undefined): string[] 
       }),
     )
     .map((each) => each.name);
+}
+
+/**
+ * Since when no worker has answered, at the end of the range.
+ *
+ * A stopped worker's line just ends, which at the edge of a six-hour chart is a pixel or two; the
+ * panel says it in words as well.
+ *
+ * @param answer The `worker_slots_in_use` panel's answer.
+ * @returns The last time a worker answered, in epoch milliseconds; `null` when one still does, or
+ *   none did in the whole range.
+ */
+export function noWorkerSince(answer: PanelAnswer): number | null {
+  const times = answer.times ?? [];
+  const answered = (i: number) => (answer.series ?? []).some((each) => isReading(each.values[i]));
+  for (let i = times.length - 1; i >= 0; i--) {
+    if (answered(i)) return i === times.length - 1 ? null : times[i];
+  }
+  return null;
 }
 
 /**

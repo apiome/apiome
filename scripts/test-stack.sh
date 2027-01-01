@@ -2,20 +2,25 @@
 #
 # One command starts a seeded Apiome test stack, so a change can be tried unattended (REL-6, #8088).
 #
-#   scripts/test-stack.sh up [--with browse,mock,mcp,metrics]   start it; prints the URLs, the sign-in, the API key
+#   scripts/test-stack.sh up [--with browse,mock,mcp,metrics,worker]   start it; prints the URLs, sign-in and API key
 #   scripts/test-stack.sh status                        say what runs (exit 0 when everything answers)
 #   scripts/test-stack.sh down                          stop it and remove its data
 #
 # `up` starts PostgreSQL, migrates, loads the development seed, then starts apiome-rest and
 # apiome-ui on this machine, waits until each one answers, and checks that the seeded sign-in and
-# API key work. Browse, the mock, the MCP server and the metrics database are options (`--with`),
-# off by default.
+# API key work. Browse, the mock, the MCP server, the metrics database and a worker of its own are
+# options (`--with`), off by default.
 #
 # The metrics database (`--with metrics`, OPS-1.6 #8177): the VictoriaMetrics production runs, with
 # 35 days of history written by scripts/test-stack/seed_metrics.py, so the monitor API has data to
 # answer from. It runs `victoria-metrics-prod` from VICTORIA_METRICS_BIN or the PATH; without one,
 # a Docker container on the host's network. It collects the stack's REST API every 15 seconds, and its
 # PostgreSQL through scripts/test-stack/postgres_exporter.py, which stands in for production's collector.
+#
+# A worker of its own (`--with worker`, OPS-1.9 #8180): jobs leave the REST process for a worker and a
+# scheduler, as in production, so either can be stopped by itself:
+#   kill "$(cat .test-stack/default/worker.pid)"
+# With `metrics` too, the metrics database collects both.
 #
 # The database:
 #   * APIOME_TEST_STACK_PG_URL set: a scratch database on that PostgreSQL (16, with pgvector). The
@@ -37,6 +42,7 @@
 #   APIOME_TEST_STACK_MCP_PORT     default 8765     APIOME_TEST_STACK_DB_PORT    default 55432 (Docker only)
 #   APIOME_TEST_STACK_METRICS_PORT default 8428     APIOME_TEST_STACK_METRICS_DAYS  days of seeded history (default 35)
 #   APIOME_TEST_STACK_PG_METRICS_PORT default 9187  PostgreSQL's numbers, for the metrics database
+#   APIOME_TEST_STACK_WORKER_PORT  default 8001     APIOME_TEST_STACK_SCHEDULER_PORT  default 8002 (health and metrics)
 #   VICTORIA_METRICS_BIN           the metrics database's binary, instead of one on the PATH or Docker
 #   APIOME_TEST_STACK_TIMEOUT      seconds to wait for each service (default 300)
 #   UV_PYTHON                      Python for the uv services (default 3.12, as in their Docker images)
@@ -67,7 +73,7 @@ DOCKER_IMAGE="pgvector/pgvector:pg16-bookworm"
 METRICS_DOCKER_IMAGE="victoriametrics/victoria-metrics:v1.159.0"
 PG_METRICS_SERVER="$ROOT/scripts/test-stack/postgres_exporter.py"
 METRICS_SEEDER="$ROOT/scripts/test-stack/seed_metrics.py"
-OPTIONAL_SERVICES="browse mock mcp metrics"
+OPTIONAL_SERVICES="browse mock mcp metrics worker"
 
 # The Python services run on the interpreter their Docker images use. Left to itself, uv may pick a
 # newer one that their binary dependencies (psycopg2-binary, rpds-py) have no wheels for yet.
@@ -113,6 +119,8 @@ load_settings() {
   DB_PORT="$(int_setting APIOME_TEST_STACK_DB_PORT $((55432 + offset)))"
   METRICS_PORT="$(int_setting APIOME_TEST_STACK_METRICS_PORT $((8428 + offset)))"
   PG_METRICS_PORT="$(int_setting APIOME_TEST_STACK_PG_METRICS_PORT $((9187 + offset)))"
+  WORKER_PORT="$(int_setting APIOME_TEST_STACK_WORKER_PORT $((8001 + offset)))"
+  SCHEDULER_PORT="$(int_setting APIOME_TEST_STACK_SCHEDULER_PORT $((8002 + offset)))"
   METRICS_DAYS="$(int_setting APIOME_TEST_STACK_METRICS_DAYS 35)"
   ((METRICS_DAYS >= 1 && METRICS_DAYS <= 60)) || die "APIOME_TEST_STACK_METRICS_DAYS must be from 1 to 60, got \"$METRICS_DAYS\"."
   TIMEOUT="$(int_setting APIOME_TEST_STACK_TIMEOUT 300)"
@@ -183,6 +191,7 @@ save_state() {
       "$UI_PORT" "$BROWSE_PORT" "$REST_PORT" "$MCP_PORT" "$MOCK_PORT" "$DB_PORT"
     printf 'WITH=%s\n' "$WITH"
     printf 'METRICS_PORT=%s\nPG_METRICS_PORT=%s\nMETRICS_BACKEND=%s\n' "$METRICS_PORT" "$PG_METRICS_PORT" "$METRICS_BACKEND"
+    printf 'WORKER_PORT=%s\nSCHEDULER_PORT=%s\n' "$WORKER_PORT" "$SCHEDULER_PORT"
     printf 'AUTH_SECRET=%s\nMOCK_TOKEN=%s\nMCP_SECRET=%s\n' "$AUTH_SECRET" "$MOCK_TOKEN" "$MCP_SECRET"
   } >"$STATE_FILE"
   chmod 600 "$STATE_FILE"
@@ -194,7 +203,7 @@ load_state() {
   local key value
   while IFS='=' read -r key value; do
     case "$key" in
-      BACKEND | DB_NAME | PG_URL | DATABASE_URL | UI_PORT | BROWSE_PORT | REST_PORT | MCP_PORT | MOCK_PORT | DB_PORT | WITH | METRICS_PORT | PG_METRICS_PORT | METRICS_BACKEND | AUTH_SECRET | MOCK_TOKEN | MCP_SECRET)
+      BACKEND | DB_NAME | PG_URL | DATABASE_URL | UI_PORT | BROWSE_PORT | REST_PORT | MCP_PORT | MOCK_PORT | DB_PORT | WITH | METRICS_PORT | PG_METRICS_PORT | METRICS_BACKEND | WORKER_PORT | SCHEDULER_PORT | AUTH_SECRET | MOCK_TOKEN | MCP_SECRET)
         printf -v "$key" '%s' "$value"
         ;;
     esac
@@ -370,7 +379,8 @@ migrate_and_seed() {
 
 # ─── Metrics database (--with metrics) ────────────────────────────────────────────────────────────
 
-# Start VictoriaMetrics, collecting this stack's REST API and PostgreSQL, and write the seeded history into it.
+# Start VictoriaMetrics, collecting this stack's REST API and PostgreSQL (and its worker and scheduler), and write the
+# seeded history into it.
 metrics_up() {
   # PostgreSQL's numbers, read with apiome-rest's packages.
   start_service pg-metrics "$ROOT/apiome-rest" env "DATABASE_URL=$DATABASE_URL" \
@@ -393,10 +403,22 @@ metrics_up() {
     '    static_configs:' \
     "      - targets: [\"127.0.0.1:$PG_METRICS_PORT\"]" \
     '        labels: {instance: "postgres-exporter:9187"}' >"$scrape"
+  if [[ ",$WITH," == *",worker,"* ]]; then
+    printf '%s\n' \
+      '  - job_name: apiome-worker' \
+      '    metrics_path: /metrics' \
+      '    static_configs:' \
+      "      - targets: [\"127.0.0.1:$WORKER_PORT\"]" \
+      '  - job_name: apiome-scheduler' \
+      '    metrics_path: /metrics' \
+      '    static_configs:' \
+      "      - targets: [\"127.0.0.1:$SCHEDULER_PORT\"]" >>"$scrape"
+  fi
   # As docker-compose.prod.yml starts it, but with a small memory limit: it shares this machine.
   local -a flags=(
     -retentionPeriod=60d "-httpListenAddr=$address" -selfScrapeInterval=15s
-    -memory.allowedBytes=1GiB -promscrape.suppressScrapeErrors -loggerLevel=WARN
+    -memory.allowedBytes=1GiB -search.latencyOffset=10s
+    -promscrape.suppressScrapeErrors -loggerLevel=WARN
   )
   if [[ "$METRICS_BACKEND" == "binary" ]]; then
     # A history left by an `up` that failed would be written twice.
@@ -446,13 +468,15 @@ metrics_down() {
   fi
 }
 
-start_rest() {
+# Start apiome-rest in one role. Every role reads the same settings.
+#   $1 service   $2 role (APIOME_ROLE)   $3 port it listens on: the API's, or the role's health port
+start_app_role() {
   # With --with metrics, REST answers the monitor API from the stack's metrics database.
   local metrics_url=""
   if [[ ",$WITH," == *",metrics,"* ]]; then metrics_url="http://127.0.0.1:$METRICS_PORT"; fi
-  start_service rest "$ROOT/apiome-rest" env \
+  start_service "$1" "$ROOT/apiome-rest" env \
     "APIOME_METRICS_URL=$metrics_url" \
-    "DATABASE_URL=$DATABASE_URL" HOST=127.0.0.1 "PORT=$REST_PORT" APIOME_ROLE=all \
+    "DATABASE_URL=$DATABASE_URL" HOST=127.0.0.1 "PORT=$3" "APIOME_ROLE=$2" "APIOME_ROLE_HEALTH_PORT=$3" \
     "BETTER_AUTH_SECRET=$AUTH_SECRET" \
     "APIOME_UI_PUBLIC_URL=http://localhost:$UI_PORT" \
     "APIOME_CORS_ALLOWED_ORIGINS=http://localhost:$UI_PORT,http://localhost:$BROWSE_PORT" \
@@ -464,7 +488,21 @@ start_rest() {
     "MONITOR_PASSWORD=$DEV_MONITOR_PASSWORD" \
     APIOME_DOCUMENT_STORE=db \
     uv run --frozen python -m app
+}
+
+# One process for everything, unless the worker and the scheduler run on their own.
+start_rest() {
+  local role=all
+  if [[ ",$WITH," == *",worker,"* ]]; then role=api; fi
+  start_app_role rest "$role" "$REST_PORT"
   wait_for rest "http://127.0.0.1:$REST_PORT/readyz"
+}
+
+start_worker() {
+  start_app_role worker worker "$WORKER_PORT"
+  start_app_role scheduler scheduler "$SCHEDULER_PORT"
+  wait_for worker "http://127.0.0.1:$WORKER_PORT/readyz"
+  wait_for scheduler "http://127.0.0.1:$SCHEDULER_PORT/readyz"
 }
 
 start_ui() {
@@ -543,7 +581,7 @@ check_credentials() {
 }
 
 # Every service of this stack, in stop order.
-ALL_SERVICES="ui browse mcp mock rest"
+ALL_SERVICES="ui browse mcp mock worker scheduler rest"
 
 summary() {
   local db
@@ -563,6 +601,10 @@ EOF
   if [[ ",$WITH," == *",mock,"* ]]; then log "  Mock       http://localhost:$MOCK_PORT"; fi
   if [[ ",$WITH," == *",mcp,"* ]]; then log "  MCP        http://localhost:$MCP_PORT/mcp"; fi
   if [[ ",$WITH," == *",metrics,"* ]]; then log "  Metrics    http://127.0.0.1:$METRICS_PORT   ($METRICS_DAYS days of seeded history; the monitor API reads it)"; fi
+  if [[ ",$WITH," == *",worker,"* ]]; then
+    log "  Worker     http://127.0.0.1:$WORKER_PORT   (stop it: kill \"\$(cat .test-stack/$STACK_NAME/worker.pid)\")"
+    log "  Scheduler  http://127.0.0.1:$SCHEDULER_PORT"
+  fi
   cat <<EOF
   Database   $DATABASE_URL
 
@@ -624,7 +666,7 @@ cmd_up() {
   done
   local item
   for item in ${WITH//,/ }; do
-    [[ " $OPTIONAL_SERVICES " == *" $item "* ]] || die "unknown service \"$item\" in --with: choose from browse, mock, mcp, metrics."
+    [[ " $OPTIONAL_SERVICES " == *" $item "* ]] || die "unknown service \"$item\" in --with: choose from browse, mock, mcp, metrics, worker."
   done
 
   refuse_production
@@ -651,6 +693,7 @@ cmd_up() {
   for item in ${WITH//,/ }; do
     vars="$vars $(printf '%s' "$item" | tr '[:lower:]' '[:upper:]')_PORT"
   done
+  if [[ ",$WITH," == *",worker,"* ]]; then vars="$vars SCHEDULER_PORT"; fi
   if [[ "$BACKEND" == "docker" ]]; then vars="$vars DB_PORT"; fi
   if [[ ",$WITH," == *",metrics,"* ]]; then vars="$vars PG_METRICS_PORT"; fi
   for var in $vars; do
@@ -675,6 +718,7 @@ cmd_up() {
   migrate_and_seed
   if [[ ",$WITH," == *",metrics,"* ]]; then metrics_up; fi
   start_rest
+  if [[ ",$WITH," == *",worker,"* ]]; then start_worker; fi
   if [[ ",$WITH," == *",mock,"* ]]; then start_mock; fi
   if [[ ",$WITH," == *",mcp,"* ]]; then start_mcp; fi
   start_ui
@@ -711,15 +755,19 @@ cmd_status() {
   fi
   local service url pid all=0
   log "Stack \"$STACK_NAME\" ($BACKEND database $DB_NAME):"
-  local services="rest ui ${WITH//,/ }"
-  if [[ ",$WITH," == *",metrics,"* ]]; then services="$services pg-metrics"; fi
-  for service in $services; do
+  # The worker's option starts two services, and so does the metrics database's.
+  local with=",$WITH,"
+  with="${with/,worker,/,worker,scheduler,}"
+  if [[ "$with" == *",metrics,"* ]]; then with="${with}pg-metrics,"; fi
+  for service in rest ui ${with//,/ }; do
     case "$service" in
       rest) url="http://127.0.0.1:$REST_PORT/readyz" ;;
       ui) url="http://127.0.0.1:$UI_PORT/login" ;;
       browse) url="http://127.0.0.1:$BROWSE_PORT/" ;;
       mock) url="http://127.0.0.1:$MOCK_PORT/health" ;;
       mcp) url="http://127.0.0.1:$MCP_PORT/health" ;;
+      worker) url="http://127.0.0.1:$WORKER_PORT/readyz" ;;
+      scheduler) url="http://127.0.0.1:$SCHEDULER_PORT/readyz" ;;
       metrics) url="http://127.0.0.1:$METRICS_PORT/health" ;;
       pg-metrics) url="http://127.0.0.1:$PG_METRICS_PORT/" ;;
     esac

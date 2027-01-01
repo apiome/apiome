@@ -11,10 +11,13 @@ import {
   ALWAYS_COMPARED,
   DEFAULT_RANGE,
   KEY_FIGURES,
+  OPERATIONS_SECTIONS,
+  SECTION_PANELS,
   TRAFFIC_PANELS,
   againstPrevious,
   alignedSeries,
   answerableZoom,
+  axisStart,
   chartSeries,
   databaseState,
   eventMarks,
@@ -23,7 +26,9 @@ import {
   keyFigures,
   kitUnit,
   listInWords,
+  matrixCounts,
   metricsDatabaseDown,
+  noWorkerSince,
   panelsToAsk,
   parseView,
   rangeMs,
@@ -355,5 +360,66 @@ describe('whether PostgreSQL answers', () => {
     for (const { id } of OPERATIONS_RANGES) {
       expect(refreshEvery({ range: id, zoom: null, compare: false })! % DATABASE_CHECK_MS).toBe(0);
     }
+  });
+});
+
+describe('Jobs and Database', () => {
+  const at = (values: (number | null)[], previous?: (number | null)[]): PanelAnswer => ({
+    panel: 'p',
+    kind: 'series',
+    status: 'ok',
+    times: values.map((_, i) => i * 60_000),
+    series: [{ id: 'a', name: 'A', values, previous }],
+  });
+
+  it('come after Traffic, and no panel is on the page twice', () => {
+    expect(OPERATIONS_SECTIONS.map((section) => section.title)).toEqual(['Traffic', 'Jobs', 'Database']);
+    expect(new Set(SECTION_PANELS.map((panel) => panel.id)).size).toBe(SECTION_PANELS.length);
+    expect(panelsToAsk(['dead_rows'])).toEqual(['timeline', 'collectors', 'database', 'dead_rows']);
+  });
+
+  it('hold no limit of their own: the monitor API names the configured one', () => {
+    for (const panel of SECTION_PANELS) expect(panel).not.toHaveProperty('limit');
+  });
+
+  it('start an axis where the design does, unless a reading is lower', () => {
+    const spec = SECTION_PANELS.find((panel) => panel.id === 'cache_hit_ratio')!;
+    expect(axisStart(spec, at([99, null, 95]))).toBe(90);
+    expect(axisStart(spec, at([99, 61]))).toBeUndefined();
+    expect(axisStart(spec, at([99, 98], [70, 99]))).toBeUndefined();
+    expect(axisStart(SECTION_PANELS[0], at([1]))).toBeUndefined();
+  });
+
+  it('say since when no worker has answered', () => {
+    expect(noWorkerSince(at([10, 20, null, null]))).toBe(60_000);
+    expect(noWorkerSince(at([10, null, 20]))).toBeNull();
+    expect(noWorkerSince(at([null, null]))).toBeNull();
+    // One pool of two is still answering.
+    const two = at([10, null]);
+    two.series!.push({ id: 'b', name: 'B', values: [5, 5] });
+    expect(noWorkerSince(two)).toBeNull();
+    expect(noWorkerSince({ panel: 'p', kind: 'series', status: 'ok' })).toBeNull();
+  });
+
+  it('read a table of counts, leaving the period before out', () => {
+    const answer: PanelAnswer = {
+      panel: 'failures_by_stage',
+      kind: 'table',
+      status: 'ok',
+      columns: [
+        { id: 'format', name: 'Format', unit: 'text' },
+        { id: 'parse', name: 'Parse', unit: 'n' },
+        { id: 'parse_previous', name: 'Parse before', unit: 'n' },
+        { id: 'unknown', name: 'Not known', unit: 'n' },
+      ],
+      rows: [{ id: 'RAML', cells: { format: 'RAML', parse: 3 } }],
+    };
+    expect(matrixCounts(answer)).toEqual({
+      rowHeading: 'Format',
+      rows: ['RAML'],
+      columns: ['Parse', 'Not known'],
+      counts: [[3, 0]],
+    });
+    expect(matrixCounts({ panel: 'p', kind: 'table', status: 'ok' })).toEqual({ rowHeading: '', rows: [], columns: [], counts: [] });
   });
 });

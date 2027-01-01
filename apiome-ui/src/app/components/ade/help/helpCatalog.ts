@@ -2845,10 +2845,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'operations-dashboard',
     title: 'Read the Operations dashboard',
-    summary: 'The six key figures, the health of seven services and Traffic on the monitor site.',
+    summary: 'The six key figures, the health of seven services, Traffic, Jobs and Database on the monitor site.',
     page: 'apiome-docs/docs/admin/operations-dashboard.mdx',
     section: 'reference',
-    keywords: ['/monitor', 'service health', 'traffic', 'p99', 'heatmap', 'error budget', 'slowest routes', 'zoom', 'compare'],
+    keywords: ['/monitor', 'service health', 'traffic', 'p99', 'heatmap', 'error budget', 'slowest routes', 'zoom', 'compare', 'jobs', 'worker', 'queue', 'database', 'connections'],
   },
   {
     id: 'users',

@@ -1370,6 +1370,13 @@ async def _publish(
     return not canceled
 
 
+def current_stage(job_id: str) -> Optional[str]:
+    """The pipeline stage a job is in now, or ``None`` before its first and after its last."""
+    with _jobs_lock:
+        rec = _jobs.get(job_id)
+        return rec.current_stage if rec is not None else None
+
+
 async def _fail(job_id: str, code: str, message: str,
                 context: Optional[Dict[str, Any]] = None) -> None:
     """Move a job to ``failed`` with one terminal error event and structured error (IXH-6.4).
@@ -1386,13 +1393,14 @@ async def _fail(job_id: str, code: str, message: str,
         rec = _jobs.get(job_id)
         correlation_id = (rec.correlation_id if rec is not None else None) or job_id
         target = rec.request.target_label if rec is not None else ""
+        stage = rec.current_stage if rec is not None else None
     fields = delivery_error_fields(
         code, message, context=context, correlation_id=correlation_id
     )
     error = ExportJobError(**fields)
     try:
         import_export_metrics.record_failure(
-            kind="export", code=error.code, adapter_or_target=target
+            kind="export", code=error.code, adapter_or_target=target, stage=stage
         )
     except Exception:  # noqa: BLE001 - metrics must never affect the job
         logger.debug("Failed to record export failure metric", exc_info=True)

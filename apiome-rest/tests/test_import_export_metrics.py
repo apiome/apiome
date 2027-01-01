@@ -131,6 +131,26 @@ def test_snapshot_keys_stay_inside_the_documented_vocabularies(registry) -> None
         assert set(adapters) <= allowed
 
 
+def test_failures_are_counted_by_format_and_stage(registry) -> None:
+    """The format is the one given, else the adapter's; what is outside the vocabularies folds."""
+    record = registry.record_failure
+    record(kind="import", code="INPUT_MALFORMED", adapter_or_target="asyncapi", format_key="asyncapi", stage="parse")
+    record(kind="import", code="INPUT_MALFORMED", adapter_or_target="asyncapi", stage="parse")
+    record(kind="export", code="EMIT_FAILED", adapter_or_target="openapi-3.1", stage="emitting")
+    record(kind="import", code="INPUT_MALFORMED", adapter_or_target="asyncapi", stage="emitting")  # an export's stage
+    record(kind="import", code="INPUT_MALFORMED", adapter_or_target="asyncapi")
+
+    assert registry.failures_by_stage() == {
+        ("import", "asyncapi", "parse"): 2,
+        ("export", "openapi-3.1", "emitting"): 1,
+        ("import", "asyncapi", OTHER): 2,
+    }
+    # The published snapshot keeps its shape.
+    assert set(registry.snapshot()) == {"stages", "jobs", "failures"}
+    registry.reset()
+    assert registry.failures_by_stage() == {}
+
+
 def test_bad_kind_is_a_programmer_error(registry) -> None:
     with pytest.raises(ValueError):
         registry.record_stage(kind="sideways", stage="parse", duration_ms=1)

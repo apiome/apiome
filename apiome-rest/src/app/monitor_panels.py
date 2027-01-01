@@ -20,8 +20,9 @@ and end are put on that step's grid, which is what the metrics database does its
 point is the step in progress.
 
 **A gap is a gap.** A time without a reading is ``null``. No query here ends in ``or vector(0)``;
-the one place a zero is filled in (:func:`_zero_where_read`) is a counter that has not counted yet
-at a time its neighbours were read.
+the one place a zero is filled in (:func:`_zero_where_read`) is a counter that has not counted yet,
+or a job type or statement that was not there yet, at a time its neighbours were read. A stack needs it: a band
+with a gap is a gap in the whole stack.
 
 **Each panel answers on its own** (:func:`evaluate`): ``ok``, ``no_data`` or ``unavailable``.
 
@@ -50,6 +51,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, SeriesData
 
@@ -471,7 +473,8 @@ def _zero_where_read(lines: List[Line]) -> List[Line]:
 
     A counter with a label appears only once it has counted (no request was ever answered 5xx, so
     there is no ``5xx`` series). At a time its neighbours were read, that is a zero. At a time
-    nothing was read, it stays a gap.
+    nothing was read, it stays a gap. The same holds for a job type a newer version added: before
+    it, none was waiting.
     """
     if not lines:
         return lines
@@ -529,6 +532,18 @@ Q_BURN_HOUR = 'sum by (status_class) (increase(apiome_http_request_duration_seco
 Q_BURN_SIX_HOURS = (
     'sum by (status_class) (increase(apiome_http_request_duration_seconds_count{job="rest"}[21600s]))'
 )
+#: The share of each pool's slots that run a job. A worker whose last collection in a step failed is
+#: left out of that step, so a stopped worker is a gap at once, not a minute or a step later.
+Q_WORKER_SLOTS = (
+    "100 * sum by (pool) (avg_over_time(apiome_job_pool_slots_busy[$window]) "
+    "and on (job, instance) (last_over_time(up[$window]) == 1)) "
+    "/ sum by (pool) (avg_over_time(apiome_job_pool_slots[$window]) "
+    "and on (job, instance) (last_over_time(up[$window]) == 1))"
+)
+#: Import and export failures by format and the stage that failed, over the whole range, and the
+#: collections that would have read one: none failed is not the same as nobody was asked.
+Q_STAGE_FAILURES = "sum by (format, stage) (increase(apiome_import_export_stage_failures_total[$range])) > 0"
+Q_FAILURES_READ = 'max(max_over_time(up{job=~"rest|apiome-worker"}[$range]))'
 #: Import and export failures over the whole range.
 Q_IMPORT_EXPORT_FAILURES = "sum by (kind, code, adapter) (increase(apiome_import_export_failures_total[$range])) > 0"
 
@@ -661,11 +676,13 @@ class Panel:
         limit: A line to draw: its value and its label.
         limit_query: A line at a value the installation configures: the query that reads it, and its
             label. The last reading in the range is the line; without one there is no line.
+        limit_setting: A line at a value this service is configured with: the attribute of
+            :data:`app.config.settings` that holds it, and its label. At ``0`` (off) there is no line.
         legend: The series, in order, when they are fixed: ``(id, name)``.
         queries: The queries of a plain ``series`` panel.
         from_postgres: Its numbers are PostgreSQL's own, or counted from its tables: while PostgreSQL cannot
             be reached there is nothing to draw after its last reading.
-        zero_where_read: Apply :func:`_zero_where_read` (counters by a label).
+        zero_where_read: Apply :func:`_zero_where_read` (counters by a label, and a stack's other bands).
         lines: For a ``series`` panel that is worked out here: the series for a window.
         build: For the other kinds: the panel's data for a window, and whether it has any.
     """
@@ -679,6 +696,7 @@ class Panel:
     source: str = "metrics"
     limit: Optional[Tuple[float, str]] = None
     limit_query: Optional[Tuple[str, str]] = None
+    limit_setting: Optional[Tuple[str, str]] = None
     legend: Tuple[Tuple[str, str], ...] = ()
     queries: Tuple[SeriesQuery, ...] = ()
     zero_where_read: bool = False
@@ -686,6 +704,14 @@ class Panel:
     lines: Optional[Callable[["PanelContext", "Panel", TimeWindow], List[Line]]] = None
     build: Optional[Callable[["PanelContext", "Panel", TimeWindow, bool], Tuple[Dict[str, Any], bool]]] = None
     columns: Tuple[Tuple[str, str, str], ...] = field(default=())
+
+    def line(self) -> Optional[Dict[str, Any]]:
+        """The panel's limit line that is known without a query: ``value`` and ``label``, or ``None``."""
+        value, label = self.limit or (0.0, "")
+        if self.limit_setting:
+            attribute, label = self.limit_setting
+            value = float(getattr(settings, attribute))
+        return {"value": value, "label": label} if value > 0 else None
 
 
 @dataclass(frozen=True)
@@ -872,7 +898,7 @@ def _table_size_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> Li
     for table in ranked[MAX_DYNAMIC_SERIES - 1 :]:
         other = _add(other, sizes[table])
     lines = [(table, table, sizes[table]) for table in ranked[: MAX_DYNAMIC_SERIES - 1]]
-    return lines + [("other", "Other", other)] if lines or _finite(other) else []
+    return _zero_where_read(lines + [("other", "Other", other)]) if lines or _finite(other) else []
 
 
 def _container_lines(
@@ -1212,6 +1238,69 @@ def _build_import_export_failures(
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
 
 
+#: The stages of an import and of an export (:mod:`app.import_export_metrics`) as the six steps the
+#: dashboard's columns name.
+FAILURE_STAGES: Mapping[str, Tuple[str, ...]] = {
+    "fetch": ("intake", "remote-refs", "loading-source"),
+    "parse": ("parse", "parse:normalize"),
+    "convert": ("analyze", "normalize", "route", "analyzing-fidelity"),
+    "validate": ("lint", "phase:verify", "validating"),
+    "write": (
+        "version",
+        "persist",
+        "finalize",
+        "phase:buildPropertyLibrary",
+        "phase:writeClasses",
+        "phase:importPaths",
+        "emitting",
+    ),
+    "deliver": ("packaging",),
+}
+_STEP_OF_STAGE = {stage: step for step, stages in FAILURE_STAGES.items() for stage in stages}
+
+#: Rows of the failures by format and stage; the formats after them count together as ``Other``.
+MAX_FAILURE_FORMATS = 12
+
+
+def _build_failures_by_stage(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """Failed imports and exports over the range: a row a format, a column a step, the most failures first.
+
+    A range without a failure is ``ok`` with no rows. ``no_data`` is a range in which neither REST
+    nor a worker was collected. A failure at a stage nobody recorded counts under ``unknown``, a
+    column that is there only when it holds one.
+    """
+    from .browse_facets import format_label
+
+    steps = [key for key, _, _ in panel.columns if key != "format"]
+    counts: Dict[str, Dict[str, float]] = {}
+    for sample in ctx.instant(Q_STAGE_FAILURES, window):
+        key = sample.labels.get("format", "other")
+        name = "Other" if key == "other" else format_label(key)
+        row = counts.setdefault(name, dict.fromkeys(steps, 0.0))
+        row[_STEP_OF_STAGE.get(sample.labels.get("stage", ""), "unknown")] += sample.value
+    named = sorted((name for name in counts if name != "Other"), key=lambda name: (-sum(counts[name].values()), name))
+    for name in named[MAX_FAILURE_FORMATS:]:
+        other = counts.setdefault("Other", dict.fromkeys(steps, 0.0))
+        for step in steps:
+            other[step] += counts[name][step]
+    shown = named[:MAX_FAILURE_FORMATS] + (["Other"] if "Other" in counts else [])
+    columns = _columns(panel, compare)
+    if not any(row["unknown"] for row in counts.values()):
+        columns = [column for column in columns if column["id"] != "unknown"]
+    kept = {column["id"] for column in columns}
+    rows = [
+        {
+            "id": name,
+            "cells": {"format": name, **{step: round(counts[name][step]) for step in steps if step in kept}},
+        }
+        for name in shown
+    ]
+    read = bool(rows) or any(sample.value > 0 for sample in ctx.instant(Q_FAILURES_READ, window))
+    return {"columns": columns, "rows": rows}, read
+
+
 #: Rows of the certificates table, the soonest to end first.
 MAX_CERTIFICATE_ROWS = 200
 
@@ -1456,6 +1545,7 @@ _PANELS: Tuple[Panel, ...] = (
         from_postgres=True,
         chart="stack",
         queries=(SeriesQuery("sum by (kind) (avg_over_time(apiome_jobs_waiting[$window]))", by="kind"),),
+        zero_where_read=True,
     ),
     Panel(
         id="jobs_oldest_waiting",
@@ -1464,7 +1554,7 @@ _PANELS: Tuple[Panel, ...] = (
         section="jobs",
         from_postgres=True,
         unit="s",
-        limit=(300.0, "Alert"),
+        limit_setting=("job_alert_queue_age_seconds", "Alert"),
         queries=(SeriesQuery(Q_OLDEST_WAITING, by="kind"),),
     ),
     Panel(
@@ -1473,13 +1563,7 @@ _PANELS: Tuple[Panel, ...] = (
         title="Worker slots in use",
         section="jobs",
         unit="pct",
-        queries=(
-            SeriesQuery(
-                "100 * sum by (pool) (avg_over_time(apiome_job_pool_slots_busy[$window])) "
-                "/ sum by (pool) (avg_over_time(apiome_job_pool_slots[$window]))",
-                by="pool",
-            ),
-        ),
+        queries=(SeriesQuery(Q_WORKER_SLOTS, by="pool"),),
     ),
     Panel(
         id="job_run_time",
@@ -1519,7 +1603,7 @@ _PANELS: Tuple[Panel, ...] = (
         section="jobs",
         from_postgres=True,
         unit="s",
-        limit=(60.0, "Alert"),
+        limit_setting=("job_alert_scheduler_lag_seconds", "Alert"),
         queries=(SeriesQuery("max(max_over_time(apiome_schedule_lag_seconds[$window]))", id="lag", name="Lag"),),
     ),
     Panel(
@@ -1536,6 +1620,23 @@ _PANELS: Tuple[Panel, ...] = (
                 id="expired",
                 name="Leases expired",
             ),
+        ),
+    ),
+    Panel(
+        id="failures_by_stage",
+        kind="table",
+        title="Failures by format and stage",
+        section="jobs",
+        build=_build_failures_by_stage,
+        columns=(
+            ("format", "Format", "text"),
+            ("fetch", "Fetch", "n"),
+            ("parse", "Parse", "n"),
+            ("convert", "Convert", "n"),
+            ("validate", "Validate", "n"),
+            ("write", "Write", "n"),
+            ("deliver", "Deliver", "n"),
+            ("unknown", "Not known", "n"),
         ),
     ),
     Panel(
@@ -1572,6 +1673,7 @@ _PANELS: Tuple[Panel, ...] = (
         unit="ms",
         chart="stack",
         queries=(SeriesQuery(Q_PG_STATEMENT_TIME, by="queryid", named_by="name"),),
+        zero_where_read=True,
     ),
     Panel(
         id="lock_waits",
@@ -1609,7 +1711,7 @@ _PANELS: Tuple[Panel, ...] = (
         section="database",
         from_postgres=True,
         unit="s",
-        limit=(120.0, "Warn"),
+        limit_setting=("monitor_long_transaction_seconds", "Warn"),
         queries=(
             SeriesQuery(
                 "max(max_over_time(apiome_pg_sessions_longest_transaction_seconds[$window]))",
@@ -1758,8 +1860,9 @@ def catalogue() -> List[Dict[str, Any]]:
             ]
         if panel.kind == "table":
             entry["columns"] = _columns(panel, True)
-        if panel.limit is not None:
-            entry["limit"] = {"value": panel.limit[0], "label": panel.limit[1]}
+        limit = panel.line()
+        if limit is not None:
+            entry["limit"] = limit
         out.append(entry)
     return out
 
@@ -1778,8 +1881,9 @@ def _head(panel: Panel, window: TimeWindow) -> Dict[str, Any]:
     }
     if panel.kind == "series":
         head["chart"] = panel.chart
-    if panel.limit is not None:
-        head["limit"] = {"value": panel.limit[0], "label": panel.limit[1]}
+    limit = panel.line()
+    if limit is not None:
+        head["limit"] = limit
     return head
 
 

@@ -179,6 +179,37 @@ class TestStackScriptTest(unittest.TestCase):
                 self.assert_no_state()
 
     @unittest.skipUnless(NODE, "needs node")
+    def test_the_worker_and_the_schedulers_ports_are_checked_before_creating_anything(self) -> None:
+        if any((ROOT / ".test-stack").glob("*/ui.pid")):
+            self.skipTest("a test stack runs from this checkout; up refuses a second one before the port check")
+        self.stub("uv")
+        for setting in ("APIOME_TEST_STACK_WORKER_PORT", "APIOME_TEST_STACK_SCHEDULER_PORT"):
+            with socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen()
+                port = listener.getsockname()[1]
+                result = self.run_script(
+                    "up",
+                    "--with",
+                    "worker",
+                    APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
+                    **{setting: str(port)},
+                )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"port {port} is in use", result.stderr)
+            self.assertIn(setting, result.stderr)
+            self.assert_no_state()
+
+    def test_status_names_the_worker_and_the_scheduler(self) -> None:
+        state = ROOT / ".test-stack" / self.name
+        state.mkdir(parents=True)
+        (state / "stack.env").write_text("BACKEND=postgres\nDB_NAME=x\nWITH=worker\nWORKER_PORT=1\nSCHEDULER_PORT=1\n")
+        result = self.run_script("status")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("  worker: stopped", result.stdout)
+        self.assertIn("  scheduler: stopped", result.stdout)
+
+    @unittest.skipUnless(NODE, "needs node")
     def test_names_uv_when_it_is_missing(self) -> None:
         result = self.run_script("up", APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres")
         self.assertEqual(result.returncode, 1)

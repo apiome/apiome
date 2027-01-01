@@ -1791,6 +1791,39 @@
       ]
     },
     {
+      "id": "monitor-operations-database-stopped",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-connections_by_service\"] svg",
+      "scrollTo": "[data-testid=\"monitor-database\"]",
+      "data": "fixture:hive-a11y/monitor-operations-database-unreachable.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-operations-jobs",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-jobs_waiting\"] svg",
+      "scrollTo": "[data-testid=\"monitor-jobs\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-operations-database",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-connections_by_service\"] svg",
+      "scrollTo": "[data-testid=\"monitor-database\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",

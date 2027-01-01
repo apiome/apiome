@@ -310,6 +310,7 @@ _PUBLISHED = {
     "apiome_job_runner_jobs_total",
     "apiome_schedule_lag_seconds",
     "apiome_import_export_failures_total",
+    "apiome_import_export_stage_failures_total",
 }
 #: What the collectors of PostgreSQL, the machine and the proxy publish (#8175).
 _COLLECTED = {
@@ -1410,3 +1411,138 @@ def test_certificates_outlive_a_stop_of_their_collector(range_name):
     fake = FakeStore()
     _answer(fake, "certificates", resolve_window(range_name=range_name))
     assert any("apiome_certificate_expiry_timestamp_seconds[1d]" in expr for expr in fake.asked)
+
+
+# ---------------------------------------------------------------------------------------------
+# Jobs: limits from the settings, a stopped worker, failures by format and stage (OPS-1.9, #8180)
+# ---------------------------------------------------------------------------------------------
+
+_CONFIGURED_LINES = [
+    ("jobs_oldest_waiting", "job_alert_queue_age_seconds", "apiome_jobs_oldest_waiting_seconds", "Alert"),
+    ("scheduler_lag", "job_alert_scheduler_lag_seconds", "apiome_schedule_lag_seconds", "Alert"),
+    (
+        "longest_transaction",
+        "monitor_long_transaction_seconds",
+        "apiome_pg_sessions_longest_transaction_seconds",
+        "Warn",
+    ),
+]
+
+
+@pytest.mark.parametrize("name,setting,metric,label", _CONFIGURED_LINES)
+def test_a_limit_line_is_the_configured_value(monkeypatch, name, setting, metric, label):
+    fake = FakeStore()
+    fake.data[metric] = _flat({"kind": "export.run"}, 12.0)
+    monkeypatch.setattr(settings, setting, 75)
+    assert _answer(fake, name)["limit"] == {"value": 75.0, "label": label}
+    listed = {panel["id"]: panel for panel in monitor_panels.catalogue()}
+    assert listed[name]["limit"] == {"value": 75.0, "label": label}
+
+
+@pytest.mark.parametrize("name,setting,metric,label", _CONFIGURED_LINES)
+def test_a_limit_set_to_zero_draws_no_line(monkeypatch, name, setting, metric, label):
+    fake = FakeStore()
+    fake.data[metric] = _flat({"kind": "export.run"}, 12.0)
+    monkeypatch.setattr(settings, setting, 0)
+    answer = _answer(fake, name)
+    assert answer["status"] == "ok"
+    assert "limit" not in answer
+    assert "limit" not in {panel["id"]: panel for panel in monitor_panels.catalogue()}[name]
+
+
+def test_worker_slots_read_only_the_workers_that_answered_last():
+    """A stopped worker keeps its last readings in the window: `up` leaves it out at once."""
+    fake = FakeStore()
+    fake.data["apiome_job_pool_slots"] = _flat({"pool": "default"}, 50.0)
+    answer = _answer(fake, "worker_slots_in_use", _window(3600, 15))
+    assert answer["series"][0]["id"] == "default"
+    (asked,) = fake.asked
+    assert asked.count("and on (job, instance) (last_over_time(up[60s]) == 1)") == 2
+
+
+def _stage_failure(fmt: str, stage: str, count: float) -> Sample:
+    return Sample(labels={"format": fmt, "stage": stage}, value=count)
+
+
+def test_failures_are_told_by_format_and_step():
+    fake = FakeStore()
+    fake.samples["apiome_import_export_stage_failures_total"] = [
+        _stage_failure("raml", "parse", 3.2),
+        _stage_failure("openapi", "intake", 4.0),
+        _stage_failure("openapi", "remote-refs", 2.0),
+        _stage_failure("openapi", "packaging", 1.0),
+    ]
+    answer = _answer(fake, "failures_by_stage")
+    assert answer["status"] == "ok"
+    assert [column["id"] for column in answer["columns"]] == [
+        "format", "fetch", "parse", "convert", "validate", "write", "deliver",
+    ]  # fmt: skip
+    first, second = [row["cells"] for row in answer["rows"]]
+    assert first["format"] == "OpenAPI / Swagger"
+    assert (first["fetch"], first["parse"], first["deliver"]) == (6, 0, 1)
+    assert (second["format"], second["parse"]) == ("RAML", 3)
+
+
+def test_a_failure_at_a_stage_nobody_recorded_has_a_column_of_its_own():
+    fake = FakeStore()
+    fake.samples["apiome_import_export_stage_failures_total"] = [_stage_failure("openapi", "other", 2.0)]
+    answer = _answer(fake, "failures_by_stage")
+    assert answer["columns"][-1]["name"] == "Not known"
+    assert answer["rows"][0]["cells"]["unknown"] == 2
+
+
+def test_the_formats_with_the_fewest_failures_count_together():
+    fake = FakeStore()
+    fake.samples["apiome_import_export_stage_failures_total"] = [
+        _stage_failure(f"format-{n:02d}", "parse", 40.0 - n) for n in range(14)
+    ] + [_stage_failure("other", "parse", 100.0)]
+    rows = _answer(fake, "failures_by_stage")["rows"]
+    assert len(rows) == monitor_panels.MAX_FAILURE_FORMATS + 1
+    assert rows[-1]["cells"]["format"] == "Other"
+    assert rows[-1]["cells"]["parse"] == 100 + 28 + 27
+
+
+def test_no_failure_is_an_answer_and_nobody_asked_is_no_data():
+    fake = FakeStore()
+    fake.samples["up{"] = [Sample(labels={}, value=1.0)]
+    answer = _answer(fake, "failures_by_stage")
+    assert (answer["status"], answer["rows"]) == ("ok", [])
+    fake.samples["up{"] = [Sample(labels={}, value=0.0)]
+    assert _answer(fake, "failures_by_stage")["status"] == "no_data"
+
+
+def test_every_stage_of_the_pipelines_has_a_step():
+    from app.import_export_metrics import EXPORT_STAGES, IMPORT_STAGES, IMPORT_WORKER_STAGES
+
+    told = [stage for stages in monitor_panels.FAILURE_STAGES.values() for stage in stages]
+    assert len(told) == len(set(told))
+    assert set(told) == IMPORT_STAGES | IMPORT_WORKER_STAGES | EXPORT_STAGES
+    columns = {key for key, _, _ in PANELS["failures_by_stage"].columns}
+    assert set(monitor_panels.FAILURE_STAGES) == columns - {"format", "unknown"}
+
+
+def test_a_band_that_came_later_does_not_take_the_stack_away():
+    """A stack with a gap in one band is a gap as a whole: a new job type or statement must not be one."""
+    came_later, nothing_read = range(0, 30), range(50, 55)
+    fake = FakeStore()
+    fake.data["apiome_jobs_waiting"] = _both(
+        _flat({"kind": "export.run"}, 4.0, skip=nothing_read),
+        _flat({"kind": "sweep.new"}, 1.0, skip=range(0, 55)),
+    )
+    fake.data["apiome_pg_statements_seconds_total"] = _both(
+        _flat({"queryid": "1", "name": "SELECT versions"}, 9.0, skip=nothing_read),
+        _flat({"queryid": "2", "name": "INSERT job"}, 2.0, skip=range(0, 55)),
+    )
+    fake.data["apiome_pg_table_size_bytes"] = _both(
+        _flat({"table_name": "versions"}, 9e9, skip=nothing_read),
+        _flat({"table_name": "new_table"}, 2e9, skip=range(0, 55)),
+    )
+    for name, late in (
+        ("jobs_waiting", "sweep.new"),
+        ("statement_time", "2"),
+        ("table_sizes", "new_table"),
+        ("table_sizes", "other"),
+    ):
+        values = _series_of(_answer(fake, name))[late]["values"]
+        assert [values[i] for i in came_later] == [0.0] * 30
+        assert [values[i] for i in nothing_read] == [None] * 5, "nothing was read: still a gap"
