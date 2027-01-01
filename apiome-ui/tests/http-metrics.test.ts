@@ -305,6 +305,13 @@ describe('the metrics server', () => {
     }
   });
 
+  it('says which release the server runs, when it gives one', () => {
+    const metrics = new HttpMetrics();
+    expect(metrics.render()).not.toContain('apiome_build_info');
+    metrics.version = '0.1.2';
+    expect(metrics.render()).toContain('apiome_build_info{version="0.1.2"} 1.0\n');
+  });
+
   it('reads APIOME_METRICS_PORT', () => {
     expect(metricsPort('9464')).toBe(9464);
     expect(metricsPort(' 9464 ')).toBe(9464);

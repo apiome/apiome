@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1001.0] - 2027-01-01
+
+### Added
+- **Why the database or a container is slow** (OPS-1.13, #8186). OpenAPI 1.813.0. No migration.
+  - Panels `transactions`, `checkpoints`, `temporary_files`, `rows_read` and `top_statements`; `held_back`,
+    `time_waiting`, `disk_response_time` and `containers`.
+  - Metric `apiome_build_info`, with the release as `version`. MCP, the mock, Studio and Browse have it too.
+
 ## [1.1000.0] - 2027-01-01
 
 ### Added

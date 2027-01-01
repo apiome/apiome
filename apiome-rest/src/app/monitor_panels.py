@@ -588,6 +588,25 @@ Q_PG_DEAD_ROWS = (
     '/ (max by (table_name) (avg_over_time(apiome_pg_table_live_rows{table_name!="other"}[$window])) >= 1000)'
 )
 Q_PG_VACUUM_AT = "100 * max(max_over_time(apiome_pg_settings_vacuum_scale_factor[$window]))"
+#: Transactions a second, by how they ended.
+Q_PG_COMMITTED = "sum(rate(apiome_pg_transactions_committed_total[$window]))"
+Q_PG_ROLLED_BACK = "sum(rate(apiome_pg_transactions_rolled_back_total[$window]))"
+#: Checkpoints in the hour before each time: begun on schedule, and begun early.
+Q_PG_CHECKPOINTS_SCHEDULED = "3600 * sum(rate(apiome_pg_checkpoints_scheduled_total[$hour]))"
+Q_PG_CHECKPOINTS_FORCED = "3600 * sum(rate(apiome_pg_checkpoints_forced_total[$hour]))"
+#: Megabytes a second written to temporary files.
+Q_PG_TEMP_FILES = "sum(rate(apiome_pg_temp_files_written_bytes_total[$window])) / 1048576"
+#: Rows of the tables read a second, by how they were found.
+Q_PG_ROWS_BY_INDEX = "sum(rate(apiome_pg_rows_read_by_index_total[$window]))"
+Q_PG_ROWS_BY_SCAN = "sum(rate(apiome_pg_rows_read_by_scan_total[$window]))"
+#: Each statement's time and calls over the whole range, and the seconds of the range PostgreSQL was read in:
+#: an installation a day old has a day of a 30-day range.
+Q_PG_STATEMENT_SECONDS = "sum by (queryid, name) (increase(apiome_pg_statements_seconds_total[$range]))"
+Q_PG_STATEMENT_CALLS = "sum by (queryid, name) (increase(apiome_pg_statements_calls_total[$range]))"
+Q_PG_READ_SECONDS = (
+    "max(tlast_over_time(apiome_pg_settings_max_connections[$range]) "
+    "- tfirst_over_time(apiome_pg_settings_max_connections[$range]))"
+)
 #: Gigabytes on disk, by table.
 Q_PG_TABLE_SIZES = "max by (table_name) (max_over_time(apiome_pg_table_size_bytes[$window])) / 1073741824"
 #: Each container's processor time in cores and its limit, and the cores of the machine. No limit, no series.
@@ -601,6 +620,39 @@ Q_MACHINE_CORES = "max(max_over_time(machine_cpu_cores[$window]))"
 Q_CONTAINER_MEMORY = "sum by (project, service) (max_over_time(container_memory_working_set_bytes[$window]))"
 Q_CONTAINER_MEMORY_LIMIT = "sum by (project, service) (max_over_time(container_spec_memory_limit_bytes[$window]))"
 Q_MACHINE_MEMORY = "max(max_over_time(machine_memory_bytes[$window]))"
+#: The share of its processor periods in which a container reached its limit and was held back, in percent. Only
+#: a container with a limit has periods; one that is idle has none for a while, and was not held back.
+Q_CONTAINER_HELD_BACK = (
+    "100 * sum by (project, service) (rate(container_cpu_cfs_throttled_periods_total[$window])) "
+    "/ clamp_min(sum by (project, service) (rate(container_cpu_cfs_periods_total[$window])), 0.001)"
+)
+#: When each container was started, and when it was last read, in epoch seconds, by the version of its image.
+#: By the last reading of a day, as the certificates: a collector that restarts must not empty the table.
+Q_CONTAINER_STARTED = "max by (project, service, version) (last_over_time(container_start_time_seconds[1d]))"
+Q_CONTAINER_LAST_READ = "max by (project, service, version) (tlast_over_time(container_start_time_seconds[1d]))"
+#: Restarts in 7 days. A restart gives the same container a new start; a deploy makes a new container, whose
+#: creation is new too.
+Q_CONTAINER_RESTARTS = (
+    "clamp_min(sum by (project, service) (changes_prometheus(container_start_time_seconds[7d])) "
+    "- sum by (project, service) (changes_prometheus(container_creation_time_seconds[7d])), 0)"
+)
+#: Processes of each container the kernel killed for memory in 7 days.
+Q_CONTAINER_OOM_KILLS = "sum by (project, service) (increase(container_oom_events_total[7d]))"
+#: The release each service of Apiome runs, as it says itself, with the time of its last reading.
+Q_SERVICE_VERSIONS = "max by (job, version) (tlast_over_time(apiome_build_info[1d]))"
+#: The share of time some work stood waiting, on the whole machine, in percent (the kernel's "some" pressure).
+Q_WAITING_PROCESSOR = "100 * max(rate(node_pressure_cpu_waiting_seconds_total[$window]))"
+Q_WAITING_MEMORY = "100 * max(rate(node_pressure_memory_waiting_seconds_total[$window]))"
+Q_WAITING_DISK = "100 * max(rate(node_pressure_io_waiting_seconds_total[$window]))"
+#: Milliseconds the machine's disks took to answer a read, and a write. Without one in a step there is no answer.
+Q_DISK_READ = (
+    "1000 * sum(rate(node_disk_read_time_seconds_total[$window])) "
+    "/ sum(rate(node_disk_reads_completed_total[$window]))"
+)
+Q_DISK_WRITE = (
+    "1000 * sum(rate(node_disk_write_time_seconds_total[$window])) "
+    "/ sum(rate(node_disk_writes_completed_total[$window]))"
+)
 #: Requests a minute at the proxy by status: every one, and the ones a service answered. Caddy counts a
 #: request it refused itself in the first only.
 Q_PROXY_REQUESTS = "60 * sum by (code) (rate(caddy_http_request_duration_seconds_count[$window]))"
@@ -929,26 +981,46 @@ def _table_size_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> Li
     return _zero_where_read(lines + [("other", "Other", other)]) if lines or _finite(other) else []
 
 
+#: A container: its Compose project and service.
+Container = Tuple[str, str]
+
+
+def _container_of(labels: Mapping[str, str]) -> Optional[Container]:
+    """The container a reading is of; ``None`` without a Compose service."""
+    return (labels.get("project", ""), labels["service"]) if labels.get("service") else None
+
+
+def _by_container(ctx: PanelContext, window: TimeWindow, query: str) -> Dict[Container, Values]:
+    """A range query's readings, by container."""
+    found = ((_container_of(s.labels), s) for s in ctx.range(query, window))
+    return {container: _grid(window, s.points) for container, s in found if container}
+
+
+def _container_keys(ctx: PanelContext, window: TimeWindow) -> Dict[Container, str]:
+    """What each container that used the processor is called, the same on every panel.
+
+    Its Compose service. Two projects on the machine with a service of the same name are told by
+    ``project/service``.
+    """
+    containers = list(_by_container(ctx, window, Q_CONTAINER_CPU))
+    services = [service for _, service in containers]
+    return {
+        (project, service): service if services.count(service) == 1 else f"{project}/{service}"
+        for project, service in containers
+    }
+
+
 def _container_lines(
     ctx: PanelContext, window: TimeWindow, used_query: str, limit_query: str, machine_query: str
 ) -> List[Line]:
     """Each container's use in percent of its limit; without a limit, of the machine, and named so.
 
-    Containers are told by their Compose service. Two projects on the machine with a service of the same
-    name are told by ``project/service``.
+    They are called what :func:`_container_keys` says.
     """
-
-    def by_container(query: str) -> Dict[Tuple[str, str], Values]:
-        return {
-            (s.labels.get("project", ""), s.labels["service"]): _grid(window, s.points)
-            for s in ctx.range(query, window)
-            if s.labels.get("service")
-        }
-
     empty: Values = [None] * window.count
-    used, limits = by_container(used_query), by_container(limit_query)
+    used, limits = _by_container(ctx, window, used_query), _by_container(ctx, window, limit_query)
+    keys = _container_keys(ctx, window)
     machine = next((_grid(window, s.points) for s in ctx.range(machine_query, window)), empty)
-    services = [service for _, service in used]
     lines: List[Line] = []
     for project, service in sorted(used, key=lambda container: (container[1], container[0])):
         limit = limits.get((project, service), empty)
@@ -956,7 +1028,7 @@ def _container_lines(
             None if value is None or not (limit[i] or machine[i]) else 100.0 * value / (limit[i] or machine[i])
             for i, value in enumerate(used[(project, service)])
         ]
-        key = service if services.count(service) == 1 else f"{project}/{service}"
+        key = keys.get((project, service), service)
         # Named by what it has now: the last reading, and a limit at that time or not.
         last = max((i for i, value in enumerate(values) if value is not None), default=0)
         lines.append((key, key if limit[last] else f"{key} (of the machine)", values))
@@ -971,6 +1043,13 @@ def _container_cpu_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) ->
 def _container_memory_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
     """Each container's memory, in percent of its limit or of the machine."""
     return _container_lines(ctx, window, Q_CONTAINER_MEMORY, Q_CONTAINER_MEMORY_LIMIT, Q_MACHINE_MEMORY)
+
+
+def _held_back_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The share of time each container with a processor limit was held back at it, in percent."""
+    held, keys = _by_container(ctx, window, Q_CONTAINER_HELD_BACK), _container_keys(ctx, window)
+    named = sorted((keys.get(container, container[1]), values) for container, values in held.items())
+    return [(key, key, values) for key, values in named]
 
 
 def _proxy_refusal_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
@@ -1240,6 +1319,119 @@ def _build_slowest_routes(
         for row in rows:
             row["trend"] = trends[row["id"]]
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
+
+
+#: Rows of the table of statements.
+MAX_STATEMENT_ROWS = 10
+
+
+def _statement_figures(ctx: PanelContext, window: TimeWindow) -> Dict[str, Dict[str, Any]]:
+    """Each statement's calls a second, mean time, database time a second and share of it, over a window.
+
+    The time is PostgreSQL's own for the statement. The share is of the time of every statement the metrics
+    database holds, the 50 costliest: what the others took is not in it.
+    """
+    read = next((sample.value for sample in ctx.instant(Q_PG_READ_SECONDS, window)), 0.0)
+    if read <= 0:
+        return {}
+    calls = {s.labels.get("queryid", ""): s.value for s in ctx.instant(Q_PG_STATEMENT_CALLS, window)}
+    times = [s for s in ctx.instant(Q_PG_STATEMENT_SECONDS, window) if s.labels.get("queryid") and s.value > 0]
+    total = sum(s.value for s in times)
+    out: Dict[str, Dict[str, Any]] = {}
+    for sample in times:
+        queryid = sample.labels["queryid"]
+        called = calls.get(queryid, 0.0)
+        out[queryid] = {
+            "statement": sample.labels.get("name") or queryid,
+            "calls_per_second": _tidy(called / read),
+            "mean": _tidy(1000.0 * sample.value / called) if called > 0 else None,
+            "share": _tidy(100.0 * sample.value / total),
+            "time": _tidy(1000.0 * sample.value / read),
+        }
+    return out
+
+
+def _build_top_statements(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The ten statements that took the most of PostgreSQL's time over the range, each with its time over it.
+
+    A statement is its verb and first table, never its text: two rows can have the same name.
+    """
+    statements = _statement_figures(ctx, window)
+    before = _statement_figures(ctx, window.previous()) if compare else {}
+    ranked = sorted(statements, key=lambda queryid: (-statements[queryid]["time"], queryid))[:MAX_STATEMENT_ROWS]
+    coarse = _trend_window(window)
+    trends = _by_label(ctx.range(Q_PG_STATEMENT_TIME, coarse), coarse, "queryid") if ranked else {}
+    rows = []
+    for queryid in ranked:
+        cells = dict(statements[queryid])
+        if compare:
+            cells["time_previous"] = before.get(queryid, {}).get("time")
+        trend = [_tidy(value) for value in trends.get(queryid, [None] * coarse.count)]
+        rows.append({"id": queryid, "cells": cells, "trend": trend})
+    return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
+
+
+#: A container last read this many seconds before the newest reading of any is not running any more. Longer
+#: than the minute Docker waits at most before it starts one again that keeps failing.
+CONTAINER_GONE_SECONDS = 300
+
+
+def _service_versions(ctx: PanelContext, window: TimeWindow) -> Dict[str, str]:
+    """The release each service of Apiome said last that it runs, by its job: its Compose service."""
+    samples = sorted(ctx.instant(Q_SERVICE_VERSIONS, window), key=lambda s: s.value)
+    return {s.labels.get("job", ""): s.labels.get("version", "") for s in samples}
+
+
+def _build_containers(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The containers that run at the end of the range: version, time up, and what went wrong in 7 days.
+
+    Processor, memory and held back are the last readings of the three panels of those names. A container
+    without a processor limit is never held back: it has no value there.
+    """
+    last_read: Dict[Tuple[Container, str], float] = {}
+    for sample in ctx.instant(Q_CONTAINER_LAST_READ, window):
+        container = _container_of(sample.labels)
+        if container:
+            last_read[(container, sample.labels.get("version", ""))] = sample.value
+    # A container that was upgraded in the last minutes has two versions here: the one started last is there now.
+    running: Dict[Container, Tuple[float, float, str]] = {}
+    for sample in ctx.instant(Q_CONTAINER_STARTED, window):
+        container, version = _container_of(sample.labels), sample.labels.get("version", "")
+        read = last_read.get((container, version)) if container else None
+        if container and read is not None and read >= max(last_read.values()) - CONTAINER_GONE_SECONDS:
+            running[container] = max(running.get(container, (0.0, 0.0, "")), (sample.value, read, version))
+
+    def seven_days(query: str) -> Dict[Optional[Container], float]:
+        return {_container_of(s.labels): s.value for s in ctx.instant(query, window)}
+
+    def now(lines: List[Line]) -> Dict[str, Optional[float]]:
+        return {key: _tidy(next(iter(_finite(values[::-1])), None)) for key, _, values in lines}
+
+    restarts, kills = seven_days(Q_CONTAINER_RESTARTS), seven_days(Q_CONTAINER_OOM_KILLS)
+    processor, memory = now(_container_cpu_lines(ctx, panel, window)), now(_container_memory_lines(ctx, panel, window))
+    held_back, keys = now(_held_back_lines(ctx, panel, window)), _container_keys(ctx, window)
+    versions = _service_versions(ctx, window)
+    rows = []
+    for container, (started, read, version) in running.items():
+        key = keys.get(container, container[1])
+        # Apiome's own images have no tag to tell a release by; its services say it. Only where the name is theirs.
+        own = versions.get(container[1]) if key == container[1] else None
+        cells = {
+            "container": key,
+            "version": own or version or None,
+            "up": _tidy(max(0.0, read - started)),
+            "restarts": restarts.get(container),
+            "oom_kills": kills.get(container),
+            "processor": processor.get(key),
+            "memory": memory.get(key),
+            "held_back": held_back.get(key),
+        }
+        rows.append({"id": key, "cells": cells})
+    return {"columns": _columns(panel, compare), "rows": sorted(rows, key=lambda row: row["id"])}, bool(rows)
 
 
 #: Rows of the import and export failures table.
@@ -1867,6 +2059,68 @@ _PANELS: Tuple[Panel, ...] = (
         chart="stack",
         lines=_table_size_lines,
     ),
+    Panel(
+        id="transactions",
+        kind="series",
+        title="Transactions per second",
+        section="database",
+        from_postgres=True,
+        unit="perSec",
+        chart="stack",
+        queries=(
+            SeriesQuery(Q_PG_COMMITTED, id="committed", name="Committed"),
+            SeriesQuery(Q_PG_ROLLED_BACK, id="rolled_back", name="Rolled back"),
+        ),
+    ),
+    Panel(
+        id="checkpoints",
+        kind="series",
+        title="Checkpoints per hour",
+        section="database",
+        from_postgres=True,
+        chart="stack",
+        queries=(
+            SeriesQuery(Q_PG_CHECKPOINTS_SCHEDULED, id="scheduled", name="On schedule"),
+            SeriesQuery(Q_PG_CHECKPOINTS_FORCED, id="forced", name="Forced by load"),
+        ),
+    ),
+    Panel(
+        id="temporary_files",
+        kind="series",
+        title="Temporary files written",
+        section="database",
+        from_postgres=True,
+        unit="mbs",
+        queries=(SeriesQuery(Q_PG_TEMP_FILES, id="spilled", name="Spilled to disk"),),
+    ),
+    Panel(
+        id="rows_read",
+        kind="series",
+        title="Rows read per second, by how",
+        section="database",
+        from_postgres=True,
+        unit="perSec",
+        chart="stack",
+        queries=(
+            SeriesQuery(Q_PG_ROWS_BY_INDEX, id="index", name="Through an index"),
+            SeriesQuery(Q_PG_ROWS_BY_SCAN, id="scan", name="By scanning the table"),
+        ),
+    ),
+    Panel(
+        id="top_statements",
+        kind="table",
+        title="Statements that take the most database time",
+        section="database",
+        build=_build_top_statements,
+        columns=(
+            ("statement", "Statement", "text"),
+            ("calls_per_second", "Calls per second", "perSec"),
+            ("mean", "Mean time", "ms"),
+            ("share", "Share of database time", "pct"),
+            ("time", "Database time per second", "ms"),
+            ("time_previous", "Database time per second, the range before", "ms"),
+        ),
+    ),
     # Machines and storage
     Panel(
         id="container_cpu",
@@ -1918,6 +2172,37 @@ _PANELS: Tuple[Panel, ...] = (
         ),
     ),
     Panel(
+        id="held_back",
+        kind="series",
+        title="Held back at its processor limit",
+        section="machines",
+        unit="pct",
+        lines=_held_back_lines,
+    ),
+    Panel(
+        id="time_waiting",
+        kind="series",
+        title="Time work stood waiting, whole machine",
+        section="machines",
+        unit="pct",
+        queries=(
+            SeriesQuery(Q_WAITING_PROCESSOR, id="processor", name="For a processor"),
+            SeriesQuery(Q_WAITING_MEMORY, id="memory", name="For memory"),
+            SeriesQuery(Q_WAITING_DISK, id="disk", name="For the disk"),
+        ),
+    ),
+    Panel(
+        id="disk_response_time",
+        kind="series",
+        title="Disk response time",
+        section="machines",
+        unit="ms",
+        queries=(
+            SeriesQuery(Q_DISK_READ, id="read", name="Read"),
+            SeriesQuery(Q_DISK_WRITE, id="write", name="Write"),
+        ),
+    ),
+    Panel(
         id="event_loop_delay",
         kind="series",
         title="Event loop delay, p99",
@@ -1935,6 +2220,23 @@ _PANELS: Tuple[Panel, ...] = (
         unit="pct",
         limit=(90.0, "Warn"),
         queries=(SeriesQuery(Q_REQUEST_THREADS, id="busy", name="Busy"),),
+    ),
+    Panel(
+        id="containers",
+        kind="table",
+        title="Containers",
+        section="machines",
+        build=_build_containers,
+        columns=(
+            ("container", "Container", "text"),
+            ("version", "Version", "text"),
+            ("up", "Up for", "s"),
+            ("restarts", "Restarts, 7 days", "n"),
+            ("oom_kills", "Out-of-memory kills, 7 days", "n"),
+            ("processor", "Processor", "pct"),
+            ("memory", "Memory", "pct"),
+            ("held_back", "Held back", "pct"),
+        ),
     ),
     # Safety net
     Panel(

@@ -175,7 +175,10 @@ class MonitorRow(BaseModel):
     cells: Dict[str, Union[float, str, None]] = Field(..., description="The cells, by column id.")
     trend: Optional[List[Optional[float]]] = Field(
         None,
-        description="`slowest_routes`: the row's p99 over the range, about 24 evenly spaced values; `null` is a gap.",
+        description=(
+            "`slowest_routes`: the row's p99 over the range; `top_statements`: its database time per second. "
+            "About 24 evenly spaced values; `null` is a gap."
+        ),
     )
 
 

@@ -47,7 +47,7 @@ Done when every panel of [the design](mockups/ops-dashboard/index.html), on both
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 13 | ✅ [#8185](https://github.com/apiome/apiome/issues/8185) | M | OPS1.12 · rest | Y | More numbers from the services: requests by client, imports and webhooks by outcome, MCP questions by tool, event loop delay, REST threads busy. After #8173, #8174. |
-| 14 | ⬜ [#8186](https://github.com/apiome/apiome/issues/8186) | M | OPS1.13 · deploy | Y | More numbers from PostgreSQL, the containers and the machine: transactions, checkpoints, scans, statements; held back, restarts, out-of-memory kills; time spent waiting. After #8175. |
+| 14 | ✅ [#8186](https://github.com/apiome/apiome/issues/8186) | M | OPS1.13 · deploy | Y | More numbers from PostgreSQL, the containers and the machine: transactions, checkpoints, scans, statements; held back, restarts, out-of-memory kills; time spent waiting. After #8175. |
 | 15 | ⬜ [#8190](https://github.com/apiome/apiome/issues/8190) | M | OPS1.17 · rest | Y | Alert rules over time, and a record of incidents with what people saw, the cause and what changed. It shows; it tells nobody (#8108). After #8173, #8176. |
 | 16 | ⬜ [#8193](https://github.com/apiome/apiome/issues/8193) | M | OPS1.20 · ui | N | Operations page: the added panels of Traffic, Jobs and Safety net, and the buttons that jump to a section. After #8179, #8180, #8181, #8185, #8190. |
 | 17 | ⬜ [#8194](https://github.com/apiome/apiome/issues/8194) | M | OPS1.21 · ui | N | Operations page: the added panels of Database and Machines, with the statements and containers tables. After #8180, #8181, #8185, #8186. |

@@ -12,6 +12,8 @@ name: Deploy Proxy
 # route, nothing waits for it, and a number scraped before a restart is read after it.
 # `deploy/tests/test_infrastructure_metrics.py` checks the collectors of PostgreSQL, container, disk and
 # certificate metrics (OPS-1.4, #8175).
+# `deploy/tests/test_container_kills.py` kills a container for memory on the runner's own Docker and checks that
+# the collector, the scrape file and the monitor API's queries make it one kill and one restart (OPS-1.13, #8186).
 #
 # Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
 
@@ -27,6 +29,7 @@ on:
       - 'apiome-browse/src/**'
       - 'apiome-rest/openapi.json'
       - 'apiome-rest/src/app/*routes.py'
+      - 'apiome-rest/src/app/monitor_panels.py'
       - 'apiome-rest/src/app/slate_domains.py'
       - 'apiome-mock/src/**'
       - '.github/workflows/deploy-proxy.yml'
@@ -47,7 +50,7 @@ jobs:
   rules:
     name: Proxy rules
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       # The newest 2.8, which `caddy:2.8-alpine` in the Compose files is.
       CADDY_VERSION: 2.8.4
@@ -121,6 +124,13 @@ jobs:
         env:
           VICTORIA_METRICS_REQUIRED: '1'
         run: python3 -m unittest -v deploy/tests/test_infrastructure_metrics.py
+
+      # Restarts and out-of-memory kills, with the real cAdvisor of docker-compose.prod.yml (OPS-1.13, #8186).
+      - name: Container kill tests
+        env:
+          VICTORIA_METRICS_REQUIRED: '1'
+          DOCKER_REQUIRED: '1'
+        run: python3 -m unittest -v deploy/tests/test_container_kills.py
 
       # Browse is off without its profile, and has the public address with it.
       - name: Compose configuration

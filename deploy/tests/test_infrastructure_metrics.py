@@ -1,5 +1,5 @@
 """What the metrics database reads from PostgreSQL, the containers, the disks and the certificates
-(OPS-1.4, #8175).
+(OPS-1.4, #8175; OPS-1.13, #8186).
 
 Three kinds of test. The first reads docker-compose.prod.yml: no collector has a port, the ones that see
 the whole machine share a network with the metrics database alone, and the exporter signs in as the role
@@ -12,7 +12,8 @@ and reads back what it kept. Standard library only.
 
 Without ``VICTORIA_METRICS_BIN`` a ``victoria-metrics-prod`` on the PATH is used; without either, the third
 kind is skipped (CI sets ``VICTORIA_METRICS_REQUIRED=1``, which makes that an error). The queries against
-PostgreSQL are tested in apiome-db/test/metrics-role.test.ts, and the proxy's page in test_caddy_rules.py.
+PostgreSQL are tested in apiome-db/test/metrics-role.test.ts, the proxy's page in test_caddy_rules.py, and
+restarts and out-of-memory kills in test_container_kills.py.
 """
 
 from __future__ import annotations
@@ -88,6 +89,18 @@ class Composition(unittest.TestCase):
             mounts = re.search(r"^    volumes:\n((?:      .*\n)+)", service_block(name), re.M)[1]
             for mount in re.findall(r"^      - (\S+)", mounts, re.M):
                 self.assertRegex(mount, r":ro(,rslave)?$", f"{name}: {mount}")
+
+    def test_the_kernels_log_is_read_by_one_collector_and_by_nothing_it_does_not_need(self) -> None:
+        self.assertRegex(service_block("cadvisor"), r"(?m)^    devices:\n      - /dev/kmsg:/dev/kmsg:r\n    cap_add: \[SYSLOG\]$")
+        self.assertRegex(service_block("cadvisor"), r"--enable_metrics=\S*\boom_event\b")
+        self.assertEqual(COMPOSE.read_text().count("- /dev/kmsg:"), 1)
+
+    def test_each_request_to_a_disk_is_counted_once(self) -> None:
+        found = re.search(r"device-exclude=(\S+)", service_block("node-exporter"))[1].replace("$$", "$")
+        for disk in ("sda", "sdab", "vda", "xvda", "nvme0n1", "nvme1n2", "mmcblk0"):
+            self.assertNotRegex(disk, found)
+        for other in ("sda1", "vda15", "xvda1", "nvme0n1p2", "mmcblk0p1", "dm-0", "md127", "loop7", "ram0", "zram0", "sr0", "nbd3"):
+            self.assertRegex(other, found)
 
     def test_the_exporter_signs_in_as_its_own_role_and_never_the_owner(self) -> None:
         block = service_block("postgres-exporter")
@@ -195,12 +208,27 @@ go_goroutines 12
 container_cpu_usage_seconds_total{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="rest",cpu="total",id="/system.slice/docker-1.scope",image="apiome-rest",name="apiome-rest-1"} 7
 container_spec_memory_limit_bytes{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="rest",id="/system.slice/docker-1.scope",image="apiome-rest",name="apiome-rest-1"} 0
 container_cpu_usage_seconds_total{container_label_com_docker_compose_project="",container_label_com_docker_compose_service="",cpu="total",id="/",image="",name=""} 99
+container_cpu_cfs_throttled_periods_total{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="caddy",id="/c",image="caddy:2.8-alpine",name="apiome-caddy-1"} 2
+container_cpu_cfs_throttled_seconds_total{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="caddy",id="/c",image="caddy:2.8-alpine",name="apiome-caddy-1"} 2
+container_oom_events_total{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="caddy",id="/c",image="caddy:2.8-alpine",name="apiome-caddy-1"} 0
+container_start_time_seconds{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="rest",id="/r",image="apiome-rest",name="apiome-rest-1"} 5
+container_start_time_seconds{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="caddy",id="/c",image="caddy:2.8-alpine",name="apiome-caddy-1"} 5
+container_creation_time_seconds{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="cadvisor",id="/a",image="registry.test:5000/google/cadvisor:v0.61.1@sha256:0f",name="apiome-cadvisor-1"} 4
+container_creation_time_seconds{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="bare",id="/b",image="registry.test:5000/google/bare",name="apiome-bare-1"} 4
 container_memory_cache{container_label_com_docker_compose_project="apiome",container_label_com_docker_compose_service="rest",id="/x",image="i",name="apiome-rest-1"} 5
 machine_cpu_cores{boot_id="b",machine_id="m",system_uuid="u"} 8
 """,
     "node": """
 node_filesystem_size_bytes{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/"} 100
 node_filesystem_avail_bytes{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/"} 30
+node_pressure_io_waiting_seconds_total 12.5
+node_pressure_io_stalled_seconds_total 11.5
+node_disk_reads_completed_total{device="sda"} 9
+node_disk_read_time_seconds_total{device="sda"} 0.5
+node_disk_writes_completed_total{device="sda"} 8
+node_disk_write_time_seconds_total{device="sda"} 0.6
+node_disk_read_bytes_total{device="sda"} 4096
+node_disk_io_time_seconds_total{device="sda"} 7
 node_filesystem_files{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/"} 4
 """,
     "caddy": """
@@ -262,7 +290,18 @@ class Kept(unittest.TestCase):
                 ("pg_up", "postgres", ""),
                 ("container_cpu_usage_seconds_total", "cadvisor", "cpu=total,name=apiome-rest-1,project=apiome,service=rest"),
                 ("container_spec_memory_limit_bytes", "cadvisor", "name=apiome-rest-1,project=apiome,service=rest"),
+                ("container_cpu_cfs_throttled_periods_total", "cadvisor", "name=apiome-caddy-1,project=apiome,service=caddy"),
+                ("container_oom_events_total", "cadvisor", "name=apiome-caddy-1,project=apiome,service=caddy"),
+                ("container_start_time_seconds", "cadvisor", "name=apiome-rest-1,project=apiome,service=rest"),
+                ("container_start_time_seconds", "cadvisor", "name=apiome-caddy-1,project=apiome,service=caddy,version=2.8-alpine"),
+                ("container_creation_time_seconds", "cadvisor", "name=apiome-cadvisor-1,project=apiome,service=cadvisor,version=0.61.1"),
+                ("container_creation_time_seconds", "cadvisor", "name=apiome-bare-1,project=apiome,service=bare"),
                 ("machine_cpu_cores", "cadvisor", ""),
+                ("node_pressure_io_waiting_seconds_total", "node", ""),
+                ("node_disk_reads_completed_total", "node", "device=sda"),
+                ("node_disk_read_time_seconds_total", "node", "device=sda"),
+                ("node_disk_writes_completed_total", "node", "device=sda"),
+                ("node_disk_write_time_seconds_total", "node", "device=sda"),
                 ("node_filesystem_size_bytes", "node", "device=/dev/sda2,fstype=ext4,mountpoint=/"),
                 ("node_filesystem_avail_bytes", "node", "device=/dev/sda2,fstype=ext4,mountpoint=/"),
                 ("caddy_http_request_duration_seconds_count", "caddy", "code=404,handler=subroute,method=GET,server=srv0"),

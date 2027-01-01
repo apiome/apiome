@@ -13,6 +13,7 @@ What each process publishes:
   method and status class, so the replicas' buckets add up to one correct percentile; requests in
   flight; 5xx answers; SQL statements per request, and their sum by route; requests by client; and
   request threads busy, of the most there can be (OPS-1.12, #8185).
+* **Version** (every process): the release it runs, as ``apiome_build_info`` (OPS-1.13, #8186).
 * **Database pool** (every process): connections in use, the most allowed, and connections refused
   because the most were in use.
 * **Import and export** (every process that runs them): jobs, stage runs and failures by format,
@@ -38,6 +39,10 @@ Recording a request costs a few microseconds and never fails the request (:func:
 from __future__ import annotations
 
 import time
+import tomllib
+from functools import lru_cache
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
 from prometheus_client import CollectorRegistry, Counter, Histogram, disable_created_metrics
@@ -51,6 +56,9 @@ from .outcome_metrics import CLIENTS, client_label, imports, job_leases_expired,
 # no graph reads them.
 disable_created_metrics()
 
+#: The project file beside ``src/``: ``/app/pyproject.toml`` in the image.
+_MANIFEST = Path(__file__).resolve().parents[2] / "pyproject.toml"
+
 __all__ = [
     "CONTENT_TYPE",
     "KNOWN_METHODS",
@@ -60,6 +68,7 @@ __all__ = [
     "UNMATCHED_ROUTE",
     "HttpMetrics",
     "ServiceCollector",
+    "build_info_family",
     "build_registry",
     "http_metrics",
     "method_label",
@@ -299,7 +308,12 @@ class ServiceCollector:
     def collect(self) -> Iterator[Metric]:
         """Every family; one that cannot be read is left out and logged, never raised."""
         tasks = set(self._tasks())
-        parts: List[Callable[[], Iterable[Metric]]] = [_db_pool_families, _import_export_families, _outcome_families]
+        parts: List[Callable[[], Iterable[Metric]]] = [
+            _build_families,
+            _db_pool_families,
+            _import_export_families,
+            _outcome_families,
+        ]
         if "job_runner" in tasks:
             parts.append(_runner_families)
         if "job_scheduler" in tasks:
@@ -320,6 +334,39 @@ class ServiceCollector:
         if not scheduler_status().get("leader"):
             return []
         return queue_families(self._queue_reader)
+
+
+def build_info_family(running: str) -> Metric:
+    """``apiome_build_info``: always 1, with the release a process runs as its ``version`` label.
+
+    Args:
+        running: The version, as the service's package has it. MCP and the mock pass theirs.
+    """
+    family = GaugeMetricFamily("apiome_build_info", "The release this process runs, always 1.", labels=("version",))
+    family.add_metric([running], 1.0)
+    return family
+
+
+@lru_cache(maxsize=1)
+def _running_release() -> Optional[str]:
+    """The apiome-rest version: the installed package's, else the one in ``pyproject.toml`` beside ``src/``.
+
+    The image does not install the project (``uv sync --no-install-project``), so it has only the file.
+    """
+    try:
+        return version("apiome-rest")
+    except PackageNotFoundError:
+        pass
+    try:
+        return str(tomllib.loads(_MANIFEST.read_text(encoding="utf-8"))["project"]["version"])
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def _build_families() -> Iterable[Metric]:
+    """The apiome-rest version; nothing when neither the package nor its ``pyproject.toml`` is there."""
+    running = _running_release()
+    return [build_info_family(running)] if running else []
 
 
 def _db_pool_families() -> Iterable[Metric]:

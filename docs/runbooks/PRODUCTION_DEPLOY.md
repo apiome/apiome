@@ -58,7 +58,7 @@ container of its own next to another proxy. Both are in §4.8.
 **`victoriametrics`**, the metrics database, is not in the picture either: it reads every service's metrics each
 15 seconds and keeps the history for the operations dashboard. Four small collectors stand beside it and read what
 no service publishes: **`postgres-exporter`** (PostgreSQL), **`cadvisor`** (the containers), **`node-exporter`** (the
-machine's disks) and **`certificate-exporter`** (when each certificate expires). None of the five has a port and
+machine and its disks) and **`certificate-exporter`** (when each certificate expires). None of the five has a port and
 nothing depends on them (§4.10).
 
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by
@@ -668,7 +668,7 @@ for 30 days is 172,800 samples, so:
 | 1 | 190 KB | 380 KB |
 | About 1,050: the database itself and `up` for each service (this release, before #8173) | 200 MB | 400 MB |
 | 10,000: an estimate once every service publishes its metrics (one REST replica that has answered 300 routes publishes about 5,000) | 1.9 GB | 3.8 GB |
-| At most about 500: PostgreSQL, 16 containers, the disks, the proxy and the certificates, an estimate from what is kept of each (#8175). PostgreSQL's are collected every 30 seconds, so they take half | 95 MB | 190 MB |
+| At most about 600: PostgreSQL, 16 containers, the machine, the proxy and the certificates, an estimate from what is kept of each (#8175, #8186). PostgreSQL's are collected every 30 seconds, so they take half | 114 MB | 228 MB |
 
 The index adds about 1%. Measure your own after a day of running:
 
@@ -705,13 +705,14 @@ run `dc restart victoriametrics`. To check the file first, run
 
 #### What the metrics database reads from PostgreSQL and the machine
 
-The **Database** and **Machines and storage** panels, and two of the **Safety net**, are fed by these (OPS-1.4, #8175):
+The **Database** and **Machines and storage** panels, and two of the **Safety net**, are fed by these (OPS-1.4, #8175;
+OPS-1.13, #8186):
 
 | Collection | Read from | What it gives |
 | --- | --- | --- |
-| `postgres`, every 30 s | `postgres-exporter`, with the queries of [`deploy/metrics/postgres-queries.yml`](../../deploy/metrics/postgres-queries.yml) | Connections by service against `max_connections`, lock waits, the longest open transaction, the cache hit ratio, the write-ahead log, size and dead rows of the largest tables, and the 50 costliest statements |
-| `cadvisor` | `cadvisor` | Processor and memory of each container with its limit, the size of the machine, and network traffic |
-| `node` | `node-exporter` | Size and free space of each disk |
+| `postgres`, every 30 s | `postgres-exporter`, with the queries of [`deploy/metrics/postgres-queries.yml`](../../deploy/metrics/postgres-queries.yml) | Connections by service against `max_connections`, lock waits, the longest open transaction, the cache hit ratio, the write-ahead log, transactions, checkpoints, temporary files, rows read by index and by scan, size and dead rows of the largest tables, and the 50 costliest statements |
+| `cadvisor` | `cadvisor` | Processor and memory of each container with its limit, the time it was held back at it, when it was made and started, its out-of-memory kills, the size of the machine, and network traffic |
+| `node` | `node-exporter` | Size, free space and response time of each disk, and the time work stood waiting for a processor, memory or the disk |
 | `caddy` | Caddy itself, on port `9180`, which is not published | Requests by status: what the proxy refused with `404`, `413` and `429` |
 | `certificates` | `certificate-exporter`, from Caddy's volume | When the certificate of each hostname expires, customers' domains included |
 
@@ -769,6 +770,14 @@ What to know about them:
   Caddy's private keys, of which it opens the certificates only. So these three are on a network of their own,
   `apiome-metrics`, which has no way out and which only the metrics database shares. Don't add a service to it, and
   don't publish a port.
+- **`cadvisor` also reads the kernel's log** (`/dev/kmsg`, read-only, with the capability `SYSLOG`): the kernel writes
+  there which container it killed because memory ran out. That log can name programs and devices of the machine, and
+  nothing of a customer. Without it, as in a Docker that refuses the device, set `devices: !reset []` and
+  `cap_add: !reset []` for `cadvisor` in an override file: out-of-memory kills then stay at 0 and the rest works.
+- **Time spent waiting needs a kernel that counts it.** When `cat /proc/pressure/cpu` says there is no such file or
+  *Operation not supported*, start Linux with `psi=1`. Until then that panel is empty.
+- **PostgreSQL 16.** PostgreSQL 17 keeps its checkpoints in another view. On a managed 17, change the query
+  `apiome_pg_checkpoints` as its comment says; until then only that panel is empty.
 - **Not wanted on your machine?** `dc stop cadvisor` (or any of the four) leaves a gap in its own panels and nothing
   else.
 - **Docker's data somewhere else?** When `docker info -f '{{.DockerRootDir}}'` is not `/var/lib/docker`, mount that
@@ -777,6 +786,25 @@ What to know about them:
   machine, and its name says `(of the machine)`.
 - **Only Caddy's certificates.** Those of a host that runs nginx, or of a CDN, are not listed. A hostname that left
   stays until Caddy deletes its certificate from the volume.
+
+**Upgrading to OPS-1.13 (#8186).** Nothing to set. The two collectors start anew with more to read, and the two that
+read files of this repository need a restart to see the new ones:
+
+```bash
+dc up -d cadvisor node-exporter
+dc restart postgres-exporter victoriametrics
+```
+
+After two minutes each of these prints a number, not an empty `result`:
+
+```bash
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=count(container_oom_events_total)' && echo
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=count(node_pressure_cpu_waiting_seconds_total)' && echo
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=count(apiome_pg_rows_read_by_index_total)' && echo
+```
+
+`dc logs cadvisor | grep -i 'oom events'` is empty when it can read the kernel's log. *disabling OOM events* there says
+that it cannot.
 
 **Change what is read.** A new number from PostgreSQL goes into `postgres-queries.yml`, then
 `dc restart postgres-exporter`. From the others, `deploy/metrics/scrape.yml` stores only the metrics it names: add it

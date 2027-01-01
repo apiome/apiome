@@ -88,7 +88,7 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,250
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,310
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
 2 to 3 GB of memory. The stack's REST API, its app and its PostgreSQL are then collected every 15 seconds, so
 their newest numbers are real. So are those of Browse, the mock and the MCP server when
@@ -102,6 +102,7 @@ The history is the same each time, and has things to look at:
 | When, before `up` | What |
 | --- | --- |
 | 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing |
+| 2 h | The worker killed for memory, and started again. It had started again by itself once more, 3 days before |
 | 14 hours | The mock stopped for 3 hours |
 | 5 days | REST restarted: its counters start again from zero |
 | 11 days | The metrics database stopped for 8 hours: a gap in every series |
@@ -136,6 +137,16 @@ python3 scripts/test-stack/seed_metrics.py --url http://127.0.0.1:8428 --slow-ro
 Within a minute, on the 1-hour or 6-hour range, the route is at the top of **Slowest routes in this
 range** and the top rows of **Response time distribution, REST** have new cells at the right edge.
 Name a route the history does not hold, and a new one each time.
+
+To see a container **killed because memory ran out**, write the reading the collector takes after it:
+
+```bash
+python3 scripts/test-stack/seed_metrics.py --url http://127.0.0.1:8428 --oom-kill rest
+```
+
+Within half a minute the `containers` panel of the monitor API has one more out-of-memory kill and one more restart
+for `rest`, and `up` near 0; the other containers are as they were. That one is written, not killed.
+`deploy/tests/test_container_kills.py` really kills a container, and needs Docker and `victoria-metrics-prod`.
 
 To see what a stopped metrics database looks like, stop it (`kill "$(cat .test-stack/default/metrics.pid)"`,
 or `docker stop apiome-test-stack-default-metrics`) and ask again: each panel answers `unavailable`, and the dashboard says *The metrics database did

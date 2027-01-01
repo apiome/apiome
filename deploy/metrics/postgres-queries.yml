@@ -72,6 +72,61 @@ apiome_pg_cache:
         usage: COUNTER
         description: Blocks asked of the operating system
 
+# Transactions of this database. The collector's own are among them: about one every two seconds.
+apiome_pg_transactions:
+  query: |
+    SELECT xact_commit AS committed_total, xact_rollback AS rolled_back_total
+      FROM pg_stat_database
+     WHERE datname = current_database()
+  metrics:
+    - committed_total:
+        usage: COUNTER
+        description: Transactions committed
+    - rolled_back_total:
+        usage: COUNTER
+        description: Transactions rolled back
+
+# What a sort or a join wrote to disk because it did not fit in work_mem.
+apiome_pg_temp_files:
+  query: |
+    SELECT temp_bytes::float8 AS written_bytes_total
+      FROM pg_stat_database
+     WHERE datname = current_database()
+  metrics:
+    - written_bytes_total:
+        usage: COUNTER
+        description: Bytes written to temporary files
+
+# Checkpoints of the whole server. PostgreSQL 16's view; 17 keeps them in pg_stat_checkpointer (num_timed,
+# num_requested).
+apiome_pg_checkpoints:
+  query: |
+    SELECT checkpoints_timed AS scheduled_total, checkpoints_req AS forced_total
+      FROM pg_stat_bgwriter
+  metrics:
+    - scheduled_total:
+        usage: COUNTER
+        description: Checkpoints begun because checkpoint_timeout had passed
+    - forced_total:
+        usage: COUNTER
+        description: Checkpoints begun early, because of the write-ahead log written or a command
+
+# Rows read of the tables, by how they were found: all tables together, never by name. Not the temporary ones:
+# they are dropped with their counts, and a sum that falls reads as a restart.
+apiome_pg_rows_read:
+  query: |
+    SELECT coalesce(sum(idx_tup_fetch), 0)::float8 AS by_index_total,
+           coalesce(sum(seq_tup_read), 0)::float8 AS by_scan_total
+      FROM pg_stat_user_tables
+     WHERE schemaname !~ '^pg_temp_'
+  metrics:
+    - by_index_total:
+        usage: COUNTER
+        description: Rows fetched through an index
+    - by_scan_total:
+        usage: COUNTER
+        description: Rows read by scanning a table from its start
+
 apiome_pg_wal:
   query: |
     SELECT pg_wal_lsn_diff(

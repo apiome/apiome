@@ -483,7 +483,7 @@ services:
     image: ghcr.io/google/cadvisor:v0.61.1
     command:
       - --docker_only=true
-      - --enable_metrics=cpu,memory,network
+      - --enable_metrics=cpu,memory,network,oom_event
       - --housekeeping_interval=15s
       - --store_container_labels=false
       - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
@@ -493,6 +493,11 @@ services:
       - /sys:/sys:ro
       # Docker's data directory. With another `data-root`, mount that one, at the same path.
       - /var/lib/docker:/var/lib/docker:ro
+    # The kernel says in its log which container it killed for memory, and nowhere else once that container has
+    # started again. Read-only; SYSLOG is what the kernel asks for where kernel.dmesg_restrict is 1.
+    devices:
+      - /dev/kmsg:/dev/kmsg:r
+    cap_add: [SYSLOG]
     mem_limit: 256m
     cpus: 0.25
     security_opt: ["no-new-privileges:true"]
@@ -500,7 +505,8 @@ services:
     networks:
       - apiome-metrics
 
-  # The machine's disks: size and free space, nothing else.
+  # The machine: size and free space of its disks, how long their reads and writes take, and the time work stood
+  # waiting for the processor, the memory and the disk (the kernel's /proc/pressure). Nothing else.
   node-exporter:
     image: prom/node-exporter:v1.13.1
     command:
@@ -508,6 +514,10 @@ services:
       - --collector.disable-defaults
       - --collector.filesystem
       - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|efivarfs|fuse\..+|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|ramfs|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tmpfs|tracefs|vfat)$$
+      - --collector.pressure
+      - --collector.diskstats
+      # Whole disks only. A partition, an LVM or a RAID volume counts the same requests again.
+      - --collector.diskstats.device-exclude=^(z?ram|loop|fd|sr|dm-|md|nbd|[hsv]d[a-z]+|xvd[a-z]+|nvme\d+n\d+p|mmcblk\d+p)\d+$$
       - --web.disable-exporter-metrics
     volumes:
       - /:/host:ro,rslave

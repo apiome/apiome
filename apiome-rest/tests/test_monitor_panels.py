@@ -318,8 +318,9 @@ _PUBLISHED = {
     "apiome_schedule_lag_seconds",
     "apiome_import_export_failures_total",
     "apiome_import_export_stage_failures_total",
+    "apiome_build_info",
 }
-#: What the collectors of PostgreSQL, the machine and the proxy publish (#8175).
+#: What the collectors of PostgreSQL, the machine and the proxy publish (#8175, #8186).
 _COLLECTED = {
     "pg_up",
     "apiome_pg_connections_open",
@@ -331,12 +332,25 @@ _COLLECTED = {
     "apiome_pg_cache_hit_blocks_total",
     "apiome_pg_cache_read_blocks_total",
     "apiome_pg_wal_written_bytes_total",
+    "apiome_pg_statements_calls_total",
+    "apiome_pg_transactions_committed_total",
+    "apiome_pg_transactions_rolled_back_total",
+    "apiome_pg_checkpoints_scheduled_total",
+    "apiome_pg_checkpoints_forced_total",
+    "apiome_pg_temp_files_written_bytes_total",
+    "apiome_pg_rows_read_by_index_total",
+    "apiome_pg_rows_read_by_scan_total",
     "apiome_pg_table_dead_rows",
     "apiome_pg_table_live_rows",
     "apiome_pg_table_size_bytes",
     "container_cpu_usage_seconds_total",
     "container_spec_cpu_quota",
     "container_spec_cpu_period",
+    "container_cpu_cfs_periods_total",
+    "container_cpu_cfs_throttled_periods_total",
+    "container_creation_time_seconds",
+    "container_start_time_seconds",
+    "container_oom_events_total",
     "container_memory_working_set_bytes",
     "container_spec_memory_limit_bytes",
     "container_network_transmit_bytes_total",
@@ -345,6 +359,13 @@ _COLLECTED = {
     "machine_memory_bytes",
     "node_filesystem_avail_bytes",
     "node_filesystem_size_bytes",
+    "node_pressure_cpu_waiting_seconds_total",
+    "node_pressure_memory_waiting_seconds_total",
+    "node_pressure_io_waiting_seconds_total",
+    "node_disk_read_time_seconds_total",
+    "node_disk_reads_completed_total",
+    "node_disk_write_time_seconds_total",
+    "node_disk_writes_completed_total",
     "caddy_http_request_duration_seconds_count",
     "caddy_http_response_duration_seconds_count",
     "apiome_certificate_expiry_timestamp_seconds",
@@ -1109,7 +1130,8 @@ _FROM_POSTGRES = [name for name, panel in PANELS.items() if panel.from_postgres]
 
 
 def test_the_panels_postgresql_feeds_are_its_own_and_the_job_tables():
-    assert {name for name, panel in PANELS.items() if panel.section == "database"} <= set(_FROM_POSTGRES)
+    drawn = {name for name, panel in PANELS.items() if panel.section == "database" and panel.kind == "series"}
+    assert drawn <= set(_FROM_POSTGRES)
     assert {"jobs_waiting", "jobs_oldest_waiting", "job_run_time", "scheduler_lag", "job_lease_expiries"} <= set(
         _FROM_POSTGRES
     )
@@ -1380,6 +1402,11 @@ def test_every_panel_of_database_and_machines_is_there():
         "write_ahead_log",
         "dead_rows",
         "table_sizes",
+        "transactions",
+        "checkpoints",
+        "temporary_files",
+        "rows_read",
+        "top_statements",
     }
     assert sections["machines"] == {
         "container_cpu",
@@ -1388,6 +1415,10 @@ def test_every_panel_of_database_and_machines_is_there():
         "proxy_network",
         "event_loop_delay",
         "rest_threads_busy",
+        "held_back",
+        "time_waiting",
+        "disk_response_time",
+        "containers",
     }
     assert sections["product"] == {"imports_by_outcome", "mcp_questions"}
     assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins"}
@@ -1490,6 +1521,216 @@ def test_two_projects_with_a_service_of_one_name_are_told_apart():
         "apiome/rest (of the machine)",
         "broker/rest (of the machine)",
     ]
+
+
+# ----- why the database or a container is slow (OPS-1.13, #8186)
+
+
+@pytest.mark.parametrize(
+    "name, unit, series",
+    [
+        (
+            "transactions",
+            "perSec",
+            {
+                "committed": "apiome_pg_transactions_committed_total",
+                "rolled_back": "apiome_pg_transactions_rolled_back_total",
+            },
+        ),
+        (
+            "checkpoints",
+            "n",
+            {"scheduled": "apiome_pg_checkpoints_scheduled_total", "forced": "apiome_pg_checkpoints_forced_total"},
+        ),
+        ("temporary_files", "mbs", {"spilled": "apiome_pg_temp_files_written_bytes_total"}),
+        (
+            "rows_read",
+            "perSec",
+            {"index": "apiome_pg_rows_read_by_index_total", "scan": "apiome_pg_rows_read_by_scan_total"},
+        ),
+        (
+            "time_waiting",
+            "pct",
+            {
+                "processor": "node_pressure_cpu_waiting",
+                "memory": "node_pressure_memory_waiting",
+                "disk": "node_pressure_io_waiting",
+            },
+        ),
+        (
+            "disk_response_time",
+            "ms",
+            {"read": "node_disk_reads_completed_total", "write": "node_disk_writes_completed_total"},
+        ),
+    ],
+)
+def test_each_line_is_its_own_metric(name, unit, series):
+    fake = FakeStore()
+    for value, metric in enumerate(series.values(), start=3):
+        fake.data[metric] = _flat({}, float(value), skip=range(4, 6))
+    answer = _answer(fake, name)
+    assert answer["unit"] == unit
+    assert [s["id"] for s in answer["series"]] == list(series)
+    for value, drawn in enumerate(answer["series"], start=3):
+        assert drawn["values"][3:7] == [value, None, None, value]
+
+
+def test_checkpoints_are_counted_over_an_hour_or_a_whole_step():
+    for step, window in ((15, "3600s"), (10800, "10800s")):
+        fake = FakeStore()
+        _answer(fake, "checkpoints", _window(step * 10, step))
+        assert len([expr for expr in fake.asked if "apiome_pg_checkpoints_" in expr and f"[{window}]" in expr]) == 2
+
+
+def _statement_samples(*rows: tuple) -> Dict[str, List[Sample]]:
+    """What the metrics database answers for statements: ``(queryid, name, calls, seconds)`` each."""
+    return {
+        "apiome_pg_settings_max_connections": [Sample({}, 1800.0)],
+        "apiome_pg_statements_calls_total": [Sample({"queryid": q, "name": n}, c) for q, n, c, _ in rows],
+        "apiome_pg_statements_seconds_total": [Sample({"queryid": q, "name": n}, s) for q, n, _, s in rows],
+    }
+
+
+def test_statements_have_their_calls_mean_time_and_share():
+    fake = FakeStore()
+    fake.samples = _statement_samples(
+        ("11", "SELECT versions", 18_000.0, 90.0), ("-7", "UPDATE job", 900.0, 270.0), ("5", "SELECT users", 0.0, 0.0)
+    )
+    fake.data["apiome_pg_statements_seconds_total"] = _flat({"queryid": "-7", "name": "UPDATE job"}, 150.0)
+    answer = _answer(fake, "top_statements")
+    assert [row["id"] for row in answer["rows"]] == ["-7", "11"]  # the third took nothing in this range
+    # PostgreSQL was read for half of the hour: the calls of a second are of that half.
+    assert answer["rows"][0]["cells"] == {
+        "statement": "UPDATE job",
+        "calls_per_second": 0.5,
+        "mean": 300.0,
+        "share": 75.0,
+        "time": 150.0,
+    }
+    assert answer["rows"][1]["cells"] == {
+        "statement": "SELECT versions",
+        "calls_per_second": 10.0,
+        "mean": 5.0,
+        "share": 25.0,
+        "time": 50.0,
+    }
+    assert set(answer["rows"][0]["trend"]) == {150.0}
+    assert set(answer["rows"][1]["trend"]) == {None}
+    assert "time_previous" not in {column["id"] for column in answer["columns"]}
+
+
+def test_statements_compare_with_the_range_before():
+    fake = FakeStore()
+    fake.samples = _statement_samples(("11", "SELECT versions", 18_000.0, 90.0))
+    answer = _answer(fake, "top_statements", compare=True)
+    assert answer["rows"][0]["cells"]["time_previous"] == 50.0
+    assert "time_previous" in {column["id"] for column in answer["columns"]}
+
+
+def test_ten_statements_are_listed_and_the_share_is_of_them_all():
+    fake = FakeStore()
+    fake.samples = _statement_samples(*((str(n), f"SELECT t{n}", 10.0, 5.0) for n in range(20)))
+    rows = _answer(fake, "top_statements")["rows"]
+    assert len(rows) == 10
+    assert {row["cells"]["share"] for row in rows} == {5.0}
+
+
+def test_statements_without_a_reading_of_postgresql_are_no_data():
+    assert _answer(FakeStore(), "top_statements")["status"] == "no_data"
+
+
+def _machine(**containers: dict) -> FakeStore:
+    """The readings of some containers: ``started`` and ``read`` in seconds before now, and what else is given."""
+    fake = FakeStore()
+    samples: Dict[str, List[Sample]] = {
+        "changes_prometheus(container_start": [],
+        "tlast_over_time(container_start": [],
+        "last_over_time(container_start": [],
+        "container_oom_events_total": [],
+        "apiome_build_info": [],
+    }
+    for name, given in containers.items():
+        service = name.replace("_", "-")
+        labels = {"project": "apiome", "service": service}
+        versioned = {**labels, **({"version": given["image"]} if "image" in given else {})}
+        samples["last_over_time(container_start"].append(Sample(versioned, _NOW - given["started"]))
+        samples["tlast_over_time(container_start"].append(Sample(versioned, _NOW - given.get("read", 0)))
+        samples["changes_prometheus(container_start"].append(Sample(labels, given.get("restarts", 0)))
+        samples["container_oom_events_total"].append(Sample(labels, given.get("kills", 0)))
+        for version, ago in given.get("says", ()):
+            samples["apiome_build_info"].append(Sample({"job": service, "version": version}, _NOW - ago))
+    fake.samples = samples
+    fake.data["container_cpu_cfs_throttled"] = _flat({"project": "apiome", "service": "cadvisor"}, 7.5)
+    fake.data["container_cpu_usage"] = _both(
+        *(_flat({"project": "apiome", "service": name.replace("_", "-")}, 2.0) for name in containers)
+    )
+    fake.data["container_memory_working_set"] = _flat({"project": "apiome", "service": "cadvisor"}, 4.0)
+    fake.data["machine_cpu_cores"] = _flat({}, 8.0)
+    fake.data["machine_memory_bytes"] = _flat({}, 16.0)
+    return fake
+
+
+def _cells(fake: FakeStore) -> Dict[str, dict]:
+    return {row["id"]: row["cells"] for row in _answer(fake, "containers")["rows"]}
+
+
+def test_a_container_has_its_version_time_up_restarts_and_kills():
+    cells = _cells(
+        _machine(
+            cadvisor={"started": 86_400, "image": "0.61.1"},
+            apiome_worker={"started": 600, "restarts": 2, "kills": 1, "says": [("1.9.0", 7000), ("1.10.0", 5)]},
+        )
+    )
+    assert cells["cadvisor"] == {
+        "container": "cadvisor",
+        "version": "0.61.1",
+        "up": 86_400,
+        "restarts": 0,
+        "oom_kills": 0,
+        "processor": 25,
+        "memory": 25,
+        "held_back": 7.5,
+    }
+    worker = cells["apiome-worker"]
+    assert (worker["version"], worker["up"], worker["restarts"], worker["oom_kills"]) == ("1.10.0", 600, 2, 1)
+    # No limit: it is never held back, which is not the same as 0.
+    assert worker["held_back"] is None
+
+
+def test_a_container_that_is_gone_is_not_listed_and_one_starting_again_is():
+    cells = _cells(
+        _machine(
+            caddy={"started": 9000},
+            mock={"started": 9000, "read": 400},
+            mcp={"started": 9000, "read": 60},
+        )
+    )
+    assert set(cells) == {"caddy", "mcp"}
+    assert cells["mcp"]["up"] == 8940
+
+
+def test_an_upgraded_container_is_listed_once_with_its_new_version():
+    fake = _machine(caddy={"started": 30, "image": "2.9"})
+    old = {"project": "apiome", "service": "caddy", "version": "2.8"}
+    fake.samples["last_over_time(container_start"].append(Sample(old, _NOW - 9000))
+    fake.samples["tlast_over_time(container_start"].append(Sample(old, _NOW - 45))
+    cells = _cells(fake)
+    assert (cells["caddy"]["version"], cells["caddy"]["up"]) == ("2.9", 30)
+
+
+def test_containers_outlive_a_stop_of_their_collector():
+    for query in (monitor_panels.Q_CONTAINER_STARTED, monitor_panels.Q_CONTAINER_LAST_READ):
+        assert "container_start_time_seconds[1d]" in query
+
+
+def test_containers_without_a_reading_are_no_data():
+    assert _answer(FakeStore(), "containers")["status"] == "no_data"
+
+
+def test_only_a_container_with_a_limit_is_held_back():
+    fake = _machine(caddy={"started": 1}, cadvisor={"started": 1})
+    answer = _answer(fake, "held_back")
+    assert [(s["id"], s["values"][0]) for s in answer["series"]] == [("cadvisor", 7.5)]
 
 
 def test_the_proxys_own_404_is_told_from_a_services():
