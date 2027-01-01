@@ -139,6 +139,10 @@ export function HealthStrip({
     const heights = calm ? CALM_HEIGHTS : HEIGHTS;
     // Whole milliseconds, as the readings are: a rounding error must not move one to the next block.
     const edge = (k: number) => Math.round(a + ((b - a) * k) / n);
+    // A reading speaks for the step that ends at it, and the newest one ends at or after the span:
+    // the last block takes it too, and none after it, which a zoom leaves outside the span.
+    const newest = lowerBound(times, b);
+    const end = newest < times.length ? times[newest] + 1 : b;
     return (
       <>
         {rows.map((row, r) => (
@@ -147,7 +151,7 @@ export function HealthStrip({
               {row.name}
             </text>
             {Array.from({ length: n }, (_, k) => {
-              const level = worstLevel(times, row.levels, edge(k), edge(k + 1));
+              const level = worstLevel(times, row.levels, edge(k), k === n - 1 ? end : edge(k + 1));
               const h = level === null ? 13 : heights[level];
               return (
                 <rect

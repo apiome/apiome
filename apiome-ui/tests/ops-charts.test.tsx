@@ -475,6 +475,31 @@ describe('HealthStrip', () => {
     expect([...blocks('Worker')].filter((block) => block.classList.contains('ops-strip__block--gap'))).toHaveLength(1);
   });
 
+  it.each([
+    ['at the end of the span', 10 * MIN],
+    ['after the end of the span', 9.5 * MIN],
+  ])('draws the newest reading in the last block when it is %s', (_where, length) => {
+    render(
+      <OpsTimeProvider range={[START, START + length]} timeZone="UTC">
+        <HealthStrip title="Alerts" times={TIMES} rows={[{ name: 'Disk', levels: TIMES.map((_, i) => (i === 10 ? 2 : 0)) }]} calm />
+      </OpsTimeProvider>,
+    );
+    const blocks = [...screen.getByRole('region', { name: 'Alerts' }).querySelectorAll('.ops-strip__block')];
+    expect(blocks.map((block) => block.classList.contains('ops-strip__block--fail')).indexOf(true)).toBe(blocks.length - 1);
+  });
+
+  it('draws nothing in the last block from after the step a zoom ends in', () => {
+    // Zoomed to 12:00 … 12:05 while the readings go on to 12:10, and the rule fires from 12:06.
+    render(
+      <OpsTimeProvider range={[START, START + 5 * MIN]} timeZone="UTC">
+        <HealthStrip title="Alerts" times={TIMES} rows={[{ name: 'Disk', levels: TIMES.map((_, i) => (i > 5 ? 2 : 0)) }]} calm />
+      </OpsTimeProvider>,
+    );
+    const strip = screen.getByRole('region', { name: 'Alerts' });
+    expect(strip.querySelectorAll('.ops-strip__block--quiet')).toHaveLength(5);
+    expect(strip.querySelectorAll('.ops-strip__block--fail')).toHaveLength(0);
+  });
+
   it('has as many blocks as fit, and no more than there are readings', () => {
     const grid = (count: number, step: number) => Array.from({ length: count }, (_, i) => START + i * step);
     // Seven days on an hourly step, in 1,190 px and in 400 px.
