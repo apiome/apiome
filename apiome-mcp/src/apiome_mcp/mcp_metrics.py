@@ -32,6 +32,7 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from prometheus_client import Counter
 from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metric
 
+from apiome_mcp import __version__
 from apiome_mcp.service_metrics import OTHER, UNMATCHED_ROUTE, HttpMetrics, HttpMetricsMiddleware, Scope
 
 __all__ = [
@@ -180,7 +181,7 @@ class QuestionMiddleware(Middleware):
 
 
 #: This process's request metrics; its registry is what the metrics port serves.
-mcp_metrics = HttpMetrics()
+mcp_metrics = HttpMetrics(__version__)
 
 #: This process's open sessions.
 sessions = SessionCounter()

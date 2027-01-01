@@ -4,7 +4,8 @@ What ``apiome-mock serve`` publishes on ``APIOME_MOCK_METRICS_PORT`` (unset: not
 
 * the request metrics every service publishes (:mod:`apiome_mcp.service_metrics`), with ``route``
   the template the request matched (``/{tenant}/{project}/{version}/{path:path}``, never the path
-  asked for) or ``unmatched``, and the event loop's delay (OPS-1.12, #8185);
+  asked for) or ``unmatched``, the event loop's delay (OPS-1.12, #8185), and the mock's release as
+  ``apiome_build_info`` (OPS-1.13, #8186);
 * ``apiome_mock_streams_open`` — event streams open now, SSE, WebSocket and gRPC alike, read from
   the stream budget (:func:`apiome_mock.stream_budget.open_stream_count`) at each scrape, so a stream
   that closes is no longer counted at the next one;
@@ -22,6 +23,8 @@ from apiome_mcp.service_metrics import OTHER, HttpMetrics, HttpMetricsMiddleware
 from app.prometheus_metrics import route_label
 from prometheus_client import Counter
 from prometheus_client.core import GaugeMetricFamily, Metric
+
+from apiome_mock import __version__
 
 __all__ = [
     "LIMITS",
@@ -67,7 +70,7 @@ class StreamCollector:
 
 
 #: This process's request metrics; its registry is what the metrics port serves.
-mock_metrics = HttpMetrics()
+mock_metrics = HttpMetrics(__version__)
 mock_metrics.registry.register(StreamCollector())
 
 _rate_limited = Counter(

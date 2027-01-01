@@ -69,6 +69,11 @@ def test_names_labels_and_buckets_match_rest() -> None:
     assert "apiome_http_requests_in_flight 0.0" in _text(ours)
 
 
+def test_a_service_says_which_release_it_runs_when_it_gives_one() -> None:
+    assert _sample(_text(HttpMetrics("1.2.3")), "apiome_build_info", version="1.2.3") == 1
+    assert "apiome_build_info" not in _text(HttpMetrics())
+
+
 def test_a_request_is_recorded_by_route_template_method_and_status_class() -> None:
     metrics = HttpMetrics()
     client = _client(metrics)

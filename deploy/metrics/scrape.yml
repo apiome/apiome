@@ -14,7 +14,8 @@
 #
 # PostgreSQL, the containers, the machine's disks, the proxy and its certificates since #8175: the five jobs at
 # the end. Each keeps only the metrics named in its `metric_relabel_configs`: what a panel does not read is
-# not stored. A metric a new panel needs is added there first.
+# not stored. A metric a new panel needs is added there first. Since #8186 also why one is slow: time held back,
+# restarts, out-of-memory kills, and the time work waited for the processor, the memory and the disk.
 #
 # Check this file without starting anything:
 #   victoria-metrics-prod -promscrape.config=deploy/metrics/scrape.yml -promscrape.config.dryRun
@@ -78,14 +79,15 @@ scrape_configs:
         action: labeldrop
 
   # Processor, memory and network of each container, and the size of the machine. A container is told by its
-  # Compose project, service and name: its id and image change at each deploy, and would start new series.
+  # Compose project, service and name: its id and image change at each deploy, and would start new series. Only
+  # its two times, created and started, carry the version: the tag of its image.
   - job_name: cadvisor
     metrics_path: /metrics
     static_configs:
       - targets: ["cadvisor:8080"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: container_(cpu_usage_seconds_total|spec_cpu_(quota|period)|memory_working_set_bytes|spec_memory_limit_bytes|network_(receive|transmit)_bytes_total)|machine_(cpu_cores|memory_bytes)
+        regex: container_(cpu_usage_seconds_total|cpu_cfs_(throttled_)?periods_total|spec_cpu_(quota|period)|oom_events_total|(start|creation)_time_seconds|memory_working_set_bytes|spec_memory_limit_bytes|network_(receive|transmit)_bytes_total)|machine_(cpu_cores|memory_bytes)
         action: keep
       # Containers of no Compose service, and the whole machine as a container.
       - source_labels: [__name__, container_label_com_docker_compose_service]
@@ -95,17 +97,24 @@ scrape_configs:
         target_label: service
       - source_labels: [container_label_com_docker_compose_project]
         target_label: project
+      # `caddy:2.8-alpine` is 2.8-alpine, a leading v left out. Apiome's own images have no tag: each service
+      # publishes its version itself (apiome_build_info).
+      - source_labels: [__name__, image]
+        regex: container_(?:start|creation)_time_seconds;(?:.+/)?[^/:@]+:v?([^/:@]+)(?:@.+)?
+        target_label: version
+        replacement: $1
       - regex: id|image|container_label_.+|boot_id|machine_id|system_uuid
         action: labeldrop
 
-  # The machine's disks: real devices only, not memory, the boot partition or a container's layers.
+  # The machine's disks: real devices only, not memory, the boot partition or a container's layers. How long
+  # their reads and writes take, and how long work stood waiting for the processor, the memory and the disk.
   - job_name: node
     metrics_path: /metrics
     static_configs:
       - targets: ["node-exporter:9100"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: node_filesystem_(size|avail)_bytes
+        regex: node_filesystem_(size|avail)_bytes|node_disk_((read|write)_time_seconds|(reads|writes)_completed)_total|node_pressure_(cpu|memory|io)_waiting_seconds_total
         action: keep
 
   # The proxy: requests by status. Caddy counts one it refused itself in `request_duration` only, and one a

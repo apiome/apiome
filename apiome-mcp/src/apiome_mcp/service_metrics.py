@@ -11,6 +11,7 @@ mock **the same names, labels and buckets**, so one query covers every service:
   (OPS-1.12, #8185). While the app is up, :meth:`HttpMetrics.watch_event_loop` sleeps
   :data:`LOOP_DELAY_INTERVAL` over and over and records how much longer each sleep took: what anything
   else waiting for the loop waited too.
+* ``apiome_build_info`` — always 1, with the service's release as ``version`` (OPS-1.13, #8186).
 
 Each service adds its own families to the same registry (MCP: open sessions; the mock: open event
 streams and rate-limited requests).
@@ -43,6 +44,7 @@ from app.prometheus_metrics import (
     OTHER,
     REQUEST_DURATION_BUCKETS,
     UNMATCHED_ROUTE,
+    build_info_family,
     method_label,
     status_class,
 )
@@ -89,11 +91,15 @@ _App = Callable[[Scope, _Receive, _Send], Awaitable[None]]
 class HttpMetrics:
     """A service's request metrics, in a registry of their own.
 
+    Args:
+        version: The service's own release, published as ``apiome_build_info``; without one, it is not.
+
     Attributes:
         registry: The registry the metrics server reads; a service registers its own collectors in it too.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, version: str | None = None) -> None:
+        self.version = version
         self.registry = CollectorRegistry(auto_describe=False)
         self.duration = Histogram(
             "apiome_http_request_duration_seconds",
@@ -159,16 +165,16 @@ class HttpMetrics:
 
 
 class _InFlightCollector:
-    """``apiome_http_requests_in_flight``, read from :class:`HttpMetrics` at each scrape."""
+    """``apiome_http_requests_in_flight`` and ``apiome_build_info``, read from :class:`HttpMetrics` at each scrape."""
 
     def __init__(self, metrics: HttpMetrics) -> None:
         self._metrics = metrics
 
     def collect(self) -> list[Metric]:
-        """The one gauge."""
+        """The gauge, and the release when the service gave one."""
         family = GaugeMetricFamily("apiome_http_requests_in_flight", "Requests being answered now.")
         family.add_metric([], float(self._metrics.in_flight))
-        return [family]
+        return [family, build_info_family(self._metrics.version)] if self._metrics.version else [family]
 
 
 class HttpMetricsMiddleware:

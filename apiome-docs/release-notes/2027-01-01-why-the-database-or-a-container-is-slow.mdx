@@ -1,0 +1,43 @@
+---
+slug: why-the-database-or-a-container-is-slow
+title: "Apiome 1.1: why the database or a container is slow"
+description: "New metrics from PostgreSQL, the containers and the machine: transactions, checkpoints, temporary files, rows read, statements, time held back, restarts, out-of-memory kills and time spent waiting."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The metrics already said that the database or a container was slow. Now they also say
+why. (#8186)
+
+{/* truncate */}
+
+### For operators
+
+- **PostgreSQL:** transactions committed and rolled back, checkpoints on schedule and forced, temporary files
+  written, and rows read through an index or by scanning a table.
+- **The statements that take the most database time:** calls, mean time and share of it for each. Never a
+  statement's text or a value in it.
+- **Each container:** its version, how long it has been up, its restarts and out-of-memory kills in 7 days, and the
+  share of time it was held back at its processor limit.
+- **The machine:** the share of time work stood waiting for a processor, for memory and for the disk, and how long
+  the disks take to answer.
+- The role that reads PostgreSQL still cannot read a customer's row.
+- What each number means, and what reading it costs: [Operating Apiome](/admin/operating-apiome#metrics-history).
+
+The Operations dashboard does not draw these yet. The monitor API answers them.
+
+### Upgrade
+
+No migration and no new setting. Recreate `cadvisor` and `node-exporter`, and restart `postgres-exporter` and
+`victoriametrics`: the production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the commands.
+`cadvisor` now reads the kernel's log too, which is where the kernel says what it killed for memory.
+
+### For people building on the API
+
+OpenAPI 1.813.0, apiome-rest 1.1001.0. New panels in the [monitor API](/admin/operating-apiome#the-panels):
+`transactions`, `checkpoints`, `temporary_files`, `rows_read`, `top_statements`, `held_back`, `time_waiting`,
+`disk_response_time` and `containers`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` seeds the new metrics, and `seed_metrics.py --oom-kill rest` shows a
+container killed for memory ([Test a change](/admin/test-a-change#the-metrics-database)).

@@ -38,11 +38,12 @@ export async function register(): Promise<void> {
   // before any request is served (OPS-1.26, #8383).
   const { assertMonitorSettings } = await import('../lib/auth/monitor-config');
   assertMonitorSettings();
-  const [{ publishMetrics }, { uiRouteLabel }] = await Promise.all([
+  const [{ metricsPort, publishMetrics }, { uiRouteLabel }, { APP_VERSION }] = await Promise.all([
     import('../lib/metrics/http-metrics'),
     import('../lib/metrics/routes'),
+    import('../lib/app-version'),
   ]);
-  publishMetrics(uiRouteLabel);
+  publishMetrics(uiRouteLabel, metricsPort(), APP_VERSION);
   const [registry, resolver, importStaging] = await Promise.all([
     import('../lib/auth/provider-registry'),
     import('../lib/auth/provider-config-resolver'),

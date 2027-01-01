@@ -58,6 +58,12 @@ describe("the exporter's queries", () => {
     expect(read.size).toBeGreaterThan(8);
     expect([...read].filter((name) => !published.has(name))).toEqual([]);
   });
+
+  it("publish counters as counters, by name and by usage", () => {
+    for (const [, name, usage] of QUERY_FILE.matchAll(/^ {4}- ([a-z_]+):\n {8}usage: ([A-Z]+)$/gm)) {
+      expect(usage === "COUNTER", name).toBe(name.endsWith("_total"));
+    }
+  });
 });
 
 describe.skipIf(!SCHEMA_TEST_URL)("V523 on a migrated database", () => {
@@ -151,7 +157,7 @@ describe.skipIf(!SCHEMA_TEST_URL)("V523 on a migrated database", () => {
 
   it("runs every query but the statements' as the role, with the columns the file names", async () => {
     const all = queries();
-    expect(all.size).toBe(7);
+    expect(all.size).toBe(11);
     for (const [name, query] of all) {
       if (name === "apiome_pg_statements") continue;
       const result = await asRole(() => client.query(query.sql));
@@ -174,6 +180,20 @@ describe.skipIf(!SCHEMA_TEST_URL)("V523 on a migrated database", () => {
     const all = await client.query("SELECT sum(pg_total_relation_size(relid))::float8 AS n FROM pg_stat_user_tables");
     // Other tests write at the same time: the two readings are close, not equal.
     expect(Math.abs(listed - all.rows[0].n)).toBeLessThan(all.rows[0].n * 0.05);
+  });
+
+  it("leaves temporary tables out of the rows read: dropped, they would take their counts away", async () => {
+    const { sql } = queries().get("apiome_pg_rows_read")!;
+    await client.query("SAVEPOINT rows_read");
+    await client.query("CREATE TABLE apiome.rows_read_8186 (id int)");
+    await client.query("CREATE TEMP TABLE rows_read_temp (id int)");
+    const counted = await asRole(() =>
+      client.query(sql.replace(/SELECT[\s\S]*?FROM/, "SELECT schemaname, relname FROM")),
+    );
+    const names = counted.rows.map((row) => row.relname);
+    expect(names).toContain("rows_read_8186");
+    expect(names).not.toContain("rows_read_temp");
+    await client.query("ROLLBACK TO SAVEPOINT rows_read");
   });
 
   it("names a statement by its verb and first table, and lets no value through", async (context) => {

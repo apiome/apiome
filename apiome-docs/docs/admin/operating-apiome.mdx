@@ -1559,6 +1559,12 @@ address asked for; a request no route answered (an unknown path, or one refused 
 `status_class` is `1xx` to `5xx`. A job `kind` is one this release registers, or `other`. No label holds a
 workspace, a user, an address, an id or an error message, so an unknown path adds no series.
 
+From every service (REST, the worker, the scheduler, MCP, the mock, Studio and Browse):
+
+| Metric | Type | Unit | Labels | What it counts |
+| --- | --- | --- | --- | --- |
+| `apiome_build_info` | Gauge | Always 1 | `version` | The release the service runs. Each deploy of a new version starts one new series |
+
 Requests, from each REST replica:
 
 | Metric | Type | Unit | Labels | What it counts |
@@ -1747,6 +1753,10 @@ the proxy itself, publish them on ports that are never public. Only the metrics 
 | `apiome_pg_cache_hit_blocks_total`, `apiome_pg_cache_read_blocks_total` | Counter | none | Blocks found in PostgreSQL's memory, and blocks it had to read |
 | `apiome_pg_wal_written_bytes_total` | Counter | none | Bytes of write-ahead log |
 | `apiome_pg_table_size_bytes`, `apiome_pg_table_dead_rows`, `apiome_pg_table_live_rows` | Gauge | `table_name` | Size with indexes, dead rows and live rows of the 20 largest tables and the 20 with the most dead rows; the rest together are `other` |
+| `apiome_pg_transactions_committed_total`, `apiome_pg_transactions_rolled_back_total` | Counter | none | Transactions, by how they ended. The collector's own are among them |
+| `apiome_pg_checkpoints_scheduled_total`, `apiome_pg_checkpoints_forced_total` | Counter | none | Checkpoints begun on schedule (`checkpoint_timeout`), and begun early because much was written or a command asked |
+| `apiome_pg_temp_files_written_bytes_total` | Counter | none | Bytes that sorts and joins wrote to disk because they did not fit in `work_mem` |
+| `apiome_pg_rows_read_by_index_total`, `apiome_pg_rows_read_by_scan_total` | Counter | none | Rows read through an index, and by scanning a table, of all tables together (temporary ones left out). Dropping a table takes its counts away, which shows as one jump |
 | `apiome_pg_statements_seconds_total`, `apiome_pg_statements_calls_total` | Counter | `queryid`, `name` | Time in and calls of the 50 costliest statements |
 
 - **The role reads statistics only.** `apiome_metrics` (migration V523) is a member of PostgreSQL's
@@ -1761,13 +1771,28 @@ the proxy itself, publish them on ports that are never public. Only the metrics 
 | Metric | Job | Labels | What it counts |
 | --- | --- | --- | --- |
 | `container_cpu_usage_seconds_total`, `container_spec_cpu_quota`, `container_spec_cpu_period` | `cadvisor` | `project`, `service`, `name` | Processor time of a container, and its limit when it has one |
+| `container_cpu_cfs_periods_total`, `container_cpu_cfs_throttled_periods_total` | `cadvisor` | the same | For a container with a processor limit: the periods of 0.1 s it ran in, and those in which it reached the limit and was held back |
+| `container_start_time_seconds`, `container_creation_time_seconds` | `cadvisor` | the same, `version` | When the container was last started, and when it was made. A restart changes the first only, a deploy both. `version` is the tag of its image; Apiome's own images have none, and its services publish `apiome_build_info` |
+| `container_oom_events_total` | `cadvisor` | `project`, `service`, `name` | Processes of the container that the kernel killed because memory ran out |
 | `container_memory_working_set_bytes`, `container_spec_memory_limit_bytes` | `cadvisor` | the same | Memory of a container, and its limit (`0`: none) |
 | `container_network_receive_bytes_total`, `container_network_transmit_bytes_total` | `cadvisor` | the same, `interface` | Network traffic of a container, with the other containers included |
 | `machine_cpu_cores`, `machine_memory_bytes` | `cadvisor` | none | The size of the machine |
 | `node_filesystem_size_bytes`, `node_filesystem_avail_bytes` | `node` | `mountpoint`, `device`, `fstype` | Each disk, and its free space |
+| `node_pressure_cpu_waiting_seconds_total`, `node_pressure_memory_waiting_seconds_total`, `node_pressure_io_waiting_seconds_total` | `node` | none | Time in which some work on the machine stood waiting for a processor, for memory or for the disk (the kernel's `/proc/pressure`) |
+| `node_disk_reads_completed_total`, `node_disk_read_time_seconds_total`, `node_disk_writes_completed_total`, `node_disk_write_time_seconds_total` | `node` | `device` | Reads and writes each whole disk answered, and the time they took. Partitions, LVM and RAID volumes are left out: they count the same requests again |
 | `caddy_http_request_duration_seconds_count`, `caddy_http_response_duration_seconds_count` | `caddy` | `server`, `handler`, `method`, `code` | Requests at the proxy by status. One the proxy refused itself is in the first only |
 | `apiome_certificate_expiry_timestamp_seconds` | `certificates` | `hostname` | When the certificate the proxy holds for a hostname expires, customers' domains included |
 | `apiome_certificate_files_unreadable` | `certificates` | none | Certificate files that could not be read |
+
+What reading them costs the machine:
+
+| Source | What it adds |
+| --- | --- |
+| PostgreSQL's statistics views | Four more small queries every 30 seconds, about 1.3 ms together on a migrated database of 476 tables. PostgreSQL keeps these counts anyway |
+| `pg_stat_statements` | Nothing new: the table of statements reads what was already collected. PostgreSQL times every statement as it runs, a small and steady cost, and the one source here that is not free |
+| `cadvisor` | A few more numbers from files it already reads, and the kernel's log, which it follows for kills |
+| `node-exporter` | `/proc/pressure` and `/proc/diskstats`: a collection takes 1 to 2 ms |
+| The history | About 100 series, 19 MB a month |
 
 Only the proxy's own certificates are listed: not those of another proxy or of a CDN in front of it. A
 hostname that left stays until the proxy deletes its certificate.
@@ -1919,9 +1944,18 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `write_ahead_log` | series | Write-ahead log written, in megabytes per second (unit `mbs`) |
 | `dead_rows` | series | Dead rows in percent of the live ones, for tables of 1,000 rows or more. The limit is where PostgreSQL vacuums a table by itself |
 | `table_sizes` | series | The largest tables with their indexes, and the rest as `Other`, in gigabytes (unit `gb`) |
+| `transactions` | series | Transactions per second: committed, rolled back |
+| `checkpoints` | series | Checkpoints in the hour before each time: on schedule, and forced early. Many forced ones: raise `max_wal_size` |
+| `temporary_files` | series | Megabytes per second written to temporary files (unit `mbs`) |
+| `rows_read` | series | Rows read per second: through an index, and by scanning the table |
+| `top_statements` | table | The ten statements that took the most of PostgreSQL's time in the range: calls per second, mean time, share of the time of the 50 costliest, and milliseconds of database time per second (`time`, and `time_previous` with `compare`). A statement is its verb and first table, so two rows can have one name; the row's `id` tells them apart. Each row has a `trend`: its time per second at about 24 times |
 | `container_cpu`, `container_memory` | series | Each container's processor and memory, in percent of its limit. A container without a limit is in percent of the whole machine, and its name ends in `(of the machine)` |
 | `disk_used` | series | Each disk, in percent |
 | `proxy_network` | series | Traffic out of and into the proxy, in megabytes per second. Traffic to the services behind it counts too |
+| `held_back` | series | Share of the time a container was held back at its processor limit, in percent. Containers without a limit are never held back and are not in it |
+| `time_waiting` | series | Share of the time some work on the machine stood waiting: for a processor, for memory, for the disk |
+| `disk_response_time` | series | Milliseconds the machine's disks took to answer a read and a write, on average. `null` in a step without one |
+| `containers` | table | The containers running at the end of the range: version, time since start, restarts and out-of-memory kills in the 7 days before it, processor, memory and share of time held back (`null` without a limit). By the last reading of the day before the end, so a collector that restarts does not empty it. Restarts less than 15 seconds apart count as one |
 | `event_loop_delay` | series | How late the event loop of the UI, Browse, MCP and the mock runs a timer, p99, in milliseconds. The limit is 100 ms |
 | `rest_threads_busy` | series | Share of REST's request threads that are busy, in percent, over every replica: the most in each step. The limit is 90% |
 | `backups` | table | Today and the 29 nights before it (UTC days), one row a night: `state` is `taken`, `missed` or `none` (before the first backup, or today with none yet), with the size in bytes and the duration of the night's full backup. `restore` is the last practised restore. It has no range and is read from `APIOME_BACKUP_DIR`: `unavailable` when none is set or it cannot be read |
@@ -1929,10 +1963,11 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `proxy_refusals` | series | Requests per minute answered `404` by the proxy itself (an internal path), and every `413` and `429`, whether the proxy or a service gave it |
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
-disks) returns the eight with the highest peaks; the two container panels return every container. The
+disks) returns the eight with the highest peaks; the container panels return every container. The
 panels of the outside probe are added with the collector that feeds them. The dashboard does not draw
 `requests_by_client`, `imports_by_outcome`, `mcp_questions`, `webhook_deliveries`, `job_lease_expiries`,
-`event_loop_delay` and `rest_threads_busy` yet: the API answers them.
+`event_loop_delay`, `rest_threads_busy`, `transactions`, `checkpoints`, `temporary_files`, `rows_read`,
+`top_statements`, `held_back`, `time_waiting`, `disk_response_time` and `containers` yet: the API answers them.
 
 ### Cache, time limit and settings
 

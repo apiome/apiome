@@ -13,6 +13,7 @@ from fastmcp.exceptions import ToolError
 from prometheus_client import CollectorRegistry, Counter, generate_latest
 from prometheus_client.parser import text_string_to_metric_families
 
+from apiome_mcp import __version__
 from apiome_mcp.http_app import build_http_app
 from apiome_mcp.mcp_metrics import (
     QUESTION_TOOLS,
@@ -212,3 +213,7 @@ def test_the_real_http_app_records_each_mount_and_lets_its_lifespan_run() -> Non
     assert _sample(text, "apiome_http_requests_in_flight") == 0.0
     assert "acme-corp" not in text
     assert sessions is not counter  # the process counter is untouched by this test
+
+
+def test_mcp_says_which_release_it_runs() -> None:
+    assert mcp_metrics.registry.get_sample_value("apiome_build_info", {"version": __version__}) == 1

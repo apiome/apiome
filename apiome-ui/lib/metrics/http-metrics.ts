@@ -10,7 +10,8 @@
  * - `apiome_http_requests_in_flight`: requests being answered now;
  * - `apiome_http_server_errors_total`: requests answered with a 5xx status, by `route` and `method`;
  * - `apiome_event_loop_delay_seconds`: how late the event loop runs a timer, a histogram without labels
- *   ({@link watchEventLoop}; OPS-1.12, #8185).
+ *   ({@link watchEventLoop}; OPS-1.12, #8185);
+ * - `apiome_build_info`: always 1, with the server's release as `version` (OPS-1.13, #8186).
  *
  * A server adds counters of its own ({@link HttpMetrics.counter}); apiome-ui counts sign-ins.
  *
@@ -172,6 +173,9 @@ export class HttpMetrics {
   private readonly counters = new Map<string, CounterFamily>();
   private readonly loopDelay = { buckets: LOOP_DELAY_BUCKETS.map(() => 0), count: 0, sum: 0 };
 
+  /** The server's release, published as `apiome_build_info`; without one, it is not. */
+  version: string | undefined;
+
   /** Requests being answered now. */
   get inFlight(): number {
     return this.inFlightCount;
@@ -278,6 +282,11 @@ export class HttpMetrics {
     lines.push('# HELP apiome_http_requests_in_flight Requests being answered now.');
     lines.push('# TYPE apiome_http_requests_in_flight gauge');
     lines.push(`apiome_http_requests_in_flight ${numberText(this.inFlightCount)}`);
+    if (this.version) {
+      lines.push('# HELP apiome_build_info The release this process runs, always 1.');
+      lines.push('# TYPE apiome_build_info gauge');
+      lines.push(`apiome_build_info${labelText([['version', this.version]])} ${numberText(1)}`);
+    }
     const delay = 'apiome_event_loop_delay_seconds';
     lines.push(`# HELP ${delay} How late the event loop ran a timer.`);
     lines.push(`# TYPE ${delay} histogram`);
@@ -460,16 +469,19 @@ export function startMetricsServer(
  *
  * @param route - The server's route labeller.
  * @param port - The metrics port; `APIOME_METRICS_PORT` by default.
+ * @param version - The server's release, from its own `package.json`; without one it publishes none.
  * @returns The metrics server, or null without a port.
  */
 export function publishMetrics(
   route: (url: string | undefined) => string,
-  port: number | null = metricsPort()
+  port: number | null = metricsPort(),
+  version?: string
 ): Server | null {
   const store = globalThis as typeof globalThis & { [PUBLISHED_KEY]?: { server: Server | null } };
   if (store[PUBLISHED_KEY]) return store[PUBLISHED_KEY].server; // once per process, however often called
   const published: { server: Server | null } = { server: null };
   store[PUBLISHED_KEY] = published;
+  httpMetrics().version = version;
   watchRequests({ route, ignore: () => published.server });
   if (port !== null) watchEventLoop();
   published.server = startMetricsServer(port);

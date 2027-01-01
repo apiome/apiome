@@ -394,6 +394,14 @@ def test_pool_exhaustion_is_counted(monkeypatch):
 # ── Worker, scheduler and the job queue ─────────────────────────────────────────────────────────
 
 
+def test_every_process_says_which_release_it_runs():
+    from importlib.metadata import version
+
+    text = render(build_registry(service=_quiet_service())).decode()
+    told = [labels for name, labels, value in _samples(text) if name == "apiome_build_info" and value == 1]
+    assert told == [{"version": version("apiome-rest")}]
+
+
 def test_no_job_metrics_without_job_tasks():
     names = {n for n, _, _ in _samples(render(build_registry(service=_quiet_service())).decode())}
     assert not any(n.startswith(("apiome_job", "apiome_scheduler", "apiome_schedule_")) for n in names)

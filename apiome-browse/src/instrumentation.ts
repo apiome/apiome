@@ -16,11 +16,12 @@
 export async function register(): Promise<void> {
   // Only the Node.js server has a database pool; `pg` must stay out of the edge bundle.
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  const [{ publishMetrics }, { browseRouteLabeler }] = await Promise.all([
+  const [{ metricsPort, publishMetrics }, { browseRouteLabeler }, { default: manifest }] = await Promise.all([
     import('../lib/metrics/httpMetrics'),
     import('../lib/metrics/routes'),
+    import('../package.json'),
   ]);
-  publishMetrics(browseRouteLabeler());
+  publishMetrics(browseRouteLabeler(), metricsPort(), manifest.version);
   const { watchForMissingAddresses } = await import('../lib/http/callerAddress');
   watchForMissingAddresses();
   if (process.env.NODE_ENV !== 'production') return;

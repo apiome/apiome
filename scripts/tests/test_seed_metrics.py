@@ -154,6 +154,51 @@ class SeedMetricsTest(unittest.TestCase):
         for tool, _per_minute in seed_metrics.MCP_QUESTIONS:
             self.assertIn(f'"{tool}"', tools)
 
+    def test_image_versions_are_the_ones_production_pins(self) -> None:
+        compose = (ROOT / "docker-compose.prod.yml").read_text()
+        for service, version in seed_metrics.IMAGE_VERSIONS.items():
+            self.assertRegex(compose, rf"(?m)^  {service}:\n(?:    .*\n)*?    image: \S+:v?{re.escape(version)}$")
+
+    def test_every_service_says_its_version(self) -> None:
+        told = {line["metric"]["job"] for line in self.by_name["apiome_build_info"]}
+        scraped = set(seed_metrics.SERVICES) - {"postgres", "cadvisor", "node", "caddy", "certificates"}
+        self.assertEqual(told, scraped)
+
+    def test_the_worker_was_killed_once_and_restarted_twice_since_it_is_told(self) -> None:
+        def changes(name: str, service: str) -> int:
+            line = self.one(name, service=service)
+            since = (END - 7 * 86400) * 1000
+            values = [v for t, v in zip(line["timestamps"], line["values"]) if t >= since]
+            return sum(1 for a, b in zip(values, values[1:]) if a != b)
+
+        # Each deploy makes the container anew; only what is more than that is a restart.
+        for service, deploys, restarts in (("apiome-worker", 2, 2), ("mcp", 2, 1), ("rest", 2, 0), ("caddy", 0, 0)):
+            self.assertEqual(changes("container_creation_time_seconds", service), deploys, service)
+            self.assertEqual(changes("container_start_time_seconds", service), deploys + restarts, service)
+        self.assertEqual(self.one("container_oom_events_total", service="apiome-worker")["values"][-1], 1)
+        self.assertEqual(self.one("container_oom_events_total", service="mcp")["values"][-1], 0)
+
+    def test_an_out_of_memory_kill_is_one_kill_and_a_new_start_of_that_container_only(self) -> None:
+        before = {
+            "container_creation_time_seconds": 100.0,
+            "container_start_time_seconds": 200.0,
+            "container_oom_events_total": 1.0,
+        }
+
+        def ask(query: str):
+            metric = re.search(r"container_\w+", query)[0]
+            return [({"service": service, "job": "cadvisor"}, before[metric]) for service in ("rest", "caddy")]
+
+        written = [json.loads(line) for line in seed_metrics.oom_kill("rest", END, ask)]
+        self.assertEqual({tuple(line["timestamps"]) for line in written}, {(END * 1000,)})
+        values = {(line["metric"]["service"], line["metric"]["__name__"]): line["values"][0] for line in written}
+        self.assertEqual({metric: values["caddy", metric] for metric in before}, before)
+        self.assertEqual(values["rest", "container_creation_time_seconds"], 100)
+        self.assertEqual(values["rest", "container_start_time_seconds"], END)
+        self.assertEqual(values["rest", "container_oom_events_total"], 2)
+        with self.assertRaisesRegex(ValueError, "no container of the service 'nope'; there are: caddy, rest"):
+            list(seed_metrics.oom_kill("nope", END, ask))
+
     def test_the_same_end_gives_the_same_history(self) -> None:
         self.assertEqual(_lines(1.0), _lines(1.0))
 
@@ -166,21 +211,22 @@ class _Database(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802 - http.server's name
         body = b""
-        while True:
+        while self.headers.get("Transfer-Encoding") == "chunked":
             size = int(self.rfile.readline().strip() or b"0", 16)
             if size == 0:
                 self.rfile.readline()
                 break
             body += self.rfile.read(size)
             self.rfile.readline()
-        type(self).received.append(body)
+        if body:
+            type(self).received.append(body)
         type(self).paths.append(self.path)
         self.send_response(204)
         self.end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
-        type(self).paths.append(self.path)
-        self.send_response(200)
+        # As VictoriaMetrics 1.159: a flush changes its state, so it takes a POST only.
+        self.send_response(405)
         self.send_header("Content-Length", "0")
         self.end_headers()
 

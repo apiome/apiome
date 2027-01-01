@@ -14,6 +14,9 @@ production collects), under the names and labels the services really publish
   outcome, import and export failures, webhook deliveries;
 * PostgreSQL's statistics, the containers' processor, memory and network, the disks, the proxy's answers
   and the certificates it holds, as the collectors of OPS-1.4 (#8175) publish them;
+* why one of them is slow (OPS-1.13, #8186): PostgreSQL's transactions, checkpoints, temporary files and rows
+  read; each container's restarts, out-of-memory kills and time held back; the time work stood waiting; the
+  disks' response time; and the version each service runs;
 * ``up`` for each of the seven services and the five collectors.
 
 It is the same history every time for a given end time (no randomness but a fixed seed), and it
@@ -24,7 +27,11 @@ has things to look at:
 * the mock stopped for 3 hours, 14 hours before the end (``up`` 0, its other series absent);
 * the metrics database itself stopped for 8 hours, 11 days before the end: **a gap in everything**,
   long enough to show in the 30-day view, whose step is 3 hours;
+* the worker killed for memory once, in the last incident, and restarted once more 3 days before the end;
+  MCP restarted 4 days before the end;
 * REST restarted 5 days before the end: its counters start again from zero.
+
+``--slow-route`` and ``--oom-kill`` write no history, but one thing that happens now, to see it arrive.
 
 Standard library only. ``scripts/test-stack.sh up --with metrics`` runs it; by hand:
 
@@ -42,7 +49,7 @@ import sys
 import time
 import urllib.parse
 from itertools import accumulate
-from typing import Dict, Iterable, Iterator, List, Sequence, Tuple
+from typing import Callable, Dict, Iterable, Iterator, List, Sequence, Tuple
 
 MINUTE = 60
 HOUR = 3600
@@ -223,6 +230,38 @@ CONTAINERS = (
     ("cadvisor", 0.03, 0.01, 88, 10, (0.25, 256)),
 )
 MACHINE_CORES, MACHINE_MIB = 8, 16384
+#: The version in each image's tag, as docker-compose.prod.yml pins it. Apiome's own images have none.
+IMAGE_VERSIONS = {
+    "postgres": "0.8.3-pg16-bookworm",
+    "caddy": "2.8-alpine",
+    "victoriametrics": "1.159.0",
+    "postgres-exporter": "0.21.1",
+    "cadvisor": "0.61.1",
+}
+#: The release each service of Apiome says it runs.
+SERVICE_VERSIONS = {
+    "rest": "1.1001.0",
+    "apiome-worker": "1.1001.0",
+    "apiome-scheduler": "1.1001.0",
+    "mcp": "0.29.0",
+    "mock": "0.31.0",
+    "studio": "0.810.0",
+    "browse": "0.78.0",
+}
+#: Seconds before the end at which Apiome's own containers were made anew by a deploy; the others are older
+#: than the history.
+DEPLOYS = (26 * HOUR, 167 * MINUTE)
+OLDEST_CONTAINER = 41 * DAY
+#: Compose service -> seconds before the end at which its container started again by itself.
+RESTARTS = {"apiome-worker": (3 * DAY, 120 * MINUTE), "mcp": (4 * DAY,)}
+#: The restarts that followed an out-of-memory kill.
+OOM_KILLS = {"apiome-worker": (120 * MINUTE,)}
+#: Container with a limit -> percent of its time held back at it when calm, and more in an incident.
+HELD_BACK = {"victoriametrics": (1.5, 14.0), "postgres-exporter": (0.0, 0.0), "cadvisor": (0.6, 2.0)}
+#: What work waited for, as the kernel names it -> percent of the time when calm, and more in an incident.
+PRESSURE = {"cpu": (1.2, 9.0), "memory": (0.1, 0.8), "io": (0.8, 14.0)}
+#: (reads or writes, the metric's word for one's time, a second when calm, milliseconds each, more in an incident)
+DISK_REQUESTS = (("reads", "read", 120.0, 1.1, 4.0), ("writes", "write", 90.0, 2.3, 11.0))
 #: (mount point, device, GiB, percent used now, percent a day)
 DISKS = (("/", "/dev/sda2", 200, 71.0, 0.42), ("/mnt/backups", "/dev/sdb1", 500, 38.0, 0.2))
 #: (status, requests a second when calm, more in an incident, the same for the ones the proxy refused itself)
@@ -634,6 +673,14 @@ def infrastructure(h: History) -> Iterator[bytes]:
     yield line("apiome_pg_cache_hit_blocks_total", "postgres", total(41000, 30000))
     yield line("apiome_pg_cache_read_blocks_total", "postgres", total(240, 3600))
     yield line("apiome_pg_wal_written_bytes_total", "postgres", total(1.9, 7.5, 1024**2))
+    yield line("apiome_pg_transactions_committed_total", "postgres", total(REST_PEAK_RPS * 2.1, 0))
+    yield line("apiome_pg_transactions_rolled_back_total", "postgres", total(REST_PEAK_RPS * 0.02, 6))
+    yield line("apiome_pg_temp_files_written_bytes_total", "postgres", total(0.05, 3.2, 1024**2))
+    # One every checkpoint_timeout (5 minutes), and more while much is written.
+    yield line("apiome_pg_checkpoints_scheduled_total", "postgres", [i * h.interval // 300 for i in range(n)])
+    yield line("apiome_pg_checkpoints_forced_total", "postgres", total(0, 9 / HOUR))
+    yield line("apiome_pg_rows_read_by_index_total", "postgres", total(41000, 0))
+    yield line("apiome_pg_rows_read_by_scan_total", "postgres", total(2600, 38000))
     for queryid, name, calm, hot, calls in PG_STATEMENTS:
         seconds = [round((a * calm + b * hot) / 1000, 3) for a, b in zip(h.calm_total, h.incident_total)]
         yield line("apiome_pg_statements_seconds_total", "postgres", seconds, queryid=queryid, name=name)
@@ -657,8 +704,18 @@ def infrastructure(h: History) -> Iterator[bytes]:
         if limits:
             yield line("container_spec_cpu_quota", "cadvisor", [round(limits[0] * 100_000)] * n, **common)
             yield line("container_spec_cpu_period", "cadvisor", [100_000] * n, **common)
+            # It wants the processor in half of the 10 periods of a second.
+            calm, hot = (share / 100 * 5 for share in HELD_BACK[service])
+            periods = [i * h.interval * 5 for i in range(n)]
+            yield line("container_cpu_cfs_periods_total", "cadvisor", periods, **common)
+            yield line("container_cpu_cfs_throttled_periods_total", "cadvisor", total(calm, hot), **common)
         limit = limits[1] * 1024**2 if limits else 0
         yield line("container_spec_memory_limit_bytes", "cadvisor", [limit] * n, **common)
+        created, started, killed = lifetimes(h, service)
+        version = {"version": IMAGE_VERSIONS[service]} if service in IMAGE_VERSIONS else {}
+        yield line("container_creation_time_seconds", "cadvisor", created, **common, **version)
+        yield line("container_start_time_seconds", "cadvisor", started, **common, **version)
+        yield line("container_oom_events_total", "cadvisor", killed, **common)
         if service == "caddy":
             for way, calm, hot in (("transmit", 14.0, 9.0), ("receive", 3.0, 5.0)):
                 sent = total(calm, hot, 1024**2)
@@ -672,6 +729,19 @@ def infrastructure(h: History) -> Iterator[bytes]:
         yield line("node_filesystem_size_bytes", "node", [gib * GIB] * n, **common)
         yield line("node_filesystem_avail_bytes", "node", free, **common)
 
+    def seconds(calm: float, hot: float) -> List[float]:
+        return [round(a * calm + b * hot, 3) for a, b in zip(h.calm_total, h.incident_total)]
+
+    for waited_for, (calm, hot) in PRESSURE.items():
+        yield line(f"node_pressure_{waited_for}_waiting_seconds_total", "node", seconds(calm / 100, hot / 100))
+    for requests, word, rate, each, more in DISK_REQUESTS:
+        yield line(f"node_disk_{requests}_completed_total", "node", total(rate, 0), device="sda")
+        took = seconds(rate * each / 1000, rate * more / 1000)
+        yield line(f"node_disk_{word}_time_seconds_total", "node", took, device="sda")
+
+    for job, release in SERVICE_VERSIONS.items():
+        yield line("apiome_build_info", job, [1] * n, version=release)
+
     for code, calm, hot, refused, hot_refused in PROXY_ANSWERS:
         common = {"handler": "subroute", "code": code, "method": "GET", "server": "srv0"}
         every, own = total(calm, hot), total(refused, hot_refused)
@@ -682,6 +752,22 @@ def infrastructure(h: History) -> Iterator[bytes]:
     for hostname, left in CERTIFICATES.items():
         ends = [h.end + left * DAY] * n
         yield line("apiome_certificate_expiry_timestamp_seconds", "certificates", ends, hostname=hostname)
+
+
+def lifetimes(h: History, service: str) -> Tuple[List[int], List[int], List[int]]:
+    """When the container of ``service`` was made and started, in epoch seconds, and how often the kernel had
+    killed it for memory: at each reading.
+
+    A deploy makes a new container, so both times change; a restart changes the start only.
+    """
+    deploys = [h.end - before for before in DEPLOYS] if service in SERVICE_VERSIONS else []
+    restarts = [h.end - before for before in RESTARTS.get(service, ())]
+    kills = [h.end - before for before in OOM_KILLS.get(service, ())]
+    made = [h.end - OLDEST_CONTAINER, *deploys]
+    times = range(h.start, h.end + 1, h.interval)
+    created = [max(at for at in made if at <= t) for t in times]
+    started = [max(at for at in made + restarts if at <= t) for t in times]
+    return created, started, [sum(1 for at in kills if at <= t) for t in times]
 
 
 #: A slow route's requests in its one minute, and the bucket most of them fall in (seconds).
@@ -713,6 +799,41 @@ def slow_route(route: str, end: int, interval: int = 15) -> Iterator[bytes]:
     yield line({"__name__": f"{name}_sum", **common}, SLOW_ROUTE_REQUESTS * 7.0)
 
 
+#: What is read of every container at once, and what an out-of-memory kill changes.
+LIFETIME_METRICS = ("container_creation_time_seconds", "container_start_time_seconds", "container_oom_events_total")
+
+#: Asks the metrics database: a query -> the labels and the value of each answer.
+Ask = Callable[[str], List[Tuple[Dict[str, str], float]]]
+
+
+def oom_kill(service: str, end: int, ask: Ask) -> Iterator[bytes]:
+    """One reading of every container, at ``end``: the kernel killed ``service`` for memory and it started again.
+
+    It is what cAdvisor publishes after that: the kill is counted, the container has a new start, and it was not
+    made anew. The other containers are as they were.
+
+    Args:
+        service: The Compose service of the container.
+        end: The time of the reading, in epoch seconds.
+        ask: Reads the last values from the metrics database.
+
+    Raises:
+        ValueError: The database holds no container of that service.
+    """
+    last = {metric: ask(f'last_over_time({metric}{{job="cadvisor"}}[30d])') for metric in LIFETIME_METRICS}
+    known = sorted({labels.get("service", "") for answers in last.values() for labels, _ in answers})
+    if service not in known:
+        raise ValueError(f"no container of the service {service!r}; there are: {', '.join(known) or 'none'}")
+    for metric, answers in last.items():
+        for labels, value in answers:
+            if labels.get("service") == service and metric == "container_start_time_seconds":
+                value = end
+            if labels.get("service") == service and metric == "container_oom_events_total":
+                value += 1
+            line = {"metric": {"__name__": metric, **labels}, "values": [value], "timestamps": [end * 1000]}
+            yield (json.dumps(line) + "\n").encode()
+
+
 def chunks(lines: Iterable[bytes], size: int = 4 << 20) -> Iterator[bytes]:
     """Group the lines into pieces of about ``size`` bytes for a chunked upload."""
     held: List[bytes] = []
@@ -739,6 +860,13 @@ def main(argv: Sequence[str]) -> int:
         metavar="ROUTE",
         help="write no history: only one minute, ending now, of a REST route that answers in 5 to 10 seconds",
     )
+    parser.add_argument(
+        "--oom-kill",
+        default=None,
+        metavar="SERVICE",
+        help="write no history: only one reading, now, in which that service's container (rest, apiome-worker, …) "
+        "was killed for memory and started again",
+    )
     args = parser.parse_args(argv)
     if args.days <= 0 or args.interval <= 0:
         parser.error("--days and --interval must be more than 0")
@@ -747,21 +875,38 @@ def main(argv: Sequence[str]) -> int:
     if target.scheme != "http" or not target.hostname:
         parser.error("--url must be http://host:port")
     end = args.end if args.end is not None else int(time.time())
-    history = None if args.slow_route else History(end, args.days, args.interval)
+    history = None if args.slow_route or args.oom_kill else History(end, args.days, args.interval)
     began = time.monotonic()
     count = [0]
 
-    def counted() -> Iterator[bytes]:
-        for line in series(history) if history else slow_route(args.slow_route, end, args.interval):
+    connection = http.client.HTTPConnection(target.hostname, target.port or 80, timeout=600)
+
+    def ask(query: str) -> List[Tuple[Dict[str, str], float]]:
+        connection.request("GET", "/api/v1/query?" + urllib.parse.urlencode({"query": query, "time": end}))
+        response = connection.getresponse()
+        text = response.read().decode(errors="replace")
+        if response.status != 200:
+            raise ValueError(f"the metrics database answered {response.status}: {text[:300]}")
+        return [(one["metric"], float(one["value"][1])) for one in json.loads(text)["data"]["result"]]
+
+    def written() -> Iterable[bytes]:
+        if history:
+            return series(history)
+        if args.oom_kill:
+            return list(oom_kill(args.oom_kill, end, ask))  # asked before the upload begins on the connection
+        return slow_route(args.slow_route, end, args.interval)
+
+    def counted(lines: Iterable[bytes]) -> Iterator[bytes]:
+        for line in lines:
             count[0] += 1
             yield line
 
-    connection = http.client.HTTPConnection(target.hostname, target.port or 80, timeout=600)
     try:
+        lines = written()
         connection.request(
             "POST",
             "/api/v1/import",
-            body=chunks(counted()),
+            body=chunks(counted(lines)),
             headers={"Content-Type": "application/json"},
             encode_chunked=True,
         )
@@ -771,13 +916,22 @@ def main(argv: Sequence[str]) -> int:
             print(f"seed_metrics: the metrics database answered {response.status}: {text[:300]}", file=sys.stderr)
             return 1
         # Make what was written readable at once, instead of after the database's next flush.
-        connection.request("GET", "/internal/force_flush")
-        connection.getresponse().read()
+        connection.request("POST", "/internal/force_flush", body=b"")
+        flushed = connection.getresponse()
+        flushed.read()
+        if flushed.status not in (200, 204):
+            print(f"seed_metrics: the flush was refused ({flushed.status}): wait a minute", file=sys.stderr)
     except OSError as exc:
         print(f"seed_metrics: cannot reach the metrics database at {args.url}: {exc}", file=sys.stderr)
         return 1
+    except ValueError as exc:
+        print(f"seed_metrics: {exc}", file=sys.stderr)
+        return 1
     finally:
         connection.close()
+    if args.oom_kill:
+        print(f"seed_metrics: {args.oom_kill} was killed for memory and started again, now")
+        return 0
     if history is None:
         print(f"seed_metrics: wrote one slow minute of {args.slow_route} ({count[0]} series), ending now")
         return 0

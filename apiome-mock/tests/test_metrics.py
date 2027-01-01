@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from prometheus_client import generate_latest
 
+from apiome_mock import __version__
 from apiome_mock.metrics import LIMITS, StreamCollector, count_rate_limited, limit_label, mock_metrics
 from apiome_mock.problems import too_many_requests
 from apiome_mock.stream_budget import open_stream_count
@@ -34,6 +35,10 @@ def test_every_limit_has_a_series_from_the_start() -> None:
         assert f'apiome_mock_rate_limited_total{{limit="{limit}"}}' in text
     assert "apiome_mock_streams_open " in text
     assert "apiome_http_requests_in_flight " in text
+
+
+def test_the_mock_says_which_release_it_runs() -> None:
+    assert _value("apiome_build_info", version=__version__) == 1
 
 
 @pytest.mark.parametrize("limit_type", ["rps", "monthly", "sessions", "streams", "something-new"])
