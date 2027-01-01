@@ -1,0 +1,558 @@
+'use client';
+
+/**
+ * The Operations page (OPS-1.8, #8179): whether users are being served well now, and when that
+ * changed.
+ *
+ * Built like `docs/mockups/ops-dashboard/index.html`, the design the owner approved on 2026-12-24:
+ * a sticky bar (range, zoom, compare), six key figures, then **Traffic**: the health strip of seven
+ * services with its events, the response time heatmap, percentiles, requests by result, error
+ * rate, error budget, requests in flight, statements per request, open streams and the slowest
+ * routes. The sections after Traffic come with their own tickets (#8180 onwards).
+ *
+ * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
+ *   (`useMonitorPanels.ts`). Only the panels in view are asked for.
+ * - **Charts** are the chart kit's (`components/ui/opsCharts`, #8178), under one
+ *   `OpsTimeProvider`: one cursor on every chart, drag across one to zoom them all.
+ * - **The address holds the view**: `?range=24h&from=…&to=…&compare=1`. A copied address opens the
+ *   same range and zoom.
+ * - **Live**: the view is asked for again every 15 seconds to 5 minutes, by its range; the drawing
+ *   on screen stays until the new one is ready. Nothing is asked while the tab is hidden, and a
+ *   zoom, being a fixed span, is not refreshed.
+ * - **States**: each panel says when it is loading, has no reading yet, or is unavailable; a bar
+ *   under the controls says when the metrics database is down, when a service is not being
+ *   collected, and when the monitor API itself did not answer.
+ *
+ * Read-only: nothing here changes anything but the address and the session (sign out).
+ */
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { cn } from '@lib/utils';
+import {
+  HealthStrip,
+  HeatmapChart,
+  OpsTimeProvider,
+  OpsTimeToolbar,
+  TimeChart,
+  formatReading,
+  formatTime,
+  type ReadoutRow,
+  type TimeSpan,
+} from '@/app/components/ui/opsCharts';
+import { chartSeriesStyle } from '@/app/components/ui/mcp/charts/chartTokens';
+import { buildDocsHref } from '@/app/utils/docsLinks';
+import MonitorSignOutButton from '../MonitorSignOutButton';
+import {
+  COLLECTORS_PANEL,
+  KEY_FIGURES_PANEL,
+  OPERATIONS_RANGES,
+  TIMELINE_PANEL,
+  TRAFFIC_PANELS,
+  alignedSeries,
+  answerableZoom,
+  chartSeries,
+  eventMarks,
+  healthRows,
+  keyFigures,
+  kitUnit,
+  listInWords,
+  metricsDatabaseDown,
+  panelsToAsk,
+  parseView,
+  rangeMs,
+  refreshEvery,
+  routeRows,
+  servicesNotCollected,
+  sparkPath,
+  viewSearch,
+  type OperationsView,
+  type PanelAnswer,
+  type PanelSpec,
+  type RangeId,
+} from './operationsModel';
+import { useInView, useMonitorPanels, type WatchSlot } from './useMonitorPanels';
+
+/** The guide to this page, on the documentation site. */
+const GUIDE_HREF = buildDocsHref('apiome-docs/docs/admin/operations-dashboard.mdx');
+
+/** The range buttons. */
+const RANGE_CHOICES = OPERATIONS_RANGES.map(({ id, label }) => ({ id, label }));
+
+/** The grid class of a slot, by its columns. */
+const SLOT_CLASS: Readonly<Record<number, string>> = {
+  3: 'ops-slot--w3',
+  4: '',
+  6: 'ops-slot--w6',
+  8: 'ops-slot--w8',
+  12: 'ops-slot--w12',
+};
+
+/**
+ * The Operations page.
+ *
+ * The view is read from the address once the page is in the browser: times are shown in the
+ * reader's own time zone, which the server does not know.
+ *
+ * @param props.timeZone IANA zone the times are written in (default the reader's own). The page
+ *   never sets it: it is for a drawing that must be the same on every machine, such as the docs
+ *   fixture.
+ * @returns The page.
+ */
+export default function OperationsDashboard({ timeZone }: { timeZone?: string } = {}) {
+  const [opened, setOpened] = React.useState<{ view: OperationsView; at: number } | null>(null);
+  React.useEffect(() => {
+    const at = Date.now();
+    setOpened({ view: parseView(new URLSearchParams(window.location.search), at), at });
+  }, []);
+
+  return (
+    <div className="ops-page" data-testid="monitor-site">
+      <header className="ops-page__header">
+        <div className="ops-page__heading">
+          <h1 className="ops-page__title">Apiome operations</h1>
+          <p className="ops-page__lede">
+            Whether users are being served well now, and when that changed. Point at any chart to read every chart at
+            that moment. Drag across one to zoom. Read-only.
+          </p>
+        </div>
+        <a className="ops-page__guide" href={GUIDE_HREF} target="_blank" rel="noreferrer">
+          How to read this page
+        </a>
+        <MonitorSignOutButton />
+      </header>
+      {opened ? (
+        <Operations opened={opened.view} openedAt={opened.at} timeZone={timeZone} />
+      ) : (
+        <p className="ops-page__opening" role="status" data-testid="monitor-opening">
+          Opening the dashboard…
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The page once its view is known: the bar, the key figures and Traffic.
+ *
+ * @param props.opened The view the address held.
+ * @param props.openedAt When the page opened, in epoch milliseconds.
+ * @param props.timeZone IANA zone the times are written in (default the reader's own).
+ * @returns Everything under the header.
+ */
+function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; openedAt: number; timeZone?: string }) {
+  const router = useRouter();
+  const [view, setView] = React.useState(opened);
+  const [now, setNow] = React.useState(openedAt);
+  const [beat, setBeat] = React.useState(0);
+  const [inView, watch] = useInView();
+  const names = React.useMemo(() => panelsToAsk(inView), [inView]);
+  const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat);
+
+  // The address follows the view, without a history entry for every drag.
+  React.useEffect(() => {
+    const address = `${window.location.pathname}${viewSearch(view)}${window.location.hash}`;
+    if (address !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(window.history.state, '', address);
+    }
+  }, [view]);
+
+  // Back and forward open the view their address holds.
+  React.useEffect(() => {
+    const onPop = () => {
+      const at = Date.now();
+      setNow(at);
+      setView(parseView(new URLSearchParams(window.location.search), at));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Live refresh: a beat every so often while the tab is on screen, and one when it comes back.
+  const every = refreshEvery(view);
+  React.useEffect(() => {
+    if (every === null) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const tick = () => {
+      setNow(Date.now());
+      setBeat((count) => count + 1);
+    };
+    const start = () => {
+      if (timer === null && document.visibilityState !== 'hidden') timer = setInterval(tick, every);
+    };
+    const stop = () => {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+    };
+    const onVisibility = () => {
+      stop();
+      if (document.visibilityState !== 'hidden') {
+        tick();
+        start();
+      }
+    };
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [every]);
+
+  // A session that ended (signed out elsewhere, or eight hours old) goes back to the password.
+  React.useEffect(() => {
+    if (problem === 'signed_out') router.refresh();
+  }, [problem, router]);
+
+  const range = React.useMemo<TimeSpan>(() => [now - rangeMs(view.range), now], [now, view.range]);
+  const events = React.useMemo(() => eventMarks(answers[TIMELINE_PANEL]), [answers]);
+
+  const onRange = React.useCallback((id: string) => {
+    setNow(Date.now());
+    setView((current) => ({ ...current, range: id as RangeId, zoom: null }));
+  }, []);
+  const onZoom = React.useCallback((zoom: TimeSpan | null) => {
+    const at = Date.now();
+    if (!zoom) setNow(at);
+    setView((current) => ({ ...current, zoom: answerableZoom(zoom, at) }));
+  }, []);
+  const onCompare = React.useCallback((compare: boolean) => {
+    setView((current) => ({ ...current, compare }));
+  }, []);
+
+  const notCollected = servicesNotCollected(answers[COLLECTORS_PANEL]);
+  const databaseDown = metricsDatabaseDown(
+    [KEY_FIGURES_PANEL, COLLECTORS_PANEL, ...TRAFFIC_PANELS.map((panel) => panel.id)].map((name) => answers[name]),
+  );
+  const timeline = answers[TIMELINE_PANEL];
+  const clock = (t: number) => formatTime(t, 0, timeZone);
+
+  return (
+    <OpsTimeProvider
+      range={range}
+      events={events}
+      zoom={view.zoom}
+      onZoomChange={onZoom}
+      compare={view.compare}
+      onCompareChange={onCompare}
+      timeZone={timeZone}
+    >
+      <nav className="ops-page__nav" aria-label="Dashboard controls">
+        <OpsTimeToolbar ranges={RANGE_CHOICES} selected={view.range} onRange={onRange} />
+        <span className="ops-page__live" data-testid="monitor-live">
+          {view.zoom
+            ? 'Zoomed: not refreshing'
+            : answeredAt
+              ? `Live, updated ${clock(answeredAt)}`
+              : 'Live'}
+        </span>
+        {problem === 'unreachable' ? (
+          <p className="ops-page__banner ops-page__banner--down" role="status" data-testid="monitor-unreachable">
+            The monitor API did not answer.{' '}
+            {answeredAt ? `What is drawn was read at ${clock(answeredAt)}. ` : ''}The page keeps trying.
+          </p>
+        ) : databaseDown ? (
+          <p className="ops-page__banner ops-page__banner--down" role="status" data-testid="monitor-database-down">
+            {databaseDown} Nothing can be drawn until it does. The page keeps trying.
+          </p>
+        ) : null}
+        {!databaseDown && notCollected.length > 0 ? (
+          <p className="ops-page__banner" role="status" data-testid="monitor-not-collected">
+            {listInWords(notCollected)} {notCollected.length === 1 ? 'is' : 'are'} not being collected: the metrics
+            database gets no answer from {notCollected.length === 1 ? 'it' : 'them'}. What{' '}
+            {notCollected.length === 1 ? 'it publishes' : 'they publish'} shows a gap until it does.
+          </p>
+        ) : null}
+        {timeline?.status === 'unavailable' ? (
+          <p className="ops-page__banner" role="status" data-testid="monitor-timeline-unavailable">
+            Deploys and changes are not marked on the charts. {timeline.detail ?? 'PostgreSQL did not answer.'}
+          </p>
+        ) : null}
+      </nav>
+
+      <main className="ops-page__main">
+        <Slot id={KEY_FIGURES_PANEL} watch={watch} busy={stale.has(KEY_FIGURES_PANEL)} bare>
+          <KeyFigures answer={answers[KEY_FIGURES_PANEL]} />
+        </Slot>
+
+        <section aria-labelledby="ops-traffic-heading" data-testid="monitor-traffic">
+          <h2 id="ops-traffic-heading" className="ops-page__section">
+            Traffic <small>what users feel</small>
+          </h2>
+          <div className="ops-grid">
+            {TRAFFIC_PANELS.map((spec) => (
+              <Slot
+                key={spec.id}
+                id={spec.id}
+                watch={watch}
+                busy={stale.has(spec.id)}
+                className={SLOT_CLASS[spec.span]}
+              >
+                <Panel spec={spec} answers={answers} />
+              </Slot>
+            ))}
+          </div>
+        </section>
+      </main>
+    </OpsTimeProvider>
+  );
+}
+
+/**
+ * A panel's place in the page: what is watched for coming into view.
+ *
+ * It keeps its place whatever is inside (a chart, or the words for no data), so the page does not
+ * jump as panels arrive. While a newer answer is on its way it is `aria-busy` and the drawing
+ * stays.
+ *
+ * @param props.id The panel's name.
+ * @param props.watch Starts watching the slot.
+ * @param props.busy A newer answer is on its way.
+ * @param props.bare Not a grid item (the key figures).
+ * @param props.className Its grid class.
+ * @param props.children The panel.
+ * @returns The slot.
+ */
+function Slot({
+  id,
+  watch,
+  busy,
+  bare = false,
+  className,
+  children,
+}: {
+  id: string;
+  watch: WatchSlot;
+  busy: boolean;
+  bare?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => (ref.current ? watch(id, ref.current) : undefined), [id, watch]);
+  return (
+    <div
+      ref={ref}
+      className={cn(!bare && 'ops-slot', className)}
+      data-panel={id}
+      data-busy={busy || undefined}
+      aria-busy={busy}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The six figures above the charts.
+ *
+ * @param props.answer The `key_figures` panel's answer, or `undefined` before it arrives.
+ * @returns The tiles.
+ */
+function KeyFigures({ answer }: { answer: PanelAnswer | undefined }) {
+  return (
+    <dl className="ops-kpi" aria-label="Key figures" data-testid="monitor-key-figures">
+      {keyFigures(answer).map((figure) => (
+        <div key={figure.id} className="ops-kpi__tile" data-figure={figure.id}>
+          <dt className="ops-kpi__label">{figure.label}</dt>
+          <dd className="ops-kpi__value">{answer ? figure.value : 'Loading…'}</dd>
+          {answer && figure.note ? <dd className="ops-kpi__note">{figure.note}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * One panel of Traffic: its chart, or the words for why there is none.
+ *
+ * @param props.spec The panel.
+ * @param props.answers Every answer the page holds (a panel may draw from another's).
+ * @returns The panel.
+ */
+function Panel({ spec, answers }: { spec: PanelSpec; answers: Readonly<Record<string, PanelAnswer>> }) {
+  const answer = answers[spec.id];
+  const testId = `monitor-panel-${spec.id}`;
+  const errors = answers.error_rate;
+  const latency = answers.latency_percentiles;
+
+  // The health strip's readout adds what REST answered at that moment.
+  const more = React.useMemo(() => {
+    if (spec.draw !== 'strip') return undefined;
+    const failed = alignedSeries(answer?.times, errors, '5xx');
+    const p99 = alignedSeries(answer?.times, latency, 'p99');
+    if (!failed && !p99) return undefined;
+    return (i: number): ReadoutRow[] => [
+      ...(failed ? [{ name: '5xx', value: formatReading('pct', failed[i]) }] : []),
+      ...(p99 ? [{ name: 'REST p99', value: formatReading('ms', p99[i]) }] : []),
+    ];
+  }, [spec.draw, answer?.times, errors, latency]);
+
+  if (!answer) {
+    return (
+      <PanelWords spec={spec} state="loading" testId={testId}>
+        Loading…
+      </PanelWords>
+    );
+  }
+  if (answer.status === 'unavailable') {
+    return (
+      <PanelWords spec={spec} state="unavailable" testId={testId}>
+        Unavailable. {answer.detail ?? 'Its source did not answer.'}
+      </PanelWords>
+    );
+  }
+  if (answer.status === 'no_data') {
+    return (
+      <PanelWords spec={spec} state="no-data" testId={testId}>
+        No readings in this range yet. They appear here once the services have been collected.
+      </PanelWords>
+    );
+  }
+
+  const times = answer.times ?? [];
+  switch (spec.draw) {
+    case 'strip':
+      return <HealthStrip title={spec.title} times={times} rows={healthRows(answer)} more={more} testId={testId} />;
+    case 'heatmap': {
+      const p99 = alignedSeries(answer.times, latency, 'p99');
+      return (
+        <HeatmapChart
+          title={spec.title}
+          times={times}
+          uppers={answer.uppers ?? []}
+          counts={answer.counts ?? []}
+          overlay={p99 ? { name: 'p99', values: p99 } : undefined}
+          height={spec.height}
+          span={spec.span}
+          testId={testId}
+        />
+      );
+    }
+    case 'routes':
+      return <SlowestRoutes spec={spec} answer={answer} testId={testId} />;
+    default:
+      return (
+        <TimeChart
+          title={spec.title}
+          kind={answer.chart === 'stack' ? 'stack' : 'line'}
+          times={times}
+          series={chartSeries(spec, answer)}
+          unit={kitUnit(answer.unit)}
+          height={spec.height}
+          max={spec.max}
+          limit={answer.limit}
+          span={spec.span}
+          testId={testId}
+        />
+      );
+  }
+}
+
+/**
+ * A panel that has words instead of a chart: loading, no reading yet, or unavailable.
+ *
+ * @param props.spec The panel.
+ * @param props.state Which of the three.
+ * @param props.testId `data-testid` of the panel.
+ * @param props.children The words.
+ * @returns The panel, as tall as its chart will be.
+ */
+function PanelWords({
+  spec,
+  state,
+  testId,
+  children,
+}: {
+  spec: PanelSpec;
+  state: 'loading' | 'no-data' | 'unavailable';
+  testId: string;
+  children: React.ReactNode;
+}) {
+  const headingId = React.useId();
+  return (
+    <section className="ops-panel" aria-labelledby={headingId} data-testid={testId} data-state={state}>
+      <header className="ops-panel__header">
+        <h3 id={headingId} className="ops-panel__title">
+          {spec.title}
+        </h3>
+      </header>
+      <p
+        className={cn('ops-state', `ops-state--${state}`)}
+        style={{ minHeight: spec.room }}
+        role={state === 'loading' ? undefined : 'status'}
+      >
+        {children}
+      </p>
+    </section>
+  );
+}
+
+/** A sparkline's box, as in the design. */
+const SPARK = { width: 110, height: 22 } as const;
+
+/** The sparkline's colour: the first series tone. */
+const SPARK_CLASS = chartSeriesStyle('blue').textClass;
+
+/**
+ * The slowest routes of the range: a table, slowest first.
+ *
+ * @param props.spec The panel.
+ * @param props.answer Its answer.
+ * @param props.testId `data-testid` of the panel.
+ * @returns The panel.
+ */
+function SlowestRoutes({ spec, answer, testId }: { spec: PanelSpec; answer: PanelAnswer; testId: string }) {
+  const headingId = React.useId();
+  const rows = routeRows(answer);
+  return (
+    <section className="ops-panel" aria-labelledby={headingId} data-testid={testId}>
+      <header className="ops-panel__header">
+        <h3 id={headingId} className="ops-panel__title">
+          {spec.title}
+        </h3>
+      </header>
+      <div className="ops-table-scroll ops-routes" tabIndex={0} role="region" aria-labelledby={headingId}>
+        <table className="ops-table">
+          <thead>
+            <tr>
+              <th scope="col">Route</th>
+              <th scope="col">Per second</th>
+              <th scope="col">p50</th>
+              <th scope="col">p99</th>
+              <th scope="col">p99 trend</th>
+              <th scope="col">Against previous</th>
+              <th scope="col">5xx</th>
+              <th scope="col">Statements</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.route}>
+                <th scope="row">{row.route}</th>
+                <td>{row.perSecond}</td>
+                <td>{row.p50}</td>
+                <td>{row.p99}</td>
+                <td>
+                  <svg
+                    className={cn('ops-spark', SPARK_CLASS)}
+                    viewBox={`0 0 ${SPARK.width} ${SPARK.height}`}
+                    width={SPARK.width}
+                    height={SPARK.height}
+                    aria-hidden
+                  >
+                    <path d={sparkPath(row.trend, SPARK.width, SPARK.height)} />
+                  </svg>
+                  <span className="sr-only">{row.trendWords}</span>
+                </td>
+                <td>{row.against}</td>
+                <td>{row.errors}</td>
+                <td>{row.statements}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,156 @@
+---
+title: Read the Operations dashboard
+description: Six key figures, the health of seven services, and Traffic, on the monitor site.
+sidebar_position: 3.6
+tags: [admin, operations]
+---
+
+<Route path="/monitor" />
+
+The **Operations** page answers two questions: are users being served well now, and when did that
+change. It is the first page of [the monitor site](./monitor-site.mdx), at **`/monitor`**, behind the
+monitor password. It is read-only.
+
+<Screenshot id="monitor-operations" alt="The Operations page over one hour: the range buttons, six key figures, the health of seven services with a slow stretch on REST, the response time distribution and the latency percentiles" />
+
+The page reads everything from [the monitor API](./operating-apiome.mdx#the-monitor-api), which
+answers from the [metrics history](./operating-apiome.mdx#metrics-history). It shows nothing until
+that history is collected.
+
+## Open it
+
+1. **Browse to `/monitor`** and sign in with the monitor password ([Sign in](./monitor-site.mdx#sign-in)).
+2. **Choose a range** in the bar: **1h**, **6h**, **24h**, **7d** or **30d**. It opens on 6 hours.
+
+The bar stays at the top while you scroll. Beside the range it says which span is on screen and when
+the page last read it.
+
+## The time range, zoom and compare
+
+Every chart shows the same span and answers the same controls.
+
+| To | Do this |
+| --- | --- |
+| Read every chart at one moment | Point at any chart. A line marks that moment on all of them, and each legend shows its value there |
+| Zoom | Drag across any chart. Every chart zooms to the dragged span. A very short drag is taken as a click and does nothing |
+| Go back | Click **Reset zoom** |
+| Compare with the period before | Click **Compare with previous period**. Each line gets a dashed line for the same span one range earlier |
+| See a chart's numbers | Click **Data** on its panel |
+
+With the keyboard, focus a chart: the arrow keys move the moment, `+` and `-` zoom, `0` resets.
+
+**The address holds the view.** The range, the zoom and compare are written into the address as you
+change them: `/monitor?range=24h`, `/monitor?from=…&to=…`, `/monitor?compare=1`. Copy the address to
+show someone the same range and zoom. They need the monitor password too.
+
+**Live refresh.** The page reads again on its own, and keeps the previous drawing until the new one
+is ready:
+
+| Range | Reads again every |
+| --- | --- |
+| 1h | 15 seconds |
+| 6h | 30 seconds |
+| 24h | 1 minute |
+| 7d, 30d | 5 minutes |
+
+- **While zoomed** it does not refresh, and the bar says *Zoomed: not refreshing*. A zoomed span is a
+  moment in the past you are reading.
+- **While the tab is hidden** it asks nothing. It reads again at once when you come back.
+- **Panels out of view are not asked for.** A panel is first read when you scroll near it.
+
+## The six key figures
+
+Each figure is for the whole range. The line under it compares it with the range before.
+
+| Figure | What it is |
+| --- | --- |
+| **Availability** | The share of REST's requests that were not answered `5xx` |
+| **Requests per second** | REST's mean rate |
+| **Worst p99** | The highest 99th-percentile response time REST reached |
+| **Longest wait in the queue** | The longest a due job waited before a worker took it |
+| **Peak connections** | The most database connections the services held at once, of the most their pools allow |
+| **Last backup** | How long ago the last backup finished, and how many nights were missed in the last 30 |
+
+*No reading* means the range holds no reading for that figure. **Last backup** reads the manifests
+the backup tooling writes to its directory (the runbook `docs/runbooks/BACKUP_AND_DR.md`); it says
+*No reading* when no directory is set or no backup is found there.
+
+## Service health
+
+One row for each of the seven services: UI, Browse, REST, MCP, Mock, Worker and Scheduler.
+
+| Block | Meaning |
+| --- | --- |
+| Full | Healthy |
+| Thin | Slow: p99 over 1 second |
+| Tall | Failing: fewer than 9 in 10 collections answered, or more than 1% of requests answered `5xx` |
+| Outline | No reading: the service was not collected then |
+
+Under the strip is the list of **events** in the range: deploys, changes and alerts, each with its
+time. Every chart marks them with a vertical line, so a change in a line can be read against the
+deploy before it. They come from [the timeline](./operating-apiome.mdx#the-timeline-of-deploys-and-changes).
+
+## Traffic
+
+All of Traffic is REST, except *Requests in flight* and *Open streams*.
+
+| Panel | How to read it |
+| --- | --- |
+| **Response time distribution, REST** | A heatmap: time across, response time up, darker where more requests fell. The line is p99. A slow stretch shows as dark cells moving up |
+| **Latency percentiles** | p50, p95 and p99. The dashed line is the target: p99 of 1 second |
+| **Requests per second by result** | 2xx and 3xx, 4xx and 5xx, stacked |
+| **Error rate (5xx)** | The share of requests answered `5xx`. The dashed line is the alert level, 1% |
+| **Error budget left, 30 days at 99.9%** | 100% when no request failed in the last 30 days, 0% when one in a thousand did. It moves slowly |
+| **How fast the budget is burning** | How many times faster than allowed, over the last hour and the last 6 hours. At 1× the budget lasts exactly 30 days. The dashed line, 14.4×, is where to page someone |
+| **Requests in flight by service** | Requests being answered now. A rise without a rise in requests per second means requests are getting slower |
+| **SQL statements per request, p95** | How many statements a request sends. The dashed line warns at 50 |
+| **Open streams** | MCP sessions and mock event streams open |
+| **Slowest routes in this range** | The ten routes with the highest p99 |
+
+<Screenshot id="monitor-operations-routes" alt="The lower half of the Operations page: budget burn, requests in flight, SQL statements per request, open streams and the table of slowest routes with a p99 trend for each" />
+
+The columns of **Slowest routes**:
+
+| Column | What it is |
+| --- | --- |
+| **Route** | The route as REST declares it, with its parameters unfilled |
+| **Per second** | Its mean request rate in the range |
+| **p50**, **p99** | Its median and 99th-percentile response time |
+| **p99 trend** | Its p99 across the range, drawn small |
+| **Against previous** | Its p99 against the range before. *New in this range* when it was not called then |
+| **5xx** | The share of its requests answered `5xx` |
+| **Statements** | The mean number of SQL statements one of its requests sends |
+
+A route that turns slow reaches the heatmap and this table within a minute on the 1-hour and 6-hour
+ranges: the services are collected every 15 seconds and the page reads again every 15 or 30.
+
+## When something is missing
+
+| The page says | It means | Do this |
+| --- | --- | --- |
+| *Loading…* in a panel | Its first answer has not arrived | Wait |
+| *No readings in this range yet.* | The metrics database answers and holds nothing for this panel in the range | On a new installation, wait for the first collections. Otherwise check that the service publishes ([Metrics history](./operating-apiome.mdx#metrics-history)) |
+| *REST is not being collected* (or another service) | The metrics database got no answer from that service at the end of the range. Its lines show a gap | Check that the service runs, then its target in the metrics database |
+| *The metrics database did not answer.* | Nothing can be drawn. Each panel says *Unavailable* | Check the metrics database ([The monitor API](./operating-apiome.mdx#the-monitor-api)). The page keeps trying |
+| *Deploys and changes are not marked on the charts.* | PostgreSQL did not answer the timeline. The charts are not affected | Check PostgreSQL |
+| *The monitor API did not answer.* | apiome-rest could not be reached. What is drawn is what was last read, and the banner says when | Check apiome-rest. The page tries again every 10 seconds |
+
+When the session ends (8 hours after sign-in, or on sign-out elsewhere), the password screen opens
+again.
+
+## What is not on the page yet
+
+This is the first part of the dashboard. Later releases of 1.1 add the sections for jobs, the
+database, machines and storage, and the safety net, a count of alerts firing among the key figures,
+and requests per second by client in Traffic.
+
+## Try it on the test stack
+
+```bash
+scripts/test-stack.sh up --with metrics
+```
+
+Open `http://localhost:3000/monitor` and sign in with `apiome-monitor-dev`. The stack writes 35 days
+of history with a slow stretch 2 hours 40 minutes before now, so every panel has something to show.
+[Test a change](./test-a-change.mdx#the-metrics-database) lists what else the history holds, and how to
+write a slow route into it while the page is open.

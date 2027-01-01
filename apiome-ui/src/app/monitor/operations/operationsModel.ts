@@ -1,0 +1,705 @@
+/**
+ * The Operations page's arithmetic (OPS-1.8, #8179): React-free and DOM-free.
+ *
+ * What the page shows is worked out here from what the monitor API answered (OPS-1.6, #8177), so
+ * the parts a reader cannot check by eye are unit-tested directly
+ * (`tests/monitor-operations-model.test.ts`):
+ *
+ * - **the address**: which range, zoom and comparison a copied address opens ({@link parseView},
+ *   {@link viewSearch});
+ * - **what is asked for**: the query of a view, and how often it is asked again
+ *   ({@link viewQuery}, {@link refreshEvery});
+ * - **the key figures** and their change against the period before ({@link keyFigures});
+ * - **the states**: a metrics database that is down, a service that is not being collected
+ *   ({@link metricsDatabaseDown}, {@link servicesNotCollected}).
+ *
+ * The design is `docs/mockups/ops-dashboard/index.html`: same panels, order and words.
+ */
+
+import {
+  NO_READING,
+  OPS_FORMAT,
+  isReading,
+  type HealthLevel,
+  type HealthRow,
+  type OpsEvent,
+  type OpsUnit,
+  type PanelSpan,
+  type Reading,
+  type TimeSeries,
+  type TimeSpan,
+} from '@/app/components/ui/opsCharts';
+import type { ChartSeriesTone } from '@/app/components/ui/mcp/charts/chartTokens';
+
+// ---------------------------------------------------------------------------------------------
+// The view: range, zoom and comparison, and the address that holds them
+// ---------------------------------------------------------------------------------------------
+
+/** The ranges the page offers, shortest first: the monitor API's own. */
+export const OPERATIONS_RANGES = [
+  { id: '1h', label: '1h', ms: 3_600_000 },
+  { id: '6h', label: '6h', ms: 6 * 3_600_000 },
+  { id: '24h', label: '24h', ms: 24 * 3_600_000 },
+  { id: '7d', label: '7d', ms: 7 * 86_400_000 },
+  { id: '30d', label: '30d', ms: 30 * 86_400_000 },
+] as const;
+
+/** A range's id. */
+export type RangeId = (typeof OPERATIONS_RANGES)[number]['id'];
+
+/** The range a page opens with when its address names none. */
+export const DEFAULT_RANGE: RangeId = '6h';
+
+/** The shortest zoom the monitor API answers: one minute. */
+export const MIN_ZOOM_MS = 60_000;
+
+/** What the page shows: held in the address, so a moment can be sent to somebody. */
+export interface OperationsView {
+  /** The range, ending now. */
+  range: RangeId;
+  /** The zoom inside it, in epoch milliseconds, or `null`. */
+  zoom: TimeSpan | null;
+  /** Draw the period before as well. */
+  compare: boolean;
+}
+
+/**
+ * How long a range is.
+ *
+ * @param range The range.
+ * @returns Its length in milliseconds.
+ */
+export function rangeMs(range: RangeId): number {
+  return OPERATIONS_RANGES.find((each) => each.id === range)?.ms ?? 6 * 3_600_000;
+}
+
+/**
+ * A zoom the monitor API can answer: at least a minute long, and not after now.
+ *
+ * @param zoom The span asked for.
+ * @param now The current time, in epoch milliseconds.
+ * @returns The span, widened about its middle to a minute and moved back to end by `now`; `null`
+ *   when it is not a span at all.
+ */
+export function answerableZoom(zoom: TimeSpan | null, now: number): TimeSpan | null {
+  if (!zoom || !Number.isFinite(zoom[0]) || !Number.isFinite(zoom[1]) || !(zoom[1] > zoom[0])) return null;
+  let [a, b] = [Math.round(zoom[0]), Math.round(zoom[1])];
+  if (b - a < MIN_ZOOM_MS) {
+    const middle = (a + b) / 2;
+    a = Math.round(middle - MIN_ZOOM_MS / 2);
+    b = a + MIN_ZOOM_MS;
+  }
+  if (b > now) {
+    a -= b - now;
+    b = now;
+  }
+  return [a, b];
+}
+
+/** Anything a query can be read from: `URLSearchParams`, or Next's `searchParams` object. */
+export type SearchSource = { get(name: string): string | null } | Record<string, string | string[] | undefined>;
+
+/** One value of a query, whichever shape it came in. */
+function searchValue(source: SearchSource, name: string): string | null {
+  if (typeof (source as { get?: unknown }).get === 'function') {
+    return (source as { get(name: string): string | null }).get(name);
+  }
+  const value = (source as Record<string, string | string[] | undefined>)[name];
+  return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
+}
+
+/**
+ * The view an address opens.
+ *
+ * `?range=24h&from=1798700000000&to=1798703600000&compare=1`: every part is optional, and a part
+ * that makes no sense is left out rather than refused, so an old or mistyped address still opens
+ * the page.
+ *
+ * @param source The address's query.
+ * @param now The current time, in epoch milliseconds.
+ * @returns The view.
+ */
+export function parseView(source: SearchSource, now: number): OperationsView {
+  const asked = searchValue(source, 'range');
+  const range = OPERATIONS_RANGES.find((each) => each.id === asked)?.id ?? DEFAULT_RANGE;
+  const from = Number(searchValue(source, 'from') ?? NaN);
+  const to = Number(searchValue(source, 'to') ?? NaN);
+  const zoom = Number.isFinite(from) && Number.isFinite(to) ? answerableZoom([from, to], now) : null;
+  return { range, zoom, compare: searchValue(source, 'compare') === '1' };
+}
+
+/**
+ * The query that holds a view, for the address.
+ *
+ * @param view The view.
+ * @returns `''` for the page as it opens, or `?range=…&from=…&to=…&compare=1`.
+ */
+export function viewSearch(view: OperationsView): string {
+  const query = new URLSearchParams();
+  if (view.range !== DEFAULT_RANGE) query.set('range', view.range);
+  if (view.zoom) {
+    query.set('from', String(Math.round(view.zoom[0])));
+    query.set('to', String(Math.round(view.zoom[1])));
+  }
+  if (view.compare) query.set('compare', '1');
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+/**
+ * The time range of a view, as the monitor API takes it.
+ *
+ * @param view The view.
+ * @returns `range`, or `start` and `end` for a zoom.
+ */
+export function viewQuery(view: OperationsView): Record<string, string> {
+  if (view.zoom) {
+    return { start: new Date(view.zoom[0]).toISOString(), end: new Date(view.zoom[1]).toISOString() };
+  }
+  return { range: view.range };
+}
+
+/**
+ * How often a view is asked for again while the page is open, in milliseconds.
+ *
+ * A short range moves every few seconds; a 30-day view has a three-hour step and nothing new to
+ * show for minutes. A zoom is a fixed span: it is not asked for again.
+ *
+ * @param view The view.
+ * @returns The interval, or `null` for a view that does not refresh.
+ */
+export function refreshEvery(view: OperationsView): number | null {
+  if (view.zoom) return null;
+  return { '1h': 15_000, '6h': 30_000, '24h': 60_000, '7d': 300_000, '30d': 300_000 }[view.range];
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the monitor API answers
+// ---------------------------------------------------------------------------------------------
+
+/** A panel's status: it answered, the range holds no reading, or its source did not answer. */
+export type PanelStatus = 'ok' | 'no_data' | 'unavailable';
+
+/** One series of a `series` panel. */
+export interface AnswerSeries {
+  id: string;
+  name: string;
+  values: Reading[];
+  previous?: Reading[];
+}
+
+/** One row of a `table` panel. */
+export interface AnswerRow {
+  id: string;
+  unit?: string;
+  cells: Record<string, number | string | null | undefined>;
+  trend?: Reading[];
+}
+
+/** One event of the timeline. */
+export interface AnswerEvent {
+  id: string;
+  t: number;
+  kind: string;
+  service: string;
+  summary: string;
+  version?: string | null;
+  note?: string | null;
+}
+
+/** One panel's answer (`GET /v1/monitor/batch`). The fields after `step` depend on `kind`. */
+export interface PanelAnswer {
+  panel: string;
+  kind: string;
+  status: PanelStatus;
+  detail?: string;
+  title?: string;
+  unit?: string;
+  start?: number;
+  end?: number;
+  step?: number;
+  chart?: string;
+  limit?: { value: number; label: string };
+  times?: number[];
+  series?: AnswerSeries[];
+  uppers?: number[];
+  counts?: (number[] | null)[];
+  columns?: { id: string; name: string; unit: string }[];
+  rows?: AnswerRow[];
+  events?: AnswerEvent[];
+}
+
+/**
+ * Whether something is a panel's answer, as far as the page relies on it.
+ *
+ * @param value What was received.
+ * @returns `true` for an object with a panel name and a known status.
+ */
+export function isPanelAnswer(value: unknown): value is PanelAnswer {
+  if (!value || typeof value !== 'object') return false;
+  const answer = value as Partial<PanelAnswer>;
+  return (
+    typeof answer.panel === 'string' &&
+    (answer.status === 'ok' || answer.status === 'no_data' || answer.status === 'unavailable')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The panels of the page, in the design's order
+// ---------------------------------------------------------------------------------------------
+
+/** The key figures above the charts. */
+export const KEY_FIGURES_PANEL = 'key_figures';
+/** The timeline: every chart's event marks, and the list under the health strip. */
+export const TIMELINE_PANEL = 'timeline';
+/** Which services the metrics database is collecting. */
+export const COLLECTORS_PANEL = 'collectors';
+
+/** Asked for with the page, whatever is in view: the marks and the banner are on every screen. */
+export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL];
+
+/** How a panel of the Traffic section is drawn. */
+export interface PanelSpec {
+  /** The monitor API's name for it. */
+  id: string;
+  /** Its title in the design. */
+  title: string;
+  /** What draws it. */
+  draw: 'strip' | 'heatmap' | 'chart' | 'routes';
+  /** Grid columns of 12. */
+  span: PanelSpan;
+  /** Plot height, for a chart. */
+  height?: number;
+  /** Room kept before it is drawn, so the page does not jump when it is. */
+  room: number;
+  /** Pin the top of the value axis. */
+  max?: number;
+  /** Each series' colour, by id; the others follow the categorical order. */
+  tones?: Readonly<Record<string, ChartSeriesTone>>;
+  /** Always ask for the period before: the panel shows a change against it. */
+  alwaysCompare?: boolean;
+  /** Other panels it draws from, asked for with it. */
+  needs?: readonly string[];
+}
+
+/** The Traffic section: what users feel. */
+export const TRAFFIC_PANELS: readonly PanelSpec[] = [
+  {
+    id: 'service_health',
+    title: 'Service health',
+    draw: 'strip',
+    span: 12,
+    room: 7 * 20 + 22,
+    needs: ['error_rate', 'latency_percentiles'],
+  },
+  {
+    id: 'response_time_heatmap',
+    title: 'Response time distribution, REST',
+    draw: 'heatmap',
+    span: 8,
+    height: 270,
+    room: 270,
+    needs: ['latency_percentiles'],
+  },
+  { id: 'latency_percentiles', title: 'Latency percentiles', draw: 'chart', span: 4, height: 248, room: 270 },
+  {
+    id: 'requests_by_result',
+    title: 'Requests per second by result',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { ok: 'blue', '4xx': 'amber', '5xx': 'red' },
+  },
+  { id: 'error_rate', title: 'Error rate (5xx)', draw: 'chart', span: 4, room: 150, tones: { '5xx': 'red' } },
+  {
+    id: 'error_budget',
+    title: 'Error budget left, 30 days at 99.9%',
+    draw: 'chart',
+    span: 4,
+    room: 150,
+    max: 100,
+    tones: { budget: 'blue' },
+  },
+  {
+    id: 'error_budget_burn',
+    title: 'How fast the budget is burning',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { hour: 'red', six_hours: 'amber' },
+  },
+  {
+    id: 'requests_in_flight',
+    title: 'Requests in flight by service',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { studio: 'blue', browse: 'orange', rest: 'emerald', mcp: 'amber', mock: 'pink' },
+  },
+  {
+    id: 'sql_statements_per_request',
+    title: 'SQL statements per request, p95',
+    draw: 'chart',
+    span: 6,
+    room: 150,
+    tones: { statements: 'blue' },
+  },
+  {
+    id: 'open_streams',
+    title: 'Open streams',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { mcp_sessions: 'amber', mock_streams: 'pink' },
+  },
+  {
+    id: 'slowest_routes',
+    title: 'Slowest routes in this range',
+    draw: 'routes',
+    span: 12,
+    room: 260,
+    alwaysCompare: true,
+  },
+];
+
+/** Panels whose answer always carries the period before, whatever the compare switch says. */
+export const ALWAYS_COMPARED: ReadonlySet<string> = new Set([
+  KEY_FIGURES_PANEL,
+  ...TRAFFIC_PANELS.filter((panel) => panel.alwaysCompare).map((panel) => panel.id),
+]);
+
+/**
+ * The panels to ask for, given the slots in view.
+ *
+ * @param inView The ids of the slots on screen, or near it.
+ * @returns Those panels and the ones they draw from, with the page's own, without repeats.
+ */
+export function panelsToAsk(inView: Iterable<string>): string[] {
+  const names = new Set<string>(PAGE_PANELS);
+  for (const id of inView) {
+    names.add(id);
+    TRAFFIC_PANELS.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
+  }
+  return [...names];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Key figures
+// ---------------------------------------------------------------------------------------------
+
+/** One tile above the charts. */
+export interface KeyFigure {
+  /** The row's id. */
+  id: string;
+  /** What it is. */
+  label: string;
+  /** The number, in words when there is none. */
+  value: string;
+  /** The line under it: the change against the period before, or a note. */
+  note: string;
+}
+
+/** The six key figures, in the design's order. */
+export const KEY_FIGURES: readonly { id: string; label: string }[] = [
+  { id: 'availability', label: 'Availability' },
+  { id: 'requests_per_second', label: 'Requests per second' },
+  { id: 'worst_p99', label: 'Worst p99' },
+  { id: 'longest_wait', label: 'Longest wait in the queue' },
+  { id: 'peak_connections', label: 'Peak connections' },
+  { id: 'last_backup', label: 'Last backup' },
+];
+
+/**
+ * A figure against the period before, in the design's words.
+ *
+ * @param current The figure in this range.
+ * @param previous The figure in the range before.
+ * @param points Compare by difference (percentage points) rather than by ratio.
+ * @returns `"▲ 12% against previous"`, `"▼ 0.02 points against previous"`, `"▲ 4 times the
+ *   previous"`, `"same as previous"`, or `''` when there is nothing to compare with.
+ */
+export function againstPrevious(current: Reading | undefined, previous: Reading | undefined, points = false): string {
+  if (!isReading(current) || !isReading(previous)) return '';
+  if (points) {
+    const difference = current - previous;
+    if (Math.abs(difference) < 0.005) return 'same as previous';
+    return `${difference > 0 ? '▲' : '▼'} ${Math.abs(difference).toFixed(2)} points against previous`;
+  }
+  if (previous === 0) return current === 0 ? 'same as previous' : '';
+  const change = (current / previous - 1) * 100;
+  if (Math.abs(change) < 0.5) return 'same as previous';
+  if (change >= 300) return `▲ ${Math.round(current / previous)} times the previous`;
+  return `${change > 0 ? '▲' : '▼'} ${Math.abs(change).toFixed(0)}% against previous`;
+}
+
+/** A cell that holds a number, or `null`. */
+function numberCell(row: AnswerRow | undefined, column: string): number | null {
+  const cell = row?.cells[column];
+  return typeof cell === 'number' && Number.isFinite(cell) ? cell : null;
+}
+
+/**
+ * The six tiles above the charts.
+ *
+ * @param answer The `key_figures` panel's answer, or `undefined` before it arrives.
+ * @returns One tile per figure, always six: a figure without a reading says so.
+ */
+export function keyFigures(answer: PanelAnswer | undefined): KeyFigure[] {
+  const rows = new Map((answer?.rows ?? []).map((row) => [row.id, row]));
+  return KEY_FIGURES.map(({ id, label }) => {
+    const row = rows.get(id);
+    const value = numberCell(row, 'value');
+    const previous = numberCell(row, 'previous');
+    if (answer?.status === 'unavailable') return { id, label, value: 'Unavailable', note: '' };
+    if (value === null) return { id, label, value: NO_READING, note: '' };
+    switch (id) {
+      case 'availability':
+        return { id, label, value: `${value.toFixed(3)}%`, note: againstPrevious(value, previous, true) };
+      case 'requests_per_second':
+        return { id, label, value: OPS_FORMAT.n(value), note: againstPrevious(value, previous) };
+      case 'worst_p99':
+        return { id, label, value: OPS_FORMAT.ms(value), note: againstPrevious(value, previous) };
+      case 'longest_wait':
+        return { id, label, value: OPS_FORMAT.s(value), note: againstPrevious(value, previous) };
+      case 'peak_connections': {
+        const most = numberCell(row, 'of');
+        const text = most ? `${Math.round(value)} of ${Math.round(most)}` : String(Math.round(value));
+        return { id, label, value: text, note: againstPrevious(value, previous) };
+      }
+      default: {
+        const note = row?.cells.note;
+        return { id, label, value: `${OPS_FORMAT.s(value)} ago`, note: typeof note === 'string' ? note : '' };
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Charts
+// ---------------------------------------------------------------------------------------------
+
+/** The units the chart kit formats; anything else is a plain number. */
+const KIT_UNITS: ReadonlySet<string> = new Set(['n', 'ms', 's', 'pct', 'mbs', 'gb', 'mb', 'x', 'perSec']);
+
+/**
+ * A panel's unit as the chart kit knows it.
+ *
+ * @param unit The unit the monitor API named.
+ * @returns That unit, or `n`.
+ */
+export function kitUnit(unit: string | undefined): OpsUnit {
+  return unit && KIT_UNITS.has(unit) ? (unit as OpsUnit) : 'n';
+}
+
+/**
+ * A series panel's series, as a time chart draws them.
+ *
+ * @param spec The panel.
+ * @param answer Its answer.
+ * @returns The series, each with its colour.
+ */
+export function chartSeries(spec: PanelSpec, answer: PanelAnswer): TimeSeries[] {
+  return (answer.series ?? []).map((series) => ({
+    id: series.id,
+    name: series.name,
+    values: series.values,
+    previous: series.previous,
+    tone: spec.tones?.[series.id],
+  }));
+}
+
+/**
+ * The health strip's rows.
+ *
+ * @param answer The `service_health` panel's answer.
+ * @returns One row per service: 0 healthy, 1 slow, 2 failing, `null` not collected.
+ */
+export function healthRows(answer: PanelAnswer): HealthRow[] {
+  return (answer.series ?? []).map((series) => ({
+    name: series.name,
+    levels: series.values.map((value): HealthLevel => (!isReading(value) ? null : value >= 2 ? 2 : value >= 1 ? 1 : 0)),
+  }));
+}
+
+/**
+ * One series of another panel, when it is on the same times as this one.
+ *
+ * The health strip's readout and the heatmap's p99 line are drawn from the percentiles and the
+ * error rate. Both answers are on one grid when they were asked for together; when they were not
+ * (one is a refresh ahead of the other), there is no line rather than a shifted one.
+ *
+ * @param times The times of the panel that draws.
+ * @param other The other panel's answer.
+ * @param seriesId The series wanted.
+ * @returns Its values, or `null`.
+ */
+export function alignedSeries(
+  times: readonly number[] | undefined,
+  other: PanelAnswer | undefined,
+  seriesId: string,
+): Reading[] | null {
+  if (!times || other?.status !== 'ok' || !other.times) return null;
+  if (other.times.length !== times.length || other.times[0] !== times[0]) return null;
+  if (other.times[times.length - 1] !== times[times.length - 1]) return null;
+  return other.series?.find((series) => series.id === seriesId)?.values ?? null;
+}
+
+/**
+ * The timeline's events as every time chart marks them.
+ *
+ * @param answer The `timeline` panel's answer.
+ * @returns The marks, oldest first. A threshold crossing is drawn as an alert.
+ */
+export function eventMarks(answer: PanelAnswer | undefined): OpsEvent[] {
+  if (answer?.status !== 'ok') return [];
+  return (answer.events ?? []).map((event) => ({
+    t: event.t,
+    kind: event.kind === 'deploy' ? 'deploy' : event.kind === 'threshold' ? 'alert' : 'change',
+    label: event.note ? `${event.summary} (${event.note})` : event.summary,
+  }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The slowest routes
+// ---------------------------------------------------------------------------------------------
+
+/** One row of the slowest routes table, as text. */
+export interface RouteRow {
+  route: string;
+  perSecond: string;
+  p50: string;
+  p99: string;
+  /** The p99 over the range, for the sparkline. */
+  trend: Reading[];
+  /** The trend in words, for a reader who cannot see the line. */
+  trendWords: string;
+  against: string;
+  errors: string;
+  statements: string;
+}
+
+/**
+ * The slowest routes, as the table prints them.
+ *
+ * @param answer The `slowest_routes` panel's answer.
+ * @returns One row per route, slowest first.
+ */
+export function routeRows(answer: PanelAnswer): RouteRow[] {
+  const seconds = answer.start !== undefined && answer.end !== undefined ? (answer.end - answer.start) / 1000 : 0;
+  const text = (unit: OpsUnit, value: number | null) => (value === null ? NO_READING : OPS_FORMAT[unit](value));
+  return (answer.rows ?? []).map((row) => {
+    const requests = numberCell(row, 'requests');
+    const p99 = numberCell(row, 'p99');
+    const before = numberCell(row, 'p99_previous');
+    const trend = row.trend ?? [];
+    const read = trend.filter(isReading);
+    const change = againstPrevious(p99, before).replace(' against previous', '');
+    return {
+      route: String(row.cells.route ?? row.id),
+      perSecond: requests === null || !(seconds > 0) ? NO_READING : (requests / seconds).toFixed(1),
+      p50: text('ms', numberCell(row, 'p50')),
+      p99: text('ms', p99),
+      trend,
+      trendWords: read.length
+        ? `p99 from ${OPS_FORMAT.ms(read[0])} to ${OPS_FORMAT.ms(read[read.length - 1])}, highest ${OPS_FORMAT.ms(Math.max(...read))}`
+        : 'no readings',
+      against: p99 !== null && before === null ? 'New in this range' : change || NO_READING,
+      errors: text('pct', numberCell(row, 'errors')),
+      statements: text('n', numberCell(row, 'statements')),
+    };
+  });
+}
+
+/**
+ * A sparkline's path: the values across a box, broken at every gap.
+ *
+ * @param values The values; `null` is a gap.
+ * @param width The box's width.
+ * @param height The box's height.
+ * @returns The path's `d`, or `''` with nothing to draw.
+ */
+export function sparkPath(values: readonly Reading[], width: number, height: number): string {
+  const read = values.filter(isReading);
+  if (read.length === 0) return '';
+  const top = Math.max(...read) || 1;
+  const x = (i: number) => (values.length > 1 ? 1 + (i / (values.length - 1)) * (width - 2) : width / 2);
+  const y = (v: number) => height - 2 - (Math.max(0, v) / top) * (height - 4);
+  let d = '';
+  let open = false;
+  values.forEach((value, i) => {
+    if (!isReading(value)) {
+      open = false;
+      return;
+    }
+    const lone = !open && !isReading(values[i + 1]);
+    d += `${open ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}${lone ? 'h0' : ''}`;
+    open = true;
+  });
+  return d;
+}
+
+// ---------------------------------------------------------------------------------------------
+// States
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Whether the metrics database is down: every panel that reads it says it is unavailable.
+ *
+ * One panel alone that is unavailable says so in its own frame; the banner is for the day
+ * nothing can be drawn.
+ *
+ * @param answers The answers the page holds.
+ * @returns The reason in the monitor API's words, or `null` when at least one panel answered.
+ */
+export function metricsDatabaseDown(answers: Iterable<PanelAnswer | undefined>): string | null {
+  let detail: string | null = null;
+  let asked = 0;
+  for (const answer of answers) {
+    if (!answer || answer.kind === 'events') continue;
+    asked++;
+    if (answer.status !== 'unavailable') return null;
+    detail ??= answer.detail ?? 'The metrics database did not answer.';
+  }
+  return asked > 0 ? detail : null;
+}
+
+/** Under this share of answered collections, a service counts as not collected. */
+const COLLECTED_AT_LEAST = 50;
+
+/**
+ * The services the metrics database is not collecting at the end of the range.
+ *
+ * A service is named when the last two times of the range both hold no collection of it, or one
+ * that mostly failed. Each time covers at least four collections, so one late reading is not an
+ * outage. When nothing at all was collected in the range, nobody is named: there is nothing to
+ * tell a stopped service from a new installation by.
+ *
+ * @param answer The `collectors` panel's answer.
+ * @returns The services' names, in the design's order; empty when all answer or nothing is known.
+ */
+export function servicesNotCollected(answer: PanelAnswer | undefined): string[] {
+  if (answer?.status !== 'ok' || !answer.series?.length) return [];
+  const series = answer.series;
+  if (!series.some((each) => each.values.some(isReading))) return [];
+  const last = series[0].values.length - 1;
+  const checked = last > 0 ? [last - 1, last] : [last];
+  return series
+    .filter((each) =>
+      checked.every((i) => {
+        const value = each.values[i];
+        return !isReading(value) || value < COLLECTED_AT_LEAST;
+      }),
+    )
+    .map((each) => each.name);
+}
+
+/**
+ * A list of names as a sentence reads them.
+ *
+ * @param names The names.
+ * @returns `"REST"`, `"REST and Mock"`, `"REST, Mock and Worker"`.
+ */
+export function listInWords(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}

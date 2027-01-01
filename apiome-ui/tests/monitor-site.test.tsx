@@ -1,6 +1,7 @@
 /**
  * The monitor site's screens (OPS-1.26, #8383): the gate (`src/app/monitor/layout.tsx`), the
- * password screen and the page behind it.
+ * password screen and the page behind it, which is the Operations page (OPS-1.8, #8179;
+ * `tests/monitor-operations.test.tsx` covers what it draws).
  *
  * The sign-in screen is captured for the docs (`apiome-docs/screens.json`, `monitor-sign-in`) from
  * the dump this suite writes:
@@ -48,7 +49,8 @@ beforeEach(() => {
   mockSignedIn.value = false;
   mockRefresh.mockClear();
   mockNotFound.mockClear();
-  mockFetch = jest.fn<typeof fetch>();
+  // The page behind the gate asks for its panels as soon as it is shown; by default nothing answers.
+  mockFetch = jest.fn<typeof fetch>(() => new Promise<Response>(() => undefined));
   global.fetch = mockFetch as unknown as typeof fetch;
 });
 
@@ -108,12 +110,14 @@ describe('the password screen', () => {
 });
 
 describe('the site', () => {
-  it('says nothing is collected yet, and has no control that writes but sign-out', async () => {
-    mockFetch.mockResolvedValue(answer(200, { success: true }));
+  it('is the Operations page, and has no control that writes but sign-out', async () => {
+    mockFetch.mockResolvedValue(answer(200, { success: true, panels: [] }));
     const { container } = render(<MonitorPage />);
-    expect(screen.getByTestId('monitor-empty')).toHaveTextContent('Nothing is collected yet.');
+    expect(screen.getByRole('heading', { level: 1, name: 'Apiome operations' })).toBeInTheDocument();
+    expect(await screen.findByTestId('monitor-traffic')).toBeInTheDocument();
     expect(container.querySelectorAll('form, input, textarea, select')).toHaveLength(0);
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign out']);
+    // Every request the page makes on its own is a read.
+    expect(mockFetch.mock.calls.every(([, init]) => !init?.method)).toBe(true);
 
     await userEvent.click(screen.getByRole('button', { name: /sign out/i }));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());

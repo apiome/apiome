@@ -12,9 +12,10 @@ at **`/monitor`** on the apiome-ui host, separate from the app and from the
 [admin console](./admin-console.mdx): it has its own password and its own session, and it is
 **read-only**. Nothing can be changed there; the only things it writes are signing in and signing out.
 
-Until the dashboards arrive, the site shows one line: *Nothing is collected yet.* The API they will
-read is there already: [The monitor API](./operating-apiome.mdx#the-monitor-api) answers named panels
-from the metrics history, for this site's session only.
+Its first page is the **Operations** dashboard: six key figures, the health of seven services and
+Traffic. [Read the Operations dashboard](./operations-dashboard.mdx) says what each panel shows. The
+page reads [the monitor API](./operating-apiome.mdx#the-monitor-api), which answers named panels from
+the metrics history, for this site's session only. The Adoption dashboard comes later.
 
 ## Sign in
 
@@ -22,7 +23,7 @@ from the metrics history, for this site's session only.
 
 1. **Browse to `/monitor`.** With no session, the **Monitor** card opens.
 2. **Type the monitor password** in **Monitor password**: the value of `MONITOR_PASSWORD`.
-3. **Click “Open the monitor”.** The site opens.
+3. **Click “Open the monitor”.** The Operations dashboard opens.
 
 A wrong password reads *Invalid password*. Wrong guesses are limited as on the admin console, and
 either limit refuses sign-in for 15 minutes with *Too many failed attempts. Try again later.*:

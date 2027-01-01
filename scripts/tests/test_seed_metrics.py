@@ -184,6 +184,34 @@ class SeedMetricsUploadTest(unittest.TestCase):
         self.assertEqual(len(lines), len(_lines(0.05)))
         self.assertEqual(json.loads(lines[0])["metric"]["__name__"], "up")
 
+    def test_a_slow_route_is_one_minute_of_one_new_route_and_no_history(self) -> None:
+        _Database.received, _Database.paths = [], []
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Database)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        route = "/v1/reports/{report_id}/render"
+        self.assertEqual(seed_metrics.main(["--url", url, "--slow-route", route, "--end", str(END)]), 0)
+        written = [json.loads(line) for line in b"".join(_Database.received).splitlines()]
+        self.assertEqual({line["metric"]["route"] for line in written}, {route})
+        self.assertEqual({line["metric"]["job"] for line in written}, {"rest"})
+        # Not a route of the history: its totals start at zero.
+        self.assertNotIn(route, {row[0] for row in seed_metrics.REST_ROUTES})
+        for line in written:
+            self.assertEqual(line["timestamps"][0], (END - 60) * 1000)
+            self.assertEqual(line["timestamps"][-1], END * 1000)
+            self.assertEqual(line["values"][0], 0)
+            self.assertEqual(line["values"], sorted(line["values"]))
+        buckets = {
+            line["metric"]["le"]: line["values"][-1]
+            for line in written
+            if line["metric"]["__name__"].endswith("_bucket")
+        }
+        self.assertEqual(set(buckets), {f"{upper:g}" for upper in seed_metrics.DURATION_BUCKETS} | {"+Inf"})
+        # Nine in ten took more than 5.12 seconds, and none more than 10.24.
+        self.assertEqual((buckets["2.56"], buckets["5.12"], buckets["10.24"], buckets["+Inf"]), (0, 4, 40, 40))
+
     def test_a_database_that_is_not_there_is_one_message(self) -> None:
         self.assertEqual(seed_metrics.main(["--url", "http://127.0.0.1:1", "--days", "0.01", "--interval", "60"]), 1)
 

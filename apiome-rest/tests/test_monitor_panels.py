@@ -293,6 +293,9 @@ _PUBLISHED = {
     "apiome_http_request_duration_seconds_count",
     "apiome_http_requests_in_flight",
     "apiome_http_request_sql_statements_bucket",
+    "apiome_http_sql_statements_total",
+    "apiome_db_pool_connections_in_use",
+    "apiome_db_pool_connections_max",
     "apiome_mcp_sessions_open",
     "apiome_mock_streams_open",
     "apiome_auth_sign_ins_total",
@@ -627,12 +630,123 @@ def test_key_figures_are_worked_out_over_the_range_and_the_one_before():
     assert cells["longest_wait"]["value"] == 40.0
     assert cells["worst_p99"]["value"] > 5000
     assert cells["availability"]["previous"] == pytest.approx(99.0)
-    assert [column["id"] for column in body["columns"]] == ["figure", "value", "previous"]
+    assert [column["id"] for column in body["columns"]] == ["figure", "value", "previous", "of", "note"]
     assert body["previous_offset"] == 3_600_000
     # Without compare there is no column for the range before.
     alone = _answer(fake, "key_figures")
-    assert [column["id"] for column in alone["columns"]] == ["figure", "value"]
+    assert [column["id"] for column in alone["columns"]] == ["figure", "value", "of", "note"]
     assert "previous" not in alone["rows"][0]["cells"] and "previous_offset" not in alone
+
+
+def test_peak_connections_are_the_most_held_at_once_out_of_the_most_allowed():
+    fake = FakeStore()
+
+    def held(window: TimeWindow) -> List[SeriesData]:
+        points = {window.start + i * window.step: float(10 + i % 7) for i in range(window.count)}
+        return [SeriesData({}, points)]
+
+    fake.data["apiome_db_pool_connections_in_use"] = held
+    fake.data["apiome_db_pool_connections_max"] = _flat({}, 40.0)
+    cells = {row["id"]: row["cells"] for row in _answer(fake, "key_figures")["rows"]}
+    assert cells["peak_connections"] == {"figure": "Peak connections", "value": 16.0, "of": 40.0}
+    # With no limit set (0) there is nothing to be out of.
+    fake.data["apiome_db_pool_connections_max"] = _flat({}, 0.0)
+    assert _answer(fake, "key_figures")["rows"][4]["cells"]["of"] is None
+
+
+def test_the_last_backup_is_read_from_the_manifests_and_never_fails_the_figures():
+    fake = FakeStore()
+    fake.data["apiome_jobs_oldest_waiting_seconds"] = _flat({"kind": "import"}, 12.0)
+    read = lambda: {"age_seconds": 25_920.0, "missed_nights": 1, "days": 30}  # noqa: E731
+    body = _answer(fake, "key_figures", read_backups=read)
+    assert [row["id"] for row in body["rows"]] == [
+        "availability",
+        "requests_per_second",
+        "worst_p99",
+        "longest_wait",
+        "peak_connections",
+        "last_backup",
+    ]
+    assert body["rows"][5] == {
+        "id": "last_backup",
+        "unit": "s",
+        "cells": {"figure": "Last backup", "value": 25_920.0, "note": "1 night missed in 30"},
+    }
+
+    def broken() -> Dict[str, object]:
+        raise OSError("the backup directory is gone")
+
+    for reader in (broken, lambda: {"age_seconds": None, "missed_nights": 0, "days": 30}, None):
+        body = _answer(fake, "key_figures", read_backups=reader)
+        assert body["status"] == "ok"
+        assert body["rows"][5]["cells"] == {"figure": "Last backup", "value": None}
+    # A backup alone is not a reading of the range: without metrics there is still no data.
+    assert _answer(FakeStore(), "key_figures", read_backups=read)["status"] == "no_data"
+
+
+def test_the_error_budget_is_what_is_left_of_one_failure_in_a_thousand():
+    fake = FakeStore()
+    fake.data["apiome_http_request_duration_seconds_count"] = _both(
+        _flat({"status_class": "2xx"}, 99_950.0), _flat({"status_class": "5xx"}, 50.0)
+    )
+    body = _answer(fake, "error_budget")
+    # 50 of 100,000 failed where 100 may: half the budget is left.
+    assert body["series"][0]["values"][0] == pytest.approx(50.0)
+    assert body["unit"] == "pct" and "[2592000s]" in fake.asked[0]
+    burn = _answer(fake, "error_budget_burn")
+    assert [series["id"] for series in burn["series"]] == ["hour", "six_hours"]
+    assert burn["series"][0]["values"][0] == pytest.approx(0.5)
+    assert burn["unit"] == "x" and burn["limit"] == {"value": 14.4, "label": "Page someone at"}
+
+
+def test_the_error_budget_is_never_under_nothing_and_full_without_a_failure():
+    fake = FakeStore()
+    fake.data["apiome_http_request_duration_seconds_count"] = _both(
+        _flat({"status_class": "2xx"}, 900.0), _flat({"status_class": "5xx"}, 100.0)
+    )
+    assert _answer(fake, "error_budget")["series"][0]["values"][0] == 0.0
+    assert _answer(fake, "error_budget_burn")["series"][1]["values"][0] == pytest.approx(100.0)
+    fake.data["apiome_http_request_duration_seconds_count"] = _flat({"status_class": "2xx"}, 900.0, skip=range(3))
+    values = _answer(fake, "error_budget")["series"][0]["values"]
+    # No request, no budget to speak of: a gap, not a full budget.
+    assert values[:4] == [None, None, None, 100.0]
+
+
+def test_collectors_are_the_share_of_collections_each_service_answered():
+    fake = FakeStore()
+    fake.data["up"] = _both(_flat({"job": "rest"}, 1.0), _flat({"job": "mock"}, 0.0, skip=range(2)))
+    body = _answer(fake, "collectors")
+    by_id = {series["id"]: series["values"] for series in body["series"]}
+    assert [series["name"] for series in body["series"]][:3] == ["UI", "Browse", "REST"]
+    assert by_id["rest"][0] == 100.0 and by_id["mock"][:3] == [None, None, 0.0]
+    # A service the metrics database has never collected is a gap from end to end.
+    assert set(by_id["studio"]) == {None}
+
+
+def test_slowest_routes_carry_their_p99_over_time_and_their_statements():
+    fake = FakeStore()
+    samples = []
+    for upper in ("0.02", "1.28", "+Inf"):
+        samples.append(Sample({"route": "/v1/slow", "le": upper}, {"0.02": 20.0}.get(upper, 100.0)))
+    fake.samples["apiome_http_request_duration_seconds_bucket"] = samples
+    fake.samples["apiome_http_sql_statements_total"] = [Sample({"route": "/v1/slow"}, 1_250.0)]
+    fake.data["apiome_http_request_duration_seconds_bucket"] = _both(
+        _flat({"route": "/v1/slow", "le": "0.02"}, 20.0, skip=range(2)),
+        _flat({"route": "/v1/slow", "le": "1.28"}, 100.0, skip=range(2)),
+        _flat({"route": "/v1/slow", "le": "+Inf"}, 100.0, skip=range(2)),
+        _flat({"route": "/v1/other", "le": "+Inf"}, 100.0),
+    )
+    window = _window(6 * 3600, 120)
+    row = _answer(fake, "slowest_routes", window)["rows"][0]
+    assert row["cells"]["statements"] == 12.5
+    # About 24 points whatever the range, ending where the range ends; a gap stays a gap.
+    assert len(row["trend"]) == 23
+    assert row["trend"][:2] == [None, None] and row["trend"][2] == row["cells"]["p99"]
+    trend_query = [expr for expr in fake.asked if "by (route, le)" in expr and "[960s]" in expr]
+    assert len(trend_query) == 1
+    # A route without statements counted has none to show, not zero.
+    del fake.samples["apiome_http_sql_statements_total"]
+    assert _answer(fake, "slowest_routes", window)["rows"][0]["cells"]["statements"] is None
 
 
 def test_slowest_routes_are_ranked_by_p99():

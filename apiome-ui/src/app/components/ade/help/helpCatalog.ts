@@ -2843,6 +2843,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['MONITOR_PASSWORD', 'MONITOR_SESSION_SECRET', 'operations', 'dashboards', 'read-only'],
   },
   {
+    id: 'operations-dashboard',
+    title: 'Read the Operations dashboard',
+    summary: 'The six key figures, the health of seven services and Traffic on the monitor site.',
+    page: 'apiome-docs/docs/admin/operations-dashboard.mdx',
+    section: 'reference',
+    keywords: ['/monitor', 'service health', 'traffic', 'p99', 'heatmap', 'error budget', 'slowest routes', 'zoom', 'compare'],
+  },
+  {
     id: 'users',
     title: 'Users',
     summary: 'Create accounts, assign licenses and disable or delete users.',

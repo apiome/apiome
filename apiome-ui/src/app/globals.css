@@ -16,6 +16,11 @@
  */
 @source "../";
 @source "../../lib";
+/* The chart tones build their classes from a role's name (`text-${role}` in
+   `ui/mcp/charts/chartTokens.ts`), which the scan cannot see. Every role but
+   rose is also spelled out somewhere else; rose is spelled here, or a `pink`
+   series is drawn with no colour of its own (OPS-1.8, #8179). */
+@source inline("{text,fill,stroke}-rose");
 
 /* Configure dark mode to use .dark class on html element */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -53706,6 +53711,230 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   fill: currentColor;
   fill-opacity: 0.18;
   stroke: none;
+}
+
+/* ---- The Operations page (OPS-1.8, #8179) ------------------------------------
+   `/monitor`, built like `docs/mockups/ops-dashboard/index.html`: a title, a
+   sticky bar of controls, the key figures, then sections of panels edge to edge.
+   Nothing scrolls sideways from 360 px up: the bar and the tiles wrap, and a
+   table scrolls inside its own panel. */
+
+.ops-page {
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--bg-canvas);
+  color: var(--fg);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+}
+
+.ops-page__header,
+.ops-page__main,
+.ops-page__nav,
+.ops-page__opening {
+  padding-inline: max(16px, 1.4vw);
+}
+
+.ops-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding-top: 18px;
+}
+
+.ops-page__heading {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.ops-page__title {
+  margin: 0;
+  font-size: var(--fs-4xl);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.ops-page__lede {
+  max-width: 80ch;
+  margin: 6px 0 0;
+  color: var(--fg-muted);
+}
+
+.ops-page__guide {
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.ops-page__guide:hover {
+  text-decoration: underline;
+}
+
+.ops-page__opening {
+  margin: 0;
+  padding-block: var(--space-6);
+  color: var(--fg-muted);
+}
+
+.ops-page__nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding-block: 10px;
+  background: var(--bg-canvas);
+}
+
+.ops-page__live {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What is wrong, in words, under the controls. The bar is tinted and bordered,
+   and says what it is: never colour alone. */
+.ops-page__banner {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn-fg);
+  font-weight: 500;
+}
+
+.ops-page__banner--down {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-fg);
+}
+
+.ops-page__main {
+  padding-bottom: var(--space-8);
+}
+
+.ops-page__section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 26px 0 8px;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  scroll-margin-top: 118px;
+}
+
+.ops-page__section small {
+  color: var(--fg-muted);
+  font-size: var(--fs-md);
+  font-weight: 400;
+}
+
+/* Key figures: one tile each, as many across as fit. */
+.ops-kpi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 2px;
+  margin: 0 0 2px;
+}
+
+.ops-kpi__tile {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+}
+
+.ops-kpi__label {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.ops-kpi__value {
+  margin: 0;
+  font-size: 1.5625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-kpi__note {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+/* A panel's place in the grid. The slot is the grid item, so it can be watched
+   for coming into view whatever it holds; the panel inside fills it. */
+.ops-slot {
+  grid-column: span 4;
+  display: flex;
+  min-width: 0;
+}
+
+.ops-slot > .ops-panel {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.ops-slot--w3 { grid-column: span 3; }
+.ops-slot--w6 { grid-column: span 6; }
+.ops-slot--w8 { grid-column: span 8; }
+.ops-slot--w12 { grid-column: span 12; }
+
+@media (width <= 1000px) {
+  .ops-slot,
+  .ops-slot--w3 { grid-column: span 6; }
+  .ops-slot--w6,
+  .ops-slot--w8,
+  .ops-slot--w12 { grid-column: span 12; }
+}
+
+@media (width <= 620px) {
+  .ops-grid > .ops-slot { grid-column: span 12; }
+}
+
+/* A panel with words instead of a chart: loading, no reading yet, unavailable. */
+.ops-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.ops-state--unavailable {
+  color: var(--danger-fg);
+}
+
+/* The slowest routes: the table is the panel. */
+.ops-routes {
+  /* The scroll box holds the words written for screen readers beside each
+     sparkline; without it they would widen the page. */
+  position: relative;
+  max-height: none;
+  margin-top: var(--space-1);
+}
+
+.ops-spark {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.ops-spark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* The toolbar every chart answers to. */
