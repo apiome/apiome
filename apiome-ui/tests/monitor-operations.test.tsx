@@ -4,13 +4,15 @@
  * `tests/monitor-operations-model.test.ts` pins the arithmetic. This suite pins what the page does,
  * through the DOM and a stand-in for `GET /api/monitor/batch`:
  *
- *   - the six key figures, the health strip with its events and the Traffic panels, in the
+ *   - the seven key figures, the health strip with its events and the Traffic panels, in the
  *     design's order;
  *   - Jobs and Database (OPS-1.9, #8180): their panels in the design's order, limit lines at the value
  *     the answer carries, one cursor across every section, a stopped worker, no failure to count;
  *   - Machines and storage, and Safety net (OPS-1.10, #8181): their panels in the design's order, the disk
  *     forecast with its range and the 30 days it is asked for in every view, a missed night, the last
  *     practised restore, and a certificate under 30 days marked with an icon and words;
+ *   - the added panels (OPS-1.20, #8193): requests by client, webhook deliveries, leases that ran out, the
+ *     alert rules with a quiet row for one that never fired, and the buttons that jump to a section;
  *   - **a copied address opens the same range and zoom**, and the address follows the view;
  *   - **panels out of view are not asked for**;
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
@@ -134,7 +136,7 @@ afterEach(() => {
 });
 
 describe('the page', () => {
-  it('shows six key figures, each with its change against the period before', async () => {
+  it('shows seven key figures, each with its change against the period before', async () => {
     await open();
     await settle();
     const tiles = within(screen.getByTestId('monitor-key-figures'));
@@ -144,12 +146,14 @@ describe('the page', () => {
       'Worst p99',
       'Longest wait in the queue',
       'Peak connections',
+      'Alerts firing',
       'Last backup',
     ]);
     expect(tiles.getByText('99.912%')).toBeInTheDocument();
     expect(tiles.getByText('▲ 6 times the previous')).toBeInTheDocument();
     expect(tiles.getByText('37 of 40')).toBeInTheDocument();
     expect(tiles.getByText('7.2 h ago')).toBeInTheDocument();
+    expect(tiles.getByText('Certificate under 30 days')).toBeInTheDocument();
     expect(tiles.getByText('1 night missed in 30')).toBeInTheDocument();
   });
 
@@ -164,6 +168,7 @@ describe('the page', () => {
       'Latency percentiles',
       'Requests per second by result',
       'Error rate (5xx)',
+      'Requests per second by client',
       'Error budget left, 30 days at 99.9%',
       'How fast the budget is burning',
       'Requests in flight by service',
@@ -242,7 +247,7 @@ describe('Jobs and Database', () => {
       'Jobs worker, scheduler and queue',
       'Database PostgreSQL',
       'Machines and storage each container against its limit',
-      'Safety net backups, certificates and the public edge',
+      'Safety net alerts, backups, certificates and the public edge',
     ]);
     expect(headings('monitor-jobs')).toEqual([
       'Waiting jobs by type',
@@ -252,6 +257,8 @@ describe('Jobs and Database', () => {
       'Finished per minute by outcome',
       'Scheduler lag',
       'Failures by format and stage',
+      'Webhook deliveries per minute by outcome',
+      'Jobs whose lease ran out, per hour',
     ]);
     expect(headings('monitor-database')).toEqual([
       'Connections by service',
@@ -294,7 +301,7 @@ describe('Jobs and Database', () => {
         .getAllByTestId('ops-cursor')
         .map((line) => (line.getAttribute('d') ?? '').split(' ')[0]);
     // Every chart; the matrix is a table of the whole range and has no time.
-    expect(marked('monitor-jobs')).toEqual(Array(6).fill(mark));
+    expect(marked('monitor-jobs')).toEqual(Array(8).fill(mark));
     expect(marked('monitor-database')).toEqual(Array(8).fill(mark));
   });
 
@@ -369,6 +376,7 @@ describe('Machines and storage, and Safety net', () => {
       'Network at the proxy',
     ]);
     expect(headings('monitor-safety')).toEqual([
+      'Alerts firing',
       'Backups, last 30 nights',
       'Certificate days left',
       'Refused at the proxy, per minute',
@@ -543,6 +551,116 @@ describe('Machines and storage, and Safety net', () => {
   });
 });
 
+describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
+  const panel = (name: string) => screen.getByTestId(`monitor-panel-${name}`);
+  const legend = (name: string) =>
+    within(within(panel(name)).getByRole('group', { name: /^Series in/ }))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+
+  it('stacks requests by client and webhook deliveries by outcome, and draws the lease alert', async () => {
+    await open();
+    await settle();
+    expect(legend('requests_by_client')).toEqual(['Web app', 'MCP agents', 'API keys', 'CI actions', 'Command line']);
+    expect(panel('requests_by_client').querySelectorAll('.ops-legend__swatch--box')).toHaveLength(5);
+    expect(legend('webhook_deliveries')).toEqual(['Delivered', 'Retried', 'Gave up']);
+    expect(panel('webhook_deliveries').querySelectorAll('.ops-legend__swatch--box')).toHaveLength(3);
+    expect(within(panel('job_lease_expiries')).getByText('Alert 5')).toBeInTheDocument();
+    expect(legend('error_budget_burn')).toEqual(['Over the last hour', 'Over the last 6 hours']);
+  });
+
+  /** The state of each block in each rule's row, by the rule's name. */
+  const ruleRows = () =>
+    Object.fromEntries(
+      [...panel('alerts_firing').querySelectorAll('.ops-strip__name')].map((name) => [
+        name.textContent,
+        [...name.parentElement!.querySelectorAll('.ops-strip__block')].map((block) => block.getAttribute('class')!.split('--')[1]),
+      ]),
+    );
+
+  it('draws one row a rule, and a rule that never fired as a quiet row', async () => {
+    await open('?range=1h');
+    await settle();
+    const rows = ruleRows();
+    expect(Object.keys(rows)).toEqual([
+      'Database unreachable',
+      'Job waiting over 7 min',
+      'Job leases expiring',
+      'Scheduler lag over 4 min',
+      'No worker answering',
+      'p99 over 1 s',
+      '5xx over 1%',
+      'Disk over 90%',
+      'Certificate under 30 days',
+      'Backup missed',
+    ]);
+    // Quiet all along. Only the last minute, which is not worked out yet, is an outline.
+    expect(rows['Disk over 90%']).toEqual([...Array(59).fill('quiet'), 'gap']);
+    expect(rows['p99 over 1 s']).toContain('fail');
+    expect(rows['Certificate under 30 days']).toContain('warn');
+    expect(panel('alerts_firing')).toHaveTextContent('Flat line: quietThin block: warningTall block: firing');
+    // The events are listed once, under the health strip.
+    expect(within(panel('alerts_firing')).queryAllByRole('definition')).toHaveLength(0);
+  });
+
+  it('keeps every rule’s row when none ever fired, and counts none', async () => {
+    world.alerts_firing.series!.forEach((rule) => (rule.values = rule.values.map(() => 0)));
+    await open('?range=1h');
+    await settle();
+    const rows = Object.values(ruleRows());
+    expect(rows).toHaveLength(10);
+    rows.forEach((states) => expect(new Set(states)).toEqual(new Set(['quiet'])));
+    const tile = document.querySelector('[data-figure="alerts_firing"]');
+    expect(tile).toHaveTextContent('Alerts firing0none');
+  });
+
+  it('still says the metrics database is down when the alert rules are read from PostgreSQL', async () => {
+    for (const name of Object.keys(world)) {
+      if (name === 'timeline' || name === 'alerts_firing') continue;
+      world[name] = { panel: name, kind: world[name].kind, status: 'unavailable', detail: 'The metrics database did not answer.' };
+    }
+    await open();
+    await settle();
+    expect(screen.getByTestId('monitor-database-down')).toBeInTheDocument();
+    expect(panel('alerts_firing')).not.toHaveAttribute('data-state');
+  });
+
+  it('jumps to each section, under the bar, and takes the focus along', async () => {
+    const jumped: Element[] = [];
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Element.prototype.scrollIntoView = function (this: Element) {
+      jumped.push(this);
+    };
+    const tall = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.tagName === 'NAV' ? 150 : 0;
+      },
+    });
+    try {
+      await open('?range=24h');
+      await settle();
+      const buttons = within(screen.getByRole('group', { name: 'Go to section' })).getAllByRole('button');
+      expect(buttons.map((button) => button.textContent)).toEqual(['Traffic', 'Jobs', 'Database', 'Machines and storage', 'Safety net']);
+      for (const button of buttons) {
+        fireEvent.click(button);
+        const heading = screen.getByRole('heading', { level: 2, name: new RegExp(`^${button.textContent} `) });
+        expect(jumped[jumped.length - 1]).toBe(heading);
+        expect(heading).toHaveFocus();
+        expect(heading.style.scrollMarginTop).toBe('158px');
+      }
+      expect(jumped).toHaveLength(5);
+      // The view, and the address that holds it, stay as they are.
+      expect(window.location.search).toBe('?range=24h');
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', tall);
+      if (scroll) Object.defineProperty(Element.prototype, 'scrollIntoView', scroll);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+});
+
 describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
@@ -560,11 +678,13 @@ describe('what is asked for', () => {
     expect(always.get('range')).toBe('6h');
     expect(charts.get('compare')).toBeNull();
     expect(charts.getAll('panel')).toEqual([
+      'alerts_firing',
       'service_health',
       'error_rate',
       'latency_percentiles',
       'response_time_heatmap',
       'requests_by_result',
+      'requests_by_client',
       'error_budget',
       'error_budget_burn',
       'requests_in_flight',
@@ -577,6 +697,8 @@ describe('what is asked for', () => {
       'jobs_finished',
       'scheduler_lag',
       'failures_by_stage',
+      'webhook_deliveries',
+      'job_lease_expiries',
       'connections_by_service',
       'statement_time',
       'lock_waits',
@@ -620,25 +742,25 @@ describe('what is asked for', () => {
     const slot = (name: string) => watched.find((node) => node.getAttribute('data-panel') === name)!;
     act(() => report([{ target: slot('key_figures'), isIntersecting: true }, { target: slot('error_rate'), isIntersecting: true }]));
     await settle();
-    expect(asked().slice(3)).toEqual(['key_figures', 'error_rate']);
+    expect(asked().slice(3)).toEqual(['key_figures', 'alerts_firing', 'error_rate']);
     expect(screen.getByTestId('monitor-panel-open_streams')).toHaveAttribute('data-state', 'loading');
     expect(asked()).not.toContain('slowest_routes');
 
     // Scrolled down: the routes come into view, and what left it is not asked for again.
     act(() => report([{ target: slot('error_rate'), isIntersecting: false }, { target: slot('slowest_routes'), isIntersecting: true }]));
     await settle();
-    expect(asked().slice(5)).toEqual(['slowest_routes']);
+    expect(asked().slice(6)).toEqual(['slowest_routes']);
     // Whether PostgreSQL answers is asked every 15 seconds; the rest of a six-hour view every 30.
     await act(async () => {
       jest.advanceTimersByTime(15_000);
     });
     await settle();
-    expect(asked().slice(6)).toEqual(['database']);
+    expect(asked().slice(7)).toEqual(['database']);
     await act(async () => {
       jest.advanceTimersByTime(15_000);
     });
     await settle();
-    expect(asked().slice(7).sort()).toEqual(['collectors', 'database', 'key_figures', 'slowest_routes', 'timeline']);
+    expect(asked().slice(8).sort()).toEqual(['alerts_firing', 'collectors', 'database', 'key_figures', 'slowest_routes', 'timeline']);
   });
 });
 
@@ -812,7 +934,7 @@ describe('states', () => {
     const panel = screen.getByTestId('monitor-panel-latency_percentiles');
     expect(panel).toHaveAttribute('data-state', 'loading');
     expect(within(panel).getByText('Loading…')).toHaveStyle({ minHeight: '270px' });
-    expect(within(screen.getByTestId('monitor-key-figures')).getAllByText('Loading…')).toHaveLength(6);
+    expect(within(screen.getByTestId('monitor-key-figures')).getAllByText('Loading…')).toHaveLength(7);
     expect(panel.closest('[data-panel]')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('monitor-live')).toHaveTextContent('Live');
   });
@@ -820,12 +942,13 @@ describe('states', () => {
   it('says a panel has no readings yet, and leaves the others drawn', async () => {
     world.open_streams = { panel: 'open_streams', kind: 'series', status: 'no_data', times: ANSWER_TIMES, series: [] };
     world.key_figures = { panel: 'key_figures', kind: 'table', status: 'no_data', rows: [] };
+    world.alerts_firing = { panel: 'alerts_firing', kind: 'series', status: 'no_data', times: ANSWER_TIMES, series: [] };
     await open();
     await settle();
     const panel = screen.getByTestId('monitor-panel-open_streams');
     expect(panel).toHaveAttribute('data-state', 'no-data');
     expect(within(panel).getByRole('status')).toHaveTextContent('No readings in this range yet.');
-    expect(within(screen.getByTestId('monitor-key-figures')).getAllByText('No reading')).toHaveLength(6);
+    expect(within(screen.getByTestId('monitor-key-figures')).getAllByText('No reading')).toHaveLength(7);
     expect(within(screen.getByTestId('monitor-panel-error_rate')).getByRole('img')).toBeInTheDocument();
     expect(screen.queryByTestId('monitor-database-down')).not.toBeInTheDocument();
   });
@@ -860,7 +983,7 @@ describe('states', () => {
     const panel = screen.getByTestId('monitor-panel-latency_percentiles');
     expect(panel).toHaveAttribute('data-state', 'unavailable');
     expect(within(panel).getByRole('status')).toHaveTextContent('Unavailable. The metrics database did not answer.');
-    expect(within(screen.getByTestId('monitor-key-figures')).getAllByText('Unavailable')).toHaveLength(6);
+    expect(within(screen.getByTestId('monitor-key-figures')).getAllByText('Unavailable')).toHaveLength(7);
     // The services are not blamed for what the database cannot say.
     expect(screen.queryByTestId('monitor-not-collected')).not.toBeInTheDocument();
 
@@ -1041,7 +1164,7 @@ describe('PostgreSQL unreachable', () => {
     expect(fed.getByText('No readings')).toBeInTheDocument();
     expect(fed.getByRole('img').getAttribute('aria-label')).toMatch(/no readings since \d\d:\d\d: PostgreSQL did not answer/);
     expect(within(screen.getByTestId('monitor-panel-error_rate')).queryByText('No readings')).not.toBeInTheDocument();
-    expect(screen.getAllByText('No readings')).toHaveLength(12);
+    expect(screen.getAllByText('No readings')).toHaveLength(13);
     expect(document.querySelectorAll('[data-state="unavailable"], [data-state="no-data"]')).toHaveLength(0);
   });
 

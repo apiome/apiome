@@ -1,0 +1,28 @@
+---
+slug: operations-alerts-clients-and-webhooks
+title: "Apiome 1.1: alert rules, clients and webhooks on the Operations dashboard"
+description: "The Operations dashboard draws the ten alert rules over time, who sends the requests, webhook deliveries by outcome and jobs whose lease ran out, with a button to each section."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The [Operations dashboard](/admin/operations-dashboard) now says which alert rules are off
+target, and since when. (#8193)
+
+{/* truncate */}
+
+### For operators
+
+- **Alerts firing, as a figure:** how many alert rules are off target at the end of the range, and their names.
+- **Alerts firing, as a strip** in [Safety net](/admin/operations-dashboard#alerts-firing): one row for each of the ten
+  rules. A rule that never fired is a flat line, so you can see that it was watched.
+- **Requests per second by client** in Traffic: the web app, MCP agents, API keys, CI actions and the command line.
+- **Webhook deliveries per minute by outcome** in Jobs: delivered, retried and gave up.
+- **Jobs whose lease ran out, per hour** in Jobs, with a line at 5 an hour. A rise means that a worker crashes or is too
+  busy to answer.
+- **A button to each section** in the bar at the top. The range and the zoom stay as they are.
+
+The alert rules tell nobody: they are shown and recorded, and no message is sent.
+
+### Upgrade
+
+Nothing to run, and no new setting. The numbers were already collected, so the panels open with the history there is.
