@@ -496,6 +496,9 @@ COPY --from=tools /opt/apiome-tools /opt/apiome-tools
 
 # Application
 COPY --chown=appuser:appuser apiome-rest/src/ /app/src/
+# The project itself is not installed (--no-install-project), so this file tells the release that
+# apiome_build_info publishes (app/prometheus_metrics.py).
+COPY apiome-rest/pyproject.toml /app/pyproject.toml
 
 USER appuser
 

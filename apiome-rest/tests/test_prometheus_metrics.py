@@ -6,7 +6,9 @@ import math
 import random
 import statistics
 import time
+import tomllib
 import uuid
+from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
 import pytest
@@ -400,6 +402,38 @@ def test_every_process_says_which_release_it_runs():
     text = render(build_registry(service=_quiet_service())).decode()
     told = [labels for name, labels, value in _samples(text) if name == "apiome_build_info" and value == 1]
     assert told == [{"version": version("apiome-rest")}]
+
+
+@pytest.fixture
+def not_installed(monkeypatch):
+    """apiome-rest as the image has it: its source, and no installed package."""
+
+    def missing(name: str) -> str:
+        raise pm.PackageNotFoundError(name)
+
+    monkeypatch.setattr(pm, "version", missing)
+    pm._running_release.cache_clear()
+    yield
+    pm._running_release.cache_clear()
+
+
+def _releases_told() -> List[str]:
+    text = render(build_registry(service=_quiet_service())).decode()
+    return [labels["version"] for name, labels, _ in _samples(text) if name == "apiome_build_info"]
+
+
+def test_the_release_comes_from_pyproject_when_the_package_is_not_installed(not_installed):
+    manifest = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    assert _releases_told() == [tomllib.loads(manifest.read_text())["project"]["version"]]
+
+
+@pytest.mark.parametrize("text", [None, "not toml [", "[project]\n"])
+def test_no_release_is_told_when_nothing_names_it(not_installed, monkeypatch, tmp_path, text):
+    manifest = tmp_path / "pyproject.toml"
+    if text is not None:
+        manifest.write_text(text)
+    monkeypatch.setattr(pm, "_MANIFEST", manifest)
+    assert _releases_told() == []
 
 
 def test_no_job_metrics_without_job_tasks():

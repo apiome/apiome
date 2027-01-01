@@ -65,6 +65,12 @@ def test_runtime_puts_the_locked_virtualenv_first_on_path() -> None:
     assert path.group(1).startswith("/app/.venv/bin:"), path.group(1)
 
 
+def test_runtime_has_the_file_that_names_the_release() -> None:
+    """The project is not installed in the image: ``apiome_build_info`` reads its version from this file."""
+    runtime = _joined(_instructions(_DOCKERFILE[_DOCKERFILE.rindex("\nFROM ") :]))
+    assert "COPY apiome-rest/pyproject.toml /app/pyproject.toml" in runtime
+
+
 def test_lockfile_names_the_project_version() -> None:
     """``uv sync --locked`` fails the image build on a lockfile older than ``pyproject.toml``."""
     version = tomllib.loads((_ROOT / "pyproject.toml").read_text())["project"]["version"]

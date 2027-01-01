@@ -39,7 +39,10 @@ Recording a request costs a few microseconds and never fails the request (:func:
 from __future__ import annotations
 
 import time
+import tomllib
+from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
 from prometheus_client import CollectorRegistry, Counter, Histogram, disable_created_metrics
@@ -52,6 +55,9 @@ from .outcome_metrics import CLIENTS, client_label, imports, job_leases_expired,
 # No ``*_created`` series beside each counter and histogram: they would double the series kept and
 # no graph reads them.
 disable_created_metrics()
+
+#: The project file beside ``src/``: ``/app/pyproject.toml`` in the image.
+_MANIFEST = Path(__file__).resolve().parents[2] / "pyproject.toml"
 
 __all__ = [
     "CONTENT_TYPE",
@@ -341,12 +347,26 @@ def build_info_family(running: str) -> Metric:
     return family
 
 
-def _build_families() -> Iterable[Metric]:
-    """The installed apiome-rest version; nothing when it is not installed as a package."""
+@lru_cache(maxsize=1)
+def _running_release() -> Optional[str]:
+    """The apiome-rest version: the installed package's, else the one in ``pyproject.toml`` beside ``src/``.
+
+    The image does not install the project (``uv sync --no-install-project``), so it has only the file.
+    """
     try:
-        return [build_info_family(version("apiome-rest"))]
+        return version("apiome-rest")
     except PackageNotFoundError:
-        return []
+        pass
+    try:
+        return str(tomllib.loads(_MANIFEST.read_text(encoding="utf-8"))["project"]["version"])
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def _build_families() -> Iterable[Metric]:
+    """The apiome-rest version; nothing when neither the package nor its ``pyproject.toml`` is there."""
+    running = _running_release()
+    return [build_info_family(running)] if running else []
 
 
 def _db_pool_families() -> Iterable[Metric]:
