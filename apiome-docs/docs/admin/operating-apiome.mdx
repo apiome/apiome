@@ -1619,7 +1619,7 @@ did itself):
 
 | Metric | Type | Unit | Labels | What it counts |
 | --- | --- | --- | --- | --- |
-| `apiome_imports_total` | Counter | Imports | `outcome` (`imported`, `imported_with_warnings`, `failed`, `other`) | Imports that ended. A cancelled one is not counted |
+| `apiome_imports_total` | Counter | Imports | `outcome` (`imported`, `imported_with_warnings`, `failed`, `other`) | Imports that ended, counted by the worker that ran them, or by the worker or scheduler that takes the job back when that worker died. An import stopped at a limit is `failed`. A cancelled one is not counted |
 | `apiome_webhook_deliveries_total` | Counter | Attempts | `outcome` (`delivered`, `retried`, `gave_up`, `other`) | Attempts at a webhook delivery: it arrived, it will be tried again, or it was the last one. An attempt lost with its worker counts too, once it is taken back |
 
 The job runner, from each worker:

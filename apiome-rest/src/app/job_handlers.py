@@ -174,6 +174,10 @@ class JobHandler:
         max_running: Most jobs of this kind one worker runs at once, across all tenants; ``None``
             leaves it to the pool's size.
         lane: Kinds that share a lane never run at the same time in one worker.
+        on_end: Called in the worker's own process as ``on_end(state, result)`` once the queue has
+            recorded the job's final state (``succeeded``, ``failed`` or ``cancelled``), with what the
+            handler returned or ``None``. For counts a child process cannot keep. Not called for an
+            attempt that is retried or handed back, nor for a job whose lease ran out.
     """
 
     kind: JobKind
@@ -184,6 +188,7 @@ class JobHandler:
     memory_limit_mb: Optional[int] = None
     max_running: Optional[int] = None
     lane: str = ""
+    on_end: Optional[Callable[[str, Any], None]] = None
 
     def __post_init__(self) -> None:
         """Work out the mode and validate the settings.

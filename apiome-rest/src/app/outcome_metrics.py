@@ -26,10 +26,12 @@ __all__ = [
     "CLIENT_CLI",
     "CLIENT_WEB",
     "DELIVERY_OUTCOMES",
+    "IMPORT_JOB_KIND",
     "IMPORT_OUTCOMES",
     "OTHER",
     "ClosedCounter",
     "client_label",
+    "count_import_job",
     "count_webhook_delivery",
     "import_outcome",
     "imports",
@@ -43,6 +45,8 @@ OTHER = "other"
 IMPORTED = "imported"
 IMPORTED_WITH_WARNINGS = "imported_with_warnings"
 IMPORT_FAILED = "failed"
+#: The job kind of a specification import (:mod:`app.spec_import_jobs`).
+IMPORT_JOB_KIND = "import.spec"
 #: How an import ends. A cancelled one is none of them and is not counted.
 IMPORT_OUTCOMES: Tuple[str, ...] = (IMPORTED, IMPORTED_WITH_WARNINGS, IMPORT_FAILED)
 
@@ -138,6 +142,25 @@ def import_outcome(status: Any) -> Optional[str]:
         return IMPORT_FAILED
     warned = bool(status.warnings) or any(event.level == "warn" for event in status.events or ())
     return IMPORTED_WITH_WARNINGS if warned else IMPORTED
+
+
+def count_import_job(state: str, result: Any = None) -> None:
+    """Count an import whose ``import.spec`` job has ended, in the process that recorded the end.
+
+    The import itself runs in a child process whose counters go with it, so the child returns its outcome
+    and the worker counts it. Call this once per job, when the queue has recorded its final state.
+
+    Args:
+        state: The job's final state: ``succeeded``, ``failed`` or ``cancelled``.
+        result: What the handler returned, its ``outcome`` being :func:`import_outcome`'s. ``None`` when
+            the child ended without an answer (killed, crashed) or its worker died: a failed job is then
+            a failed import, and a cancelled one is not counted.
+    """
+    if isinstance(result, Mapping) and "outcome" in result:
+        if result["outcome"] is not None:
+            imports.add(result["outcome"])
+    elif state == "failed":
+        imports.add(IMPORT_FAILED)
 
 
 def count_webhook_delivery(status: str, count: int = 1) -> None:

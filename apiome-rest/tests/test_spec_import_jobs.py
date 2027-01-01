@@ -138,7 +138,7 @@ def test_the_api_keeps_no_import_record_in_memory(monkeypatch):
     job_id = _start()
     assert sie._jobs == {}
 
-    assert _run_as_worker(job_id) == {"state": "completed"}
+    assert _run_as_worker(job_id) == {"state": "completed", "outcome": "imported"}
 
     assert sie._jobs == {}
     assert _poll(job_id)["state"] == "completed"
@@ -262,7 +262,7 @@ def test_the_handler_gives_the_importer_the_document_and_removes_it(monkeypatch)
     monkeypatch.setattr(sie, "_worker_runner", _worker)
     job_id = _start()
 
-    assert _run_as_worker(job_id) == {"state": "completed"}
+    assert _run_as_worker(job_id) == {"state": "completed", "outcome": "imported"}
 
     assert seen["document"] == _DOCUMENT
     assert seen["path"].endswith(".yaml")
@@ -282,7 +282,7 @@ def test_a_failed_import_is_a_finished_job_with_the_failure_in_the_poll_payload(
     monkeypatch.setattr(sie, "_worker_runner", _worker)
     job_id = _start()
 
-    assert _run_as_worker(job_id) == {"state": "failed"}
+    assert _run_as_worker(job_id) == {"state": "failed", "outcome": "failed"}
 
     final = _poll(job_id)
     assert final["state"] == "failed"
@@ -295,7 +295,7 @@ def test_a_second_run_of_a_finished_import_does_nothing(monkeypatch):
     job_id = _start()
     _run_as_worker(job_id)
 
-    assert _run_as_worker(job_id) == {"state": "completed", "replayed": True}
+    assert _run_as_worker(job_id) == {"state": "completed", "outcome": "imported", "replayed": True}
 
     assert len(calls) == 1
 
@@ -313,7 +313,7 @@ def test_a_run_cut_short_is_failed_not_repeated(monkeypatch):
         status=SpecImportJobStatus(job_id=job_id, state="running", percent=40).model_dump(mode="json"),
     )
 
-    assert _run_as_worker(job_id) == {"state": "failed", "interrupted": True}
+    assert _run_as_worker(job_id) == {"state": "failed", "outcome": "failed", "interrupted": True}
 
     assert calls == []
     final = _poll(job_id)
@@ -328,7 +328,7 @@ def test_a_job_whose_document_is_gone_fails_with_a_reason(monkeypatch):
     job_id = _start()
     job_submit._document_store().objects.clear()
 
-    assert _run_as_worker(job_id) == {"state": "failed"}
+    assert _run_as_worker(job_id) == {"state": "failed", "outcome": "failed"}
 
     assert calls == []
     assert "no longer in the document store" in _poll(job_id)["events"][0]["message"]
@@ -357,7 +357,7 @@ def test_the_final_payload_is_written_again_after_a_store_fault(monkeypatch):
     # The best-effort mirror loses the final snapshot, and so does the first retry.
     refused = _flaky_store(monkeypatch, failures=2)
 
-    assert _run_as_worker(job_id) == {"state": "completed"}
+    assert _run_as_worker(job_id) == {"state": "completed", "outcome": "imported"}
 
     assert len(refused) == 2
     final = _poll(job_id)
@@ -389,7 +389,7 @@ def test_an_empty_document_is_reported_as_missing_input(monkeypatch):
     body = SpecImportStartJsonRequest.model_validate({**_body(), "document_base64": ""})
     accepted = asyncio.run(sie.schedule_spec_import("acme", _TENANT_ID, "user-1", body))
 
-    assert _run_as_worker(accepted.job_id) == {"state": "failed"}
+    assert _run_as_worker(accepted.job_id) == {"state": "failed", "outcome": "failed"}
     assert "document_path" not in seen
 
 
@@ -405,7 +405,7 @@ def test_the_process_handler_runs_the_job_by_its_queue_id(monkeypatch):
     with ThreadPoolExecutor(max_workers=1) as pool:
         result = pool.submit(run_spec_import_job, dict(job.payload), info).result(timeout=30)
 
-    assert result == {"state": "completed"}
+    assert result == {"state": "completed", "outcome": "imported"}
     assert calls[0]["rest_job_id"] == job_id
     assert _poll(job_id)["state"] == "completed"
 
@@ -440,7 +440,7 @@ def test_cancelling_a_queued_import_ends_it_at_once(monkeypatch):
     assert job_submit.get_job(job_id).state == JobState.CANCELLED
     assert _poll(job_id)["state"] == "canceled"
     # A worker that somehow still ran it would find it settled.
-    assert _run_as_worker(job_id) == {"state": "canceled", "replayed": True}
+    assert _run_as_worker(job_id) == {"state": "canceled", "outcome": None, "replayed": True}
     assert calls == []
 
 
@@ -469,7 +469,7 @@ def test_a_cancel_made_while_queued_is_honoured_when_the_job_starts(monkeypatch)
     job_id = _start()
     db.request_async_job_cancel(job_id, "acme", "spec_import")
 
-    assert _run_as_worker(job_id) == {"state": "canceled"}
+    assert _run_as_worker(job_id) == {"state": "canceled", "outcome": None}
 
     assert calls == []
     assert _poll(job_id)["state"] == "canceled"

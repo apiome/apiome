@@ -39,7 +39,7 @@ from app.job_contract import (
     encode_bounded,
     truncate_error,
 )
-from .outcome_metrics import job_leases_expired
+from .outcome_metrics import IMPORT_JOB_KIND, count_import_job, job_leases_expired
 
 __all__ = ["DEFAULT_JOB_TABLE", "PostgresJobQueue"]
 
@@ -432,12 +432,14 @@ class PostgresJobQueue:
                 updated_at = now()
             FROM expired e
             WHERE j.id = e.id
-            RETURNING j.kind
+            RETURNING j.kind, j.state
             """,
             {"limit": max(1, int(limit)), "error": _LEASE_EXPIRED},
         )
         for row in rows:
             job_leases_expired.add(row["kind"])
+            if row["kind"] == IMPORT_JOB_KIND:
+                count_import_job(row["state"])  # its worker died, so nobody else counts it
         return len(rows)
 
     # -- reads --------------------------------------------------------------------------------

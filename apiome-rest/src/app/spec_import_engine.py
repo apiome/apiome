@@ -51,6 +51,7 @@ from .import_source_pipeline import (
     run_adapter_import_job,
 )
 from .intake_streaming import cleanup_intake_tempfile
+from .outcome_metrics import IMPORT_FAILED, import_outcome
 from .plan_limits import PendingAdditions, PlanLimitReached, refuse_import_without_room
 from .removed_formats import RemovedFormatError, removed_format_for_import
 from .job_contract import JobState, PayloadTooLargeError
@@ -931,11 +932,7 @@ def _record_terminal_import_metrics(job_id: str, payload: Dict[str, Any]) -> Non
             duration_ms = (time.monotonic() - rec.started_monotonic) * 1000.0
 
         from .import_export_metrics import import_export_metrics
-        from .outcome_metrics import import_outcome, imports
 
-        ended = import_outcome(status)
-        if ended is not None:
-            imports.add(ended)
         import_export_metrics.record_job(
             kind="import",
             adapter_or_target=adapter,
@@ -1662,7 +1659,8 @@ async def run_import_job(
             worker's child process does; an inline test run cancels through the record).
 
     Returns:
-        ``{"state": ...}``, with ``replayed`` or ``interrupted`` set when nothing was run.
+        ``{"state": ..., "outcome": ...}`` (:func:`app.outcome_metrics.import_outcome`), with
+        ``replayed`` or ``interrupted`` set when nothing was run.
 
     Raises:
         Exception: The shared store could not be read to see whether the import already ran
@@ -1678,7 +1676,9 @@ async def run_import_job(
     row = db.get_async_job(job_id, tenant_slug, _SHARED_JOB_KIND)
     earlier = str(row["state"]) if row else ""
     if earlier in _SETTLED_STATES:
-        return {"state": earlier, "replayed": True}
+        # Handed back after it ended and before the queue recorded that, so it is not counted yet.
+        ended = import_outcome(SpecImportJobStatus.model_validate(row["status"]))
+        return {"state": earlier, "outcome": ended, "replayed": True}
     if earlier and earlier != "queued":
         message = (
             "The import was interrupted when its worker stopped, and it is not repeated: it may "
@@ -1689,7 +1689,7 @@ async def run_import_job(
             tenant_slug,
             _default_result_status(job_id, message, code="WORKER_EXCEPTION", correlation_id=correlation_id),
         )
-        return {"state": "failed", "interrupted": True}
+        return {"state": "failed", "outcome": IMPORT_FAILED, "interrupted": True}
 
     payload = {**payload, "rest_job_id": job_id, "correlation_id": correlation_id}
     try:
@@ -1706,7 +1706,7 @@ async def run_import_job(
             tenant_slug,
             _default_result_status(job_id, str(exc), code="WORKER_EXCEPTION", correlation_id=correlation_id),
         )
-        return {"state": "failed"}
+        return {"state": "failed", "outcome": IMPORT_FAILED}
 
     async with _jobs_lock:
         _jobs[job_id] = _JobRecord(
@@ -1730,9 +1730,9 @@ async def run_import_job(
         await _drive_job(job_id, payload)
         rec = _jobs.get(job_id)
         if rec is None:
-            return {"state": "failed"}
+            return {"state": "failed", "outcome": IMPORT_FAILED}
         _record_final_state(rec)
-        return {"state": rec.status.state}
+        return {"state": rec.status.state, "outcome": import_outcome(rec.status)}
     finally:
         stop.set()
         async with _jobs_lock:

@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 import pytest
 
 from app import outcome_metrics
-from app.outcome_metrics import CLIENTS, OTHER, ClosedCounter, client_label, count_webhook_delivery, import_outcome
+from app.job_contract import JobState, NewJob, idempotency_key
+from app.job_handlers import HandlerRegistry
+from app.job_pools import JobPool
+from app.job_queue_memory import InMemoryJobQueue
+from app.job_runner import JobRunner
+from app.outcome_metrics import (
+    CLIENTS,
+    OTHER,
+    ClosedCounter,
+    client_label,
+    count_import_job,
+    count_webhook_delivery,
+    import_outcome,
+)
+from app.spec_import_jobs import import_handlers
 
 _JWT = "Bearer eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl"
 _KEY = "sk_devseed"
@@ -187,7 +203,7 @@ def test_jobs_taken_back_are_counted_by_kind(monkeypatch):
     from app.job_queue_pg import PostgresJobQueue
 
     queue = PostgresJobQueue.__new__(PostgresJobQueue)
-    rows = [{"kind": "export.run"}, {"kind": "export.run"}, {"kind": "catalog.scan"}]
+    rows = [{"kind": kind, "state": "queued"} for kind in ("export.run", "export.run", "catalog.scan")]
     monkeypatch.setattr(PostgresJobQueue, "_run", lambda self, *a, **k: rows)
     assert queue.recover_expired_leases(limit=10) == 3
     assert outcome_metrics.job_leases_expired.counts() == {"export.run": 2, "catalog.scan": 1}
@@ -203,10 +219,74 @@ def test_a_delivery_that_ended_is_counted(monkeypatch):
     assert outcome_metrics.webhook_deliveries.counts() == {"delivered": 1, "retried": 1, "gave_up": 1, OTHER: 0}
 
 
-def test_an_import_that_ended_is_counted(monkeypatch):
-    from app import spec_import_engine
+def _import_through_the_runner(
+    ends: str, *, limit: Optional[float] = None, row: Any = None, handler: str = "import_spec"
+) -> Any:
+    """Run one ``import.spec`` job through the runner, in a real child process; returns the ended job."""
+    (real,) = import_handlers()
+    spec = dataclasses.replace(
+        real, handler=f"tests.job_child_handlers:{handler}", time_limit_seconds=limit or real.time_limit_seconds
+    )
+    queue = InMemoryJobQueue()
+    payload = {"tenant_slug": "acme", "metadata": {"source_kind": "openapi-3"}, "ends": ends, "row": row}
+    job, _ = queue.enqueue(NewJob(spec.name, idempotency_key(spec.name, "1"), payload), spec.kind)
+    runner = JobRunner(
+        queue, handlers=HandlerRegistry([spec]), pools=[JobPool("test", ("*",), 1, None)],
+        handle_factory=lambda: None, kill_grace_seconds=1.0,
+    )
 
-    record = SimpleNamespace(status=_status("completed", warnings=["No servers."]), started_monotonic=None)
-    monkeypatch.setitem(spec_import_engine._jobs, "job-1", record)
-    spec_import_engine._record_terminal_import_metrics("job-1", {"metadata": {"source_kind": "openapi"}})
-    assert outcome_metrics.imports.counts()["imported_with_warnings"] == 1
+    async def run() -> None:
+        assert await runner.run_once() == 1
+        await runner.drain(90)
+
+    asyncio.run(run())
+    return queue.get(job.id)
+
+
+def _imports_counted() -> Dict[str, int]:
+    return {name: count for name, count in outcome_metrics.imports.counts().items() if count}
+
+
+_LEFT = {"job_id": "j", "percent": 100}
+
+
+@pytest.mark.parametrize(
+    "ends, row, state, counted",
+    [
+        ("clean", None, JobState.SUCCEEDED, {"imported": 1}),
+        ("warned", None, JobState.SUCCEEDED, {"imported_with_warnings": 1}),
+        ("refused", None, JobState.SUCCEEDED, {"failed": 1}),
+        # The child ends without an answer.
+        ("crash", None, JobState.FAILED, {"failed": 1}),
+        # An earlier run was handed back: cut short, ended but not recorded, or cancelled.
+        ("clean", {**_LEFT, "state": "running"}, JobState.SUCCEEDED, {"failed": 1}),
+        ("clean", {**_LEFT, "state": "completed"}, JobState.SUCCEEDED, {"imported": 1}),
+        ("clean", {**_LEFT, "state": "canceled"}, JobState.SUCCEEDED, {}),
+    ],
+)
+def test_an_import_run_in_a_child_is_counted_once_in_the_worker(ends, row, state, counted):
+    job = _import_through_the_runner(ends, row=row)
+    assert job.state is state, job.last_error
+    assert _imports_counted() == counted
+
+
+def test_an_import_stopped_at_its_time_limit_is_counted_as_failed():
+    job = _import_through_the_runner("clean", limit=0.5, handler="sleep")
+    assert job.state is JobState.FAILED and "time limit" in job.last_error
+    assert _imports_counted() == {"failed": 1}
+
+
+def test_a_cancelled_import_without_an_answer_is_not_counted():
+    count_import_job("cancelled")
+    assert _imports_counted() == {}
+
+
+@pytest.mark.parametrize("state, counted", [("failed", {"failed": 1}), ("cancelled", {})])
+def test_an_import_whose_worker_died_is_counted_when_it_is_taken_back(monkeypatch, state, counted):
+    from app.job_queue_pg import PostgresJobQueue
+
+    queue = PostgresJobQueue.__new__(PostgresJobQueue)
+    rows = [{"kind": "import.spec", "state": state}, {"kind": "export.run", "state": "failed"}]
+    monkeypatch.setattr(PostgresJobQueue, "_run", lambda self, *a, **k: rows)
+    queue.recover_expired_leases(limit=10)
+    assert _imports_counted() == counted
