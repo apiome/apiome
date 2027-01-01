@@ -1810,7 +1810,33 @@ Each panel has a `status` of its own, and the request is a `200` whichever it is
   `null` at the times nothing was.
 - **With the metrics database stopped**, every panel that reads it is `unavailable`, at once: after one
   refused connection REST does not try again for 5 seconds. The timeline still answers, from PostgreSQL.
-- **With PostgreSQL stopped**, the timeline is `unavailable` and the charts are not.
+- **With PostgreSQL stopped**, the timeline is `unavailable` and the charts are not
+  ([below](#with-postgresql-stopped)).
+
+### With PostgreSQL stopped
+
+The monitor site and this API answer from the metrics database alone. What works without PostgreSQL:
+
+| | With PostgreSQL stopped |
+| --- | --- |
+| Signing in and out of the monitor site | Works ([When PostgreSQL is down](./monitor-site.mdx#when-postgresql-is-down)) |
+| The Operations page, every range | Works, with a bar that says since when the database is unreachable |
+| Panels from the services, the containers, the disks and the proxy | Carry on |
+| Panels from PostgreSQL and the job queue | Stop at the last reading: `null` after it, and `stopped_at` says when it was |
+| The timeline | `unavailable` |
+| The app, the REST API, MCP, imports, exports, the admin console | Do not work until PostgreSQL answers |
+
+- **The `database` panel says whether PostgreSQL answers.** Its one row, `postgres`, has `state` (`ok` or
+  `unreachable`) and `last_reading` (an ISO 8601 time, or `null` when none is known). It is about now,
+  whatever range is asked for, and at most 5 seconds old. It is `no_data` when nothing that reads PostgreSQL
+  is collected.
+- **Who notices:** the scheduler (`apiome_job_queue_read_ok`) and PostgreSQL's collector (`pg_up`), at
+  their next collection. PostgreSQL answers when one of them reached it in the last minute. A
+  collector that never had a reading, because its password is not set, is not believed.
+- **`stopped_at`**, in epoch milliseconds, is on each `series` panel that PostgreSQL feeds while it does not
+  answer.
+- **A database that hangs does not hold the page up.** REST waits at most 2 seconds for the timeline, and
+  2 seconds for the list of signed-out sessions.
 
 ### The panels
 
@@ -1821,6 +1847,7 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `key_figures` | table | Availability, requests per second, the worst p99, the longest wait in the queue and the most database connections held at once (`of`: the most the pools allow), over the range (and the one before, with `compare`). And the last backup: its age in seconds, with a `note` on the nights missed in 30; no value when no backup is found |
 | `collectors` | series | For the same seven services as `service_health`: the share of collections that answered, in percent; `null` when the service was not collected |
 | `timeline` | events | Deploys, changes and threshold marks, with their notes ([the timeline](#the-timeline-of-deploys-and-changes)). From PostgreSQL |
+| `database` | table | Whether PostgreSQL answers now, and its last reading when it does not ([with PostgreSQL stopped](#with-postgresql-stopped)) |
 | `service_health` | series | For the UI, Browse, REST, MCP, the mock, the worker and the scheduler: `0` healthy, `1` slow (p99 over 1 s), `2` failing (fewer than 9 in 10 collections answered, or more than 1% of requests `5xx`); `null` when it was not collected |
 | `response_time_heatmap` | heatmap | REST's requests by response time bucket |
 | `latency_percentiles` | series | REST's p50, p95 and p99, in milliseconds |

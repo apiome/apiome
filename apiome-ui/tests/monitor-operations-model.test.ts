@@ -6,6 +6,8 @@
  * down or that a service is not being collected.
  */
 import {
+  DATABASE_CHECK_MS,
+  OPERATIONS_RANGES,
   ALWAYS_COMPARED,
   DEFAULT_RANGE,
   KEY_FIGURES,
@@ -17,6 +19,7 @@ import {
   answerableZoom,
   axisStart,
   chartSeries,
+  databaseState,
   eventMarks,
   healthRows,
   isPanelAnswer,
@@ -37,7 +40,7 @@ import {
   viewSearch,
   type PanelAnswer,
 } from '../src/app/monitor/operations/operationsModel';
-import { ANSWERS_END, ANSWER_TIMES, monitorAnswers } from './helpers/monitor-answers';
+import { ANSWERS_END, ANSWER_TIMES, databaseRow, monitorAnswers } from './helpers/monitor-answers';
 
 const NOW = ANSWERS_END;
 const HOUR = 3_600_000;
@@ -97,16 +100,18 @@ describe('what is asked for', () => {
   });
 
   it('asks for the panels in view, what they draw from, and the page-wide two', () => {
-    expect(panelsToAsk([])).toEqual(['timeline', 'collectors']);
+    expect(panelsToAsk([])).toEqual(['timeline', 'collectors', 'database']);
     expect(panelsToAsk(['response_time_heatmap'])).toEqual([
       'timeline',
       'collectors',
+      'database',
       'response_time_heatmap',
       'latency_percentiles',
     ]);
     expect(panelsToAsk(['service_health', 'error_rate'])).toEqual([
       'timeline',
       'collectors',
+      'database',
       'service_health',
       'error_rate',
       'latency_percentiles',
@@ -335,6 +340,29 @@ describe('states', () => {
   });
 });
 
+describe('whether PostgreSQL answers', () => {
+  const answer = (rows: Pick<PanelAnswer, 'rows'>): PanelAnswer => ({ panel: 'database', kind: 'table', status: 'ok', ...rows });
+
+  it('says since when it does not', () => {
+    expect(databaseState(answer(databaseRow('ok', null)))).toEqual({ answers: true, since: null });
+    expect(databaseState(answer(databaseRow('unreachable', NOW - HOUR)))).toEqual({ answers: false, since: NOW - HOUR });
+    expect(databaseState(answer(databaseRow('unreachable', null)))).toEqual({ answers: false, since: null });
+  });
+
+  it('is not known without an answer, which is not the same as "it answers"', () => {
+    expect(databaseState(undefined)).toBeNull();
+    expect(databaseState({ ...answer(databaseRow('ok', null)), status: 'no_data' })).toBeNull();
+    expect(databaseState({ panel: 'database', kind: 'table', status: 'unavailable' })).toBeNull();
+    expect(databaseState(answer({ rows: [] }))).toBeNull();
+  });
+
+  it('is asked in every view at a beat the refreshes share', () => {
+    for (const { id } of OPERATIONS_RANGES) {
+      expect(refreshEvery({ range: id, zoom: null, compare: false })! % DATABASE_CHECK_MS).toBe(0);
+    }
+  });
+});
+
 describe('Jobs and Database', () => {
   const at = (values: (number | null)[], previous?: (number | null)[]): PanelAnswer => ({
     panel: 'p',
@@ -347,7 +375,7 @@ describe('Jobs and Database', () => {
   it('come after Traffic, and no panel is on the page twice', () => {
     expect(OPERATIONS_SECTIONS.map((section) => section.title)).toEqual(['Traffic', 'Jobs', 'Database']);
     expect(new Set(SECTION_PANELS.map((panel) => panel.id)).size).toBe(SECTION_PANELS.length);
-    expect(panelsToAsk(['dead_rows'])).toEqual(['timeline', 'collectors', 'dead_rows']);
+    expect(panelsToAsk(['dead_rows'])).toEqual(['timeline', 'collectors', 'database', 'dead_rows']);
   });
 
   it('hold no limit of their own: the monitor API names the configured one', () => {

@@ -24,7 +24,8 @@ PostgreSQL is down, so the list lives in two places:
 
 After a restart the memory is empty. Until the list has been read from PostgreSQL once, a token
 issued before this process started cannot be vouched for and is refused (fail closed). While
-PostgreSQL does not answer it is not asked again for :data:`DATABASE_RETRY_SECONDS`.
+PostgreSQL does not answer it is not asked again for :data:`DATABASE_RETRY_SECONDS`, and no check waits for it longer
+than :data:`DATABASE_TIMEOUT_SECONDS`.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ import logging
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from typing import Callable, Dict, Optional, TypedDict
 
@@ -54,6 +56,10 @@ _JTI_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 
 #: How long to leave PostgreSQL alone after it failed to answer, in seconds.
 DATABASE_RETRY_SECONDS = 30.0
+
+#: How long one PostgreSQL call may take before it counts as unreachable, in seconds (as the UI's
+#: ``DATABASE_TIMEOUT_MS``). A PostgreSQL that hangs must not hold up the page that says so.
+DATABASE_TIMEOUT_SECONDS = 2.0
 
 
 class MonitorSessionClaims(TypedDict):
@@ -230,6 +236,24 @@ def _db_execute(sql: str, params: tuple = ()) -> list:
     return db.execute_query(sql, params) or []
 
 
+#: The one thread that talks to PostgreSQL, so that a check can stop waiting for it.
+_database_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="monitor-sign-outs")
+
+
+def _ask_database(sql: str, params: tuple = ()) -> list:
+    """Run one statement, waiting :data:`DATABASE_TIMEOUT_SECONDS` at most.
+
+    Raises:
+        TimeoutError: PostgreSQL did not answer in time. The statement may still run: every one of
+            this module's can run twice or late without harm.
+    """
+    future = _database_thread.submit(lambda: _db_execute(sql, params))
+    try:
+        return future.result(timeout=DATABASE_TIMEOUT_SECONDS)
+    finally:
+        future.cancel()
+
+
 def _with_database(work: Callable[[], None]) -> bool:
     """Write pending sign-outs and run ``work`` on PostgreSQL, unless it failed recently.
 
@@ -244,7 +268,7 @@ def _with_database(work: Callable[[], None]) -> bool:
         return False
     try:
         for jti, exp in list(_pending_writes.items()):
-            _db_execute(
+            _ask_database(
                 "INSERT INTO apiome.monitor_session_revocations (jti, expires_at) "
                 "VALUES (%s, to_timestamp(%s::double precision / 1000)) "
                 "ON CONFLICT (jti) DO NOTHING RETURNING jti",
@@ -282,7 +306,7 @@ def is_monitor_session_revoked(jti: str, issued_at_ms: int, now_ms: Optional[int
 
         def lookup() -> None:
             if not _state["loaded_from_database"]:
-                rows = _db_execute(
+                rows = _ask_database(
                     "SELECT jti::text AS jti, (extract(epoch from expires_at) * 1000)::bigint AS exp "
                     "FROM apiome.monitor_session_revocations WHERE expires_at > now()"
                 )
@@ -290,7 +314,7 @@ def is_monitor_session_revoked(jti: str, issued_at_ms: int, now_ms: Optional[int
                     _signed_out[str(row["jti"])] = int(row["exp"])
                 _state["loaded_from_database"] = True
                 return
-            rows = _db_execute(
+            rows = _ask_database(
                 "SELECT (extract(epoch from expires_at) * 1000)::bigint AS exp "
                 "FROM apiome.monitor_session_revocations WHERE jti = %s LIMIT 1",
                 (jti,),
@@ -323,7 +347,7 @@ def revoke_monitor_session(jti: str, expires_at_ms: int, now_ms: Optional[int] =
         _signed_out[jti] = expires_at_ms
         _pending_writes[jti] = expires_at_ms
         return _with_database(
-            lambda: _db_execute(
+            lambda: _ask_database(
                 "DELETE FROM apiome.monitor_session_revocations WHERE expires_at < now() "
                 "RETURNING jti"
             )

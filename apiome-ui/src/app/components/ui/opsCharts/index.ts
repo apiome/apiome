@@ -28,7 +28,7 @@ export * from './opsChartModel';
 export * from './OpsTimeContext';
 export * from './OpsTimeToolbar';
 export * from './ChartPanel';
-export { CursorLine, EventMarks, LimitLine, TimeAxis, TimePlot, ValueAxis, plotFrame, useMeasuredWidth } from './TimePlot';
+export { CursorLine, EventMarks, LimitLine, StoppedArea, TimeAxis, TimePlot, ValueAxis, plotFrame, useMeasuredWidth } from './TimePlot';
 export type { PlotFrame, ReadoutRow, TimePlotProps } from './TimePlot';
 export * from './TimeChart';
 export * from './HeatmapChart';

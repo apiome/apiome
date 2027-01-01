@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.998.0] - 2026-12-31
+
+### Added
+- **The monitor API without PostgreSQL** (OPS-1.23, #8196). OpenAPI 1.810.0. No migration.
+  - Panel `database`: whether PostgreSQL answers, and its last reading when it does not.
+  - `stopped_at` on the panels PostgreSQL feeds, which stop at that reading.
+
+### Changed
+- The timeline and the list of signed-out monitor sessions wait at most 2 seconds for PostgreSQL.
+
 ## [1.997.0] - 2026-12-31
 
 ### Added

@@ -90,6 +90,8 @@ The dashboards matter most on the day PostgreSQL is down, so the monitor site do
   without PostgreSQL; it can do nothing.
 - **After a restart while PostgreSQL is down**, a process can't read the list, so it refuses every
   session older than itself. Sign in again: new sessions work.
+- **The Operations page** says since when the database is unreachable, and keeps drawing
+  ([what you see](./operations-dashboard.mdx#when-the-database-cannot-be-reached)).
 
 See [Operating Apiome](./operating-apiome.mdx) for the rest of the environment, and the production
 runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §3.5) for setting it up on a server.

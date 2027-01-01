@@ -12,11 +12,12 @@
  *   that it has no answer for at this view and this beat, in one request (two when some panels
  *   always carry the period before). An answer is **kept until the next one arrives**: a refresh
  *   never blanks a chart, and neither does a change of range. An answer that arrives for a view
- *   the reader has already left is dropped.
+ *   the reader has already left is dropped. Whether PostgreSQL answers (`database`) is asked at a
+ *   beat of its own, for it is the same question in every view.
  */
 
 import * as React from 'react';
-import { ALWAYS_COMPARED, isPanelAnswer, viewQuery, type OperationsView, type PanelAnswer } from './operationsModel';
+import { ALWAYS_COMPARED, DATABASE_PANEL, isPanelAnswer, viewQuery, type OperationsView, type PanelAnswer } from './operationsModel';
 
 /** How far outside the screen a slot already counts as in view, as in the design. */
 const VIEW_MARGIN = '300px 0px';
@@ -102,12 +103,14 @@ export interface MonitorPanels {
   stale: ReadonlySet<string>;
   /** Why the last request failed, or `null`. */
   problem: MonitorProblem;
-  /** When the last answer arrived, in epoch milliseconds. */
+  /** When the last answer that is drawn arrived, in epoch milliseconds. */
   answeredAt: number | null;
 }
 
 /** What identifies the view a panel was asked for: its time range, and whether it compares. */
 function viewKey(view: OperationsView, name: string): string {
+  // Whether PostgreSQL answers is about now: no view changes it.
+  if (name === DATABASE_PANEL) return 'now';
   const compare = ALWAYS_COMPARED.has(name) || view.compare;
   return `${JSON.stringify(viewQuery(view))}|${compare ? 1 : 0}`;
 }
@@ -118,9 +121,15 @@ function viewKey(view: OperationsView, name: string): string {
  * @param view The range, zoom and comparison on screen.
  * @param names The panels to hold: those in view and what they draw from.
  * @param beat A number that changes when the view is to be asked for again.
+ * @param databaseBeat A number that changes when `database` is to be asked for again.
  * @returns The answers, which of them are behind the view, and what went wrong.
  */
-export function useMonitorPanels(view: OperationsView, names: readonly string[], beat: number): MonitorPanels {
+export function useMonitorPanels(
+  view: OperationsView,
+  names: readonly string[],
+  beat: number,
+  databaseBeat: number,
+): MonitorPanels {
   const [answers, setAnswers] = React.useState<Readonly<Record<string, PanelAnswer>>>({});
   const [answeredFor, setAnsweredFor] = React.useState<Readonly<Record<string, string>>>({});
   const [problem, setProblem] = React.useState<MonitorProblem>(null);
@@ -151,7 +160,7 @@ export function useMonitorPanels(view: OperationsView, names: readonly string[],
 
   const namesKey = names.join(',');
   React.useEffect(() => {
-    const stampOf = (name: string) => `${viewKey(view, name)}|${beat}`;
+    const stampOf = (name: string) => `${viewKey(view, name)}|${name === DATABASE_PANEL ? databaseBeat : beat}`;
     const need = namesKey.split(',').filter((name) => name && asked.current.get(name) !== stampOf(name));
     if (need.length === 0) return;
     need.forEach((name) => asked.current.set(name, stampOf(name)));
@@ -187,7 +196,7 @@ export function useMonitorPanels(view: OperationsView, names: readonly string[],
         }
         setAnswers((current) => ({ ...current, ...fresh }));
         setAnsweredFor((current) => ({ ...current, ...freshFor }));
-        setAnsweredAt(Date.now());
+        if (group.some((name) => name !== DATABASE_PANEL)) setAnsweredAt(Date.now());
         setProblem(null);
       } catch {
         if (!alive.current || request.signal.aborted) return;
@@ -196,11 +205,14 @@ export function useMonitorPanels(view: OperationsView, names: readonly string[],
           if (asked.current.get(name) === stamps.get(name)) asked.current.delete(name);
         });
         setProblem('unreachable');
-        const timer = setTimeout(() => {
-          timers.current.delete(timer);
-          setRetry((count) => count + 1);
-        }, RETRY_AFTER_MS);
-        timers.current.add(timer);
+        // One retry at a time: it asks again for everything that failed.
+        if (timers.current.size === 0) {
+          const timer = setTimeout(() => {
+            timers.current.delete(timer);
+            setRetry((count) => count + 1);
+          }, RETRY_AFTER_MS);
+          timers.current.add(timer);
+        }
       } finally {
         requests.current.delete(request);
       }
@@ -210,7 +222,7 @@ export function useMonitorPanels(view: OperationsView, names: readonly string[],
     void ask(need.filter((name) => !ALWAYS_COMPARED.has(name)), view.compare);
     // `view` is covered by the stamps: the effect runs again whenever one of them changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [namesKey, beat, retry, view.range, view.zoom?.[0], view.zoom?.[1], view.compare]);
+  }, [namesKey, beat, databaseBeat, retry, view.range, view.zoom?.[0], view.zoom?.[1], view.compare]);
 
   const stale = React.useMemo(() => {
     const behind = new Set<string>();

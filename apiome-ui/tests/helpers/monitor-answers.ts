@@ -61,6 +61,18 @@ const series = (panel: string, unit: string, lines: [string, string, number[]][]
   ...more,
 });
 
+/**
+ * What the `database` panel says of PostgreSQL.
+ *
+ * @param state `ok` or `unreachable`.
+ * @param lastReading When it last answered, in epoch milliseconds, or `null`.
+ * @returns The panel's rows.
+ */
+export function databaseRow(state: 'ok' | 'unreachable', lastReading: number | null): Pick<PanelAnswer, 'rows'> {
+  const last_reading = lastReading === null ? null : new Date(lastReading).toISOString();
+  return { rows: [{ id: 'postgres', cells: { database: 'PostgreSQL', state, last_reading } }] };
+}
+
 const SERVICES: [string, string][] = [
   ['studio', 'UI'],
   ['browse', 'Browse'],
@@ -223,6 +235,7 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
         { id: 'e3', t: ANSWERS_END - 15 * MIN, kind: 'change', service: 'worker', summary: 'Export pool raised from 2 to 4', note: 'by Ada' },
       ],
     },
+    { ...head('database', 'table'), columns: [], ...databaseRow('ok', null) },
     series('collectors', 'pct', SERVICES.map(([id, name]) => [id, name, wave(100, 100)])),
     {
       ...series(
@@ -317,6 +330,37 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
     ...databaseAnswers(),
   ];
   return Object.fromEntries(answers.map((answer) => [answer.panel, answer]));
+}
+
+/** The panels PostgreSQL feeds: `from_postgres` in `apiome-rest/src/app/monitor_panels.py`. */
+const POSTGRES_PANELS = [
+  'jobs_waiting',
+  'jobs_oldest_waiting',
+  'job_run_time',
+  'scheduler_lag',
+  'connections_by_service',
+  'statement_time',
+  'lock_waits',
+  'cache_hit_ratio',
+  'longest_transaction',
+  'write_ahead_log',
+  'dead_rows',
+  'table_sizes',
+];
+
+/**
+ * Stop PostgreSQL: what it feeds has no reading after `last`, and the `database` panel says so.
+ *
+ * @param answers The answers to change (as {@link monitorAnswers} made them).
+ * @param last Its last reading, in epoch milliseconds.
+ */
+export function stopPostgres(answers: Record<string, PanelAnswer>, last: number): void {
+  Object.assign(answers.database, databaseRow('unreachable', last));
+  for (const name of POSTGRES_PANELS) {
+    const answer = answers[name];
+    answer.stopped_at = last;
+    answer.series!.forEach((each) => (each.values = each.values.map((value, i) => (ANSWER_TIMES[i] > last ? null : value))));
+  }
 }
 
 /** A fetch answer with `status` and a JSON `body` (jsdom has no `Response`). */

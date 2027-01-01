@@ -26,6 +26,11 @@ with a gap is a gap in the whole stack.
 
 **Each panel answers on its own** (:func:`evaluate`): ``ok``, ``no_data`` or ``unavailable``.
 
+**PostgreSQL's own state comes from here too** (:func:`postgres_state`). Whether it can be reached, and
+since when it cannot, is read from the metrics database, never from PostgreSQL. While it cannot, a
+panel PostgreSQL feeds (``Panel.from_postgres``) stops at the last reading and says so
+(``stopped_at``), and the timeline is not read at all.
+
 **A short cache** (:class:`QueryCache`) holds each query's answer for 15 seconds to 5 minutes,
 by its step, and lets panels that read the same series (the request histogram feeds four) share one
 query, also when they are asked for at the same moment.
@@ -62,6 +67,7 @@ __all__ = [
     "STEPS",
     "Panel",
     "PanelContext",
+    "PostgresState",
     "QueryCache",
     "RangeError",
     "TimeWindow",
@@ -71,6 +77,7 @@ __all__ = [
     "evaluate",
     "histogram_quantile",
     "parse_retention",
+    "postgres_state",
     "query_cache",
     "resolve_window",
     "unknown_panel",
@@ -106,6 +113,9 @@ SCRAPE_INTERVAL_SECONDS = 15
 
 #: The steps a range may be drawn at, in seconds.
 STEPS: Tuple[int, ...] = (15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400)
+
+#: How long the answer to "does PostgreSQL answer" is reused, in seconds.
+STATE_CACHE_SECONDS = 5
 
 STATUS_OK = "ok"
 STATUS_NO_DATA = "no_data"
@@ -376,6 +386,15 @@ class PanelContext:
             self.store.timeout_seconds + 1,
         )
 
+    def latest(self, expr: str) -> List[Sample]:
+        """``expr`` once, now, whatever range is on screen; kept for :data:`STATE_CACHE_SECONDS`."""
+        return self.cache.get(
+            ("latest", expr),
+            STATE_CACHE_SECONDS,
+            lambda: self.store.query(expr, int(time.time()), fresh=True),
+            self.store.timeout_seconds + 1,
+        )
+
 
 # --------------------------------------------------------------------------------------------
 # Arithmetic on what the metrics database returned
@@ -564,6 +583,22 @@ Q_CERTIFICATE_DAYS = (
     "(max by (hostname) (last_over_time(apiome_certificate_expiry_timestamp_seconds[1d])) - time()) / 86400"
 )
 
+#: Whether PostgreSQL answers, as the two that read it on a schedule last found it: the scheduler
+#: (``apiome_job_queue_read_ok``) and PostgreSQL's collector (``pg_up``). 1 when one of them reached it. A
+#: collector that never had a reading (it has no password yet) is not believed when it says 0.
+#: Readings of the last minute only: asked for an instant, the metrics database would go back five, and a
+#: scheduler that was replaced would say for that long that PostgreSQL answers.
+Q_POSTGRES_UP = (
+    "max(last_over_time(apiome_job_queue_read_ok[1m]) "
+    "or (last_over_time(pg_up[1m]) and on () last_over_time(apiome_pg_settings_max_connections[30d])))"
+)
+#: When PostgreSQL last gave a reading, in epoch seconds: a metric of each of the two that they publish
+#: only when it answered.
+Q_POSTGRES_LAST_READING = (
+    "max(tlast_over_time(apiome_pg_settings_max_connections[30d]) "
+    "or tlast_over_time(apiome_jobs_window_seconds[30d]))"
+)
+
 #: The services that connect to PostgreSQL, by the start of the name they give their connections.
 CONNECTION_SERVICES: Tuple[Tuple[str, str, str], ...] = (
     ("apiome-rest", "rest", "REST"),
@@ -645,6 +680,8 @@ class Panel:
             :data:`app.config.settings` that holds it, and its label. At ``0`` (off) there is no line.
         legend: The series, in order, when they are fixed: ``(id, name)``.
         queries: The queries of a plain ``series`` panel.
+        from_postgres: Its numbers are PostgreSQL's own, or counted from its tables: while PostgreSQL cannot
+            be reached there is nothing to draw after its last reading.
         zero_where_read: Apply :func:`_zero_where_read` (counters by a label, and a stack's other bands).
         lines: For a ``series`` panel that is worked out here: the series for a window.
         build: For the other kinds: the panel's data for a window, and whether it has any.
@@ -663,6 +700,7 @@ class Panel:
     legend: Tuple[Tuple[str, str], ...] = ()
     queries: Tuple[SeriesQuery, ...] = ()
     zero_where_read: bool = False
+    from_postgres: bool = False
     lines: Optional[Callable[["PanelContext", "Panel", TimeWindow], List[Line]]] = None
     build: Optional[Callable[["PanelContext", "Panel", TimeWindow, bool], Tuple[Dict[str, Any], bool]]] = None
     columns: Tuple[Tuple[str, str, str], ...] = field(default=())
@@ -674,6 +712,44 @@ class Panel:
             attribute, label = self.limit_setting
             value = float(getattr(settings, attribute))
         return {"value": value, "label": label} if value > 0 else None
+
+
+@dataclass(frozen=True)
+class PostgresState:
+    """Whether PostgreSQL can be reached, as the metrics database has it.
+
+    Attributes:
+        answers: ``True`` or ``False``; ``None`` when nothing that reads PostgreSQL is collected.
+        last_reading: With ``answers`` ``False``: when it last answered, in epoch seconds; ``None`` when
+            that is longer ago than 30 days, or never was.
+    """
+
+    answers: Optional[bool]
+    last_reading: Optional[float] = None
+
+
+def postgres_state(ctx: PanelContext) -> PostgresState:
+    """Ask the metrics database whether PostgreSQL can be reached. Nothing here touches PostgreSQL.
+
+    Raises:
+        MetricsUnavailableError: The metrics database did not answer.
+    """
+    found = ctx.latest(Q_POSTGRES_UP)
+    if not found:
+        return PostgresState(None)
+    if found[0].value > 0:
+        return PostgresState(True)
+    last = ctx.latest(Q_POSTGRES_LAST_READING)
+    return PostgresState(False, last[0].value if last else None)
+
+
+def _postgres_down(ctx: PanelContext) -> Optional[PostgresState]:
+    """The state while PostgreSQL cannot be reached; ``None`` when it answers or nobody can say."""
+    try:
+        state = postgres_state(ctx)
+    except MetricsUnavailableError:
+        return None
+    return state if state.answers is False else None
 
 
 # ----- series panels ------------------------------------------------------------------------
@@ -918,6 +994,11 @@ def _build_series(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: 
     """A ``series`` panel's data: its times and its series, with the period before when asked."""
     lines_of = panel.lines or _plain_lines
     lines = lines_of(ctx, panel, window)
+    stopped = _postgres_down(ctx) if panel.from_postgres else None
+    if stopped is not None and stopped.last_reading is not None:
+        # A rate or a maximum over a window outlives the last reading by that window: cut it there.
+        kept = sum(1 for i in range(window.count) if window.start + i * window.step <= stopped.last_reading)
+        lines = [(key, name, values[:kept] + [None] * (window.count - kept)) for key, name, values in lines]
     before: Dict[str, Values] = {}
     if compare:
         before = {key: values for key, _, values in lines_of(ctx, panel, window.previous())}
@@ -928,6 +1009,8 @@ def _build_series(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: 
             entry["previous"] = [_tidy(value) for value in before.get(key, [None] * window.count)]
         series.append(entry)
     data: Dict[str, Any] = {"times": window.times_ms(), "series": series}
+    if stopped is not None and stopped.last_reading is not None:
+        data["stopped_at"] = int(stopped.last_reading * 1000)
     if panel.limit_query:
         expr, label = panel.limit_query
         readings = [v for found in ctx.range(expr, window) for v in _finite(_grid(window, found.points))]
@@ -1237,6 +1320,20 @@ def _build_certificates(
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
 
 
+def _build_database(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """Whether PostgreSQL can be reached now, and when it last answered. It has no range."""
+    state = postgres_state(ctx)
+    if state.answers is None:
+        return {"columns": _columns(panel, compare), "rows": []}, False
+    last = state.last_reading
+    cells = {
+        "database": "PostgreSQL",
+        "state": "ok" if state.answers else "unreachable",
+        "last_reading": None if last is None else datetime.fromtimestamp(last, tz=timezone.utc).isoformat(),
+    }
+    return {"columns": _columns(panel, compare), "rows": [{"id": "postgres", "cells": cells}]}, True
+
+
 # ----- events -------------------------------------------------------------------------------
 
 
@@ -1244,6 +1341,8 @@ def _build_timeline(ctx: PanelContext, panel: Panel, window: TimeWindow, compare
     """The deploys, changes and threshold marks in the range, oldest first (PostgreSQL)."""
     if ctx.read_events is None:
         raise MetricsUnavailableError("no events reader")
+    if _postgres_down(ctx) is not None:
+        raise MetricsUnavailableError("PostgreSQL cannot be reached; it is not asked")
     since = datetime.fromtimestamp(window.start, tz=timezone.utc)
     until = datetime.fromtimestamp(window.end, tz=timezone.utc)
     events = []
@@ -1301,6 +1400,18 @@ _PANELS: Tuple[Panel, ...] = (
         unit="pct",
         legend=SERVICES,
         lines=_collector_lines,
+    ),
+    Panel(
+        id="database",
+        kind="table",
+        title="Database",
+        section="overview",
+        build=_build_database,
+        columns=(
+            ("database", "Database", "text"),
+            ("state", "State", "text"),
+            ("last_reading", "Last reading", "text"),
+        ),
     ),
     # Traffic: what users feel
     Panel(
@@ -1431,6 +1542,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Waiting jobs by type",
         section="jobs",
+        from_postgres=True,
         chart="stack",
         queries=(SeriesQuery("sum by (kind) (avg_over_time(apiome_jobs_waiting[$window]))", by="kind"),),
         zero_where_read=True,
@@ -1440,6 +1552,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Oldest waiting job by type",
         section="jobs",
+        from_postgres=True,
         unit="s",
         limit_setting=("job_alert_queue_age_seconds", "Alert"),
         queries=(SeriesQuery(Q_OLDEST_WAITING, by="kind"),),
@@ -1457,6 +1570,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Run time by type, p95",
         section="jobs",
+        from_postgres=True,
         unit="s",
         queries=(
             SeriesQuery(
@@ -1487,6 +1601,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Scheduler lag",
         section="jobs",
+        from_postgres=True,
         unit="s",
         limit_setting=("job_alert_scheduler_lag_seconds", "Alert"),
         queries=(SeriesQuery("max(max_over_time(apiome_schedule_lag_seconds[$window]))", id="lag", name="Lag"),),
@@ -1496,6 +1611,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Jobs whose lease ran out, per hour",
         section="jobs",
+        from_postgres=True,
         limit=(5.0, "Alert"),
         queries=(
             SeriesQuery(
@@ -1542,6 +1658,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Connections by service",
         section="database",
+        from_postgres=True,
         chart="stack",
         limit_query=(Q_PG_CONNECTIONS_MAX, "max_connections"),
         legend=tuple((key, name) for _, key, name in CONNECTION_SERVICES) + (("other", "Other"),),
@@ -1552,6 +1669,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Time spent by statement",
         section="database",
+        from_postgres=True,
         unit="ms",
         chart="stack",
         queries=(SeriesQuery(Q_PG_STATEMENT_TIME, by="queryid", named_by="name"),),
@@ -1562,6 +1680,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Sessions waiting on a lock",
         section="database",
+        from_postgres=True,
         queries=(
             SeriesQuery(
                 "max(max_over_time(apiome_pg_sessions_waiting_on_lock[$window]))", id="waiting", name="Waiting"
@@ -1573,6 +1692,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Cache hit ratio",
         section="database",
+        from_postgres=True,
         unit="pct",
         queries=(
             SeriesQuery(
@@ -1589,6 +1709,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Longest open transaction",
         section="database",
+        from_postgres=True,
         unit="s",
         limit_setting=("monitor_long_transaction_seconds", "Warn"),
         queries=(
@@ -1604,6 +1725,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Write-ahead log",
         section="database",
+        from_postgres=True,
         unit="mbs",
         queries=(SeriesQuery("sum(rate(apiome_pg_wal_written_bytes_total[$window])) / 1048576", id="wal", name="WAL"),),
     ),
@@ -1612,6 +1734,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Dead rows by table",
         section="database",
+        from_postgres=True,
         unit="pct",
         limit_query=(Q_PG_VACUUM_AT, "Vacuum"),
         queries=(SeriesQuery(Q_PG_DEAD_ROWS, by="table_name"),),
@@ -1621,6 +1744,7 @@ _PANELS: Tuple[Panel, ...] = (
         kind="series",
         title="Size by table",
         section="database",
+        from_postgres=True,
         unit="gb",
         chart="stack",
         lines=_table_size_lines,

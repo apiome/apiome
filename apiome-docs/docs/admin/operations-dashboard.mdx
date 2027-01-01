@@ -53,6 +53,7 @@ is ready:
 | 24h | 1 minute |
 | 7d, 30d | 5 minutes |
 
+- **Whether the database answers** is asked every 15 seconds on every range, and while zoomed.
 - **While zoomed** it does not refresh, and the bar says *Zoomed: not refreshing*. A zoomed span is a
   moment in the past you are reading.
 - **While the tab is hidden** it asks nothing. It reads again at once when you come back.
@@ -189,6 +190,33 @@ and its line with it.
 A line is drawn once the readings come near it, at about a third of the limit. Until then it is
 left off, so that it does not flatten the chart. **Data** on the panel always names its value.
 
+## When the database cannot be reached
+
+The page reads the metrics database, not PostgreSQL, so it works on the day PostgreSQL does not. You
+stay signed in, and a new sign-in works too.
+
+<Screenshot id="monitor-operations-database-unreachable" alt="The Operations page with a red bar at the top: Database unreachable since 11:48. The range is one hour, and the key figures, service health and response times are drawn as usual" />
+
+- **A red bar says so**, within a minute: *Database unreachable since 11:48*. The time is PostgreSQL's
+  last reading. The bar stays at the top while you scroll.
+- **The range moves to the last hour**, once. The longer ranges still open: click one and it stays. A page
+  opened from an address that names a range or a zoom keeps it.
+- **The panels PostgreSQL feeds stop at its last reading.** What comes after is shaded, with *No
+  readings* on it. It is never drawn as zero. These are the whole Database section and,
+  of Jobs, the waiting jobs, the run time and the scheduler lag.
+- **Everything else carries on**: the key figures, Traffic, and what the worker itself counts.
+- **Deploys and changes** known before stay marked. A page opened while PostgreSQL is down has none, and says so.
+
+<Screenshot id="monitor-operations-database-stopped" alt="The Database section while PostgreSQL is stopped: each chart is drawn up to 11:48 and shaded after it, with the words No readings" />
+
+When PostgreSQL answers again the bar goes and the panels go on, without a reload. The range stays where
+it is. What to do about the database: the runbook `docs/runbooks/BACKUP_AND_DR.md`.
+
+The bar needs the scheduler, or PostgreSQL's collector with its password
+([`APIOME_METRICS_DB_PASSWORD`](./operating-apiome.mdx#metrics-history)): they are what notices. It is for a
+database that refuses connections or is gone. With one that accepts them and never answers, both can time
+out, and then nobody can tell.
+
 ## When something is missing
 
 | The page says | It means | Do this |
@@ -196,6 +224,8 @@ left off, so that it does not flatten the chart. **Data** on the panel always na
 | *Loading…* in a panel | Its first answer has not arrived | Wait |
 | *No readings in this range yet.* | The metrics database answers and holds nothing for this panel in the range | On a new installation, wait for the first collections. Otherwise check that the service publishes ([Metrics history](./operating-apiome.mdx#metrics-history)) |
 | *REST is not being collected* (or another service) | The metrics database got no answer from that service at the end of the range. Its lines show a gap | Check that the service runs, then its target in the metrics database |
+| *Database unreachable since …* | PostgreSQL does not answer. Its panels stop there; the others carry on | [When the database cannot be reached](#when-the-database-cannot-be-reached) |
+| *No readings* on a shaded part of a chart | PostgreSQL gave no reading after that moment | The same |
 | *The metrics database did not answer.* | Nothing can be drawn. Each panel says *Unavailable* | Check the metrics database ([The monitor API](./operating-apiome.mdx#the-monitor-api)). The page keeps trying |
 | *Deploys and changes are not marked on the charts.* | PostgreSQL did not answer the timeline. The charts are not affected | Check PostgreSQL |
 | *The monitor API did not answer.* | apiome-rest could not be reached. What is drawn is what was last read, and the banner says when | Check apiome-rest. The page tries again every 10 seconds |

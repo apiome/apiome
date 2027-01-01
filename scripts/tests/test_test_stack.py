@@ -160,21 +160,23 @@ class TestStackScriptTest(unittest.TestCase):
             self.skipTest("a test stack runs from this checkout; up refuses a second one before the port check")
         self.stub("uv")
         self.stub("victoria-metrics-prod")
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            listener.listen()
-            port = listener.getsockname()[1]
-            result = self.run_script(
-                "up",
-                "--with",
-                "metrics",
-                APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
-                APIOME_TEST_STACK_METRICS_PORT=str(port),
-            )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn(f"port {port} is in use", result.stderr)
-        self.assertIn("APIOME_TEST_STACK_METRICS_PORT", result.stderr)
-        self.assert_no_state()
+        # The metrics database's own, and the one PostgreSQL's numbers are read from.
+        for setting in ("APIOME_TEST_STACK_METRICS_PORT", "APIOME_TEST_STACK_PG_METRICS_PORT"):
+            with self.subTest(setting), socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen()
+                port = listener.getsockname()[1]
+                result = self.run_script(
+                    "up",
+                    "--with",
+                    "metrics",
+                    APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
+                    **{setting: str(port)},
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"port {port} is in use", result.stderr)
+                self.assertIn(setting, result.stderr)
+                self.assert_no_state()
 
     @unittest.skipUnless(NODE, "needs node")
     def test_the_worker_and_the_schedulers_ports_are_checked_before_creating_anything(self) -> None:

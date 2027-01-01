@@ -63,6 +63,7 @@ class SeedMetricsTest(unittest.TestCase):
         self.assertTrue(read)
         self.assertLessEqual(read, set(self.by_name), "a panel reads a metric the seed does not write")
         self.assertIn("up", self.by_name)
+        self.assertEqual(set(self.one("pg_up")["values"]), {1}, "PostgreSQL answered all along")
 
     def test_every_service_of_the_scrape_config_is_seeded(self) -> None:
         scrape = (ROOT / "deploy" / "metrics" / "scrape.yml").read_text()

@@ -53476,6 +53476,20 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   fill: var(--fg-muted);
 }
 
+/* After a source's last reading: shaded and named, never a line at zero. */
+.ops-stopped {
+  fill: var(--danger);
+  fill-opacity: 0.1;
+}
+
+.ops-stopped__label {
+  fill: var(--danger-fg);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg-surface);
+  stroke-width: 4px;
+}
+
 /* Event marks: a deploy and a change are muted, long-dashed; an alert is red and
    short-dashed, so the two differ in shape as well as colour. */
 .ops-event {

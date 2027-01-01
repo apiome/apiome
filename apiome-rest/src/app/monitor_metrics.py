@@ -195,8 +195,14 @@ class MetricsStore:
             series.append(SeriesData(labels=dict(entry.get("metric") or {}), points=points))
         return series
 
-    def query(self, expr: str, at: int) -> List[Sample]:
+    def query(self, expr: str, at: int, fresh: bool = False) -> List[Sample]:
         """Evaluate ``expr`` once, at ``at`` (epoch seconds).
+
+        Args:
+            expr: The query.
+            at: When to evaluate it.
+            fresh: Count the readings of the last seconds too. The database leaves the newest 30 seconds
+                out of an answer by default, so that a chart's last point is complete.
 
         Returns:
             One entry per series that has a finite reading.
@@ -204,7 +210,10 @@ class MetricsStore:
         Raises:
             MetricsUnavailableError: See :meth:`_get`.
         """
-        result = self._get("/api/v1/query", {"query": expr, "time": str(at)})
+        params = {"query": expr, "time": str(at)}
+        if fresh:
+            params["latency_offset"] = "1s"
+        result = self._get("/api/v1/query", params)
         samples: List[Sample] = []
         for entry in result:
             pair = entry.get("value") or [None, None]

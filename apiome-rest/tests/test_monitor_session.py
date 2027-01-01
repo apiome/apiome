@@ -19,6 +19,7 @@ from __future__ import annotations
 import base64
 import hmac
 import json
+import threading
 import time
 from hashlib import sha256
 
@@ -238,6 +239,19 @@ def test_postgresql_is_not_asked_again_while_it_is_down(database):
     calls = database.calls
     verify_monitor_session_token(_mint(jti=_OTHER_JTI))
     assert database.calls == calls
+
+
+def test_a_postgresql_that_hangs_holds_a_check_for_a_moment_only(database, monkeypatch):
+    release = threading.Event()
+    monkeypatch.setattr(monitor_session, "DATABASE_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(monitor_session, "_db_execute", lambda sql, params=(): release.wait(10) and [])
+    began = time.monotonic()
+    try:
+        assert verify_monitor_session_token(_mint()) is True
+        assert verify_monitor_session_token(_mint(jti=_OTHER_JTI)) is True
+        assert time.monotonic() - began < 2
+    finally:
+        release.set()
 
 
 def test_after_a_restart_an_older_token_is_refused_until_the_list_is_read(database):

@@ -71,6 +71,7 @@ const GALLERY_EXEMPT: Readonly<Record<string, string>> = {
   TimeAxis: 'The time axis every operations time chart draws; see /design-system/ops-charts.',
   EventMarks: 'The deploy, change and alert marks TimeChart and HeatmapChart draw.',
   LimitLine: 'The limit line TimeChart and ForecastChart draw when given a limit or threshold.',
+  StoppedArea: 'The shading TimeChart draws after the last reading of a source that stopped answering.',
   // ---- aliases --------------------------------------------------------------------------
   CardBody: 'Alias of CardContent, kept for pre-Hive call sites.',
   // ---- global singletons ----------------------------------------------------------------

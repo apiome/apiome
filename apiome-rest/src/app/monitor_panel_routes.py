@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
@@ -61,6 +62,10 @@ _log = get_logger("app.monitor_panel_routes")
 
 #: The most panels one batch request may name.
 MAX_BATCH_PANELS = 40
+
+#: The longest a batch is held for a panel that reads PostgreSQL itself, in seconds. It answers in
+#: milliseconds or not at all, and the charts must not wait for it.
+POSTGRES_WAIT_SECONDS = 2.0
 
 _PANEL_NAME = re.compile(r"^[a-z0-9_]{1,64}$")
 
@@ -205,6 +210,13 @@ class MonitorPanelAnswer(BaseModel):
     limit: Optional[MonitorLimit] = None
     previous_offset: Optional[int] = Field(
         None, description="With `compare`: how many milliseconds earlier the period before is."
+    )
+    stopped_at: Optional[int] = Field(
+        None,
+        description=(
+            "`series` fed by PostgreSQL, while PostgreSQL cannot be reached: its last reading, in epoch "
+            "milliseconds. Every value after it is `null`."
+        ),
     )
     times: Optional[List[int]] = Field(None, description="`series`, `heatmap`: the times, in epoch milliseconds.")
     series: Optional[List[MonitorSeries]] = Field(None, description="`series`: the series.")
@@ -382,6 +394,7 @@ def get_monitor_events(panel: str = _PANEL, asked: _Asked = Depends(_asked)) -> 
 
 
 _pool: Optional[ThreadPoolExecutor] = None
+_postgres_pool: Optional[ThreadPoolExecutor] = None
 _pool_lock = threading.Lock()
 
 
@@ -394,6 +407,15 @@ def _executor() -> ThreadPoolExecutor:
                 max_workers=settings.monitor_query_concurrency, thread_name_prefix="monitor-panel"
             )
         return _pool
+
+
+def _postgres_executor() -> ThreadPoolExecutor:
+    """The threads that read PostgreSQL for a batch. Their own, so a PostgreSQL that hangs holds no chart."""
+    global _postgres_pool
+    with _pool_lock:
+        if _postgres_pool is None:
+            _postgres_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="monitor-postgres")
+        return _postgres_pool
 
 
 @router.get(
@@ -412,7 +434,8 @@ def get_monitor_batch(
 
     Each panel answers on its own, in the order asked for: a panel whose source did not answer is
     `unavailable` and the others are unaffected; a name that is no panel is `unavailable` too. A
-    panel still unanswered after twice the time limit of a query is `unavailable`.
+    panel still unanswered after twice the time limit of a query is `unavailable`; one that reads
+    PostgreSQL (`timeline`), after 2 seconds.
     """
     names = list(dict.fromkeys(panel))
     ctx = _context()
@@ -423,8 +446,15 @@ def get_monitor_batch(
         if known is None:
             answers[name] = unknown_panel(name[:64])
         else:
-            pending[name] = _executor().submit(evaluate, ctx, known, asked.window, asked.compare)
-    wait(list(pending.values()), timeout=2 * ctx.store.timeout_seconds + 1)
+            executor = _postgres_executor() if known.source == "postgres" else _executor()
+            pending[name] = executor.submit(evaluate, ctx, known, asked.window, asked.compare)
+    began = time.monotonic()
+    from_metrics = [future for name, future in pending.items() if PANELS[name].source != "postgres"]
+    wait(from_metrics, timeout=2 * ctx.store.timeout_seconds + 1)
+    wait(
+        [f for name, f in pending.items() if PANELS[name].source == "postgres"],
+        timeout=max(0.0, POSTGRES_WAIT_SECONDS - (time.monotonic() - began)),
+    )
     for name, future in pending.items():
         if future.done() and future.exception() is None:
             answers[name] = future.result()

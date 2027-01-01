@@ -537,6 +537,7 @@ def infrastructure(h: History) -> Iterator[bytes]:
         """A running total of ``calm`` a second through the day and ``hot`` more in an incident."""
         return [int((a * calm + b * hot) * unit) for a, b in zip(h.calm_total, h.incident_total)]
 
+    yield line("pg_up", "postgres", [1] * n)
     for application, (calm, hot) in PG_CONNECTIONS.items():
         values = [round(calm * (0.5 + 0.5 * day[i]) + hot * incident[i]) for i in range(n)]
         yield line("apiome_pg_connections_open", "postgres", values, application_name=application)
