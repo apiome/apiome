@@ -88,10 +88,11 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,000
-series, under the names the services publish. That takes about half a minute and, while it writes,
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,150
+series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
 2 to 3 GB of memory. The stack's REST API is then collected every 15 seconds, so the newest
-numbers of REST are real; the other services have the seeded history only.
+numbers of REST are real; the other services, PostgreSQL, the containers, the disks, the proxy and its
+certificates have the seeded history only.
 
 The history is the same each time, and has things to look at:
 

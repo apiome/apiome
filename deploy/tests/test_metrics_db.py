@@ -40,6 +40,14 @@ SERVICE = "victoriametrics"
 VM = os.environ.get("VICTORIA_METRICS_BIN") or shutil.which("victoria-metrics-prod")
 #: The long-running services that serve users. Each must be a scrape target.
 SCRAPED = {"rest", "apiome-worker", "apiome-scheduler", "mcp", "mock", "studio", "browse"}
+#: PostgreSQL, the machine and the proxy (OPS-1.4, #8175): each job, and the service it reads.
+COLLECTED = {
+    "postgres": "postgres-exporter",
+    "cadvisor": "cadvisor",
+    "node": "node-exporter",
+    "caddy": "caddy",
+    "certificates": "certificate-exporter",
+}
 #: The private port MCP, mock, Studio and Browse serve their metrics on (OPS-1.3, #8174).
 METRICS_PORT = "9464"
 #: The setting each of them reads it from.
@@ -157,7 +165,7 @@ class Composition(unittest.TestCase):
         self.assertRegex(SCRAPE.read_text(), r"(?m)^  scrape_interval: 15s$")
         self.assertEqual(flag("selfScrapeInterval"), "15s")
         jobs = scrape_jobs()
-        self.assertEqual(set(jobs), SCRAPED)
+        self.assertEqual(set(jobs), SCRAPED | set(COLLECTED))
         for name, (target, _path) in jobs.items():
             host = target.split(":")[0]
             self.assertIn(host, services(self.compose), f"{name} scrapes {host}, which is no service")
@@ -185,9 +193,10 @@ class Composition(unittest.TestCase):
         running = {
             name for name in services(compose)
             if "restart: unless-stopped" in service_block(compose, name)
-            and name not in {SERVICE, "postgres", "caddy"}  # collected by #8175
+            and name not in {SERVICE, "postgres"}  # itself, and read by postgres-exporter
         }
-        self.assertEqual(running - SCRAPED, set())
+        self.assertEqual(running - SCRAPED, set(COLLECTED.values()))
+        self.assertEqual({job: scrape_jobs()[job][0].split(":")[0] for job in COLLECTED}, COLLECTED)
 
 
 class StubServer(http.server.ThreadingHTTPServer):
@@ -234,7 +243,7 @@ class Restart(unittest.TestCase):
 
     def scrape_file(self, stub_port: int) -> Path:
         """The real scrape file, every target pointed at the stub and scraped each second."""
-        text = SCRAPE.read_text().replace("scrape_interval: 15s", "scrape_interval: 1s")
+        text = re.sub(r"scrape_interval: \d+s", "scrape_interval: 1s", SCRAPE.read_text())
         text = text.replace("scrape_timeout: 10s", "scrape_timeout: 1s")
         text = re.sub(r'targets: \["[^"]+"\]', f'targets: ["127.0.0.1:{stub_port}"]', text)
         path = Path(self.home.name) / "scrape.yml"
@@ -310,14 +319,15 @@ class Restart(unittest.TestCase):
         scrape = self.scrape_file(stub.server_port)
         self.start(scrape)
         before = self.wait_for("apiome_restart_probe", SCRAPED)
-        self.wait_for("up", SCRAPED)
+        self.wait_for("up", SCRAPED | set(COLLECTED))
         # The services go away and the database restarts: nothing new can be scraped.
         stub.shutdown()
         stub.server_close()
         self.stop()
         self.start(scrape)
         after = self.exported("apiome_restart_probe")
-        self.assertEqual(set(after), SCRAPED)
+        # The collectors keep only the metrics named in the scrape file, but for the certificates' own.
+        self.assertEqual(set(after), SCRAPED | {"certificates"})
         for job in SCRAPED:
             self.assertIn(PROBE, after[job])
             self.assertGreaterEqual(len(after[job]), len(before[job]))

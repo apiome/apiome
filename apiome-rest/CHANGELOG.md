@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.996.0] - 2026-12-31
+
+### Added
+- **Database, machine and proxy panels in the monitor API** (OPS-1.4, #8175). OpenAPI 1.808.0. Migration V523.
+  - Section `database`: `connections_by_service`, `statement_time`, `lock_waits`, `cache_hit_ratio`,
+    `longest_transaction`, `write_ahead_log`, `dead_rows`, `table_sizes`.
+  - Section `machines`: `container_cpu`, `container_memory`, `disk_used`, `proxy_network`.
+  - Section `safety`: `certificates`, `proxy_refusals`.
+  - Units `mbs` and `gb`; a panel's limit line can be a value the installation configures.
+
+### Changed
+- The worker and the scheduler name their PostgreSQL connections `apiome-worker` and `apiome-scheduler`.
+
 ## [1.995.0] - 2026-12-31
 
 ### Added

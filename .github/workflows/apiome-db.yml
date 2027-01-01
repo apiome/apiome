@@ -9,6 +9,9 @@ on:
       - 'apiome-rest/src/app/config.py'
       - 'docker-compose.prod.yml'
       - 'docs/runbooks/BACKUP_AND_DR.md'
+      # test/metrics-role.test.ts runs these queries as the metrics role, and reads the panels they feed.
+      - 'deploy/metrics/postgres-queries.yml'
+      - 'apiome-rest/src/app/monitor_panels.py'
       - '.github/workflows/apiome-db.yml'
       - 'yarn.lock'
       - 'package.json'
@@ -19,6 +22,9 @@ on:
       - 'apiome-rest/src/app/config.py'
       - 'docker-compose.prod.yml'
       - 'docs/runbooks/BACKUP_AND_DR.md'
+      # test/metrics-role.test.ts runs these queries as the metrics role, and reads the panels they feed.
+      - 'deploy/metrics/postgres-queries.yml'
+      - 'apiome-rest/src/app/monitor_panels.py'
       - '.github/workflows/apiome-db.yml'
       - 'yarn.lock'
       - 'package.json'
@@ -106,6 +112,7 @@ jobs:
                 --health-interval 5s --health-timeout 5s --health-retries 20 \
                 pgvector/pgvector:pg16-bookworm \
                 -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+                -c shared_preload_libraries=pg_stat_statements \
                 >/dev/null 2>docker-run.err; then
               echo "APIOME_DB_SCHEMA_TEST_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${port}/${POSTGRES_DB}" >> "$GITHUB_ENV"
               echo "PG_HOST_PORT=${port}" >> "$GITHUB_ENV"

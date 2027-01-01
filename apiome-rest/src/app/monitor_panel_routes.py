@@ -95,7 +95,7 @@ class MonitorLimit(BaseModel):
     """A line a chart draws."""
 
     value: float = Field(..., description="Where the line is, in the panel's unit.")
-    label: str = Field(..., description="What it is: `Alert`, `Warn`, `Target p99`.")
+    label: str = Field(..., description="What it is: `Alert`, `Warn`, `Target p99`, `max_connections`.")
 
 
 class MonitorSeriesName(BaseModel):
@@ -119,9 +119,15 @@ class MonitorPanelInfo(BaseModel):
     id: str = Field(..., description="The name to ask for.")
     kind: str = Field(..., description="`series`, `heatmap`, `table` or `events`.")
     title: str
-    section: str = Field(..., description="The dashboard section: `overview`, `traffic`, `jobs`, `safety`.")
+    section: str = Field(
+        ..., description="The dashboard section: `overview`, `traffic`, `jobs`, `database`, `machines`, `safety`."
+    )
     unit: str = Field(
-        ..., description="`n`, `ms`, `s`, `pct`, `perSec`, `x` (times), or `level` (0 healthy, 1 slow, 2 failing)."
+        ...,
+        description=(
+            "`n`, `ms`, `s`, `pct`, `perSec`, `x` (times), `mbs` (megabytes a second), `gb` (gigabytes), "
+            "or `level` (0 healthy, 1 slow, 2 failing)."
+        ),
     )
     source: str = Field(..., description="`metrics` (the metrics database) or `postgres`.")
     chart: Optional[str] = Field(None, description="For `series`: `line`, `stack` or `strip`.")

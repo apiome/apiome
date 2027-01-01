@@ -28,7 +28,9 @@
 #   • Browse:     an optional `browse` service (the public site) behind the `browse` profile, for an
 #                 install that does not run it elsewhere (REL-10, #8098; runbook §4.8).
 #   • Metrics:    `victoriametrics` keeps a history of every service's metrics on its own volume, with
-#                 no published port; nothing waits for it (OPS-1.1, #8172; runbook §4.10).
+#                 no published port; nothing waits for it (OPS-1.1, #8172; runbook §4.10). Four small
+#                 collectors read PostgreSQL, the containers, the disks and the certificates for it
+#                 (OPS-1.4, #8175).
 #
 # REQUIRES Docker Compose v2.24+ (for the `!override` / `!reset` merge tags used below).
 
@@ -422,6 +424,119 @@ services:
     restart: unless-stopped
     networks:
       - apiome-mcp
+      - apiome-metrics
+
+  # ── What the metrics database reads from PostgreSQL and the machine (OPS-1.4, #8175) ───────────
+  # Four collectors. None has a published port or a route in deploy/Caddyfile, nothing waits for one, and
+  # stopped, each leaves a gap in its own graphs. All but the first are on `apiome-metrics` only, a network
+  # without a way out that the metrics database alone shares: the services that answer the internet cannot
+  # reach them. The proxy's own numbers need no container (the :9180 site of deploy/Caddyfile).
+
+  # PostgreSQL: the queries of deploy/metrics/postgres-queries.yml, as the role of migration V523, which
+  # can read statistics and no customer's row. Without APIOME_METRICS_DB_PASSWORD it cannot sign in, and
+  # the dashboard has no PostgreSQL numbers; it never falls back to the owner. Runbook §4.10.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    command:
+      - --extend.query-path=/etc/postgres-exporter/queries.yml
+      # Only the file's queries: the built-in ones would publish several thousand series for this schema.
+      - --disable-default-metrics
+      - --no-collector.database
+      - --no-collector.locks
+      - --no-collector.replication
+      - --no-collector.replication_slots
+      - --no-collector.roles
+      - --no-collector.settings
+      - --no-collector.stat_activity
+      - --no-collector.stat_archiver
+      - --no-collector.stat_bgwriter
+      - --no-collector.stat_database
+      - --no-collector.stat_progress_vacuum
+      - --no-collector.stat_replication
+      - --no-collector.stat_user_tables
+      - --no-collector.statio_user_tables
+      - --no-collector.wal
+      - --log.level=warn
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-apiome}?sslmode=disable&application_name=apiome-metrics
+      DATA_SOURCE_USER: apiome_metrics
+      DATA_SOURCE_PASS: ${APIOME_METRICS_DB_PASSWORD:-}
+    volumes:
+      - ./deploy/metrics/postgres-queries.yml:/etc/postgres-exporter/queries.yml:ro
+    mem_limit: 64m
+    cpus: 0.25
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks:
+      - apiome-mcp
+      - apiome-metrics
+
+  # Processor, memory and network of each container. It reads the kernel's files and asks Docker for the
+  # names, so it holds the Docker socket, which is as good as root on this machine: keep it on
+  # `apiome-metrics` alone.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command:
+      - --docker_only=true
+      - --enable_metrics=cpu,memory,network
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      # Docker's data directory. With another `data-root`, mount that one, at the same path.
+      - /var/lib/docker:/var/lib/docker:ro
+    mem_limit: 256m
+    cpus: 0.25
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks:
+      - apiome-metrics
+
+  # The machine's disks: size and free space, nothing else.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
+      - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|efivarfs|fuse\..+|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|ramfs|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tmpfs|tracefs|vfat)$$
+      - --web.disable-exporter-metrics
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+    cpus: 0.1
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks:
+      - apiome-metrics
+
+  # When each certificate Caddy holds expires, customers' domains included: Caddy does not publish it. The
+  # volume holds the private keys too, so this has no way out (network), no capability and a read-only mount;
+  # the script opens *.crt files only. It runs as root because Caddy's files are root's.
+  certificate-exporter:
+    image: python:3.12-alpine
+    command: ["python3", "-I", "/app/certificate_exporter.py", "--data", "/data", "--port", "9466"]
+    user: "0:0"
+    volumes:
+      - caddy_data:/data:ro
+      - ./deploy/metrics/certificate_exporter.py:/app/certificate_exporter.py:ro
+    mem_limit: 64m
+    cpus: 0.1
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # PID 1 in a container ignores SIGTERM unless something passes it on.
+    init: true
+    restart: unless-stopped
+    networks:
+      - apiome-metrics
 
   # ── Scheduled backups (RC1-1.3 tooling) ───────────────────────────────────────────────────────
   # Profile-gated; invoked on a schedule from the host (cron/systemd timer), e.g.:
@@ -484,3 +599,9 @@ volumes:
   # In a real deployment, replace this named volume with a bind mount to genuine off-host storage
   # (NFS/object-store gateway) so a host loss does not take the off-site copy with it.
   apiome_backups_offsite:
+
+networks:
+  # The metrics database and the collectors that see the whole machine (OPS-1.4, #8175). No way out.
+  apiome-metrics:
+    driver: bridge
+    internal: true
