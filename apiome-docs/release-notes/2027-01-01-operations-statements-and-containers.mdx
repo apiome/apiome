@@ -1,0 +1,27 @@
+---
+slug: operations-statements-and-containers
+title: "Apiome 1.1: costly statements and containers on the Operations dashboard"
+description: "The Operations dashboard lists the statements that take the most database time and every container with its restarts and out-of-memory kills, and draws nine more charts of PostgreSQL and the machine."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The [Operations dashboard](/admin/operations-dashboard) now says which statements cost the
+database the most, and which container was restarted or ran out of memory. (#8194)
+
+{/* truncate */}
+
+### For operators
+
+- **Statements that take the most database time**, in [Database](/admin/operations-dashboard#the-statements-that-take-the-most-time):
+  calls, mean time, share and the change against the range before. A statement is shown by its verb and first table,
+  never by its text, so no parameter value is on the page.
+- **Containers**, in [Machines and storage](/admin/operations-dashboard#the-containers): version, time up, processor and
+  memory. A restart or an out-of-memory kill in the last 7 days is marked with ⚠ and its number.
+- **Four more charts in Database:** transactions per second, checkpoints per hour, temporary files written, and rows read
+  through an index or by scanning.
+- **Five more charts in Machines and storage:** held back at its processor limit, time work stood waiting, disk response
+  time, event loop delay, and REST worker threads busy.
+
+### Upgrade
+
+Nothing to run, and no new setting. The numbers were already collected, so the panels open with the history there is.

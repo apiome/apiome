@@ -184,7 +184,7 @@ longer step, so it takes longer to show there.
 PostgreSQL, as it sees itself. These panels need the collector for PostgreSQL
 ([Metrics history](./operating-apiome.mdx#metrics-history)).
 
-<Screenshot id="monitor-operations-database" alt="The Database section of the Operations page: connections by service, time spent by statement, sessions waiting on a lock, cache hit ratio, longest open transaction, write-ahead log, dead rows and size by table" />
+<Screenshot id="monitor-operations-database" alt="The Database section of the Operations page: sessions waiting on a lock, cache hit ratio, longest open transaction, write-ahead log, dead rows and size by table, then transactions, checkpoints, temporary files and rows read by how" />
 
 | Panel | How to read it |
 | --- | --- |
@@ -196,13 +196,36 @@ PostgreSQL, as it sees itself. These panels need the collector for PostgreSQL
 | **Write-ahead log** | How much PostgreSQL writes to its log |
 | **Dead rows by table** | Dead rows in percent of the live ones. The dashed line is where PostgreSQL vacuums a table by itself (`autovacuum_vacuum_scale_factor`) |
 | **Size by table** | The largest tables with their indexes, and every other table as *Other* |
+| **Transactions per second** | Committed and rolled back, stacked. Many rolled back means that requests or jobs fail partway |
+| **Checkpoints per hour** | On schedule, and forced by load, in the hour before each moment. Forced ones come early because much is written: when there are many, raise `max_wal_size` |
+| **Temporary files written** | What PostgreSQL wrote to disk because a sort or a join did not fit in `work_mem` |
+| **Rows read per second, by how** | Through an index, and by scanning the table. A rise in scans points at a query without an index |
+| **Statements that take the most database time** | The ten statements that took the most time in the range. See below |
+
+### The statements that take the most time
+
+<Screenshot id="monitor-operations-statements" alt="The end of the Database section: transactions per second, checkpoints per hour, temporary files written and rows read by how, above the table of the statements that take the most database time with a bar for each share and a trend" />
+
+| Column | What it is |
+| --- | --- |
+| **Statement** | Its verb and first table, such as *UPDATE job*. Two different statements can have the same name |
+| **Calls per second** | How often it ran, on average over the range |
+| **Mean time** | How long one call took |
+| **Share of database time** | Its part of the time of the 50 costliest statements |
+| **Against previous** | Its time against the range before. *New in this range* when it was not among the costliest then |
+| **Trend** | Its time per second across the range, drawn small |
+
+**A statement is never shown by its text**, and no parameter value is on the page or in the metrics database.
+
+A statement with many calls and a short mean time is asked for too often. One with few calls and a long mean time is
+slow itself: look for a missing index.
 
 ## Machines and storage
 
 Each container against its own limit, the disks and the network. These panels need the collectors for
 the containers and the machine ([Metrics history](./operating-apiome.mdx#metrics-history)).
 
-<Screenshot id="monitor-operations-machines" alt="The Machines and storage section of the Operations page: a small chart of processor use and one of memory for each of ten containers, the disk used over 30 days with a dashed forecast and the words 71% now, 90% in about 46 days, between 31 and 79, and the network at the proxy" />
+<Screenshot id="monitor-operations-machines" alt="The Machines and storage section of the Operations page: a small chart of memory for each container, the disk used over 30 days with a dashed forecast and the words 71% now, 90% in about 46 days, between 31 and 79, the network at the proxy, the time containers were held back, the time work stood waiting, disk response time, event loop delay and REST worker threads busy" />
 
 | Panel | How to read it |
 | --- | --- |
@@ -210,6 +233,12 @@ the containers and the machine ([Metrics history](./operating-apiome.mdx#metrics
 | **Memory by container, % of its limit** | The same for memory. A container that reaches 100% is stopped and started again |
 | **Disk used, with 30-day forecast** | The fullest disk over the last 30 days, and where it is heading. See below |
 | **Network at the proxy** | Megabytes per second out of and into the proxy |
+| **Held back at its processor limit** | The share of the time a container wanted the processor and was held back at its limit. Above a few percent its work gets slower: raise the limit. A container without a limit is not in it |
+| **Time work stood waiting, whole machine** | The share of the time some work waited for a processor, for memory or for the disk. Waiting for memory is the one to act on first |
+| **Disk response time** | How long the disks took to answer a read and a write, on average |
+| **Event loop delay, p99** | How late UI, Browse, MCP and Mock run their timers. While one is late, every request to it waits. The dashed line warns at 100 ms |
+| **REST worker threads busy** | The share of REST's request threads that are busy. At 100% new requests wait for a free one. The dashed line warns at 90% |
+| **Containers** | Each container: its version, its time up, and what went wrong in 7 days. See below |
 
 - **▲ before a peak** means the container reached 85% of its limit or more in the range.
 - **A name that ends in *(of the machine)*** is a container with no limit set. Its chart is in percent
@@ -238,6 +267,24 @@ The words on the chart are the answer: ***71% now, 90% in about 46 days, between
   90% first, then the one that reaches 90% soonest, then the fullest.
 - **It always reads 30 days**, whatever range the page shows. It does not zoom.
 - **Data** lists the measured readings, then the forecast a week at a time with its range.
+
+### The containers
+
+<Screenshot id="monitor-operations-containers" alt="The end of Machines and storage: event loop delay, REST worker threads busy and the table of ten containers, where the worker has a warning sign beside 2 restarts and 1 out-of-memory kill" />
+
+One row for each container that runs at the end of the range.
+
+| Column | What it is |
+| --- | --- |
+| **Version** | The release a service of Apiome says it runs, or the version in the image's tag. *Not known* when neither says |
+| **Up for** | Time since it was last started |
+| **Restarts, 7 days** | How often it was started again in the 7 days before the end of the range. A deploy does not count |
+| **Out-of-memory kills, 7 days** | How often a process in it was stopped for using too much memory, in the same 7 days |
+| **Processor**, **Memory** | Its share of its own limit at the end of the range. Without a limit, of the whole machine |
+| **Held back** | The share of the time it was held back at its processor limit. *No limit* when it has none |
+
+**⚠ before a number** marks a restart or an out-of-memory kill. A container with both needs more memory, or uses more
+than it should: read **Memory by container** before the kill.
 
 ## Safety net
 
@@ -318,9 +365,10 @@ stay signed in, and a new sign-in works too.
 - **The range moves to the last hour**, once. The longer ranges still open: click one and it stays. A page
   opened from an address that names a range or a zoom keeps it.
 - **The panels PostgreSQL feeds stop at its last reading.** What comes after is shaded, with *No
-  readings* on it. It is never drawn as zero. These are the whole Database section and,
+  readings* on it. It is never drawn as zero. These are the charts of the Database section and,
   of Jobs, the waiting jobs, the run time, the scheduler lag and the jobs whose lease ran out.
-- **Everything else carries on**: the key figures, Traffic, and what the worker itself counts.
+- **Everything else carries on**: the key figures, Traffic, Machines and storage, and what the worker itself counts. The
+  table of statements shows what was read in the range before the stop.
 - **Deploys and changes** known before stay marked. A page opened while PostgreSQL is down has none, and says so.
 
 <Screenshot id="monitor-operations-database-stopped" alt="The Database section while PostgreSQL is stopped: each chart is drawn up to 11:48 and shaded after it, with the words No readings" />
@@ -360,9 +408,7 @@ again.
 The incidents are recorded, and the monitor API answers them, so the history is there when the page draws
 it. Until then, read them in the [admin console](./incidents.mdx).
 
-Later releases of 1.1 add a track record of 90 days (time on target, incidents, deploys per week), a
-table of statements in Database, and a table of containers with their restarts in Machines and
-storage. A job type does not link to its jobs yet.
+Later releases of 1.1 add a track record of 90 days (time on target, incidents, deploys per week). A job type does not link to its jobs yet.
 
 ## Try it on the test stack
 

@@ -16,6 +16,8 @@
  *   ({@link diskToForecast}, {@link backupNights}, {@link certificateRows});
  * - **the alert rules** (OPS-1.20, #8193): which of them are off target at the end of the range
  *   ({@link alertsFigure});
+ * - **the tables** (OPS-1.21, #8194): the slowest routes, the statements that take the most database
+ *   time, and the containers ({@link routeRows}, {@link statementRows}, {@link containerRows});
  * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
  *   that is not being collected, no worker answering ({@link metricsDatabaseDown},
  *   {@link databaseState}, {@link servicesNotCollected}, {@link noWorkerSince}).
@@ -297,6 +299,8 @@ export interface PanelSpec {
     | 'heatmap'
     | 'chart'
     | 'routes'
+    | 'statements'
+    | 'containers'
     | 'matrix'
     | 'multiples'
     | 'forecast'
@@ -506,6 +510,46 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   { id: 'write_ahead_log', title: 'Write-ahead log', draw: 'chart', span: 4, room: 150, tones: { wal: 'emerald' } },
   { id: 'dead_rows', title: 'Dead rows by table', draw: 'chart', span: 4, room: 172 },
   { id: 'table_sizes', title: 'Size by table', draw: 'chart', span: 4, room: 172, tones: { other: 'neutral' } },
+  {
+    id: 'transactions',
+    title: 'Transactions per second',
+    draw: 'chart',
+    span: 3,
+    room: 172,
+    tones: { committed: 'blue', rolled_back: 'red' },
+  },
+  {
+    id: 'checkpoints',
+    title: 'Checkpoints per hour',
+    draw: 'chart',
+    span: 3,
+    room: 172,
+    tones: { scheduled: 'blue', forced: 'red' },
+  },
+  {
+    id: 'temporary_files',
+    title: 'Temporary files written',
+    draw: 'chart',
+    span: 3,
+    room: 150,
+    tones: { spilled: 'orange' },
+  },
+  {
+    id: 'rows_read',
+    title: 'Rows read per second, by how',
+    draw: 'chart',
+    span: 3,
+    room: 172,
+    tones: { index: 'blue', scan: 'red' },
+  },
+  {
+    id: 'top_statements',
+    title: 'Statements that take the most database time',
+    draw: 'statements',
+    span: 12,
+    room: 250,
+    alwaysCompare: true,
+  },
 ];
 
 /** The Machines and storage section: each container against its limit, the disks and the network. */
@@ -530,6 +574,57 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
     room: 190,
     tones: { out: 'blue', in: 'orange' },
   },
+  {
+    id: 'held_back',
+    title: 'Held back at its processor limit',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    // By Compose service: a service has the colour it has in Traffic and Database.
+    tones: {
+      rest: 'emerald',
+      'apiome-worker': 'violet',
+      postgres: 'red',
+      studio: 'blue',
+      browse: 'orange',
+      mcp: 'amber',
+      mock: 'pink',
+    },
+  },
+  {
+    id: 'time_waiting',
+    title: 'Time work stood waiting, whole machine',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { processor: 'blue', memory: 'red', disk: 'amber' },
+  },
+  {
+    id: 'disk_response_time',
+    title: 'Disk response time',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { read: 'blue', write: 'orange' },
+  },
+  {
+    id: 'event_loop_delay',
+    title: 'Event loop delay, p99',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { studio: 'blue', browse: 'orange', mcp: 'amber', mock: 'pink' },
+  },
+  {
+    id: 'rest_threads_busy',
+    title: 'REST worker threads busy',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    max: 100,
+    tones: { busy: 'emerald' },
+  },
+  { id: 'containers', title: 'Containers', draw: 'containers', span: 12, room: 320 },
 ];
 
 /** The Safety net section: what fails quietly, weeks before anybody feels it. */
@@ -614,6 +709,21 @@ export function panelQuery(view: OperationsView, name: string): { time: Record<s
   const fixed = FIXED_RANGES.get(name);
   if (fixed) return { time: { range: fixed }, compare: false };
   return { time: viewQuery(view), compare: ALWAYS_COMPARED.has(name) || view.compare };
+}
+
+/** The most panels the monitor API answers in one request. */
+export const MAX_PANELS_PER_REQUEST = 40;
+
+/**
+ * Panels as the requests that ask for them: no request names more than the monitor API answers.
+ *
+ * @param names The panels of one time range and comparison.
+ * @returns The names in the same order, {@link MAX_PANELS_PER_REQUEST} at most in each part.
+ */
+export function inRequests(names: readonly string[]): string[][] {
+  const parts: string[][] = [];
+  for (let i = 0; i < names.length; i += MAX_PANELS_PER_REQUEST) parts.push(names.slice(i, i + MAX_PANELS_PER_REQUEST));
+  return parts;
 }
 
 /**
@@ -1077,8 +1187,39 @@ export function certificateSummary(rows: readonly CertificateRow[]): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The slowest routes
+// The tables: the slowest routes, the costliest statements and the containers
 // ---------------------------------------------------------------------------------------------
+
+/** A cell's number as text, or the words for none. */
+function cellText(unit: OpsUnit, value: number | null): string {
+  return value === null ? NO_READING : OPS_FORMAT[unit](value);
+}
+
+/**
+ * A sparkline in words, for a reader who cannot see the line.
+ *
+ * @param what What the line is of.
+ * @param trend Its values, in milliseconds.
+ * @returns `"p99 from 1.6 s to 1.8 s, highest 4.2 s"`, or `"no readings"`.
+ */
+function trendInWords(what: string, trend: readonly Reading[]): string {
+  const read = trend.filter(isReading);
+  if (read.length === 0) return 'no readings';
+  const [first, last, top] = [read[0], read[read.length - 1], Math.max(...read)].map(OPS_FORMAT.ms);
+  return `${what} from ${first} to ${last}, highest ${top}`;
+}
+
+/**
+ * A row's figure against the range before, as a table cell.
+ *
+ * @param current The figure in this range.
+ * @param previous The figure in the range before.
+ * @returns `"▲ 156%"`, `"New in this range"` when there was none before, or the words for no reading.
+ */
+function againstCell(current: number | null, previous: number | null): string {
+  if (current !== null && previous === null) return 'New in this range';
+  return againstPrevious(current, previous).replace(' against previous', '') || NO_READING;
+}
 
 /** One row of the slowest routes table, as text. */
 export interface RouteRow {
@@ -1103,26 +1244,126 @@ export interface RouteRow {
  */
 export function routeRows(answer: PanelAnswer): RouteRow[] {
   const seconds = answer.start !== undefined && answer.end !== undefined ? (answer.end - answer.start) / 1000 : 0;
-  const text = (unit: OpsUnit, value: number | null) => (value === null ? NO_READING : OPS_FORMAT[unit](value));
   return (answer.rows ?? []).map((row) => {
     const requests = numberCell(row, 'requests');
     const p99 = numberCell(row, 'p99');
-    const before = numberCell(row, 'p99_previous');
     const trend = row.trend ?? [];
-    const read = trend.filter(isReading);
-    const change = againstPrevious(p99, before).replace(' against previous', '');
     return {
       route: String(row.cells.route ?? row.id),
       perSecond: requests === null || !(seconds > 0) ? NO_READING : (requests / seconds).toFixed(1),
-      p50: text('ms', numberCell(row, 'p50')),
-      p99: text('ms', p99),
+      p50: cellText('ms', numberCell(row, 'p50')),
+      p99: cellText('ms', p99),
       trend,
-      trendWords: read.length
-        ? `p99 from ${OPS_FORMAT.ms(read[0])} to ${OPS_FORMAT.ms(read[read.length - 1])}, highest ${OPS_FORMAT.ms(Math.max(...read))}`
-        : 'no readings',
-      against: p99 !== null && before === null ? 'New in this range' : change || NO_READING,
-      errors: text('pct', numberCell(row, 'errors')),
-      statements: text('n', numberCell(row, 'statements')),
+      trendWords: trendInWords('p99', trend),
+      against: againstCell(p99, numberCell(row, 'p99_previous')),
+      errors: cellText('pct', numberCell(row, 'errors')),
+      statements: cellText('n', numberCell(row, 'statements')),
+    };
+  });
+}
+
+/** One row of the table of statements, as text. */
+export interface StatementRow {
+  /** PostgreSQL's id of the statement: two statements can have one name. */
+  id: string;
+  /** Its verb and first table. Never its text. */
+  statement: string;
+  callsPerSecond: string;
+  mean: string;
+  /** Its share of the database time, as text. */
+  share: string;
+  /** The share as the bar's length, 0 to 100. */
+  bar: number;
+  against: string;
+  /** Its time a second over the range, for the sparkline. */
+  trend: Reading[];
+  /** The trend in words. */
+  trendWords: string;
+}
+
+/**
+ * The statements that take the most database time, as the table prints them.
+ *
+ * Only the cells named here are read. A statement is shown by the short name the collector gives
+ * it, or by its id: a text with its parameter values has no way onto the page.
+ *
+ * @param answer The `top_statements` panel's answer.
+ * @returns One row per statement, the costliest first.
+ */
+export function statementRows(answer: PanelAnswer): StatementRow[] {
+  return (answer.rows ?? []).map((row) => {
+    const share = numberCell(row, 'share');
+    const trend = row.trend ?? [];
+    return {
+      id: row.id,
+      statement: String(row.cells.statement ?? row.id),
+      callsPerSecond: cellText('n', numberCell(row, 'calls_per_second')),
+      mean: cellText('ms', numberCell(row, 'mean')),
+      share: share === null ? NO_READING : share > 0 && share < 1 ? 'under 1%' : `${share.toFixed(0)}%`,
+      bar: Math.min(100, Math.max(0, share ?? 0)),
+      against: againstCell(numberCell(row, 'time'), numberCell(row, 'time_previous')),
+      trend,
+      trendWords: trendInWords('time per second', trend),
+    };
+  });
+}
+
+/** Something counted that should not have happened: marked when it did. */
+export interface FlaggedCount {
+  text: string;
+  /** It happened: marked with an icon beside the number. */
+  flagged: boolean;
+}
+
+/** One row of the table of containers, as text. */
+export interface ContainerRow {
+  /** Its name, as on the other panels. */
+  container: string;
+  version: string;
+  /** Time since it was started. */
+  up: string;
+  restarts: FlaggedCount;
+  oomKills: FlaggedCount;
+  processor: string;
+  memory: string;
+  heldBack: string;
+}
+
+const DAY_SECONDS = 86_400;
+
+/** How long a container has run: `2.8 h`, and from two days on `41 d`. */
+function upText(seconds: number | null): string {
+  if (seconds === null) return NO_READING;
+  return seconds >= 2 * DAY_SECONDS ? `${Math.floor(seconds / DAY_SECONDS)} d` : OPS_FORMAT.s(seconds);
+}
+
+/** A count of restarts or kills, flagged from one on. */
+function flaggedCount(value: number | null): FlaggedCount {
+  if (value === null) return { text: NO_READING, flagged: false };
+  const count = Math.round(value);
+  return { text: String(count), flagged: count > 0 };
+}
+
+/**
+ * The containers, as the table prints them.
+ *
+ * @param answer The `containers` panel's answer.
+ * @returns One row per container, in the monitor API's order. One whose processor was read and that
+ *   has no share of time held back has no processor limit, and says so.
+ */
+export function containerRows(answer: PanelAnswer): ContainerRow[] {
+  return (answer.rows ?? []).map((row) => {
+    const processor = numberCell(row, 'processor');
+    const heldBack = numberCell(row, 'held_back');
+    return {
+      container: String(row.cells.container ?? row.id),
+      version: String(row.cells.version ?? 'Not known'),
+      up: upText(numberCell(row, 'up')),
+      restarts: flaggedCount(numberCell(row, 'restarts')),
+      oomKills: flaggedCount(numberCell(row, 'oom_kills')),
+      processor: cellText('pct', processor),
+      memory: cellText('pct', numberCell(row, 'memory')),
+      heldBack: heldBack === null && processor !== null ? 'No limit' : cellText('pct', heldBack),
     };
   });
 }

@@ -15,7 +15,10 @@
  * network at the proxy; and **Safety net**: 30 nights of backups with the last practised restore,
  * certificate days left, requests refused at the proxy and sign-ins. The extended design (OPS-1.20,
  * #8193) adds requests by client, webhook deliveries, jobs whose lease ran out, and the strip of
- * alert rules with its key figure. A limit line is the value the
+ * alert rules with its key figure; and (OPS-1.21, #8194) transactions, checkpoints, temporary files,
+ * rows read and the costliest statements to Database, and to Machines and storage what each container
+ * was held back, what work waited for, the disks' response time, event loops, REST's threads and the
+ * table of containers. A limit line is the value the
  * monitor API answers with the panel, which reads it from the installation's own settings.
  *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
@@ -56,7 +59,6 @@ import {
   type ReadoutRow,
   type TimeSpan,
 } from '@/app/components/ui/opsCharts';
-import { chartSeriesStyle } from '@/app/components/ui/mcp/charts/chartTokens';
 import { buildDocsHref } from '@/app/utils/docsLinks';
 import MonitorSignOutButton from '../MonitorSignOutButton';
 import { Button } from '@/app/components/ui/Button';
@@ -90,9 +92,7 @@ import {
   parseView,
   rangeMs,
   refreshEvery,
-  routeRows,
   servicesNotCollected,
-  sparkPath,
   viewSearch,
   type DatabaseState,
   type OperationsView,
@@ -101,6 +101,7 @@ import {
   type RangeId,
 } from './operationsModel';
 import { BackupNights, CertificateDays } from './SafetyPanels';
+import { Containers, CostliestStatements, SlowestRoutes } from './TablePanels';
 import { useInView, useMonitorPanels, type WatchSlot } from './useMonitorPanels';
 
 /** The guide to this page, on the documentation site. */
@@ -608,7 +609,11 @@ function Panel({
       );
     }
     case 'routes':
-      return <SlowestRoutes spec={spec} answer={answer} testId={testId} />;
+      return <SlowestRoutes title={spec.title} answer={answer} testId={testId} />;
+    case 'statements':
+      return <CostliestStatements title={spec.title} answer={answer} testId={testId} />;
+    case 'containers':
+      return <Containers title={spec.title} answer={answer} testId={testId} />;
     case 'matrix': {
       const matrix = matrixCounts(answer);
       return matrix.rows.length > 0 ? (
@@ -702,75 +707,6 @@ function PanelWords({
       >
         {children}
       </p>
-    </section>
-  );
-}
-
-/** A sparkline's box, as in the design. */
-const SPARK = { width: 110, height: 22 } as const;
-
-/** The sparkline's colour: the first series tone. */
-const SPARK_CLASS = chartSeriesStyle('blue').textClass;
-
-/**
- * The slowest routes of the range: a table, slowest first.
- *
- * @param props.spec The panel.
- * @param props.answer Its answer.
- * @param props.testId `data-testid` of the panel.
- * @returns The panel.
- */
-function SlowestRoutes({ spec, answer, testId }: { spec: PanelSpec; answer: PanelAnswer; testId: string }) {
-  const headingId = React.useId();
-  const rows = routeRows(answer);
-  return (
-    <section className="ops-panel" aria-labelledby={headingId} data-testid={testId}>
-      <header className="ops-panel__header">
-        <h3 id={headingId} className="ops-panel__title">
-          {spec.title}
-        </h3>
-      </header>
-      <div className="ops-table-scroll ops-routes" tabIndex={0} role="region" aria-labelledby={headingId}>
-        <table className="ops-table">
-          <thead>
-            <tr>
-              <th scope="col">Route</th>
-              <th scope="col">Per second</th>
-              <th scope="col">p50</th>
-              <th scope="col">p99</th>
-              <th scope="col">p99 trend</th>
-              <th scope="col">Against previous</th>
-              <th scope="col">5xx</th>
-              <th scope="col">Statements</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.route}>
-                <th scope="row">{row.route}</th>
-                <td>{row.perSecond}</td>
-                <td>{row.p50}</td>
-                <td>{row.p99}</td>
-                <td>
-                  <svg
-                    className={cn('ops-spark', SPARK_CLASS)}
-                    viewBox={`0 0 ${SPARK.width} ${SPARK.height}`}
-                    width={SPARK.width}
-                    height={SPARK.height}
-                    aria-hidden
-                  >
-                    <path d={sparkPath(row.trend, SPARK.width, SPARK.height)} />
-                  </svg>
-                  <span className="sr-only">{row.trendWords}</span>
-                </td>
-                <td>{row.against}</td>
-                <td>{row.errors}</td>
-                <td>{row.statements}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </section>
   );
 }

@@ -215,7 +215,60 @@ function databaseAnswers(): PanelAnswer[] {
       ],
       { chart: 'stack' },
     ),
+    series(
+      'transactions',
+      'perSec',
+      [
+        ['committed', 'Committed', wave(380, 360)],
+        ['rolled_back', 'Rolled back', wave(3.8, 9.5)],
+      ],
+      { chart: 'stack' },
+    ),
+    series(
+      'checkpoints',
+      'n',
+      [
+        ['scheduled', 'On schedule', wave(12, 12)],
+        ['forced', 'Forced by load', wave(0, 9)],
+      ],
+      { chart: 'stack' },
+    ),
+    series('temporary_files', 'mbs', [['spilled', 'Spilled to disk', wave(0.05, 3.2)]]),
+    series(
+      'rows_read',
+      'perSec',
+      [
+        ['index', 'Through an index', wave(41_000, 40_000)],
+        ['scan', 'By scanning the table', wave(2600, 40_600)],
+      ],
+      { chart: 'stack' },
+    ),
+    statementsAnswer(),
   ];
+}
+
+/**
+ * The costliest statements (#8194): two of them have one name, one was not there in the range
+ * before, and the last takes under a hundredth of the time.
+ */
+function statementsAnswer(): PanelAnswer {
+  const statements: [id: string, name: string, calls: number, time: number, before: number | null, share: number][] = [
+    ['-7036512490216634781', 'SELECT versions', 41, 118, 92, 38.4],
+    ['2268713904417715532', 'UPDATE job', 9, 79, 34, 25.7],
+    ['5590022138467200913', 'SELECT classes', 18, 52, 50.9, 16.9],
+    ['810446302975521876', 'INSERT agent_invocations', 12, 30, 31.2, 9.8],
+    ['-1184203377526189004', 'SELECT versions', 0.6, 26, null, 8.5],
+    ['3920817765402219958', 'WITH job', 4, 2.1, 2.1, 0.7],
+  ];
+  return {
+    ...head('top_statements', 'table'),
+    columns: [],
+    rows: statements.map(([id, statement, calls_per_second, time, time_previous, share]) => ({
+      id,
+      cells: { statement, calls_per_second, mean: time / calls_per_second, share, time, time_previous },
+      trend: Array.from({ length: 24 }, (_, i) => Math.round(time * (0.8 + (i > 11 && i < 16 ? 1.1 : 0.05 * Math.sin(i))) * 10) / 10),
+    })),
+  };
 }
 
 const DAY = 86_400_000;
@@ -226,19 +279,48 @@ export const BACKUP_NIGHTS = Array.from({ length: 30 }, (_, i) => new Date(ANSWE
 /** The night the sample backups skip: 12 December. */
 export const MISSED_NIGHT = BACKUP_NIGHTS[17];
 
+/**
+ * The containers (#8194), by Compose service: the worker was killed for memory and started again, MCP
+ * restarted once, and the proxy has no limit.
+ */
+function containersAnswer(): PanelAnswer {
+  const DEPLOYED = 2.8 * 3600;
+  type Row = [name: string, version: string, up: number, restarts: number, kills: number, cpu: number, memory: number, held: number | null];
+  const containers: Row[] = [
+    ['apiome-scheduler', '1.984.1', DEPLOYED, 0, 0, 3, 22, 0],
+    ['apiome-worker', '1.984.1', 1.9 * 3600, 2, 1, 42, 58, 3.4],
+    ['browse', '1.984.1', DEPLOYED, 0, 0, 9, 41, 0],
+    ['caddy', '2.8-alpine', 41 * 86_400, 0, 0, 1.2, 0.4, null],
+    ['mcp', '1.984.1', DEPLOYED, 1, 0, 12, 38, 0],
+    ['mock', '1.984.1', DEPLOYED, 0, 0, 7, 29, 0],
+    ['postgres', '0.8.3-pg16-bookworm', 41 * 86_400, 0, 0, 31, 62, 0.4],
+    ['rest', '1.984.1', DEPLOYED, 0, 0, 34, 55, 0.6],
+    ['studio', '1.984.1', DEPLOYED, 0, 0, 18, 47, 0],
+    ['victoriametrics', 'v1.131.0', 41 * 86_400, 0, 0, 8, 37, 1.5],
+  ];
+  return {
+    ...head('containers', 'table'),
+    columns: [],
+    rows: containers.map(([container, version, up, restarts, oom_kills, processor, memory, held_back]) => ({
+      id: container,
+      cells: { container, version, up, restarts, oom_kills, processor, memory, held_back },
+    })),
+  };
+}
+
 /** Machines and storage (#8181): ten containers, two disks and the proxy's network. */
 function machinesAnswers(): PanelAnswer[] {
   const containers: [name: string, cpu: number, cpuHot: number, memory: number, memoryHot: number][] = [
+    ['apiome-scheduler', 3, 4, 22, 22],
+    ['apiome-worker', 42, 97, 58, 88],
     ['browse', 9, 12, 41, 43],
     ['caddy (of the machine)', 1.2, 2.4, 0.4, 0.4],
     ['mcp', 12, 31, 38, 44],
     ['mock', 7, 9, 29, 30],
     ['postgres', 31, 78, 62, 71],
     ['rest', 34, 91, 55, 68],
-    ['scheduler', 3, 4, 22, 22],
-    ['ui', 18, 26, 47, 52],
+    ['studio', 18, 26, 47, 52],
     ['victoriametrics', 8, 9, 37, 38],
-    ['worker', 42, 97, 58, 88],
   ];
   // A disk that fills by 0.42 points a day over a daily wobble, and one that hardly moves.
   const disk = (now: number, perDay: number, wobble: number) =>
@@ -262,6 +344,34 @@ function machinesAnswers(): PanelAnswer[] {
       ['out', 'Out', wave(14, 23)],
       ['in', 'In', wave(3, 8)],
     ]),
+    series('held_back', 'pct', [
+      ['apiome-worker', 'apiome-worker', wave(3.4, 38)],
+      ['postgres', 'postgres', wave(0.4, 11)],
+      ['rest', 'rest', wave(0.6, 29)],
+      ['studio', 'studio', wave(0, 0)],
+    ]),
+    series('time_waiting', 'pct', [
+      ['processor', 'For a processor', wave(1.2, 10)],
+      ['memory', 'For memory', wave(0.1, 0.9)],
+      ['disk', 'For the disk', wave(0.8, 15)],
+    ]),
+    series('disk_response_time', 'ms', [
+      ['read', 'Read', wave(1.1, 5)],
+      ['write', 'Write', wave(2.3, 13)],
+    ]),
+    series(
+      'event_loop_delay',
+      'ms',
+      [
+        ['studio', 'UI', wave(6, 46)],
+        ['browse', 'Browse', wave(4, 4)],
+        ['mcp', 'MCP', wave(3, 11)],
+        ['mock', 'Mock', wave(2, 2)],
+      ],
+      { limit: { value: 100, label: 'Warn' } },
+    ),
+    series('rest_threads_busy', 'pct', [['busy', 'Busy', wave(22, 92)]], { limit: { value: 90, label: 'Warn' } }),
+    containersAnswer(),
   ];
 }
 
@@ -518,6 +628,10 @@ const POSTGRES_PANELS = [
   'write_ahead_log',
   'dead_rows',
   'table_sizes',
+  'transactions',
+  'checkpoints',
+  'temporary_files',
+  'rows_read',
 ];
 
 /**

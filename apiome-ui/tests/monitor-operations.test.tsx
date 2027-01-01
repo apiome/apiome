@@ -13,6 +13,8 @@
  *     practised restore, and a certificate under 30 days marked with an icon and words;
  *   - the added panels (OPS-1.20, #8193): requests by client, webhook deliveries, leases that ran out, the
  *     alert rules with a quiet row for one that never fired, and the buttons that jump to a section;
+ *   - the added panels of Database and Machines (OPS-1.21, #8194): the statements without a parameter value, and
+ *     the containers with each restart and out-of-memory kill marked by an icon and a number;
  *   - **a copied address opens the same range and zoom**, and the address follows the view;
  *   - **panels out of view are not asked for**;
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
@@ -269,6 +271,11 @@ describe('Jobs and Database', () => {
       'Write-ahead log',
       'Dead rows by table',
       'Size by table',
+      'Transactions per second',
+      'Checkpoints per hour',
+      'Temporary files written',
+      'Rows read per second, by how',
+      'Statements that take the most database time',
     ]);
   });
 
@@ -300,9 +307,9 @@ describe('Jobs and Database', () => {
       within(screen.getByTestId(section))
         .getAllByTestId('ops-cursor')
         .map((line) => (line.getAttribute('d') ?? '').split(' ')[0]);
-    // Every chart; the matrix is a table of the whole range and has no time.
+    // Every chart; the matrix and the statements are tables of the whole range and have no time.
     expect(marked('monitor-jobs')).toEqual(Array(8).fill(mark));
-    expect(marked('monitor-database')).toEqual(Array(8).fill(mark));
+    expect(marked('monitor-database')).toEqual(Array(12).fill(mark));
   });
 
   it('shows a worker that stopped in Waiting, Oldest waiting and Worker slots', async () => {
@@ -374,6 +381,12 @@ describe('Machines and storage, and Safety net', () => {
       'Memory by container, % of its limit',
       'Disk used, with 30-day forecast',
       'Network at the proxy',
+      'Held back at its processor limit',
+      'Time work stood waiting, whole machine',
+      'Disk response time',
+      'Event loop delay, p99',
+      'REST worker threads busy',
+      'Containers',
     ]);
     expect(headings('monitor-safety')).toEqual([
       'Alerts firing',
@@ -389,8 +402,8 @@ describe('Machines and storage, and Safety net', () => {
     await settle();
     const cells = [...panel('container_cpu').querySelectorAll('.ops-multiples__cell')].map((cell) => cell.textContent);
     expect(cells).toHaveLength(10);
-    expect(cells).toContain('workernow 42%, peak ▲ 97%');
-    expect(cells).toContain('schedulernow 3%, peak 4%');
+    expect(cells).toContain('apiome-workernow 42%, peak ▲ 97%');
+    expect(cells).toContain('apiome-schedulernow 3%, peak 4%');
     // A container without a limit is measured against the machine, and says so.
     expect(cells).toContain('caddy (of the machine)now 1%, peak 2%');
     expect(within(panel('container_memory')).getByText('now 58%, peak ▲ 88%')).toBeInTheDocument();
@@ -661,23 +674,113 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
   });
 });
 
+describe('the added panels of Database and Machines (#8194)', () => {
+  const panel = (name: string) => screen.getByTestId(`monitor-panel-${name}`);
+  const legend = (name: string) =>
+    within(within(panel(name)).getByRole('group', { name: /^Series in/ }))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+  const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map((cell) => cell.textContent);
+
+  it('stacks transactions, checkpoints and rows read, and draws the others as lines with their limits', async () => {
+    await open();
+    await settle();
+    expect(legend('transactions')).toEqual(['Committed', 'Rolled back']);
+    expect(legend('checkpoints')).toEqual(['On schedule', 'Forced by load']);
+    expect(legend('rows_read')).toEqual(['Through an index', 'By scanning the table']);
+    for (const name of ['transactions', 'checkpoints', 'rows_read']) {
+      expect(panel(name).querySelectorAll('.ops-legend__swatch--box')).toHaveLength(2);
+    }
+    expect(within(panel('temporary_files')).getByRole('img')).toBeInTheDocument();
+    expect(legend('held_back')).toEqual(['apiome-worker', 'postgres', 'rest', 'studio']);
+    expect(legend('time_waiting')).toEqual(['For a processor', 'For memory', 'For the disk']);
+    expect(legend('disk_response_time')).toEqual(['Read', 'Write']);
+    expect(legend('event_loop_delay')).toEqual(['UI', 'Browse', 'MCP', 'Mock']);
+    expect(panel('held_back').querySelectorAll('.ops-legend__swatch--box')).toHaveLength(0);
+    expect(within(panel('event_loop_delay')).getByText('Warn 100 ms')).toBeInTheDocument();
+    expect(within(panel('rest_threads_busy')).getByText('Warn 90%')).toBeInTheDocument();
+  });
+
+  it('prints the statements that take the most database time, the costliest first', async () => {
+    await open();
+    await settle();
+    const table = within(panel('top_statements'));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Statement',
+      'Calls per second',
+      'Mean time',
+      'Share of database time',
+      'Against previous',
+      'Trend',
+    ]);
+    const rows = table.getAllByRole('row').slice(1);
+    // Two statements share a name; both are there.
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual([
+      'SELECT versions',
+      'UPDATE job',
+      'SELECT classes',
+      'INSERT agent_invocations',
+      'SELECT versions',
+      'WITH job',
+    ]);
+    expect(cells(rows[0]).slice(0, 4)).toEqual(['41', '2.9 ms', '38%', '▲ 28%']);
+    expect(rows[0].querySelector('.ops-share i')).toHaveStyle({ width: '38.4%' });
+    expect(rows[0].querySelector('.ops-spark path')!.getAttribute('d')).toMatch(/^M1\.0 /);
+  });
+
+  it('never shows a parameter value, even when an answer carries the text of a statement', async () => {
+    const text = "SELECT * FROM users WHERE email = 'ada@example.com'";
+    world.top_statements.columns = [{ id: 'query', name: 'Query', unit: 'text' }];
+    world.top_statements.rows!.forEach((row) => (row.cells.query = text));
+    await open();
+    await settle();
+    expect(panel('top_statements')).toHaveTextContent('SELECT versions');
+    expect(screen.getByTestId('monitor-site').outerHTML).not.toContain('ada@example.com');
+  });
+
+  it('marks a restart and an out-of-memory kill with an icon and a number', async () => {
+    await open();
+    await settle();
+    const table = within(panel('containers'));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Container',
+      'Version',
+      'Up for',
+      'Restarts, 7 days',
+      'Out-of-memory kills, 7 days',
+      'Processor',
+      'Memory',
+      'Held back',
+    ]);
+    const row = (name: string) => table.getByRole('rowheader', { name }).closest('tr')!;
+    expect(cells(row('apiome-worker'))).toEqual(['1.984.1', '1.9 h', '⚠ 2', '⚠ 1', '42%', '58%', '3.4%']);
+    expect(cells(row('mcp')).slice(2, 4)).toEqual(['⚠ 1', '0']);
+    expect(cells(row('caddy'))).toEqual(['2.8-alpine', '41 d', '0', '0', '1.2%', '0.4%', 'No limit']);
+    expect(panel('containers')).toHaveTextContent('read at the end of the range shown');
+  });
+});
+
 describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
     await settle();
     // The page-wide three go first, before anything is known to be in view.
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(5);
     expect(askedPanels(requests[0])).toEqual(['timeline', 'collectors', 'database']);
-    const [always, charts, thirtyDays] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
+    const [always, charts, more, thirtyDays] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
     // The disk forecast and the backups are of 30 days, whatever the page shows.
     expect(thirtyDays.getAll('panel')).toEqual(['disk_used', 'backups']);
     expect(thirtyDays.get('range')).toBe('30d');
     expect(thirtyDays.get('compare')).toBeNull();
-    expect(always.getAll('panel')).toEqual(['key_figures', 'slowest_routes']);
+    expect(always.getAll('panel')).toEqual(['key_figures', 'slowest_routes', 'top_statements']);
     expect(always.get('compare')).toBe('true');
     expect(always.get('range')).toBe('6h');
     expect(charts.get('compare')).toBeNull();
-    expect(charts.getAll('panel')).toEqual([
+    // The monitor API answers 40 panels at once: the rest go in a second request, for the same time.
+    expect(charts.getAll('panel')).toHaveLength(40);
+    expect(more.get('range')).toBe('6h');
+    expect(more.get('compare')).toBeNull();
+    expect([...charts.getAll('panel'), ...more.getAll('panel')]).toEqual([
       'alerts_firing',
       'service_health',
       'error_rate',
@@ -707,9 +810,19 @@ describe('what is asked for', () => {
       'write_ahead_log',
       'dead_rows',
       'table_sizes',
+      'transactions',
+      'checkpoints',
+      'temporary_files',
+      'rows_read',
       'container_cpu',
       'container_memory',
       'proxy_network',
+      'held_back',
+      'time_waiting',
+      'disk_response_time',
+      'event_loop_delay',
+      'rest_threads_busy',
+      'containers',
       'certificates',
       'proxy_refusals',
       'sign_ins',
@@ -852,7 +965,7 @@ describe('live refresh', () => {
     await act(async () => {
       jest.advanceTimersByTime(30_000);
     });
-    expect(requests.length).toBe(before + 3);
+    expect(requests.length).toBe(before + 4);
     expect(screen.getByText('99.912%')).toBeInTheDocument();
     expect(within(screen.getByTestId('monitor-panel-error_rate')).getByRole('img')).toBeInTheDocument();
     expect(screen.getByTestId('monitor-panel-error_rate')).not.toHaveAttribute('data-state');
@@ -877,11 +990,11 @@ describe('live refresh', () => {
     expect(requests.length).toBe(before);
     setTab('visible');
     await settle();
-    expect(requests.length).toBe(before + 3);
+    expect(requests.length).toBe(before + 4);
     await act(async () => {
       jest.advanceTimersByTime(30_000);
     });
-    expect(requests.length).toBe(before + 6);
+    expect(requests.length).toBe(before + 8);
   });
 
   it('does not refresh a zoom: it is a fixed span', async () => {
@@ -1164,7 +1277,7 @@ describe('PostgreSQL unreachable', () => {
     expect(fed.getByText('No readings')).toBeInTheDocument();
     expect(fed.getByRole('img').getAttribute('aria-label')).toMatch(/no readings since \d\d:\d\d: PostgreSQL did not answer/);
     expect(within(screen.getByTestId('monitor-panel-error_rate')).queryByText('No readings')).not.toBeInTheDocument();
-    expect(screen.getAllByText('No readings')).toHaveLength(13);
+    expect(screen.getAllByText('No readings')).toHaveLength(17);
     expect(document.querySelectorAll('[data-state="unavailable"], [data-state="no-data"]')).toHaveLength(0);
   });
 
@@ -1248,8 +1361,14 @@ describe('mounted twice, as React does in development', () => {
 
 describe('for the docs', () => {
   /** A plot's width in each slot of the grid, measured in a 1440 px window. */
-  const PLOT_WIDTHS: Record<string, number> = { 'ops-slot--w12': 1374, 'ops-slot--w8': 906, 'ops-slot--w6': 673 };
-  const NARROWEST = 439;
+  const PLOT_WIDTHS: Record<string, number> = {
+    'ops-slot--w12': 1374,
+    'ops-slot--w8': 906,
+    'ops-slot--w6': 673,
+    'ops-slot--w3': 322,
+  };
+  /** In a slot of four columns, which has no class of its own. */
+  const USUAL = 439;
   const measured = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
 
   beforeEach(() => {
@@ -1259,7 +1378,7 @@ describe('for the docs', () => {
         const slot = this.closest('[data-panel]');
         if (!slot) return 0;
         const wide = Object.keys(PLOT_WIDTHS).find((name) => slot.classList.contains(name));
-        return wide ? PLOT_WIDTHS[wide] : NARROWEST;
+        return wide ? PLOT_WIDTHS[wide] : USUAL;
       },
     });
   });

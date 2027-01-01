@@ -1971,9 +1971,7 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the container panels return every container. The
 panels of the outside probe are added with the collector that feeds them. The dashboard does not draw
-`imports_by_outcome`, `mcp_questions`, `event_loop_delay`, `rest_threads_busy`, `transactions`, `checkpoints`, `temporary_files`, `rows_read`,
-`top_statements`, `held_back`, `time_waiting`, `disk_response_time`, `containers`, `track_record`,
-`days_on_target`, `deploys_per_week` and `incidents` yet: the API answers them.
+`imports_by_outcome`, `mcp_questions`, `track_record`, `days_on_target`, `deploys_per_week` and `incidents` yet: the API answers them.
 
 The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
 without it they are `unavailable`. `alerts_firing` works without it, for the last 24 hours of the range.

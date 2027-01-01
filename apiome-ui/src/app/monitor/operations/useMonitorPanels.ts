@@ -11,14 +11,15 @@
  * - {@link useMonitorPanels}: the answers. It asks `GET /api/monitor/batch` for the panels in view
  *   that it has no answer for at this view and this beat, in one request (one more when some panels
  *   always carry the period before, and one more for those with a range of their own: the disk
- *   forecast and the backups are of 30 days in every view). An answer is **kept until the next one arrives**: a refresh
+ *   forecast and the backups are of 30 days in every view). More panels than the monitor API answers
+ *   at once go in several. An answer is **kept until the next one arrives**: a refresh
  *   never blanks a chart, and neither does a change of range. An answer that arrives for a view
  *   the reader has already left is dropped. Whether PostgreSQL answers (`database`) is asked at a
  *   beat of its own, for it is the same question in every view.
  */
 
 import * as React from 'react';
-import { DATABASE_PANEL, isPanelAnswer, panelQuery, type OperationsView, type PanelAnswer } from './operationsModel';
+import { DATABASE_PANEL, inRequests, isPanelAnswer, panelQuery, type OperationsView, type PanelAnswer } from './operationsModel';
 
 /** How far outside the screen a slot already counts as in view, as in the design. */
 const VIEW_MARGIN = '300px 0px';
@@ -230,7 +231,7 @@ export function useMonitorPanels(
       const key = requestKey(view, name);
       groups.set(key, [...(groups.get(key) ?? []), name]);
     }
-    groups.forEach((group) => void ask(group));
+    groups.forEach((group) => inRequests(group).forEach((part) => void ask(part)));
     // `view` is covered by the stamps: the effect runs again whenever one of them changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [namesKey, beat, databaseBeat, retry, view.range, view.zoom?.[0], view.zoom?.[1], view.compare]);
