@@ -883,6 +883,33 @@ async def _drive_job(job_id: str, payload: Dict[str, Any]) -> None:
         _document_tempfiles.discard(payload.get("document_path"))
 
 
+def _failed_import_stage(status: SpecImportJobStatus) -> Optional[str]:
+    """The stage a failed import stopped in.
+
+    The in-process pipeline times the stage that failed (a ``PHASE_TIMING`` event with the outcome
+    ``failed``). The worker path times only the stages it finished, and a job refused before the
+    first stage times none: those are told by their error code, where it says enough.
+
+    Args:
+        status: The job's terminal status.
+
+    Returns:
+        A stage of the import pipeline, or ``None`` when nothing says which.
+    """
+    for event in reversed(status.events or []):
+        context = event.context if isinstance(event.context, dict) else {}
+        if event.code == "PHASE_TIMING" and context.get("outcome") == "failed":
+            return str(context.get("phase") or "") or None
+    if status.error is None:
+        return None
+    code, category = status.error.code, status.error.category
+    if category == "transport":
+        return "intake"
+    if category == "format" or code.startswith("INPUT_"):
+        return "parse"
+    return {"QUALITY_POLICY_BLOCKED": "lint", "INTERNAL_PERSIST_FAULT": "persist"}.get(code)
+
+
 def _record_terminal_import_metrics(job_id: str, payload: Dict[str, Any]) -> None:
     """Record the terminal job total (and failure counter) for one import (best-effort)."""
     try:
@@ -919,6 +946,7 @@ def _record_terminal_import_metrics(job_id: str, payload: Dict[str, Any]) -> Non
                 code=status.error.code,
                 adapter_or_target=adapter,
                 format_key=adapter,
+                stage=_failed_import_stage(status),
             )
     except Exception:  # noqa: BLE001 - metrics must never affect the job
         logger.debug("Failed to record terminal import metrics", exc_info=True)

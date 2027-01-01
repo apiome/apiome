@@ -259,6 +259,8 @@ def test_import_and_export_failures_by_format_and_stage():
     assert jobs == [{"kind": "export", "adapter": OTHER, "format": OTHER, "outcome": "failed"}]
     failures = [labels for n, labels, _ in samples if n == "apiome_import_export_failures_total"]
     assert failures == [{"kind": "import", "code": OTHER, "adapter": OTHER}]
+    by_stage = [(labels, v) for n, labels, v in samples if n == "apiome_import_export_stage_failures_total"]
+    assert by_stage == [({"kind": "import", "format": OTHER, "stage": OTHER}, 1.0)]
 
 
 def test_pool_exhaustion_is_counted(monkeypatch):

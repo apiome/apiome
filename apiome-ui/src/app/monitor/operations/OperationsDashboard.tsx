@@ -8,7 +8,10 @@
  * a sticky bar (range, zoom, compare), six key figures, then **Traffic**: the health strip of seven
  * services with its events, the response time heatmap, percentiles, requests by result, error
  * rate, error budget, requests in flight, statements per request, open streams and the slowest
- * routes. The sections after Traffic come with their own tickets (#8180 onwards).
+ * routes. Then (OPS-1.9, #8180) **Jobs**: the queue, the worker's slots, run time, outcomes, scheduler
+ * lag and failures by format and stage; and **Database**: connections, statements, locks, cache,
+ * transactions, the write-ahead log and the tables. A limit line is the value the monitor API
+ * answers with the panel, which reads it from the installation's own settings.
  *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
  *   (`useMonitorPanels.ts`). Only the panels in view are asked for.
@@ -32,6 +35,7 @@ import { cn } from '@lib/utils';
 import {
   HealthStrip,
   HeatmapChart,
+  MatrixChart,
   OpsTimeProvider,
   OpsTimeToolbar,
   TimeChart,
@@ -47,17 +51,21 @@ import {
   COLLECTORS_PANEL,
   KEY_FIGURES_PANEL,
   OPERATIONS_RANGES,
+  OPERATIONS_SECTIONS,
+  SECTION_PANELS,
   TIMELINE_PANEL,
-  TRAFFIC_PANELS,
   alignedSeries,
   answerableZoom,
+  axisStart,
   chartSeries,
   eventMarks,
   healthRows,
   keyFigures,
   kitUnit,
   listInWords,
+  matrixCounts,
   metricsDatabaseDown,
+  noWorkerSince,
   panelsToAsk,
   parseView,
   rangeMs,
@@ -133,7 +141,7 @@ export default function OperationsDashboard({ timeZone }: { timeZone?: string } 
 }
 
 /**
- * The page once its view is known: the bar, the key figures and Traffic.
+ * The page once its view is known: the bar, the key figures and the sections.
  *
  * @param props.opened The view the address held.
  * @param props.openedAt When the page opened, in epoch milliseconds.
@@ -222,7 +230,7 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
 
   const notCollected = servicesNotCollected(answers[COLLECTORS_PANEL]);
   const databaseDown = metricsDatabaseDown(
-    [KEY_FIGURES_PANEL, COLLECTORS_PANEL, ...TRAFFIC_PANELS.map((panel) => panel.id)].map((name) => answers[name]),
+    [KEY_FIGURES_PANEL, COLLECTORS_PANEL, ...SECTION_PANELS.map((panel) => panel.id)].map((name) => answers[name]),
   );
   const timeline = answers[TIMELINE_PANEL];
   const clock = (t: number) => formatTime(t, 0, timeZone);
@@ -275,24 +283,30 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
           <KeyFigures answer={answers[KEY_FIGURES_PANEL]} />
         </Slot>
 
-        <section aria-labelledby="ops-traffic-heading" data-testid="monitor-traffic">
-          <h2 id="ops-traffic-heading" className="ops-page__section">
-            Traffic <small>what users feel</small>
-          </h2>
-          <div className="ops-grid">
-            {TRAFFIC_PANELS.map((spec) => (
-              <Slot
-                key={spec.id}
-                id={spec.id}
-                watch={watch}
-                busy={stale.has(spec.id)}
-                className={SLOT_CLASS[spec.span]}
-              >
-                <Panel spec={spec} answers={answers} />
-              </Slot>
-            ))}
-          </div>
-        </section>
+        {OPERATIONS_SECTIONS.map((section) => (
+          <section
+            key={section.id}
+            aria-labelledby={`ops-${section.id}-heading`}
+            data-testid={`monitor-${section.id}`}
+          >
+            <h2 id={`ops-${section.id}-heading`} className="ops-page__section">
+              {section.title} <small>{section.about}</small>
+            </h2>
+            <div className="ops-grid">
+              {section.panels.map((spec) => (
+                <Slot
+                  key={spec.id}
+                  id={spec.id}
+                  watch={watch}
+                  busy={stale.has(spec.id)}
+                  className={SLOT_CLASS[spec.span]}
+                >
+                  <Panel spec={spec} answers={answers} clock={clock} />
+                </Slot>
+              ))}
+            </div>
+          </section>
+        ))}
       </main>
     </OpsTimeProvider>
   );
@@ -364,13 +378,22 @@ function KeyFigures({ answer }: { answer: PanelAnswer | undefined }) {
 }
 
 /**
- * One panel of Traffic: its chart, or the words for why there is none.
+ * One panel of a section: its chart, or the words for why there is none.
  *
  * @param props.spec The panel.
  * @param props.answers Every answer the page holds (a panel may draw from another's).
+ * @param props.clock Writes a time as the rest of the page does.
  * @returns The panel.
  */
-function Panel({ spec, answers }: { spec: PanelSpec; answers: Readonly<Record<string, PanelAnswer>> }) {
+function Panel({
+  spec,
+  answers,
+  clock,
+}: {
+  spec: PanelSpec;
+  answers: Readonly<Record<string, PanelAnswer>>;
+  clock: (t: number) => string;
+}) {
   const answer = answers[spec.id];
   const testId = `monitor-panel-${spec.id}`;
   const errors = answers.error_rate;
@@ -431,29 +454,43 @@ function Panel({ spec, answers }: { spec: PanelSpec; answers: Readonly<Record<st
     }
     case 'routes':
       return <SlowestRoutes spec={spec} answer={answer} testId={testId} />;
-    default:
+    case 'matrix': {
+      const matrix = matrixCounts(answer);
+      return matrix.rows.length > 0 ? (
+        <MatrixChart title={spec.title} {...matrix} span={spec.span} testId={testId} />
+      ) : (
+        <PanelWords spec={spec} state="nothing" testId={testId}>
+          No import or export failed in this range.
+        </PanelWords>
+      );
+    }
+    default: {
+      const silentSince = spec.id === 'worker_slots_in_use' ? noWorkerSince(answer) : null;
       return (
         <TimeChart
           title={spec.title}
+          source={silentSince === null ? undefined : `No worker since ${clock(silentSince)}`}
           kind={answer.chart === 'stack' ? 'stack' : 'line'}
           times={times}
           series={chartSeries(spec, answer)}
           unit={kitUnit(answer.unit)}
           height={spec.height}
+          min={axisStart(spec, answer)}
           max={spec.max}
           limit={answer.limit}
           span={spec.span}
           testId={testId}
         />
       );
+    }
   }
 }
 
 /**
- * A panel that has words instead of a chart: loading, no reading yet, or unavailable.
+ * A panel that has words instead of a chart: loading, no reading yet, nothing to count, or unavailable.
  *
  * @param props.spec The panel.
- * @param props.state Which of the three.
+ * @param props.state Which of the four.
  * @param props.testId `data-testid` of the panel.
  * @param props.children The words.
  * @returns The panel, as tall as its chart will be.
@@ -465,7 +502,7 @@ function PanelWords({
   children,
 }: {
   spec: PanelSpec;
-  state: 'loading' | 'no-data' | 'unavailable';
+  state: 'loading' | 'no-data' | 'nothing' | 'unavailable';
   testId: string;
   children: React.ReactNode;
 }) {

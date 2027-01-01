@@ -153,6 +153,8 @@ class ImportExportMetrics:
         self._jobs: Dict[tuple, Dict[str, Any]] = {}
         # (kind, code, adapter_or_target) -> count
         self._failures: Dict[tuple, int] = {}
+        # (kind, format, stage) -> count
+        self._stage_failures: Dict[tuple, int] = {}
         self._adapter_keys: Optional[FrozenSet[str]] = None
         self._target_keys: Optional[FrozenSet[str]] = None
 
@@ -375,27 +377,35 @@ class ImportExportMetrics:
         code: str,
         adapter_or_target: str,
         format_key: Optional[str] = None,
+        stage: Optional[str] = None,
     ) -> None:
-        """Record one job failure keyed by taxonomy code and adapter/target.
+        """Record one job failure: by taxonomy code and adapter/target, and by format and stage.
 
         Args:
             kind: ``import`` | ``export``.
             code: IXH-6.4 taxonomy code (intake or delivery); clamped to the taxonomy.
             adapter_or_target: Adapter/target key; clamped.
-            format_key: Optional format key, logged (not a counter dimension —
-                the counter stays two-dimensional to keep cardinality low).
+            format_key: Optional format key, clamped; the adapter/target when not given. Logged,
+                and a dimension of the stage counter (:meth:`failures_by_stage`) — the code
+                counter stays two-dimensional to keep cardinality low.
+            stage: The stage the job failed in, when known; clamped, ``None`` folds to ``other``.
         """
         self._check_kind(kind)
         safe_code = self._safe_code(kind, code)
         adapter = self._safe_adapter_or_target(kind, adapter_or_target)
         key = (kind, safe_code, adapter)
+        fmt = self._safe_format(kind, format_key if format_key is not None else adapter_or_target)
+        stage_key = (kind, fmt, self._safe_stage(kind, stage))
 
         with self._lock:
             if key not in self._failures and len(self._failures) >= MAX_KEYS_PER_FAMILY:
                 key = (kind, OTHER, OTHER)
             self._failures[key] = self._failures.get(key, 0) + 1
+            if stage_key not in self._stage_failures and len(self._stage_failures) >= MAX_KEYS_PER_FAMILY:
+                stage_key = (kind, OTHER, OTHER)
+            self._stage_failures[stage_key] = self._stage_failures.get(stage_key, 0) + 1
 
-        payload = {"kind": kind, "code": key[1], "adapter_or_target": key[2]}
+        payload = {"kind": kind, "code": key[1], "adapter_or_target": key[2], "stage": stage_key[2]}
         if format_key is not None:
             payload["format"] = self._safe_format(kind, format_key)
         _log.info("import_export.failure", **payload)
@@ -427,6 +437,17 @@ class ImportExportMetrics:
             for (kind, code, adapter), count in self._failures.items():
                 failures.setdefault(kind, {}).setdefault(code, {})[adapter] = count
         return {"stages": stages, "jobs": jobs, "failures": failures}
+
+    def failures_by_stage(self) -> Dict[tuple, int]:
+        """Failures by format and by the stage they happened in.
+
+        Apart from :meth:`snapshot`, whose shape ``GET /v1/ops/import-export`` publishes.
+
+        Returns:
+            ``{(kind, format, stage): count}``, a copy.
+        """
+        with self._lock:
+            return dict(self._stage_failures)
 
     def documented_tags(self) -> Dict[str, Any]:
         """The documented tag set — every value a tag can take, for operators."""
@@ -468,6 +489,7 @@ class ImportExportMetrics:
             self._stages.clear()
             self._jobs.clear()
             self._failures.clear()
+            self._stage_failures.clear()
 
 
 #: Process-wide registry for import/export pipeline observability.

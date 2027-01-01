@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.997.0] - 2026-12-31
+
+### Added
+- **Jobs and Database panels for the Operations page** (OPS-1.9, #8180). OpenAPI 1.809.0.
+  - Panel `failures_by_stage`, from the new metric `apiome_import_export_stage_failures_total`.
+  - Setting `APIOME_MONITOR_LONG_TRANSACTION_SECONDS` (default 120): the limit line of `longest_transaction`.
+
+### Changed
+- The limits of `jobs_oldest_waiting` and `scheduler_lag` are the configured job alert thresholds.
+- `worker_slots_in_use` is a gap as soon as no worker answers.
+
+### Fixed
+- A job kind, statement or table that appeared during the range no longer blanks its stacked panel.
+
 ## [1.996.0] - 2026-12-31
 
 ### Added

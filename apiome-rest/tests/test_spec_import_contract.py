@@ -847,6 +847,37 @@ def test_failed_import_counts_the_taxonomy_code_and_returns_the_correlation_id(
     # AC2: the failure counter is keyed by taxonomy code and adapter.
     failures = registry.snapshot()["failures"]["import"]
     assert failures[error["code"]]["asyncapi"] == 1
+    # And by the stage it stopped in (#8180): the document did not parse.
+    assert registry.failures_by_stage() == {("import", "asyncapi", "parse"): 1}
+
+
+@pytest.mark.parametrize(
+    "events,code,category,stage",
+    [
+        # The pipeline timed the stage that failed.
+        ([("normalize", "failed")], "INTERNAL_ERROR", "internal", "normalize"),
+        # Only finished stages were timed: the error's code says which one failed.
+        ([("phase:verify", None)], "INTERNAL_PERSIST_FAULT", "internal", "persist"),
+        ([], "FETCH_TIMEOUT", "transport", "intake"),
+        ([], "INPUT_EMPTY", "input", "parse"),
+        ([], "QUALITY_POLICY_BLOCKED", "policy", "lint"),
+        # Nothing says which.
+        ([], "INTERNAL_ERROR", "internal", None),
+    ],
+)
+def test_the_stage_of_a_failed_import(events, code, category, stage):
+    from types import SimpleNamespace
+
+    from app import spec_import_engine as sie
+
+    status = SimpleNamespace(
+        events=[
+            SimpleNamespace(code="PHASE_TIMING", context={"phase": phase, **({"outcome": outcome} if outcome else {})})
+            for phase, outcome in events
+        ],
+        error=SimpleNamespace(code=code, category=category),
+    )
+    assert sie._failed_import_stage(status) == stage
 
 
 async def test_worker_phase_timings_are_ingested_once_despite_redelivery(

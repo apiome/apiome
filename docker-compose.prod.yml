@@ -403,6 +403,9 @@ services:
       - -retentionPeriod=${APIOME_METRICS_RETENTION:-60d}
       - -promscrape.config=/etc/victoriametrics/scrape.yml
       - -selfScrapeInterval=15s
+      # A reading can be asked for 10 s after it was collected, not the default 30: the Operations page
+      # shows a stopped worker within a minute. Under 5 s a reading may not be written out yet.
+      - -search.latencyOffset=10s
       # Stop writing, rather than fill the disk PostgreSQL shares.
       - -storage.minFreeDiskSpaceBytes=${APIOME_METRICS_MIN_FREE_DISK:-5GB}
       # Its caches take at most this share of the memory limit below.

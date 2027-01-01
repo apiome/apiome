@@ -1535,6 +1535,8 @@ For each of them it stores `up`: 1 when it answered with metrics, 0 when it did 
   the graphs, and sign-in, import, export and MCP work as before. REST asks it for the monitor site
   only ([The monitor API](#the-monitor-api)), and says `unavailable` for each panel while it is stopped.
 - **Not backed up.** Losing it loses graphs, never product data.
+- **Ten seconds behind.** A reading can be asked for 10 seconds after it was collected
+  (`-search.latencyOffset`).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -1586,6 +1588,7 @@ Imports and exports, from each process that runs them (REST and the worker):
 | `apiome_import_export_jobs_total` | Counter | Jobs | `kind` (`import`, `export`), `adapter`, `format`, `outcome` (`completed`, `failed`, `canceled`) | Import and export jobs that ended |
 | `apiome_import_export_stage_runs_total` | Counter | Stages | `kind`, `stage`, `outcome` | Stages run; `outcome="failed"` is a failure at that stage |
 | `apiome_import_export_failures_total` | Counter | Jobs | `kind`, `code`, `adapter` | Failures by error code |
+| `apiome_import_export_stage_failures_total` | Counter | Jobs | `kind`, `format`, `stage` | The same failures by format and by the stage the job was in. `stage="other"` when it is not known |
 
 `adapter` and `format` are the registered import sources and export formats, `stage` and `code` the
 documented stages and error codes; anything else is `other`. `GET /v1/ops/import-export` lists every value.
@@ -1802,8 +1805,9 @@ Each panel has a `status` of its own, and the request is a `200` whichever it is
 - **One failure never blanks the page.** In a batch, a panel that is `unavailable` leaves the others
   as they are. A name that is no panel is `unavailable` too.
 - **A gap is a gap.** A time without a reading is `null`, never `0`. A heatmap column nothing was
-  read for is `null`. A counter that has not counted yet (no request was ever answered `5xx`) is `0` at
-  the times its neighbours were read, and `null` at the times nothing was.
+  read for is `null`. A counter that has not counted yet (no request was ever answered `5xx`), and a job
+  kind, statement or table that was not there yet, is `0` at the times its neighbours were read, and
+  `null` at the times nothing was.
 - **With the metrics database stopped**, every panel that reads it is `unavailable`, at once: after one
   refused connection REST does not try again for 5 seconds. The timeline still answers, from PostgreSQL.
 - **With PostgreSQL stopped**, the timeline is `unavailable` and the charts are not.
@@ -1829,19 +1833,20 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `open_streams` | series | MCP sessions and mock event streams open |
 | `slowest_routes` | table | The ten REST routes with the highest p99 in the range, with requests, p50, p95, the share of `5xx` and the mean number of SQL statements a request sends. Each row has a `trend`: its p99 at up to 24 times across the range, `null` where it was not called |
 | `jobs_waiting` | series | Jobs due and waiting, by kind |
-| `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind |
-| `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent |
+| `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind. The limit is `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` |
+| `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent, of the workers that answer. `null` as soon as none does |
 | `job_run_time` | series | Run time of finished jobs, p95, by kind |
 | `jobs_finished` | series | Jobs finished per minute, by outcome |
-| `scheduler_lag` | series | The longest a schedule has been due without being queued |
+| `scheduler_lag` | series | The longest a schedule has been due without being queued. The limit is `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` |
 | `job_lease_expiries` | series | Jobs whose lease ran out, per hour |
+| `failures_by_stage` | table | Failed imports and exports in the range: a row a format, the 12 with the most failures and the rest as `Other`, and a column a step (`fetch`, `parse`, `convert`, `validate`, `write`, `deliver`, and `unknown` when it counts something). `ok` without rows when none failed |
 | `import_export_failures` | table | Import and export failures in the range, by error code and source or target |
 | `sign_ins` | series | Sign-ins per minute, succeeded and failed |
 | `connections_by_service` | series | PostgreSQL connections by service. The limit is the server's `max_connections` |
 | `statement_time` | series | Milliseconds of PostgreSQL's time per second, for the statements that take the most |
 | `lock_waits` | series | Sessions waiting on a lock |
 | `cache_hit_ratio` | series | Share of blocks found in PostgreSQL's memory, in percent |
-| `longest_transaction` | series | How long the oldest open transaction has been open. The limit is 2 minutes |
+| `longest_transaction` | series | How long the oldest open transaction has been open. The limit is `APIOME_MONITOR_LONG_TRANSACTION_SECONDS` |
 | `write_ahead_log` | series | Write-ahead log written, in megabytes per second (unit `mbs`) |
 | `dead_rows` | series | Dead rows in percent of the live ones, for tables of 1,000 rows or more. The limit is where PostgreSQL vacuums a table by itself |
 | `table_sizes` | series | The largest tables with their indexes, and the rest as `Other`, in gigabytes (unit `gb`) |
@@ -1853,7 +1858,7 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 
 A panel whose series are not fixed (jobs by kind, slots by pool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the two container panels return every container. The
-Operations page draws the database, machine and safety net panels in a later part of 1.1; until then
+Operations page draws the machine and safety net panels in a later part of 1.1; until then
 they answer here. The panels of the outside probe and of product use are added with the collectors that
 feed them.
 
@@ -1873,6 +1878,7 @@ feed them.
 | `APIOME_METRICS_RETENTION` | `60d` | The metrics database's own retention; a range may not start before it |
 | `APIOME_MONITOR_QUERY_TIMEOUT_SECONDS` | `4` | The time limit of one query, 0.5 to 30 seconds |
 | `APIOME_MONITOR_QUERY_CONCURRENCY` | `4` | Panels of one batch answered at the same time, 1 to 16 |
+| `APIOME_MONITOR_LONG_TRANSACTION_SECONDS` | `120` | The limit line of `longest_transaction`, in seconds. `0` draws none |
 
 **How long the 30-day view takes.** Measured on the test stack's seeded history (35 days, a reading
 every 15 seconds, about 1,000 series at the time) with the metrics database held to one processor and its own

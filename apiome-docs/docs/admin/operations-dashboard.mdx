@@ -1,6 +1,6 @@
 ---
 title: Read the Operations dashboard
-description: Six key figures, the health of seven services, and Traffic, on the monitor site.
+description: Key figures, service health, Traffic, Jobs and Database on the monitor site.
 sidebar_position: 3.6
 tags: [admin, operations]
 ---
@@ -124,6 +124,71 @@ The columns of **Slowest routes**:
 A route that turns slow reaches the heatmap and this table within a minute on the 1-hour and 6-hour
 ranges: the services are collected every 15 seconds and the page reads again every 15 or 30.
 
+## Jobs
+
+The worker, the scheduler and the queue between them. [Watch and run the job queue](./watch-the-job-queue.mdx)
+says what to do when one of these goes wrong.
+
+<Screenshot id="monitor-operations-jobs" alt="The Jobs section of the Operations page: waiting jobs and the oldest waiting job by type, worker slots in use, run time, jobs finished by outcome, scheduler lag, and failures by format and stage" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Waiting jobs by type** | Jobs that are due and that no worker has taken, stacked. It rises when jobs come in faster than the worker finishes them |
+| **Oldest waiting job by type** | How long the oldest of them has waited. The dashed line is the `queue_age` alert, `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` |
+| **Worker slots in use** | The share of each [pool's](./background-jobs.mdx#pools-and-fairness) slots running a job. At 100% new jobs of that pool wait. *No worker since 14:05* means that no worker has answered after that time |
+| **Run time by type, p95** | How long finished jobs ran |
+| **Finished per minute by outcome** | Succeeded, failed, cancelled, timed out, out of memory, and given back (a worker that was stopped returned them to the queue) |
+| **Scheduler lag** | The longest a schedule has been due without being queued. The dashed line is the `scheduler_lag` alert, `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` |
+| **Failures by format and stage** | How many imports and exports failed in the range: a row a format, a column a stage |
+
+The panels by type name the eight types with the highest peaks in the range. The names are the job
+kinds of [Background jobs](./background-jobs.mdx).
+
+The stages of **Failures by format and stage** are the steps of an import and of an export:
+
+| Column | Import | Export |
+| --- | --- | --- |
+| **Fetch** | Reading the file or the address, and the files it refers to | Loading the version |
+| **Parse** | Reading the document | |
+| **Convert** | Turning it into classes, paths and operations | Working out what the target format cannot hold |
+| **Validate** | Lint and the quality policy | Checking the exported document |
+| **Write** | Saving the version | Writing the document |
+| **Deliver** | | Packaging the files |
+| **Not known** | The failure did not say where it happened. The column is there only when it counts something | The same |
+
+*No import or export failed in this range.* is good news: the services were read and counted none.
+
+**A stopped worker** shows within a minute on the 1-hour range: *No worker since …* on **Worker slots
+in use**, then **Waiting jobs** and **Oldest waiting** rise as jobs come due. A longer range has a
+longer step, so it takes longer to show there.
+
+## Database
+
+PostgreSQL, as it sees itself. These panels need the collector for PostgreSQL
+([Metrics history](./operating-apiome.mdx#metrics-history)).
+
+<Screenshot id="monitor-operations-database" alt="The Database section of the Operations page: connections by service, time spent by statement, sessions waiting on a lock, cache hit ratio, longest open transaction, write-ahead log, dead rows and size by table" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Connections by service** | Open connections, stacked. The dashed line is the server's own `max_connections`; at the line, new connections are refused |
+| **Time spent by statement** | Milliseconds of database time per second, for the statements that take the most. 1,000 ms is one processor core kept busy |
+| **Sessions waiting on a lock** | Sessions held up by another one. Short peaks are normal |
+| **Cache hit ratio** | The share of blocks found in memory. The axis starts at 90%, or at 0% when a reading is lower |
+| **Longest open transaction** | An old transaction keeps dead rows from being cleaned up. The dashed line is `APIOME_MONITOR_LONG_TRANSACTION_SECONDS`, 2 minutes unless you change it |
+| **Write-ahead log** | How much PostgreSQL writes to its log |
+| **Dead rows by table** | Dead rows in percent of the live ones. The dashed line is where PostgreSQL vacuums a table by itself (`autovacuum_vacuum_scale_factor`) |
+| **Size by table** | The largest tables with their indexes, and every other table as *Other* |
+
+## Limit lines
+
+A dashed line with a name is a limit. In Jobs and Database it is the value your installation is set
+to, read with the panel: change the setting and the line moves. A setting of `0` turns an alert off,
+and its line with it.
+
+A line is drawn once the readings come near it, at about a third of the limit. Until then it is
+left off, so that it does not flatten the chart. **Data** on the panel always names its value.
+
 ## When something is missing
 
 | The page says | It means | Do this |
@@ -140,9 +205,9 @@ again.
 
 ## What is not on the page yet
 
-This is the first part of the dashboard. Later releases of 1.1 add the sections for jobs, the
-database, machines and storage, and the safety net, a count of alerts firing among the key figures,
-and requests per second by client in Traffic.
+Later releases of 1.1 add the sections for machines and storage and the safety net, a count of alerts
+firing among the key figures, requests per second by client in Traffic, webhook deliveries and lost
+leases in Jobs, and a table of statements in Database. A job type does not link to its jobs yet.
 
 ## Try it on the test stack
 
@@ -152,5 +217,6 @@ scripts/test-stack.sh up --with metrics
 
 Open `http://localhost:3000/monitor` and sign in with `apiome-monitor-dev`. The stack writes 35 days
 of history with a slow stretch 2 hours 40 minutes before now, so every panel has something to show.
+To stop a worker and watch it arrive, start the stack [with a worker of its own](./test-a-change.mdx#a-worker-of-its-own).
 [Test a change](./test-a-change.mdx#the-metrics-database) lists what else the history holds, and how to
 write a slow route into it while the page is open.
