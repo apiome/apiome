@@ -1781,6 +1781,16 @@
       ]
     },
     {
+      "id": "monitor-operations-database-unreachable",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-postgres-down\"]",
+      "data": "fixture:hive-a11y/monitor-operations-database-unreachable.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",

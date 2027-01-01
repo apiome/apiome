@@ -19,6 +19,9 @@
  * - **Live**: the view is asked for again every 15 seconds to 5 minutes, by its range; the drawing
  *   on screen stays until the new one is ready. Nothing is asked while the tab is hidden, and a
  *   zoom, being a fixed span, is not refreshed.
+ * - **PostgreSQL unreachable** (OPS-1.23, #8196): asked every 15 seconds in every view. A bar says
+ *   since when, the range moves to the last hour once (the others still open), and the panels
+ *   PostgreSQL feeds stop at its last reading, shaded. It clears by itself.
  * - **States**: each panel says when it is loading, has no reading yet, or is unavailable; a bar
  *   under the controls says when the metrics database is down, when a service is not being
  *   collected, and when the monitor API itself did not answer.
@@ -37,6 +40,8 @@ import {
   TimeChart,
   formatReading,
   formatTime,
+  useOpsTime,
+  type OpsEvent,
   type ReadoutRow,
   type TimeSpan,
 } from '@/app/components/ui/opsCharts';
@@ -45,6 +50,8 @@ import { buildDocsHref } from '@/app/utils/docsLinks';
 import MonitorSignOutButton from '../MonitorSignOutButton';
 import {
   COLLECTORS_PANEL,
+  DATABASE_CHECK_MS,
+  DATABASE_PANEL,
   KEY_FIGURES_PANEL,
   OPERATIONS_RANGES,
   TIMELINE_PANEL,
@@ -52,6 +59,7 @@ import {
   alignedSeries,
   answerableZoom,
   chartSeries,
+  databaseState,
   eventMarks,
   healthRows,
   keyFigures,
@@ -66,6 +74,7 @@ import {
   servicesNotCollected,
   sparkPath,
   viewSearch,
+  type DatabaseState,
   type OperationsView,
   type PanelAnswer,
   type PanelSpec,
@@ -78,6 +87,9 @@ const GUIDE_HREF = buildDocsHref('apiome-docs/docs/admin/operations-dashboard.md
 
 /** The range buttons. */
 const RANGE_CHOICES = OPERATIONS_RANGES.map(({ id, label }) => ({ id, label }));
+
+/** What a chart calls the source of the panels that stop when it does. */
+const POSTGRES = 'PostgreSQL';
 
 /** The grid class of a slot, by its columns. */
 const SLOT_CLASS: Readonly<Record<number, string>> = {
@@ -100,10 +112,12 @@ const SLOT_CLASS: Readonly<Record<number, string>> = {
  * @returns The page.
  */
 export default function OperationsDashboard({ timeZone }: { timeZone?: string } = {}) {
-  const [opened, setOpened] = React.useState<{ view: OperationsView; at: number } | null>(null);
+  const [opened, setOpened] = React.useState<{ view: OperationsView; at: number; named: boolean } | null>(null);
   React.useEffect(() => {
     const at = Date.now();
-    setOpened({ view: parseView(new URLSearchParams(window.location.search), at), at });
+    const address = new URLSearchParams(window.location.search);
+    const view = parseView(address, at);
+    setOpened({ view, at, named: address.has('range') || view.zoom !== null });
   }, []);
 
   return (
@@ -122,7 +136,7 @@ export default function OperationsDashboard({ timeZone }: { timeZone?: string } 
         <MonitorSignOutButton />
       </header>
       {opened ? (
-        <Operations opened={opened.view} openedAt={opened.at} timeZone={timeZone} />
+        <Operations opened={opened.view} openedAt={opened.at} named={opened.named} timeZone={timeZone} />
       ) : (
         <p className="ops-page__opening" role="status" data-testid="monitor-opening">
           Opening the dashboard…
@@ -137,17 +151,29 @@ export default function OperationsDashboard({ timeZone }: { timeZone?: string } 
  *
  * @param props.opened The view the address held.
  * @param props.openedAt When the page opened, in epoch milliseconds.
+ * @param props.named The address named a range or a zoom: somebody asked for that time.
  * @param props.timeZone IANA zone the times are written in (default the reader's own).
  * @returns Everything under the header.
  */
-function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; openedAt: number; timeZone?: string }) {
+function Operations({
+  opened,
+  openedAt,
+  named,
+  timeZone,
+}: {
+  opened: OperationsView;
+  openedAt: number;
+  named: boolean;
+  timeZone?: string;
+}) {
   const router = useRouter();
   const [view, setView] = React.useState(opened);
   const [now, setNow] = React.useState(openedAt);
   const [beat, setBeat] = React.useState(0);
+  const [databaseBeat, setDatabaseBeat] = React.useState(0);
   const [inView, watch] = useInView();
   const names = React.useMemo(() => panelsToAsk(inView), [inView]);
-  const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat);
+  const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat, databaseBeat);
 
   // The address follows the view, without a history entry for every drag.
   React.useEffect(() => {
@@ -169,16 +195,24 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
   }, []);
 
   // Live refresh: a beat every so often while the tab is on screen, and one when it comes back.
+  // Whether PostgreSQL answers is asked at every tick, in every view.
   const every = refreshEvery(view);
   React.useEffect(() => {
-    if (every === null) return;
     let timer: ReturnType<typeof setInterval> | null = null;
-    const tick = () => {
+    let waited = 0;
+    const refresh = () => {
+      waited = 0;
+      if (every === null) return;
       setNow(Date.now());
       setBeat((count) => count + 1);
     };
+    const tick = () => {
+      setDatabaseBeat((count) => count + 1);
+      waited += DATABASE_CHECK_MS;
+      if (every !== null && waited >= every) refresh();
+    };
     const start = () => {
-      if (timer === null && document.visibilityState !== 'hidden') timer = setInterval(tick, every);
+      if (timer === null && document.visibilityState !== 'hidden') timer = setInterval(tick, DATABASE_CHECK_MS);
     };
     const stop = () => {
       if (timer !== null) clearInterval(timer);
@@ -187,7 +221,8 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
     const onVisibility = () => {
       stop();
       if (document.visibilityState !== 'hidden') {
-        tick();
+        setDatabaseBeat((count) => count + 1);
+        refresh();
         start();
       }
     };
@@ -205,7 +240,34 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
   }, [problem, router]);
 
   const range = React.useMemo<TimeSpan>(() => [now - rangeMs(view.range), now], [now, view.range]);
-  const events = React.useMemo(() => eventMarks(answers[TIMELINE_PANEL]), [answers]);
+
+  // PostgreSQL stopped answering, or answers again: everything is asked for anew, and an outage
+  // shows the last hour first. Once: a range chosen after that is the reader's.
+  const databaseAnswer = answers[DATABASE_PANEL];
+  const [database, setDatabase] = React.useState<DatabaseState | null>(null);
+  const known = React.useRef<DatabaseState | null>(null);
+  React.useEffect(() => {
+    const state = databaseState(databaseAnswer);
+    if (!state) return;
+    const before = known.current;
+    known.current = state;
+    setDatabase(state);
+    if (state.answers === (before?.answers ?? true)) return;
+    setNow(Date.now());
+    setBeat((count) => count + 1);
+    if (!state.answers && (before || !named)) setView((current) => ({ ...current, range: '1h', zoom: null }));
+  }, [databaseAnswer, named]);
+  const postgresDown = database !== null && !database.answers;
+
+  // The marks come from PostgreSQL: while it does not answer, those known before stay.
+  const timeline = answers[TIMELINE_PANEL];
+  const [marks, setMarks] = React.useState<OpsEvent[]>([]);
+  React.useEffect(() => {
+    if (timeline && timeline.status !== 'unavailable') setMarks(eventMarks(timeline));
+  }, [timeline]);
+  const marksKept = postgresDown && marks.length > 0;
+  const marksMissing = timeline?.status === 'unavailable' && !marksKept;
+  const events = React.useMemo(() => (marksMissing ? [] : marks), [marksMissing, marks]);
 
   const onRange = React.useCallback((id: string) => {
     setNow(Date.now());
@@ -224,7 +286,6 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
   const databaseDown = metricsDatabaseDown(
     [KEY_FIGURES_PANEL, COLLECTORS_PANEL, ...TRAFFIC_PANELS.map((panel) => panel.id)].map((name) => answers[name]),
   );
-  const timeline = answers[TIMELINE_PANEL];
   const clock = (t: number) => formatTime(t, 0, timeZone);
 
   return (
@@ -255,6 +316,15 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
           <p className="ops-page__banner ops-page__banner--down" role="status" data-testid="monitor-database-down">
             {databaseDown} Nothing can be drawn until it does. The page keeps trying.
           </p>
+        ) : postgresDown ? (
+          <p className="ops-page__banner ops-page__banner--down" role="status" data-testid="monitor-postgres-down">
+            <strong>
+              Database unreachable
+              {database.since === null ? '' : ` since ${formatTime(database.since, now - database.since, timeZone)}`}.
+            </strong>{' '}
+            These graphs come from the separate metrics database, so they keep working: the last hour is shown first,
+            and the longer ranges still open. The panels PostgreSQL feeds stop at its last reading.
+          </p>
         ) : null}
         {!databaseDown && notCollected.length > 0 ? (
           <p className="ops-page__banner" role="status" data-testid="monitor-not-collected">
@@ -263,9 +333,9 @@ function Operations({ opened, openedAt, timeZone }: { opened: OperationsView; op
             {notCollected.length === 1 ? 'it publishes' : 'they publish'} shows a gap until it does.
           </p>
         ) : null}
-        {timeline?.status === 'unavailable' ? (
+        {marksMissing ? (
           <p className="ops-page__banner" role="status" data-testid="monitor-timeline-unavailable">
-            Deploys and changes are not marked on the charts. {timeline.detail ?? 'PostgreSQL did not answer.'}
+            Deploys and changes are not marked on the charts. {timeline?.detail ?? 'PostgreSQL did not answer.'}
           </p>
         ) : null}
       </nav>
@@ -375,6 +445,7 @@ function Panel({ spec, answers }: { spec: PanelSpec; answers: Readonly<Record<st
   const testId = `monitor-panel-${spec.id}`;
   const errors = answers.error_rate;
   const latency = answers.latency_percentiles;
+  const { span, timeZone } = useOpsTime();
 
   // The health strip's readout adds what REST answered at that moment.
   const more = React.useMemo(() => {
@@ -402,7 +473,18 @@ function Panel({ spec, answers }: { spec: PanelSpec; answers: Readonly<Record<st
       </PanelWords>
     );
   }
-  if (answer.status === 'no_data') {
+  // Set while PostgreSQL does not answer, on the panels it feeds: a chart is drawn up to there and
+  // shaded after, also when nothing of the range was read.
+  const stopped = answer.stopped_at === undefined ? undefined : { at: answer.stopped_at, source: POSTGRES };
+  if (answer.status === 'no_data' && stopped && !(spec.draw === 'chart' && answer.times?.length)) {
+    return (
+      <PanelWords spec={spec} state="no-data" testId={testId}>
+        No readings: {POSTGRES} has not answered since{' '}
+        {formatTime(stopped.at, Math.max(span[1] - span[0], span[1] - stopped.at), timeZone)}.
+      </PanelWords>
+    );
+  }
+  if (answer.status === 'no_data' && !stopped) {
     return (
       <PanelWords spec={spec} state="no-data" testId={testId}>
         No readings in this range yet. They appear here once the services have been collected.
@@ -442,6 +524,7 @@ function Panel({ spec, answers }: { spec: PanelSpec; answers: Readonly<Record<st
           height={spec.height}
           max={spec.max}
           limit={answer.limit}
+          stopped={stopped}
           span={spec.span}
           testId={testId}
         />

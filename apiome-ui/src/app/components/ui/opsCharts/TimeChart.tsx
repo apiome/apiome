@@ -14,6 +14,8 @@
  * - **Compare** draws each series' `previous` values dashed (a stack: its previous total).
  * - **Limit** draws a dashed line with its name and value; the axis grows to show it when the data
  *   comes within reach of it.
+ * - **Stopped** (`stoppedAt`) shades everything after a source's last reading, with "No readings" on
+ *   it; the readout there names the source instead of a value (OPS-1.23, #8196).
  */
 
 import * as React from 'react';
@@ -29,6 +31,7 @@ import {
   linePath,
   linearScale,
   nearestIndex,
+  NO_READING,
   OPS_FORMAT,
   stackSeries,
   stackTotals,
@@ -42,6 +45,7 @@ import {
   LimitLine,
   PLOT_BOTTOM,
   PLOT_TOP,
+  StoppedArea,
   TimeAxis,
   TimePlot,
   ValueAxis,
@@ -72,6 +76,14 @@ export interface ChartLimit {
   label: string;
 }
 
+/** A source that stopped answering. */
+export interface ChartStop {
+  /** Its last reading, in epoch milliseconds. */
+  at: number;
+  /** What it is (`"PostgreSQL"`). */
+  source: string;
+}
+
 /** Props for {@link TimeChart}. */
 export interface TimeChartProps {
   /** Title. */
@@ -92,6 +104,8 @@ export interface TimeChartProps {
   max?: number;
   /** A limit line. */
   limit?: ChartLimit;
+  /** Set when what the chart is read from does not answer: everything after is shaded. */
+  stopped?: ChartStop;
   /** Where the number comes from. */
   source?: string;
   /** Grid columns (default 4). */
@@ -115,6 +129,7 @@ export function TimeChart({
   min,
   max,
   limit,
+  stopped,
   source,
   span: columns,
   testId,
@@ -125,6 +140,8 @@ export function TimeChart({
   const [hidden, toggle] = useHiddenSeries(series.map((s) => s.id));
   const stacked = kind === 'stack';
   const format = OPS_FORMAT[unit];
+  const stoppedAt = stopped?.at;
+  const stoppedSource = stopped?.source;
 
   // Tone classes follow a series' place in the full list, so hiding one does not recolour the rest.
   const shown = React.useMemo(
@@ -153,6 +170,7 @@ export function TimeChart({
       <>
         <ValueAxis frame={frame} y={y} domain={domain} format={format} />
         <TimeAxis frame={frame} timeZone={timeZone} />
+        {stoppedAt !== undefined ? <StoppedArea frame={frame} since={stoppedAt} extent={extent} /> : null}
         <EventMarks frame={frame} events={events} extent={extent} />
         <g className="ops-series">
           {layers
@@ -186,12 +204,13 @@ export function TimeChart({
         ) : null}
       </>
     );
-  }, [span, width, height, times, stacked, shown, compare, limit, min, max, format, timeZone, events]);
+  }, [span, width, height, times, stacked, shown, compare, limit, min, max, format, timeZone, events, stoppedAt]);
 
   const frame = React.useMemo(() => plotFrame(span, width, height), [span, width, height]);
 
   const readout = React.useCallback(
     (t: number): ReadoutRow[] => {
+      if (stoppedAt !== undefined && t > stoppedAt) return [{ name: `${stoppedSource} did not answer`, value: NO_READING }];
       const i = nearestIndex(times, t);
       const rows: ReadoutRow[] = shown.map((s) => ({
         name: s.name,
@@ -209,7 +228,7 @@ export function TimeChart({
       }
       return rows;
     },
-    [times, shown, unit, compare, stacked],
+    [times, shown, unit, compare, stacked, stoppedAt, stoppedSource],
   );
 
   const table = React.useCallback(() => {
@@ -230,7 +249,12 @@ export function TimeChart({
   }, [times, span, series, compare, unit, timeZone]);
 
   const [lo, hi] = visibleRange(times, span);
-  const summary = shown.map((s) => `${s.name}: ${describeReadings(unit, s.values.slice(lo, hi + 1))}`).join('; ');
+  const summary = [
+    ...shown.map((s) => `${s.name}: ${describeReadings(unit, s.values.slice(lo, hi + 1))}`),
+    ...(stoppedAt !== undefined && stoppedAt < span[1]
+      ? [`no readings since ${formatTime(stoppedAt, span[1] - span[0], timeZone)}: ${stoppedSource} did not answer`]
+      : []),
+  ].join('; ');
 
   return (
     <ChartPanel

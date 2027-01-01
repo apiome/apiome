@@ -1,0 +1,44 @@
+---
+slug: database-unreachable
+title: "Apiome 1.1: the Operations page works when PostgreSQL does not"
+description: "A bar says since when the database is unreachable, the panels it feeds stop at its last reading, and everything else carries on."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The Operations page is needed most on the day PostgreSQL cannot be reached. It
+now says so and keeps working. (#8196)
+
+{/* truncate */}
+
+### For operators
+
+- **A red bar**, within a minute: *Database unreachable since 11:48*. It goes by itself when PostgreSQL
+  answers again.
+- **The last hour first.** The range moves to one hour when the outage starts. The longer ranges still open.
+- **Panels PostgreSQL feeds stop at its last reading.** What comes after is shaded and says *No readings*,
+  never zero. Every other panel carries on.
+- **You stay signed in**, and a new sign-in works.
+- A database that hangs no longer holds the page up: REST waits at most 2 seconds for it.
+
+What you see: [When the database cannot be reached](/admin/operations-dashboard#when-the-database-cannot-be-reached).
+What else works without PostgreSQL:
+[With PostgreSQL stopped](/admin/operating-apiome#with-postgresql-stopped).
+
+The bar needs the scheduler, or PostgreSQL's collector with `APIOME_METRICS_DB_PASSWORD` set.
+
+### For people building on the API
+
+The [monitor API](/admin/operating-apiome#the-panels) has a new panel, `database`: whether PostgreSQL answers,
+and its last reading when it does not. The panels PostgreSQL feeds carry `stopped_at` while it does not
+(OpenAPI 1.809.0, apiome-rest 1.997.0).
+
+### For people changing Apiome
+
+The test stack's `--with metrics` now reads its own PostgreSQL too, so stopping that database shows the
+outage: [the metrics database](/admin/test-a-change#the-metrics-database).
+
+## Upgrading
+
+Nothing to do.
+
+apiome-docs 0.756.0, apiome-ui 0.806.0.

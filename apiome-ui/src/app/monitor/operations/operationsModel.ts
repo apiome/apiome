@@ -10,8 +10,9 @@
  * - **what is asked for**: the query of a view, and how often it is asked again
  *   ({@link viewQuery}, {@link refreshEvery});
  * - **the key figures** and their change against the period before ({@link keyFigures});
- * - **the states**: a metrics database that is down, a service that is not being collected
- *   ({@link metricsDatabaseDown}, {@link servicesNotCollected}).
+ * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
+ *   that is not being collected ({@link metricsDatabaseDown}, {@link databaseState},
+ *   {@link servicesNotCollected}).
  *
  * The design is `docs/mockups/ops-dashboard/index.html`: same panels, order and words.
  */
@@ -173,6 +174,13 @@ export function refreshEvery(view: OperationsView): number | null {
   return { '1h': 15_000, '6h': 30_000, '24h': 60_000, '7d': 300_000, '30d': 300_000 }[view.range];
 }
 
+/**
+ * How often the page asks whether PostgreSQL answers (OPS-1.23, #8196), whatever the view: a 30-day
+ * view, or a zoom, must say that the database is unreachable as soon as the last hour does. Every
+ * interval of {@link refreshEvery} is a multiple of it, so the two share their requests.
+ */
+export const DATABASE_CHECK_MS = 15_000;
+
 // ---------------------------------------------------------------------------------------------
 // What the monitor API answers
 // ---------------------------------------------------------------------------------------------
@@ -218,6 +226,8 @@ export interface PanelAnswer {
   start?: number;
   end?: number;
   step?: number;
+  /** PostgreSQL's last reading, in epoch milliseconds: set while it does not answer, on its panels. */
+  stopped_at?: number;
   chart?: string;
   limit?: { value: number; label: string };
   times?: number[];
@@ -255,8 +265,11 @@ export const TIMELINE_PANEL = 'timeline';
 /** Which services the metrics database is collecting. */
 export const COLLECTORS_PANEL = 'collectors';
 
-/** Asked for with the page, whatever is in view: the marks and the banner are on every screen. */
-export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL];
+/** Whether PostgreSQL answers, told by the metrics database. */
+export const DATABASE_PANEL = 'database';
+
+/** Asked for with the page, whatever is in view: the marks and the banners are on every screen. */
+export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL, DATABASE_PANEL];
 
 /** How a panel of the Traffic section is drawn. */
 export interface PanelSpec {
@@ -661,6 +674,29 @@ export function metricsDatabaseDown(answers: Iterable<PanelAnswer | undefined>):
     detail ??= answer.detail ?? 'The metrics database did not answer.';
   }
   return asked > 0 ? detail : null;
+}
+
+/** Whether PostgreSQL answers. */
+export interface DatabaseState {
+  /** It answers. */
+  answers: boolean;
+  /** When it does not: its last reading, in epoch milliseconds, or `null` when nobody knows. */
+  since: number | null;
+}
+
+/**
+ * Whether PostgreSQL answers, and since when it does not.
+ *
+ * @param answer The `database` panel's answer.
+ * @returns The state, or `null` when nobody can tell. `null` is not "it answers again": what was
+ *   known before still stands.
+ */
+export function databaseState(answer: PanelAnswer | undefined): DatabaseState | null {
+  const cells = answer?.status === 'ok' ? answer.rows?.find((row) => row.id === 'postgres')?.cells : undefined;
+  if (cells?.state === 'ok') return { answers: true, since: null };
+  if (cells?.state !== 'unreachable') return null;
+  const since = typeof cells.last_reading === 'string' ? Date.parse(cells.last_reading) : NaN;
+  return { answers: false, since: Number.isFinite(since) ? since : null };
 }
 
 /** Under this share of answered collections, a service counts as not collected. */

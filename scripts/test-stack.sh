@@ -14,7 +14,8 @@
 # The metrics database (`--with metrics`, OPS-1.6 #8177): the VictoriaMetrics production runs, with
 # 35 days of history written by scripts/test-stack/seed_metrics.py, so the monitor API has data to
 # answer from. It runs `victoria-metrics-prod` from VICTORIA_METRICS_BIN or the PATH; without one,
-# a Docker container on the host's network. It collects the stack's REST API every 15 seconds.
+# a Docker container on the host's network. It collects the stack's REST API every 15 seconds, and its
+# PostgreSQL through scripts/test-stack/postgres_exporter.py, which stands in for production's collector.
 #
 # The database:
 #   * APIOME_TEST_STACK_PG_URL set: a scratch database on that PostgreSQL (16, with pgvector). The
@@ -35,6 +36,7 @@
 #   APIOME_TEST_STACK_BROWSE_PORT  default 3001     APIOME_TEST_STACK_MOCK_PORT  default 8775
 #   APIOME_TEST_STACK_MCP_PORT     default 8765     APIOME_TEST_STACK_DB_PORT    default 55432 (Docker only)
 #   APIOME_TEST_STACK_METRICS_PORT default 8428     APIOME_TEST_STACK_METRICS_DAYS  days of seeded history (default 35)
+#   APIOME_TEST_STACK_PG_METRICS_PORT default 9187  PostgreSQL's numbers, for the metrics database
 #   VICTORIA_METRICS_BIN           the metrics database's binary, instead of one on the PATH or Docker
 #   APIOME_TEST_STACK_TIMEOUT      seconds to wait for each service (default 300)
 #   UV_PYTHON                      Python for the uv services (default 3.12, as in their Docker images)
@@ -63,6 +65,7 @@ DEV_MONITOR_PASSWORD="apiome-monitor-dev"
 DOCKER_IMAGE="pgvector/pgvector:pg16-bookworm"
 # The version `victoriametrics` in docker-compose.prod.yml runs.
 METRICS_DOCKER_IMAGE="victoriametrics/victoria-metrics:v1.159.0"
+PG_METRICS_SERVER="$ROOT/scripts/test-stack/postgres_exporter.py"
 METRICS_SEEDER="$ROOT/scripts/test-stack/seed_metrics.py"
 OPTIONAL_SERVICES="browse mock mcp metrics"
 
@@ -109,6 +112,7 @@ load_settings() {
   MOCK_PORT="$(int_setting APIOME_TEST_STACK_MOCK_PORT $((8775 + offset)))"
   DB_PORT="$(int_setting APIOME_TEST_STACK_DB_PORT $((55432 + offset)))"
   METRICS_PORT="$(int_setting APIOME_TEST_STACK_METRICS_PORT $((8428 + offset)))"
+  PG_METRICS_PORT="$(int_setting APIOME_TEST_STACK_PG_METRICS_PORT $((9187 + offset)))"
   METRICS_DAYS="$(int_setting APIOME_TEST_STACK_METRICS_DAYS 35)"
   ((METRICS_DAYS >= 1 && METRICS_DAYS <= 60)) || die "APIOME_TEST_STACK_METRICS_DAYS must be from 1 to 60, got \"$METRICS_DAYS\"."
   TIMEOUT="$(int_setting APIOME_TEST_STACK_TIMEOUT 300)"
@@ -178,7 +182,7 @@ save_state() {
     printf 'UI_PORT=%s\nBROWSE_PORT=%s\nREST_PORT=%s\nMCP_PORT=%s\nMOCK_PORT=%s\nDB_PORT=%s\n' \
       "$UI_PORT" "$BROWSE_PORT" "$REST_PORT" "$MCP_PORT" "$MOCK_PORT" "$DB_PORT"
     printf 'WITH=%s\n' "$WITH"
-    printf 'METRICS_PORT=%s\nMETRICS_BACKEND=%s\n' "$METRICS_PORT" "$METRICS_BACKEND"
+    printf 'METRICS_PORT=%s\nPG_METRICS_PORT=%s\nMETRICS_BACKEND=%s\n' "$METRICS_PORT" "$PG_METRICS_PORT" "$METRICS_BACKEND"
     printf 'AUTH_SECRET=%s\nMOCK_TOKEN=%s\nMCP_SECRET=%s\n' "$AUTH_SECRET" "$MOCK_TOKEN" "$MCP_SECRET"
   } >"$STATE_FILE"
   chmod 600 "$STATE_FILE"
@@ -190,7 +194,7 @@ load_state() {
   local key value
   while IFS='=' read -r key value; do
     case "$key" in
-      BACKEND | DB_NAME | PG_URL | DATABASE_URL | UI_PORT | BROWSE_PORT | REST_PORT | MCP_PORT | MOCK_PORT | DB_PORT | WITH | METRICS_PORT | METRICS_BACKEND | AUTH_SECRET | MOCK_TOKEN | MCP_SECRET)
+      BACKEND | DB_NAME | PG_URL | DATABASE_URL | UI_PORT | BROWSE_PORT | REST_PORT | MCP_PORT | MOCK_PORT | DB_PORT | WITH | METRICS_PORT | PG_METRICS_PORT | METRICS_BACKEND | AUTH_SECRET | MOCK_TOKEN | MCP_SECRET)
         printf -v "$key" '%s' "$value"
         ;;
     esac
@@ -366,10 +370,15 @@ migrate_and_seed() {
 
 # ─── Metrics database (--with metrics) ────────────────────────────────────────────────────────────
 
-# Start VictoriaMetrics, collecting this stack's REST API, and write the seeded history into it.
+# Start VictoriaMetrics, collecting this stack's REST API and PostgreSQL, and write the seeded history into it.
 metrics_up() {
+  # PostgreSQL's numbers, read with apiome-rest's packages.
+  start_service pg-metrics "$ROOT/apiome-rest" env "DATABASE_URL=$DATABASE_URL" \
+    uv run --frozen python "$PG_METRICS_SERVER" --port "$PG_METRICS_PORT"
+  wait_for pg-metrics "http://127.0.0.1:$PG_METRICS_PORT/"
   local scrape="$STATE_DIR/metrics-scrape.yml" address="127.0.0.1:$METRICS_PORT"
-  # The job is `rest`, as in deploy/metrics/scrape.yml: the monitor API's queries name it.
+  # The jobs are as in deploy/metrics/scrape.yml: the monitor API's queries name them. The instance of
+  # `postgres` is the seeded history's, so its lines go on from there.
   printf '%s\n' \
     'global:' \
     '  scrape_interval: 15s' \
@@ -378,7 +387,12 @@ metrics_up() {
     '  - job_name: rest' \
     '    metrics_path: /v1/internal/metrics' \
     '    static_configs:' \
-    "      - targets: [\"127.0.0.1:$REST_PORT\"]" >"$scrape"
+    "      - targets: [\"127.0.0.1:$REST_PORT\"]" \
+    '  - job_name: postgres' \
+    '    metrics_path: /metrics' \
+    '    static_configs:' \
+    "      - targets: [\"127.0.0.1:$PG_METRICS_PORT\"]" \
+    '        labels: {instance: "postgres-exporter:9187"}' >"$scrape"
   # As docker-compose.prod.yml starts it, but with a small memory limit: it shares this machine.
   local -a flags=(
     -retentionPeriod=60d "-httpListenAddr=$address" -selfScrapeInterval=15s
@@ -416,6 +430,7 @@ metrics_up() {
 # Remove the metrics database this stack made, and nothing else.
 metrics_down() {
   stop_service metrics
+  stop_service pg-metrics
   [[ "$METRICS_BACKEND" == "docker" ]] || return 0
   if ! docker_ready; then
     warn "Docker is not running: cannot remove $METRICS_CONTAINER."
@@ -637,6 +652,7 @@ cmd_up() {
     vars="$vars $(printf '%s' "$item" | tr '[:lower:]' '[:upper:]')_PORT"
   done
   if [[ "$BACKEND" == "docker" ]]; then vars="$vars DB_PORT"; fi
+  if [[ ",$WITH," == *",metrics,"* ]]; then vars="$vars PG_METRICS_PORT"; fi
   for var in $vars; do
     port="${!var}"
     port_busy "$port" && die "port $port is in use. Set APIOME_TEST_STACK_$var, or APIOME_TEST_STACK_PORT_OFFSET, to another."
@@ -695,7 +711,9 @@ cmd_status() {
   fi
   local service url pid all=0
   log "Stack \"$STACK_NAME\" ($BACKEND database $DB_NAME):"
-  for service in rest ui $(printf '%s' "${WITH//,/ }"); do
+  local services="rest ui ${WITH//,/ }"
+  if [[ ",$WITH," == *",metrics,"* ]]; then services="$services pg-metrics"; fi
+  for service in $services; do
     case "$service" in
       rest) url="http://127.0.0.1:$REST_PORT/readyz" ;;
       ui) url="http://127.0.0.1:$UI_PORT/login" ;;
@@ -703,6 +721,7 @@ cmd_status() {
       mock) url="http://127.0.0.1:$MOCK_PORT/health" ;;
       mcp) url="http://127.0.0.1:$MCP_PORT/health" ;;
       metrics) url="http://127.0.0.1:$METRICS_PORT/health" ;;
+      pg-metrics) url="http://127.0.0.1:$PG_METRICS_PORT/" ;;
     esac
     if [[ "$service" == "metrics" && "$METRICS_BACKEND" == "docker" ]]; then
       # A container has no pid file: it runs when it answers.

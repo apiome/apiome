@@ -451,6 +451,40 @@ export function EventMarks({
   );
 }
 
+/** Room the words "No readings" need. */
+const STOPPED_LABEL_WIDTH = 84;
+
+/**
+ * The stretch after a source stopped answering: shaded, and named, so it cannot be taken for a
+ * quiet time.
+ *
+ * @param props.frame The plot.
+ * @param props.since The source's last reading, in epoch milliseconds.
+ * @param props.extent Top and bottom.
+ * @returns The shading up to the end of the span, or nothing when it starts after the span.
+ */
+export function StoppedArea({
+  frame,
+  since,
+  extent,
+}: {
+  frame: PlotFrame;
+  since: number;
+  extent: readonly [number, number];
+}) {
+  if (since >= frame.span[1]) return null;
+  const from = Math.max(frame.left, frame.x(since));
+  const to = frame.width - PLOT_RIGHT;
+  return (
+    <g aria-hidden data-testid="ops-stopped">
+      <rect className="ops-stopped" x={from} y={extent[0]} width={Math.max(0, to - from)} height={extent[1] - extent[0]} />
+      <text className="ops-stopped__label" x={Math.min(from + 5, frame.width - STOPPED_LABEL_WIDTH)} y={extent[0] + 13}>
+        No readings
+      </text>
+    </g>
+  );
+}
+
 /**
  * A limit line — a target, an alert threshold — with its name and value printed on it.
  *

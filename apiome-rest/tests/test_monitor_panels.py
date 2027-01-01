@@ -110,7 +110,7 @@ class FakeStore:
                 return make(TimeWindow(start, end, step))
         return []
 
-    def query(self, expr: str, at: int) -> List[Sample]:
+    def query(self, expr: str, at: int, fresh: bool = False) -> List[Sample]:
         self.asked.append(expr)
         if self.down:
             raise MetricsUnavailableError("stopped")
@@ -304,6 +304,7 @@ _PUBLISHED = {
     "apiome_jobs_run_time_seconds",
     "apiome_jobs_lease_expiries_in_window",
     "apiome_jobs_window_seconds",
+    "apiome_job_queue_read_ok",
     "apiome_job_pool_slots",
     "apiome_job_pool_slots_busy",
     "apiome_job_runner_jobs_total",
@@ -312,6 +313,7 @@ _PUBLISHED = {
 }
 #: What the collectors of PostgreSQL, the machine and the proxy publish (#8175).
 _COLLECTED = {
+    "pg_up",
     "apiome_pg_connections_open",
     "apiome_pg_settings_max_connections",
     "apiome_pg_settings_vacuum_scale_factor",
@@ -944,6 +946,135 @@ def test_with_postgresql_stopped_the_timeline_is_unavailable_and_the_charts_are_
     timeline, lag = response.json()["panels"]
     assert (timeline["status"], timeline["detail"]) == ("unavailable", "PostgreSQL did not answer.")
     assert lag["status"] == "ok"
+
+
+def _stop_postgresql(fake: FakeStore, last_reading: Optional[float]) -> None:
+    """PostgreSQL cannot be reached, and gave its last reading at ``last_reading`` (epoch seconds)."""
+    fake.samples["tlast_over_time"] = [] if last_reading is None else [Sample({}, last_reading)]
+    fake.samples["pg_up"] = [Sample({}, 0.0)]
+
+
+def test_the_database_panel_says_whether_postgresql_answers_and_since_when_not():
+    fake = FakeStore()
+    assert _answer(fake, "database")["status"] == "no_data"  # nothing that reads it is collected
+    fake.samples["pg_up"] = [Sample({}, 1.0)]
+    body = _answer(fake, "database")
+    assert body["status"] == "ok"
+    assert body["rows"][0]["cells"] == {"database": "PostgreSQL", "state": "ok", "last_reading": None}
+    _stop_postgresql(fake, _NOW - 600)
+    cells = _answer(fake, "database")["rows"][0]["cells"]
+    assert cells["state"] == "unreachable"
+    assert datetime.fromisoformat(cells["last_reading"]).timestamp() == _NOW - 600
+    _stop_postgresql(fake, None)
+    cells = _answer(fake, "database")["rows"][0]["cells"]
+    assert (cells["state"], cells["last_reading"]) == ("unreachable", None)
+
+
+def test_a_scheduler_that_is_gone_does_not_hide_an_outage():
+    """Its last "it answers" counts for a minute, not the five the metrics database would go back."""
+    for metric in ("apiome_job_queue_read_ok", "pg_up"):
+        assert f"last_over_time({metric}[1m])" in monitor_panels.Q_POSTGRES_UP
+
+
+def test_the_state_of_postgresql_is_asked_for_now_with_the_newest_readings():
+    """Not at the end of a range, and with the seconds the metrics database leaves out of a chart."""
+    asked = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(dict(request.url.params))
+        return httpx.Response(200, json={"status": "success", "data": {"result": []}})
+
+    store = MetricsStore("http://metrics:8428", 1, httpx.Client(transport=httpx.MockTransport(handler)))
+    evaluate(PanelContext(store, QueryCache()), PANELS["database"], _window())
+    assert asked[0]["latency_offset"] == "1s"
+    assert abs(int(asked[0]["time"]) - time.time()) < 60
+    store.query("up", 1)
+    assert "latency_offset" not in asked[1]
+
+
+_FROM_POSTGRES = [name for name, panel in PANELS.items() if panel.from_postgres]
+
+
+def test_the_panels_postgresql_feeds_are_its_own_and_the_job_tables():
+    assert {name for name, panel in PANELS.items() if panel.section == "database"} <= set(_FROM_POSTGRES)
+    assert {"jobs_waiting", "jobs_oldest_waiting", "job_run_time", "scheduler_lag", "job_lease_expiries"} <= set(
+        _FROM_POSTGRES
+    )
+    # The worker counts these itself.
+    assert not {"jobs_finished", "worker_slots_in_use"} & set(_FROM_POSTGRES)
+
+
+def test_connections_stop_at_the_last_reading_before_postgresql_stopped():
+    fake = FakeStore()
+    # A maximum over a window still has a value for a while after the last reading.
+    fake.data["apiome_pg_connections_open"] = _flat({"application_name": "apiome-rest"}, 12.0, skip=range(54, 61))
+    _stop_postgresql(fake, _NOW - 10 * 60 + 20)
+    body = _answer(fake, "connections_by_service", compare=True)
+    assert body["status"] == "ok"
+    assert body["stopped_at"] == (_NOW - 10 * 60 + 20) * 1000
+    for series in body["series"]:
+        # A gap in every service, the ones that held no connection included: never a zero.
+        assert series["values"][50] is not None and series["values"][51:] == [None] * 10, series["id"]
+        assert None not in series["previous"][:50]
+    rest = next(series for series in body["series"] if series["id"] == "rest")
+    assert rest["values"][:51] == [12.0] * 51
+
+
+@pytest.mark.parametrize("name", _FROM_POSTGRES)
+def test_a_range_after_the_stop_has_no_reading_and_says_when_it_stopped(name):
+    fake = FakeStore()
+    _stop_postgresql(fake, _NOW - 7200)
+    body = _answer(fake, name)
+    assert (body["status"], body["stopped_at"]) == ("no_data", (_NOW - 7200) * 1000)
+
+
+def test_a_panel_postgresql_does_not_feed_carries_on():
+    fake = FakeStore()
+    fake.data["apiome_mcp_sessions_open"] = _flat({}, 3.0)
+    _stop_postgresql(fake, _NOW - 600)
+    body = _answer(fake, "open_streams")
+    assert "stopped_at" not in body
+    assert body["series"][0]["values"] == [3.0] * 61
+
+
+def test_with_postgresql_answering_nothing_is_cut():
+    fake = FakeStore()
+    fake.samples["pg_up"] = [Sample({}, 1.0)]
+    fake.data["apiome_schedule_lag_seconds"] = _flat({}, 1.0)
+    body = _answer(fake, "scheduler_lag")
+    assert "stopped_at" not in body and None not in body["series"][0]["values"]
+
+
+def test_while_postgresql_cannot_be_reached_the_page_does_not_ask_it(store, monkeypatch):
+    asked = []
+    monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: asked.append(since) or [])
+    _stop_postgresql(store, time.time() - 600)
+    response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": ["timeline", "database"]}, headers=_session())
+    timeline, database = response.json()["panels"]
+    assert (timeline["status"], timeline["detail"]) == ("unavailable", "PostgreSQL did not answer.")
+    assert database["rows"][0]["cells"]["state"] == "unreachable"
+    assert asked == []
+
+
+def test_a_postgresql_that_hangs_does_not_hold_the_charts(store, monkeypatch):
+    release = threading.Event()
+    monkeypatch.setattr(monitor_panel_routes, "POSTGRES_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: release.wait(10) and [])
+    store.timeout_seconds = 4.0
+    store.data["apiome_schedule_lag_seconds"] = _flat({}, 1.0)
+    began = time.monotonic()
+    try:
+        # More requests than there are threads for it.
+        for _ in range(4):
+            response = client.get(
+                f"{MONITOR_PREFIX}/batch", params={"panel": ["timeline", "scheduler_lag"]}, headers=_session()
+            )
+            timeline, lag = response.json()["panels"]
+            assert timeline["status"] == "unavailable"
+            assert lag["status"] == "ok"
+        assert time.monotonic() - began < 3
+    finally:
+        release.set()
 
 
 def test_a_batch_names_at_most_forty_panels(store):

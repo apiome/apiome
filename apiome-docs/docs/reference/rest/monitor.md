@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.808.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.809.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `monitor` · 8 operations
 
@@ -21,7 +21,8 @@ Read several panels over one time range, in one request.
 
 Each panel answers on its own, in the order asked for: a panel whose source did not answer is
 `unavailable` and the others are unaffected; a name that is no panel is `unavailable` too. A
-panel still unanswered after twice the time limit of a query is `unavailable`.
+panel still unanswered after twice the time limit of a query is `unavailable`; one that reads
+PostgreSQL (`timeline`), after 2 seconds.
 
 Operation id: `get_monitor_batch_v1_monitor_batch_get`
 
@@ -306,6 +307,7 @@ One panel's answer. The fields after `step` depend on `kind`.
 | `chart` | string or null | no | Chart. |
 | `limit` | `MonitorLimit` or null | no | Limit. |
 | `previous_offset` | integer or null | no | With `compare`: how many milliseconds earlier the period before is. |
+| `stopped_at` | integer or null | no | `series` fed by PostgreSQL, while PostgreSQL cannot be reached: its last reading, in epoch milliseconds. Every value after it is `null`. |
 | `times` | array of integer or null | no | `series`, `heatmap`: the times, in epoch milliseconds. |
 | `series` | array of `MonitorSeries` or null | no | `series`: the series. |
 | `uppers` | array of number or null | no | `heatmap`: each bucket's upper bound, ascending. |

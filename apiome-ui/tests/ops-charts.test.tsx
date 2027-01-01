@@ -559,3 +559,37 @@ describe('ForecastChart', () => {
     expect(forecastSentence('pct', 89, DAY / 3, 0, 90)).toBe('89% now, 90% in about 1 day');
   });
 });
+
+describe('a source that stopped answering (OPS-1.23, #8196)', () => {
+  const stopped = { at: TIMES[Math.floor(TIMES.length / 2)], source: 'PostgreSQL' };
+
+  it('shades everything after its last reading, and names it', () => {
+    renderPage(<TimeChart title="Latency" times={TIMES} series={LATENCY} unit="ms" stopped={stopped} />);
+    const area = screen.getByTestId('ops-stopped').querySelector('rect') as SVGRectElement;
+    const x = Number(area.getAttribute('x'));
+    expect(x).toBeGreaterThan(200);
+    // Up to the right edge of the drawing area.
+    expect(x + Number(area.getAttribute('width'))).toBe(640 - 8);
+    expect(screen.getByText('No readings')).toBeInTheDocument();
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/no readings since .*: PostgreSQL did not answer/);
+  });
+
+  it('says so in the readout there, and reads values before it', () => {
+    renderPage(<TimeChart title="Latency" times={TIMES} series={LATENCY} unit="ms" stopped={stopped} />);
+    const plot = screen.getByRole('img');
+    fireEvent.keyDown(plot, { key: 'End' });
+    expect(screen.getByTestId('ops-readout')).toHaveTextContent('PostgreSQL did not answer');
+    fireEvent.keyDown(plot, { key: 'Home' });
+    expect(screen.getByTestId('ops-readout')).not.toHaveTextContent('PostgreSQL did not answer');
+  });
+
+  it('draws nothing for a stop after the span, and the whole plot for one before it', () => {
+    const { unmount } = renderPage(
+      <TimeChart title="Latency" times={TIMES} series={LATENCY} stopped={{ ...stopped, at: TIMES[TIMES.length - 1] + 86_400_000 }} />,
+    );
+    expect(screen.queryByTestId('ops-stopped')).not.toBeInTheDocument();
+    unmount();
+    renderPage(<TimeChart title="Latency" times={TIMES} series={[]} stopped={{ ...stopped, at: 0 }} />);
+    expect(screen.getByTestId('ops-stopped').querySelector('rect')).toHaveAttribute('x', '62');
+  });
+});

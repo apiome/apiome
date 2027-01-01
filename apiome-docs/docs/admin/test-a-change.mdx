@@ -90,9 +90,10 @@ scripts/test-stack.sh up --with metrics
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
 history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,150
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
-2 to 3 GB of memory. The stack's REST API is then collected every 15 seconds, so the newest
-numbers of REST are real; the other services, PostgreSQL, the containers, the disks, the proxy and its
-certificates have the seeded history only.
+2 to 3 GB of memory. The stack's REST API and its PostgreSQL are then collected every 15 seconds, so
+their newest numbers are real; the other services, the containers, the disks, the proxy and its
+certificates have the seeded history only. PostgreSQL is read by
+`scripts/test-stack/postgres_exporter.py`, which runs production's queries.
 
 The history is the same each time, and has things to look at:
 
@@ -108,7 +109,8 @@ It needs **`victoria-metrics-prod`** (version 1.159.0, from its
 [releases](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)) on the `PATH` or
 named by `VICTORIA_METRICS_BIN`; without one, it runs the same version in **Docker**, on the host's
 network. `APIOME_TEST_STACK_METRICS_DAYS` (1 to 60) sets the days of history, and
-`APIOME_TEST_STACK_METRICS_PORT` the port.
+`APIOME_TEST_STACK_METRICS_PORT` the port. `APIOME_TEST_STACK_PG_METRICS_PORT` (9187) is where PostgreSQL's
+numbers are read from.
 
 Sign in to the monitor site and ask for panels:
 
@@ -134,6 +136,11 @@ Name a route the history does not hold, and a new one each time.
 To see what a stopped metrics database looks like, stop it (`kill "$(cat .test-stack/default/metrics.pid)"`,
 or `docker stop apiome-test-stack-default-metrics`) and ask again: each panel answers `unavailable`, and the dashboard says *The metrics database did
 not answer.*
+
+To see the dashboard **without PostgreSQL**, open it, then stop the stack's database:
+`docker stop apiome-test-stack-default-db`, or stop the server `APIOME_TEST_STACK_PG_URL` names when nothing else
+uses it. Within a minute the page says *Database unreachable since …*. Start it again
+(`docker start apiome-test-stack-default-db`) and the bar goes by itself.
 
 ## Two at once
 

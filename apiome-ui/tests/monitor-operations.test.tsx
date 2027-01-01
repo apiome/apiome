@@ -11,7 +11,9 @@
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
  *     the tab is hidden**;
  *   - the states: loading, no data yet, a service that is not collected, a metrics database that
- *     is down, a monitor API that does not answer, a session that ended.
+ *     is down, a monitor API that does not answer, a session that ended;
+ *   - **PostgreSQL unreachable** (OPS-1.23, #8196): the bar, the last hour first, the panels it
+ *     feeds stopped at its last reading, and all of it gone when it answers.
  *
  * The page is captured for the docs (`apiome-docs/screens.json`, `monitor-operations` and
  * `monitor-operations-routes`) from the markup the last test here writes. jsdom has no layout, so
@@ -32,7 +34,7 @@ jest.mock('next/navigation', () => ({
 import OperationsDashboard from '../src/app/monitor/operations/OperationsDashboard';
 import { RETRY_AFTER_MS } from '../src/app/monitor/operations/useMonitorPanels';
 import type { PanelAnswer } from '../src/app/monitor/operations/operationsModel';
-import { ANSWERS_END, ANSWER_TIMES, askedPanels, jsonAnswer, monitorAnswers } from './helpers/monitor-answers';
+import { ANSWERS_END, ANSWER_TIMES, askedPanels, databaseRow, jsonAnswer, monitorAnswers } from './helpers/monitor-answers';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
 const HOUR = 3_600_000;
@@ -219,9 +221,9 @@ describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
     await settle();
-    // The page-wide two go first, before anything is known to be in view.
+    // The page-wide three go first, before anything is known to be in view.
     expect(requests).toHaveLength(3);
-    expect(askedPanels(requests[0])).toEqual(['timeline', 'collectors']);
+    expect(askedPanels(requests[0])).toEqual(['timeline', 'collectors', 'database']);
     const [always, charts] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
     expect(always.getAll('panel')).toEqual(['key_figures', 'slowest_routes']);
     expect(always.get('compare')).toBe('true');
@@ -258,8 +260,8 @@ describe('what is asked for', () => {
     };
     await open();
     await settle();
-    // Nothing is in view yet: only the page-wide two are asked for.
-    expect(asked()).toEqual(['timeline', 'collectors']);
+    // Nothing is in view yet: only the page-wide three are asked for.
+    expect(asked()).toEqual(['timeline', 'collectors', 'database']);
     expect(watched.map((node) => node.getAttribute('data-panel'))).toContain('slowest_routes');
     expect(margin).toBe('300px 0px');
     expect(screen.getByTestId('monitor-panel-error_rate')).toHaveAttribute('data-state', 'loading');
@@ -267,19 +269,25 @@ describe('what is asked for', () => {
     const slot = (name: string) => watched.find((node) => node.getAttribute('data-panel') === name)!;
     act(() => report([{ target: slot('key_figures'), isIntersecting: true }, { target: slot('error_rate'), isIntersecting: true }]));
     await settle();
-    expect(asked().slice(2)).toEqual(['key_figures', 'error_rate']);
+    expect(asked().slice(3)).toEqual(['key_figures', 'error_rate']);
     expect(screen.getByTestId('monitor-panel-open_streams')).toHaveAttribute('data-state', 'loading');
     expect(asked()).not.toContain('slowest_routes');
 
     // Scrolled down: the routes come into view, and what left it is not asked for again.
     act(() => report([{ target: slot('error_rate'), isIntersecting: false }, { target: slot('slowest_routes'), isIntersecting: true }]));
     await settle();
-    expect(asked().slice(4)).toEqual(['slowest_routes']);
+    expect(asked().slice(5)).toEqual(['slowest_routes']);
+    // Whether PostgreSQL answers is asked every 15 seconds; the rest of a six-hour view every 30.
     await act(async () => {
-      jest.advanceTimersByTime(30_000);
+      jest.advanceTimersByTime(15_000);
     });
     await settle();
-    expect(asked().slice(5).sort()).toEqual(['collectors', 'key_figures', 'slowest_routes', 'timeline']);
+    expect(asked().slice(6)).toEqual(['database']);
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+    await settle();
+    expect(asked().slice(7).sort()).toEqual(['collectors', 'database', 'key_figures', 'slowest_routes', 'timeline']);
   });
 });
 
@@ -409,7 +417,9 @@ describe('live refresh', () => {
     await act(async () => {
       jest.advanceTimersByTime(10 * 60_000);
     });
-    expect(requests.length).toBe(before);
+    // Only whether PostgreSQL answers is still asked.
+    expect(new Set(requests.slice(before).flatMap(askedPanels))).toEqual(new Set(['database']));
+    expect(screen.getByTestId('monitor-live')).toHaveTextContent('Zoomed: not refreshing');
   });
 
   it('drops an answer for a view the reader has already left', async () => {
@@ -590,6 +600,138 @@ describe('states', () => {
   });
 });
 
+describe('PostgreSQL unreachable', () => {
+  /** PostgreSQL's last reading: 11:48, twelve minutes before the page's clock. */
+  const LAST = ANSWERS_END - 12 * 60_000;
+
+  /** Stop PostgreSQL: the timeline has no source, and one panel stands for those it feeds. */
+  function stopPostgres(): void {
+    Object.assign(world.database, databaseRow('unreachable', LAST));
+    world.timeline = { panel: 'timeline', kind: 'events', status: 'unavailable', detail: 'PostgreSQL is unreachable.' };
+    const fed = world.open_streams;
+    fed.stopped_at = LAST;
+    fed.series!.forEach((each) => (each.values = each.values.map((value, i) => (ANSWER_TIMES[i] > LAST ? null : value))));
+  }
+  const pass = async (ms: number) => {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+    await settle();
+  };
+  const banner = () => screen.queryByTestId('monitor-postgres-down');
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true';
+
+  it.each([
+    ['30 days', '?range=30d'],
+    ['a zoom', `?from=${ANSWERS_END - 2 * HOUR}&to=${ANSWERS_END - HOUR}`],
+  ])('says so within 15 seconds on %s, and moves to the last hour', async (_, search) => {
+    await open(search);
+    await settle();
+    expect(banner()).not.toBeInTheDocument();
+    stopPostgres();
+    await pass(15_000);
+    expect(banner()).toHaveTextContent(
+      /^Database unreachable since \d\d:\d\d\. These graphs come from the separate metrics database, so they keep working/,
+    );
+    expect(pressed('1h')).toBe(true);
+    expect(window.location.search).toBe('?range=1h');
+  });
+
+  it('leaves the longer ranges open: a range chosen during the outage stays', async () => {
+    await open();
+    await settle();
+    stopPostgres();
+    await pass(15_000);
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    await pass(60_000);
+    expect(banner()).toBeInTheDocument();
+    expect(pressed('7d')).toBe(true);
+  });
+
+  it('opens on the last hour, unless the address names a time', async () => {
+    stopPostgres();
+    await open();
+    await settle();
+    expect(banner()).toBeInTheDocument();
+    expect(pressed('1h')).toBe(true);
+  });
+
+  it('keeps the time a copied address names', async () => {
+    stopPostgres();
+    await open('?range=24h');
+    await settle();
+    expect(banner()).toBeInTheDocument();
+    expect(pressed('24h')).toBe(true);
+  });
+
+  it('stops the panels PostgreSQL feeds at its last reading, and carries on with the others', async () => {
+    await open('?range=1h');
+    await settle();
+    stopPostgres();
+    await pass(15_000);
+    const fed = within(screen.getByTestId('monitor-panel-open_streams'));
+    expect(fed.getByText('No readings')).toBeInTheDocument();
+    expect(fed.getByRole('img').getAttribute('aria-label')).toMatch(/no readings since \d\d:\d\d: PostgreSQL did not answer/);
+    expect(within(screen.getByTestId('monitor-panel-error_rate')).queryByText('No readings')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-state="unavailable"]')).toHaveLength(0);
+  });
+
+  it('keeps the deploys and changes known before, and says they are missing when none are', async () => {
+    await open('?range=1h');
+    await settle();
+    stopPostgres();
+    await pass(15_000);
+    expect(within(screen.getByTestId('monitor-panel-service_health')).getAllByRole('definition')).toHaveLength(3);
+    expect(screen.queryByTestId('monitor-timeline-unavailable')).not.toBeInTheDocument();
+  });
+
+  it('says the deploys and changes are missing when the page opened during the outage', async () => {
+    stopPostgres();
+    await open();
+    await settle();
+    expect(screen.getByTestId('monitor-timeline-unavailable')).toHaveTextContent('PostgreSQL is unreachable.');
+  });
+
+  it('shades a chart with nothing read in the range, and says since when in a panel that is not a chart', async () => {
+    stopPostgres();
+    world.open_streams = { panel: 'open_streams', kind: 'series', status: 'no_data', times: ANSWER_TIMES, series: [], stopped_at: LAST - HOUR * 3 };
+    world.slowest_routes = { panel: 'slowest_routes', kind: 'table', status: 'no_data', rows: [], stopped_at: LAST };
+    await open();
+    await settle();
+    const chart = within(screen.getByTestId('monitor-panel-open_streams'));
+    expect(chart.getByRole('img')).toBeInTheDocument();
+    expect(chart.getByText('No readings')).toBeInTheDocument();
+    expect(screen.getByTestId('monitor-panel-slowest_routes')).toHaveTextContent(
+      /No readings: PostgreSQL has not answered since \d\d:\d\d\./,
+    );
+  });
+
+  it('clears without a reload when PostgreSQL answers again, and asks for everything anew', async () => {
+    stopPostgres();
+    await open('?range=30d');
+    await settle();
+    expect(banner()).toBeInTheDocument();
+    world = monitorAnswers();
+    const before = requests.length;
+    await pass(15_000);
+    expect(banner()).not.toBeInTheDocument();
+    expect(requests.slice(before).flatMap(askedPanels)).toContain('open_streams');
+    expect(screen.queryByText('No readings')).not.toBeInTheDocument();
+    expect(pressed('30d')).toBe(true);
+  });
+
+  it('keeps saying so while nobody can tell, and gives no time when none is known', async () => {
+    stopPostgres();
+    Object.assign(world.database, databaseRow('unreachable', null));
+    await open();
+    await settle();
+    expect(banner()).toHaveTextContent(/^Database unreachable\. These graphs/);
+    world.database = { panel: 'database', kind: 'table', status: 'no_data', rows: [] };
+    await pass(15_000);
+    expect(banner()).toBeInTheDocument();
+  });
+});
+
 describe('mounted twice, as React does in development', () => {
   it('asks again for what its first, cancelled mount asked for', async () => {
     // A request that was cancelled fails, as a real one does.
@@ -643,5 +785,15 @@ describe('for the docs', () => {
     expect(screen.getByTestId('monitor-panel-slowest_routes').querySelectorAll('tbody tr')).toHaveLength(6);
     expect(screen.getByTestId('monitor-panel-service_health').querySelector('svg')).toHaveAttribute('width', '1374');
     writeA11yFixture('monitor-operations', liveMarkup(document.body.firstElementChild as Element));
+  });
+
+  it('fixture: the same hour with PostgreSQL stopped twelve minutes ago', async () => {
+    world = monitorAnswers('smooth');
+    Object.assign(world.database, databaseRow('unreachable', ANSWERS_END - 12 * 60_000));
+    window.history.replaceState(null, '', '/monitor?range=1h');
+    render(<OperationsDashboard timeZone="UTC" />);
+    await settle();
+    expect(screen.getByTestId('monitor-postgres-down')).toHaveTextContent('Database unreachable since 11:48.');
+    writeA11yFixture('monitor-operations-database-unreachable', liveMarkup(document.body.firstElementChild as Element));
   });
 });

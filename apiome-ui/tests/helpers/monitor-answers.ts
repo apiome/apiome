@@ -61,6 +61,18 @@ const series = (panel: string, unit: string, lines: [string, string, number[]][]
   ...more,
 });
 
+/**
+ * What the `database` panel says of PostgreSQL.
+ *
+ * @param state `ok` or `unreachable`.
+ * @param lastReading When it last answered, in epoch milliseconds, or `null`.
+ * @returns The panel's rows.
+ */
+export function databaseRow(state: 'ok' | 'unreachable', lastReading: number | null): Pick<PanelAnswer, 'rows'> {
+  const last_reading = lastReading === null ? null : new Date(lastReading).toISOString();
+  return { rows: [{ id: 'postgres', cells: { database: 'PostgreSQL', state, last_reading } }] };
+}
+
 const SERVICES: [string, string][] = [
   ['studio', 'UI'],
   ['browse', 'Browse'],
@@ -100,6 +112,7 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
         { id: 'e3', t: ANSWERS_END - 15 * MIN, kind: 'change', service: 'worker', summary: 'Export pool raised from 2 to 4', note: 'by Ada' },
       ],
     },
+    { ...head('database', 'table'), columns: [], ...databaseRow('ok', null) },
     series('collectors', 'pct', SERVICES.map(([id, name]) => [id, name, wave(100, 100)])),
     {
       ...series(
