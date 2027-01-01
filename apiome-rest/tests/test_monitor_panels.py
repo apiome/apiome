@@ -716,6 +716,101 @@ def test_the_last_backup_is_read_from_the_manifests_and_never_fails_the_figures(
     assert _answer(FakeStore(), "key_figures", read_backups=read)["status"] == "no_data"
 
 
+def _write_backup(
+    directory, day: str, kind: str = "full", size: int = 21 * 1024**3, took: Optional[float] = 660.0
+) -> None:
+    """A backup manifest as the backup tooling writes it, taken at 02:10 UTC on ``day``."""
+    manifest = {"id": f"{kind}-{day}", "kind": kind, "createdAt": f"{day}T02:10:00Z", "sizeBytes": size}
+    if took is not None:
+        manifest["durationSeconds"] = took
+    (directory / f"{kind}-{day}.manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _backups(directory, today: str, monkeypatch) -> Dict[str, object]:
+    """The ``backups`` panel, read from ``directory`` as at 09:00 UTC on ``today``."""
+    from app.backup_status import collect_backup_history
+
+    now = datetime.fromisoformat(f"{today}T09:00:00+00:00")
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ANN001, ANN206
+            return now
+
+    monkeypatch.setattr(monitor_panels, "datetime", _Clock)
+    read = lambda at: collect_backup_history(None if directory is None else str(directory), now=at)  # noqa: E731
+    return _answer(FakeStore(), "backups", read_backup_history=read)
+
+
+def test_a_skipped_backup_shows_as_missed_the_next_day(tmp_path, monkeypatch):
+    for day in ("2026-12-20", "2026-12-21", "2026-12-22"):
+        _write_backup(tmp_path, day)
+    # The 23rd, before that night's backup: nothing is missed, and today is not judged yet.
+    body = _backups(tmp_path, "2026-12-23", monkeypatch)
+    assert body["status"] == "ok" and len(body["rows"]) == 30
+    assert [row["id"] for row in body["rows"][-4:]] == ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"]
+    assert [row["cells"]["state"] for row in body["rows"][-4:]] == ["taken", "taken", "taken", "none"]
+    # The backup of the 23rd was skipped: the 24th says so.
+    body = _backups(tmp_path, "2026-12-24", monkeypatch)
+    assert [row["cells"]["state"] for row in body["rows"][-3:]] == ["taken", "missed", "none"]
+    assert body["rows"][-2]["cells"] == {
+        "night": "2026-12-23",
+        "state": "missed",
+        "size_bytes": None,
+        "duration_seconds": None,
+    }
+
+
+def test_a_night_has_the_size_and_the_duration_of_its_last_full_backup(tmp_path, monkeypatch):
+    _write_backup(tmp_path, "2026-12-20", size=20 * 1024**3, took=600.0)
+    _write_backup(tmp_path, "2026-12-21", took=None)
+    # A data-record export is no backup of the night.
+    _write_backup(tmp_path, "2026-12-22", kind="tenant", size=4096)
+    body = _backups(tmp_path, "2026-12-23", monkeypatch)
+    rows = {row["id"]: row["cells"] for row in body["rows"]}
+    assert rows["2026-12-20"] == {
+        "night": "2026-12-20",
+        "state": "taken",
+        "size_bytes": 20 * 1024**3,
+        "duration_seconds": 600.0,
+    }
+    assert rows["2026-12-21"]["duration_seconds"] is None
+    assert rows["2026-12-22"]["state"] == "missed"
+    # Before the first backup there is nothing to miss.
+    assert rows["2026-12-19"]["state"] == "none"
+    assert [column["id"] for column in body["columns"]] == ["night", "state", "size_bytes", "duration_seconds"]
+    assert "restore" not in body
+
+
+def test_the_backups_panel_carries_the_last_practised_restore(tmp_path, monkeypatch):
+    _write_backup(tmp_path, "2026-12-20")
+    record = {"backupId": "full-2026-12-20", "practisedAt": "2026-12-21T10:00:00Z", "result": "pass"}
+    (tmp_path / "full-2026-12-20.drill.json").write_text(json.dumps(record), encoding="utf-8")
+    body = _backups(tmp_path, "2026-12-23", monkeypatch)
+    assert body["restore"] == {
+        "backup_id": "full-2026-12-20",
+        "practised_at": "2026-12-21T10:00:00+00:00",
+        "result": "pass",
+    }
+
+
+def test_the_backups_panel_says_why_it_has_nothing(tmp_path, monkeypatch):
+    body = _backups(None, "2026-12-23", monkeypatch)
+    assert (body["status"], body["detail"]) == ("unavailable", "No backup directory is set for this installation.")
+    body = _backups(tmp_path / "gone", "2026-12-23", monkeypatch)
+    assert (body["status"], body["detail"]) == ("unavailable", "The backup directory could not be read.")
+    # A directory with no backup in it yet: nothing to show, and nothing wrong.
+    assert _backups(tmp_path, "2026-12-23", monkeypatch)["status"] == "no_data"
+    # No reader at all (a caller that builds its own context).
+    assert _answer(FakeStore(), "backups")["status"] == "unavailable"
+
+    def broken(at):  # noqa: ANN001, ANN202
+        raise OSError("the disk is gone")
+
+    body = _answer(FakeStore(), "backups", read_backup_history=broken)
+    assert (body["status"], body["detail"]) == ("unavailable", "The backup directory could not be read.")
+
+
 def test_the_error_budget_is_what_is_left_of_one_failure_in_a_thousand():
     fake = FakeStore()
     fake.data["apiome_http_request_duration_seconds_count"] = _both(
@@ -824,6 +919,7 @@ def test_with_the_metrics_database_stopped_each_panel_says_it_is_unavailable(mon
     stopped = MetricsStore("http://127.0.0.1:1", 1.0)
     monkeypatch.setattr(monitor_panel_routes, "metrics_store", lambda: stopped)
     monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: [])
+    monkeypatch.setattr(settings, "backup_dir", None)
     began = time.monotonic()
     for name, panel in PANELS.items():
         response = client.get(f"{MONITOR_PREFIX}/{panel.kind}/{name}", headers=_session())
@@ -833,6 +929,9 @@ def test_with_the_metrics_database_stopped_each_panel_says_it_is_unavailable(mon
             assert body["status"] == "unavailable", name
             assert body["detail"] == "The metrics database did not answer."
             assert "times" not in body and "rows" not in body
+        elif panel.source == "backups":
+            # Not the metrics database's: it says what it is missing itself.
+            assert body["detail"] == "No backup directory is set for this installation."
         else:
             assert body["status"] == "no_data", name
     response = client.get(f"{MONITOR_PREFIX}/batch", params={"panel": list(PANELS)}, headers=_session())
@@ -1270,7 +1369,7 @@ def test_every_panel_of_database_and_machines_is_there():
         "table_sizes",
     }
     assert sections["machines"] == {"container_cpu", "container_memory", "disk_used", "proxy_network"}
-    assert {"certificates", "proxy_refusals"} <= sections["safety"]
+    assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins"}
 
 
 def test_connections_are_told_by_service_against_the_configured_limit():

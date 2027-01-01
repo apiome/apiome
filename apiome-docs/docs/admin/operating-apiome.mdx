@@ -1880,13 +1880,13 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `container_cpu`, `container_memory` | series | Each container's processor and memory, in percent of its limit. A container without a limit is in percent of the whole machine, and its name ends in `(of the machine)` |
 | `disk_used` | series | Each disk, in percent |
 | `proxy_network` | series | Traffic out of and into the proxy, in megabytes per second. Traffic to the services behind it counts too |
+| `backups` | table | Today and the 29 nights before it (UTC days), one row a night: `state` is `taken`, `missed` or `none` (before the first backup, or today with none yet), with the size in bytes and the duration of the night's full backup. `restore` is the last practised restore. It has no range and is read from `APIOME_BACKUP_DIR`: `unavailable` when none is set or it cannot be read |
 | `certificates` | table | Days left of each hostname's certificate, the soonest to end first, by its last reading in the day before the end of the range. Negative once it has expired |
 | `proxy_refusals` | series | Requests per minute answered `404` by the proxy itself (an internal path), and every `413` and `429`, whether the proxy or a service gave it |
 
 A panel whose series are not fixed (jobs by kind, slots by pool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the two container panels return every container. The
-Operations page draws the machine and safety net panels in a later part of 1.1; until then
-they answer here. The panels of the outside probe and of product use are added with the collectors that
+panels of the outside probe and of product use are added with the collectors that
 feed them.
 
 ### Cache, time limit and settings
@@ -3604,7 +3604,8 @@ console session; the console has no screen for it yet. The monitor site cannot w
 
 For the backups, `GET /v1/ops/backups/history` lists the last 30 days with size and duration, the **missed
 nights** (a UTC day after the first backup with no full backup) and the last practised restore. Each
-`apiome-db backup drill` writes the record that last one comes from. See the
+`apiome-db backup drill` writes the record that last one comes from. The monitor site shows the same under
+[Safety net](./operations-dashboard.mdx#safety-net), from the monitor API's `backups` panel. See the
 [backup runbook](https://github.com/apiome/apiome/blob/main/docs/runbooks/BACKUP_AND_DR.md).
 
 ## The operator screens

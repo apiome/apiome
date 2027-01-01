@@ -11,6 +11,9 @@
  *   ({@link viewQuery}, {@link refreshEvery});
  * - **the key figures** and their change against the period before ({@link keyFigures});
  * - **the sections** and their panels ({@link OPERATIONS_SECTIONS});
+ * - **Machines and storage, and Safety net** (OPS-1.10, #8181): which disk the forecast is of, the
+ *   30 nights of backups with the missed ones, and the certificates that end soon
+ *   ({@link diskToForecast}, {@link backupNights}, {@link certificateRows});
  * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
  *   that is not being collected, no worker answering ({@link metricsDatabaseDown},
  *   {@link databaseState}, {@link servicesNotCollected}, {@link noWorkerSince}).
@@ -21,9 +24,11 @@
 import {
   NO_READING,
   OPS_FORMAT,
+  forecast,
   isReading,
   type HealthLevel,
   type HealthRow,
+  type MultipleItem,
   type OpsEvent,
   type OpsUnit,
   type PanelSpan,
@@ -238,6 +243,8 @@ export interface PanelAnswer {
   columns?: { id: string; name: string; unit: string }[];
   rows?: AnswerRow[];
   events?: AnswerEvent[];
+  /** `backups`: the last practised restore. */
+  restore?: { backup_id?: string | null; practised_at: string; result?: string | null };
 }
 
 /**
@@ -279,7 +286,7 @@ export interface PanelSpec {
   /** Its title in the design. */
   title: string;
   /** What draws it. */
-  draw: 'strip' | 'heatmap' | 'chart' | 'routes' | 'matrix';
+  draw: 'strip' | 'heatmap' | 'chart' | 'routes' | 'matrix' | 'multiples' | 'forecast' | 'backups' | 'certificates';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
@@ -296,6 +303,11 @@ export interface PanelSpec {
   alwaysCompare?: boolean;
   /** Other panels it draws from, asked for with it. */
   needs?: readonly string[];
+  /**
+   * It is always asked for over this range, ending now, whatever the page shows: a forecast needs
+   * its 30 days of history in a one-hour view too, and the backups are of the last 30 nights.
+   */
+  fixedRange?: RangeId;
 }
 
 /** The Traffic section: what users feel. */
@@ -457,6 +469,53 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   { id: 'table_sizes', title: 'Size by table', draw: 'chart', span: 4, room: 172, tones: { other: 'neutral' } },
 ];
 
+/** The Machines and storage section: each container against its limit, the disks and the network. */
+export const MACHINES_PANELS: readonly PanelSpec[] = [
+  { id: 'container_cpu', title: 'Processor by container, % of its limit', draw: 'multiples', span: 12, room: 190 },
+  { id: 'container_memory', title: 'Memory by container, % of its limit', draw: 'multiples', span: 12, room: 190 },
+  {
+    id: 'disk_used',
+    title: 'Disk used, with 30-day forecast',
+    draw: 'forecast',
+    span: 8,
+    height: 190,
+    room: 190,
+    fixedRange: '30d',
+  },
+  {
+    id: 'proxy_network',
+    title: 'Network at the proxy',
+    draw: 'chart',
+    span: 4,
+    height: 168,
+    room: 190,
+    tones: { out: 'blue', in: 'orange' },
+  },
+];
+
+/** The Safety net section: what fails quietly, weeks before anybody feels it. */
+export const SAFETY_PANELS: readonly PanelSpec[] = [
+  { id: 'backups', title: 'Backups, last 30 nights', draw: 'backups', span: 6, room: 150, fixedRange: '30d' },
+  { id: 'certificates', title: 'Certificate days left', draw: 'certificates', span: 6, room: 150 },
+  {
+    id: 'proxy_refusals',
+    title: 'Refused at the proxy, per minute',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    // The design's orange and amber are one hue apart here: violet keeps the three bands apart.
+    tones: { '404': 'neutral', '413': 'violet', '429': 'amber' },
+  },
+  {
+    id: 'sign_ins',
+    title: 'Sign-ins per minute',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { succeeded: 'blue', failed: 'red' },
+  },
+];
+
 /** One section of the page: a heading, what it is about, and its panels. */
 export interface SectionSpec {
   /** Names it in the page: `ops-<id>-heading`, `monitor-<id>`. */
@@ -474,16 +533,47 @@ export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
   { id: 'traffic', title: 'Traffic', about: 'what users feel', panels: TRAFFIC_PANELS },
   { id: 'jobs', title: 'Jobs', about: 'worker, scheduler and queue', panels: JOBS_PANELS },
   { id: 'database', title: 'Database', about: 'PostgreSQL', panels: DATABASE_PANELS },
+  { id: 'machines', title: 'Machines and storage', about: 'each container against its limit', panels: MACHINES_PANELS },
+  { id: 'safety', title: 'Safety net', about: 'backups, certificates and the public edge', panels: SAFETY_PANELS },
 ];
 
 /** Every panel of every section. */
 export const SECTION_PANELS: readonly PanelSpec[] = OPERATIONS_SECTIONS.flatMap((section) => section.panels);
+
+/**
+ * The panels the metrics database answers: when every one of them is unavailable, it is down. The
+ * backups are read from the backup directory, and say nothing of it either way.
+ */
+export const METRICS_PANELS: readonly string[] = [
+  KEY_FIGURES_PANEL,
+  COLLECTORS_PANEL,
+  ...SECTION_PANELS.filter((panel) => panel.draw !== 'backups').map((panel) => panel.id),
+];
 
 /** Panels whose answer always carries the period before, whatever the compare switch says. */
 export const ALWAYS_COMPARED: ReadonlySet<string> = new Set([
   KEY_FIGURES_PANEL,
   ...SECTION_PANELS.filter((panel) => panel.alwaysCompare).map((panel) => panel.id),
 ]);
+
+/** The panels asked for over a range of their own, whatever the page shows. */
+const FIXED_RANGES: ReadonlyMap<string, RangeId> = new Map(
+  SECTION_PANELS.flatMap((panel) => (panel.fixedRange ? [[panel.id, panel.fixedRange] as const] : [])),
+);
+
+/**
+ * What one panel is asked for with.
+ *
+ * @param view The view on screen.
+ * @param name The panel.
+ * @returns The time range as the monitor API takes it, and whether the period before is wanted. A
+ *   panel with a range of its own has that range and no period before, in every view.
+ */
+export function panelQuery(view: OperationsView, name: string): { time: Record<string, string>; compare: boolean } {
+  const fixed = FIXED_RANGES.get(name);
+  if (fixed) return { time: { range: fixed }, compare: false };
+  return { time: viewQuery(view), compare: ALWAYS_COMPARED.has(name) || view.compare };
+}
 
 /**
  * The panels to ask for, given the slots in view.
@@ -715,6 +805,195 @@ export function eventMarks(answer: PanelAnswer | undefined): OpsEvent[] {
     kind: event.kind === 'deploy' ? 'deploy' : event.kind === 'threshold' ? 'alert' : 'change',
     label: event.note ? `${event.summary} (${event.note})` : event.summary,
   }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Machines and storage
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A series panel's series, as small multiples draw them.
+ *
+ * @param answer The panel's answer.
+ * @returns One small chart per series.
+ */
+export function multipleItems(answer: PanelAnswer): MultipleItem[] {
+  return (answer.series ?? []).map((series) => ({ name: series.name, values: series.values }));
+}
+
+/** The value a disk is to be acted on by, in percent: the design's line. */
+export const DISK_ACT_BY = 90;
+
+/** The disk the forecast panel draws. */
+export interface DiskToForecast {
+  /** Its mount point. */
+  name: string;
+  /** Its readings. */
+  values: Reading[];
+  /** Why this one, for the panel's source line: empty when the machine reports one disk. */
+  why: string;
+}
+
+/**
+ * The disk to forecast, of the ones the machine reports.
+ *
+ * One chart, so one disk: the one that needs acting on first. That is a disk already at the line
+ * (the fullest of them), else the one whose trend reaches it soonest, else the fullest.
+ *
+ * @param answer The `disk_used` panel's answer, over 30 days.
+ * @param threshold The line, in percent.
+ * @returns The disk, or `null` when none has a reading.
+ */
+export function diskToForecast(answer: PanelAnswer, threshold = DISK_ACT_BY): DiskToForecast | null {
+  const times = answer.times ?? [];
+  const disks = (answer.series ?? [])
+    .map((series) => ({ series, result: forecast(times, series.values, threshold) }))
+    .filter((disk) => disk.result.now !== null);
+  if (disks.length === 0) return null;
+  const fullest = (a: (typeof disks)[number], b: (typeof disks)[number]) => (b.result.now ?? 0) - (a.result.now ?? 0);
+  const over = disks.filter((disk) => disk.result.state === 'over').sort(fullest);
+  const heading = disks
+    .filter((disk) => disk.result.state === 'heading')
+    .sort((a, b) => (a.result.crossing ?? 0) - (b.result.crossing ?? 0));
+  const chosen = over[0] ?? heading[0] ?? [...disks].sort(fullest)[0];
+  const first = over.length === 0 && heading.length > 0;
+  return {
+    name: chosen.series.name,
+    values: chosen.series.values,
+    why:
+      disks.length === 1
+        ? chosen.series.name
+        : `${chosen.series.name}, ${first ? 'the first to fill' : 'the fullest'} of ${disks.length} disks`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Safety net
+// ---------------------------------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+
+/** One night of the backups panel. A night is a UTC day. */
+export interface BackupNight {
+  /** The day, `2026-12-24`. */
+  night: string;
+  /** The day as it is printed, `24 Dec`. */
+  day: string;
+  /** A full backup was taken, none was and the night is over, or there is nothing to say yet. */
+  state: 'taken' | 'missed' | 'none';
+  /** The backup's size in megabytes, or `null`. */
+  megabytes: number | null;
+  /** How long it took, in seconds, or `null` (a backup older than the field). */
+  seconds: number | null;
+  /** The night in words: `24 Dec: 21.3 GB, 11 min`, `23 Dec: no backup`. */
+  words: string;
+}
+
+const NIGHT_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/**
+ * The nights of the backups panel, oldest first.
+ *
+ * @param answer The `backups` panel's answer.
+ * @returns One entry per night the monitor API sent.
+ */
+export function backupNights(answer: PanelAnswer): BackupNight[] {
+  return (answer.rows ?? []).map((row) => {
+    const night = String(row.cells.night ?? row.id);
+    const at = Date.parse(`${night}T00:00:00Z`);
+    const day = Number.isFinite(at) ? NIGHT_FORMAT.format(at) : night;
+    const state = row.cells.state === 'taken' ? 'taken' : row.cells.state === 'missed' ? 'missed' : 'none';
+    const bytes = numberCell(row, 'size_bytes');
+    const megabytes = state === 'taken' && bytes !== null ? bytes / 1_048_576 : null;
+    const seconds = state === 'taken' ? numberCell(row, 'duration_seconds') : null;
+    const size = megabytes === null ? 'size not recorded' : OPS_FORMAT.mb(megabytes);
+    const words =
+      state === 'missed'
+        ? `${day}: no backup`
+        : state === 'none'
+          ? `${day}: nothing yet`
+          : `${day}: ${size}${seconds === null ? '' : `, ${OPS_FORMAT.s(seconds)}`}`;
+    return { night, day, state, megabytes, seconds, words };
+  });
+}
+
+/** A count of nights in words, as the design writes it: `No night`, `One night`, `3 nights`. */
+function nightsInWords(count: number): string {
+  return count === 0 ? 'No night' : count === 1 ? 'One night' : `${count} nights`;
+}
+
+/**
+ * The line under the backups: the nights missed, and the last practised restore.
+ *
+ * @param answer The `backups` panel's answer.
+ * @param now The current time, in epoch milliseconds.
+ * @returns `"One night missed. Last restore practised 19 days ago."`; a restore that failed, or
+ *   passed over its targets, is said; so is one that was never practised.
+ */
+export function backupSummary(answer: PanelAnswer, now: number): string {
+  const missed = backupNights(answer).filter((night) => night.state === 'missed').length;
+  const practised = answer.restore ? Date.parse(answer.restore.practised_at) : NaN;
+  if (!Number.isFinite(practised)) return `${nightsInWords(missed)} missed. No restore has been practised.`;
+  // Whole days of the calendar, in UTC as the nights are: a restore on the 5th is 19 days before the 24th.
+  const days = Math.max(0, Math.floor(now / DAY_MS) - Math.floor(practised / DAY_MS));
+  const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  const result = answer.restore?.result;
+  const how = result === 'fail' ? ', and it failed' : result === 'warn' ? ', over its time or data-loss target' : '';
+  return `${nightsInWords(missed)} missed. Last restore practised ${when}${how}.`;
+}
+
+/** Under this many days left, a certificate is marked. */
+export const CERTIFICATE_SOON_DAYS = 30;
+
+/** The days a full bar stands for: a certificate's whole life. */
+export const CERTIFICATE_BAR_DAYS = 90;
+
+/** One certificate, as the panel prints it. */
+export interface CertificateRow {
+  hostname: string;
+  /** Days left, as the text says them. */
+  text: string;
+  /** Under {@link CERTIFICATE_SOON_DAYS} left, or ended: marked with an icon and words. */
+  soon: boolean;
+  /** The bar's length, 0 to 100. */
+  share: number;
+}
+
+/**
+ * The certificates, the soonest to end first.
+ *
+ * @param answer The `certificates` panel's answer.
+ * @returns One row per hostname.
+ */
+export function certificateRows(answer: PanelAnswer): CertificateRow[] {
+  return (answer.rows ?? [])
+    .map((row) => ({ hostname: String(row.cells.hostname ?? row.id), days: numberCell(row, 'days_left') }))
+    .filter((row): row is { hostname: string; days: number } => row.days !== null)
+    .sort((a, b) => a.days - b.days || a.hostname.localeCompare(b.hostname))
+    .map(({ hostname, days }) => {
+      const whole = Math.floor(days);
+      return {
+        hostname,
+        text: days < 0 ? 'Ended' : whole === 0 ? 'Under a day' : whole === 1 ? '1 day' : `${whole} days`,
+        soon: days < CERTIFICATE_SOON_DAYS,
+        share: Math.min(100, Math.max(0, (days / CERTIFICATE_BAR_DAYS) * 100)),
+      };
+    });
+}
+
+/**
+ * The line under the certificates: which of them end soon, in words.
+ *
+ * @param rows The certificates.
+ * @returns `"Under 30 days left: mock.example.com. The proxy should have renewed it."`, or that
+ *   every one has 30 days or more.
+ */
+export function certificateSummary(rows: readonly CertificateRow[]): string {
+  const soon = rows.filter((row) => row.soon).map((row) => row.hostname);
+  if (soon.length === 0) return `Every certificate has ${CERTIFICATE_SOON_DAYS} days or more.`;
+  return `Under ${CERTIFICATE_SOON_DAYS} days left: ${listInWords(soon)}. The proxy should have renewed ${
+    soon.length === 1 ? 'it' : 'them'
+  } by now.`;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -17,6 +17,10 @@
 # a Docker container on the host's network. It collects the stack's REST API every 15 seconds, and its
 # PostgreSQL through scripts/test-stack/postgres_exporter.py, which stands in for production's collector.
 #
+# Backups (OPS-1.10 #8181): REST reads .test-stack/<name>/backups, where scripts/test-stack/seed_backups.py
+# writes 30 nights of backup manifests (one night missing) and one practised restore. Delete a night's
+# `*.manifest.json` there and the Operations page marks that night as missed.
+#
 # A worker of its own (`--with worker`, OPS-1.9 #8180): jobs leave the REST process for a worker and a
 # scheduler, as in production, so either can be stopped by itself:
 #   kill "$(cat .test-stack/default/worker.pid)"
@@ -73,6 +77,7 @@ DOCKER_IMAGE="pgvector/pgvector:pg16-bookworm"
 METRICS_DOCKER_IMAGE="victoriametrics/victoria-metrics:v1.159.0"
 PG_METRICS_SERVER="$ROOT/scripts/test-stack/postgres_exporter.py"
 METRICS_SEEDER="$ROOT/scripts/test-stack/seed_metrics.py"
+BACKUPS_SEEDER="$ROOT/scripts/test-stack/seed_backups.py"
 OPTIONAL_SERVICES="browse mock mcp metrics worker"
 
 # The Python services run on the interpreter their Docker images use. Left to itself, uv may pick a
@@ -468,6 +473,18 @@ metrics_down() {
   fi
 }
 
+# The backup directory REST reads: 30 nights of backup manifests, one of them missing, and a practised
+# restore. Only the files the Operations page reads; there is no dump behind them.
+backups_up() {
+  log "==> Writing 30 nights of backup history to .test-stack/$STACK_NAME/backups"
+  rm -rf "$STATE_DIR/backups"
+  uv run --no-project python "$BACKUPS_SEEDER" --dir "$STATE_DIR/backups" >"$STATE_DIR/seed-backups.log" 2>&1 || {
+    warn "writing the backup history failed. The end of .test-stack/$STACK_NAME/seed-backups.log:"
+    tail -n 30 "$STATE_DIR/seed-backups.log" >&2
+    return 1
+  }
+}
+
 # Start apiome-rest in one role. Every role reads the same settings.
 #   $1 service   $2 role (APIOME_ROLE)   $3 port it listens on: the API's, or the role's health port
 start_app_role() {
@@ -476,6 +493,7 @@ start_app_role() {
   if [[ ",$WITH," == *",metrics,"* ]]; then metrics_url="http://127.0.0.1:$METRICS_PORT"; fi
   start_service "$1" "$ROOT/apiome-rest" env \
     "APIOME_METRICS_URL=$metrics_url" \
+    "APIOME_BACKUP_DIR=$STATE_DIR/backups" \
     "DATABASE_URL=$DATABASE_URL" HOST=127.0.0.1 "PORT=$3" "APIOME_ROLE=$2" "APIOME_ROLE_HEALTH_PORT=$3" \
     "BETTER_AUTH_SECRET=$AUTH_SECRET" \
     "APIOME_UI_PUBLIC_URL=http://localhost:$UI_PORT" \
@@ -637,7 +655,7 @@ teardown() {
   metrics_down || status=1
   db_down || status=1
   if [[ "${1:-}" == "keep-logs" ]]; then
-    rm -rf "$STATE_FILE" "$STATE_DIR/metrics-data"
+    rm -rf "$STATE_FILE" "$STATE_DIR/metrics-data" "$STATE_DIR/backups"
   elif ((status == 0)); then
     rm -rf "$STATE_DIR"
     rmdir "$ROOT/.test-stack" 2>/dev/null || true
@@ -717,6 +735,7 @@ cmd_up() {
   save_state
   migrate_and_seed
   if [[ ",$WITH," == *",metrics,"* ]]; then metrics_up; fi
+  backups_up
   start_rest
   if [[ ",$WITH," == *",worker,"* ]]; then start_worker; fi
   if [[ ",$WITH," == *",mock,"* ]]; then start_mock; fi

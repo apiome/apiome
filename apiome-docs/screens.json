@@ -1824,6 +1824,28 @@
       ]
     },
     {
+      "id": "monitor-operations-machines",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-disk_used\"] svg",
+      "scrollTo": "[data-testid=\"monitor-machines\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-operations-safety",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-backups\"] svg",
+      "scrollTo": "[data-testid=\"monitor-safety\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",

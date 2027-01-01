@@ -10,7 +10,10 @@ import {
   bandPath,
   bucketPosition,
   countLevel,
+  FORECAST_MIN_HISTORY_MS,
   crossingTime,
+  forecast,
+  forecastSpread,
   describeReadings,
   formatReading,
   formatTime,
@@ -33,6 +36,7 @@ import {
   zoomBy,
   zoomFromDrag,
 } from '../src/app/components/ui/opsCharts/opsChartModel';
+import recorded from './fixtures/ops/disk-used-90-days.json';
 
 const identity = (v: number) => v;
 
@@ -238,6 +242,76 @@ describe('forecast', () => {
   it('cannot fit fewer than two readings', () => {
     expect(linearFit([1], [1])).toBeNull();
     expect(linearFit([1, 2], [1, null])).toBeNull();
+  });
+});
+
+describe('a forecast with its range (OPS-1.10, #8181)', () => {
+  const DAY = 86_400_000;
+  const times = Array.from({ length: 31 }, (_, i) => 1_800_000_000_000 + i * DAY);
+  const days = (t: number | null, from: number) => Math.round(((t as number) - from) / DAY);
+
+  it('carries the trend on from the latest reading, and says the soonest and the latest it may be', () => {
+    const result = forecast(times, times.map((_, i) => 50 + i), 90);
+    expect(result.state).toBe('heading');
+    expect([result.now, result.last, result.history]).toEqual([80, times[30], 30 * DAY]);
+    // A point a day, ten to go. With no scatter the band is the trend, four tenths faster or slower.
+    expect(days(result.crossing, times[30])).toBe(10);
+    expect(days(result.earliest, times[30])).toBe(7);
+    expect(days(result.latest, times[30])).toBe(17);
+    expect(result.earliest!).toBeLessThan(result.crossing!);
+    expect(result.crossing!).toBeLessThan(result.latest!);
+  });
+
+  it('is less sure of readings that scatter: the range is wider, and is where the band meets the line', () => {
+    const steady = forecast(times, times.map((_, i) => 50 + i), 90);
+    const noisy = forecast(times, times.map((_, i) => 50 + i + (i % 2 ? 2 : -2) + (i === 30 ? 2 : 0)), 90);
+    expect(noisy.now).toBe(80);
+    expect(noisy.latest! - noisy.earliest!).toBeGreaterThan(steady.latest! - steady.earliest!);
+    const { fit, now, last } = noisy;
+    const edge = (t: number, sign: 1 | -1) => now! + fit!.slope * (t - last) + sign * forecastSpread(fit!, t - last);
+    expect(edge(noisy.earliest!, 1)).toBeCloseTo(90, 6);
+    expect(edge(noisy.latest!, -1)).toBeCloseTo(90, 6);
+  });
+
+  it('says nothing with under a week of readings, however many there are', () => {
+    expect(FORECAST_MIN_HISTORY_MS).toBe(7 * DAY);
+    const hourly = Array.from({ length: 6 * 24 }, (_, i) => times[0] + i * 3_600_000);
+    const short = forecast(hourly, hourly.map((_, i) => 50 + i / 10), 90);
+    expect(short).toMatchObject({ state: 'short', fit: null, crossing: null, earliest: null, latest: null });
+    expect(Math.floor(short.history / DAY)).toBe(5);
+    // The week is counted from the first reading, not from the first time asked for.
+    const late = times.map((_, i) => (i < 25 ? null : 50 + i));
+    expect(forecast(times, late, 90).state).toBe('short');
+    expect(forecast(times.slice(0, 8), times.slice(0, 8).map((_, i) => 50 + i), 90).state).toBe('heading');
+  });
+
+  it('knows a disk already over the line, one that is not filling, and one never read', () => {
+    expect(forecast(times, times.map((_, i) => 65 + i), 90)).toMatchObject({ state: 'over', now: 95, crossing: null });
+    expect(forecast(times, times.map(() => 50), 90).state).toBe('flat');
+    expect(forecast(times, times.map((_, i) => 80 - i), 90).state).toBe('flat');
+    expect(forecast(times, times.map(() => null), 90)).toMatchObject({ state: 'none', now: null, last: times[30] });
+    expect(forecast([], [], 90)).toMatchObject({ state: 'none', last: 0 });
+  });
+
+  describe('on a recorded data set', () => {
+    // 90 days of a disk, every three hours: tests/fixtures/ops/disk-used-90-days.json.
+    const all = recorded.values.map((value, i) => ({ t: recorded.start + i * recorded.step_ms, value }));
+    const reached = all.find((reading) => reading.value >= 90)!.t;
+
+    it.each([30, 37, 45, 55])('after %i days, the day the disk reached 90%% is inside the range said', (after) => {
+      const known = all.filter((reading) => reading.t < recorded.start + after * DAY);
+      const result = forecast(known.map((reading) => reading.t), known.map((reading) => reading.value), 90);
+      expect(result.state).toBe('heading');
+      expect(result.earliest!).toBeLessThanOrEqual(reached);
+      expect(result.latest!).toBeGreaterThanOrEqual(reached);
+      // A range that said nothing would pass too: it is narrower than the history it came from.
+      expect(result.latest! - result.earliest!).toBeLessThan(after * DAY * 2.5);
+    });
+
+    it('says nothing of its first six days', () => {
+      const known = all.filter((reading) => reading.t < recorded.start + 6 * DAY);
+      expect(forecast(known.map((reading) => reading.t), known.map((reading) => reading.value), 90).state).toBe('short');
+    });
   });
 });
 

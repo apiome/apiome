@@ -9,6 +9,18 @@ import {
   DATABASE_CHECK_MS,
   OPERATIONS_RANGES,
   ALWAYS_COMPARED,
+  CERTIFICATE_SOON_DAYS,
+  DISK_ACT_BY,
+  MACHINES_PANELS,
+  METRICS_PANELS,
+  SAFETY_PANELS,
+  backupNights,
+  backupSummary,
+  certificateRows,
+  certificateSummary,
+  diskToForecast,
+  multipleItems,
+  panelQuery,
   DEFAULT_RANGE,
   KEY_FIGURES,
   OPERATIONS_SECTIONS,
@@ -40,7 +52,7 @@ import {
   viewSearch,
   type PanelAnswer,
 } from '../src/app/monitor/operations/operationsModel';
-import { ANSWERS_END, ANSWER_TIMES, databaseRow, monitorAnswers } from './helpers/monitor-answers';
+import { ANSWERS_END, ANSWER_TIMES, BACKUP_NIGHTS, DISK_TIMES, MISSED_NIGHT, databaseRow, monitorAnswers } from './helpers/monitor-answers';
 
 const NOW = ANSWERS_END;
 const HOUR = 3_600_000;
@@ -373,7 +385,7 @@ describe('Jobs and Database', () => {
   });
 
   it('come after Traffic, and no panel is on the page twice', () => {
-    expect(OPERATIONS_SECTIONS.map((section) => section.title)).toEqual(['Traffic', 'Jobs', 'Database']);
+    expect(OPERATIONS_SECTIONS.map((section) => section.title).slice(0, 3)).toEqual(['Traffic', 'Jobs', 'Database']);
     expect(new Set(SECTION_PANELS.map((panel) => panel.id)).size).toBe(SECTION_PANELS.length);
     expect(panelsToAsk(['dead_rows'])).toEqual(['timeline', 'collectors', 'database', 'dead_rows']);
   });
@@ -421,5 +433,180 @@ describe('Jobs and Database', () => {
       counts: [[3, 0]],
     });
     expect(matrixCounts({ panel: 'p', kind: 'table', status: 'ok' })).toEqual({ rowHeading: '', rows: [], columns: [], counts: [] });
+  });
+});
+
+describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
+  const DAY = 86_400_000;
+  const view = { range: '1h', zoom: null, compare: true } as const;
+
+  it('come last, in the design’s order', () => {
+    expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(3)).toEqual([
+      ['machines', 'Machines and storage', 'each container against its limit'],
+      ['safety', 'Safety net', 'backups, certificates and the public edge'],
+    ]);
+    expect(MACHINES_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
+      ['container_cpu', 'multiples', 12],
+      ['container_memory', 'multiples', 12],
+      ['disk_used', 'forecast', 8],
+      ['proxy_network', 'chart', 4],
+    ]);
+    expect(SAFETY_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
+      ['backups', 'backups', 6],
+      ['certificates', 'certificates', 6],
+      ['proxy_refusals', 'chart', 6],
+      ['sign_ins', 'chart', 6],
+    ]);
+  });
+
+  it('asks for the disk and the backups over 30 days in every view, and never for the period before', () => {
+    const zoomed = { range: '6h', zoom: [ANSWERS_END - 2 * 3_600_000, ANSWERS_END - 3_600_000], compare: true } as const;
+    for (const name of ['disk_used', 'backups']) {
+      expect(panelQuery(view, name)).toEqual({ time: { range: '30d' }, compare: false });
+      expect(panelQuery(zoomed, name)).toEqual({ time: { range: '30d' }, compare: false });
+    }
+    // Every other panel follows the view, and the ones that always compare still do.
+    expect(panelQuery(view, 'proxy_network')).toEqual({ time: { range: '1h' }, compare: true });
+    expect(panelQuery({ ...view, compare: false }, 'certificates')).toEqual({ time: { range: '1h' }, compare: false });
+    expect(panelQuery({ ...view, compare: false }, 'key_figures')).toEqual({ time: { range: '1h' }, compare: true });
+    expect(panelQuery(zoomed, 'sign_ins').time).toEqual(viewQuery(zoomed));
+  });
+
+  it('does not take the backups for the metrics database: they are read from a directory', () => {
+    expect(METRICS_PANELS).toContain('disk_used');
+    expect(METRICS_PANELS).not.toContain('backups');
+    const answers = monitorAnswers();
+    const down = METRICS_PANELS.map((name) => ({ ...answers[name], status: 'unavailable' as const }));
+    expect(metricsDatabaseDown(down)).toBe('The metrics database did not answer.');
+  });
+
+  it('draws one small chart per container, named as the monitor API names it', () => {
+    const items = multipleItems(monitorAnswers().container_cpu);
+    expect(items).toHaveLength(10);
+    expect(items.map((item) => item.name)).toContain('caddy (of the machine)');
+    expect(items[0].values).toHaveLength(ANSWER_TIMES.length);
+  });
+
+  it('forecasts the disk that needs acting on first', () => {
+    const answer = monitorAnswers().disk_used;
+    expect(DISK_ACT_BY).toBe(90);
+    // Both fill; `/` reaches 90% first.
+    expect(diskToForecast(answer)).toMatchObject({ name: '/', why: '/, the first to fill of 2 disks' });
+    const series = (id: string, values: (number | null)[]) => ({ id, name: id, values });
+    const flat = DISK_TIMES.map(() => 40);
+    const fuller = DISK_TIMES.map(() => 88);
+    const over = DISK_TIMES.map((_, i) => 80 + i / 20);
+    const filling = answer.series![0].values;
+    const of = (...all: ReturnType<typeof series>[]) => diskToForecast({ ...answer, series: all });
+    // A disk already over the line goes before one that is only heading for it.
+    expect(of(series('/', filling), series('/data', over))?.why).toBe('/data, the fullest of 2 disks');
+    // None is filling: the fullest.
+    expect(of(series('/', flat), series('/data', fuller))?.why).toBe('/data, the fullest of 2 disks');
+    // One disk is not chosen from anything.
+    expect(of(series('/', filling))?.why).toBe('/');
+    // A disk that was never read is not a disk to show.
+    expect(of(series('/', filling), series('/gone', DISK_TIMES.map(() => null)))?.why).toBe('/');
+    expect(of(series('/gone', DISK_TIMES.map(() => null)))).toBeNull();
+    expect(diskToForecast({ panel: 'disk_used', kind: 'series', status: 'ok' })).toBeNull();
+  });
+
+  it('reads the 30 nights, with the missed one and each backup’s size and time', () => {
+    const nights = backupNights(monitorAnswers().backups);
+    expect(nights.map((night) => night.night)).toEqual(BACKUP_NIGHTS);
+    expect(nights.filter((night) => night.state === 'missed').map((night) => night.night)).toEqual([MISSED_NIGHT]);
+    expect(nights[17]).toEqual({
+      night: '2026-12-12',
+      day: '12 Dec',
+      state: 'missed',
+      megabytes: null,
+      seconds: null,
+      words: '12 Dec: no backup',
+    });
+    expect(nights[29]).toMatchObject({ night: '2026-12-24', day: '24 Dec', state: 'taken', words: '24 Dec: 26.4 GB, 13 min' });
+    expect(nights[29].megabytes).toBeCloseTo(26.42 * 1024, 0);
+  });
+
+  it('tells a night with nothing yet from a missed one, and a backup older than its fields', () => {
+    const row = (night: string, cells: Record<string, number | string | null>) => ({ id: night, cells: { night, ...cells } });
+    const nights = backupNights({
+      panel: 'backups',
+      kind: 'table',
+      status: 'ok',
+      rows: [
+        row('2026-12-22', { state: 'none', size_bytes: null, duration_seconds: null }),
+        row('2026-12-23', { state: 'taken', size_bytes: 300 * 1_048_576, duration_seconds: null }),
+        row('2026-12-24', { state: 'taken', size_bytes: null, duration_seconds: null }),
+        row('not a day', { state: 'something new' }),
+      ],
+    });
+    expect(nights.map((night) => night.words)).toEqual([
+      '22 Dec: nothing yet',
+      '23 Dec: 300 MB',
+      '24 Dec: size not recorded',
+      'not a day: nothing yet',
+    ]);
+    expect(nights.map((night) => night.state)).toEqual(['none', 'taken', 'taken', 'none']);
+  });
+
+  it('says the nights missed and the last practised restore in the design’s words', () => {
+    const answer = monitorAnswers().backups;
+    expect(backupSummary(answer, ANSWERS_END)).toBe('One night missed. Last restore practised 19 days ago.');
+    const restored = (days: number, result?: string) => ({
+      ...answer,
+      restore: { practised_at: new Date(ANSWERS_END - days * DAY - 60_000).toISOString(), result },
+    });
+    expect(backupSummary(restored(0), ANSWERS_END)).toBe('One night missed. Last restore practised today.');
+    expect(backupSummary(restored(1), ANSWERS_END)).toBe('One night missed. Last restore practised yesterday.');
+    expect(backupSummary(restored(40, 'fail'), ANSWERS_END)).toBe('One night missed. Last restore practised 40 days ago, and it failed.');
+    expect(backupSummary(restored(3, 'warn'), ANSWERS_END)).toBe(
+      'One night missed. Last restore practised 3 days ago, over its time or data-loss target.',
+    );
+    // Days of the calendar: a restore late on the 23rd was yesterday at noon on the 24th, and at its end.
+    const lateYesterday = { ...answer, restore: { practised_at: '2026-12-23T23:30:00Z' } };
+    expect(backupSummary(lateYesterday, ANSWERS_END)).toBe('One night missed. Last restore practised yesterday.');
+    expect(backupSummary(lateYesterday, ANSWERS_END + 11 * 3_600_000)).toBe('One night missed. Last restore practised yesterday.');
+    expect(backupSummary({ ...answer, restore: undefined }, ANSWERS_END)).toBe('One night missed. No restore has been practised.');
+    const taken = answer.rows!.map((each) => ({ ...each, cells: { ...each.cells, state: 'taken' } }));
+    expect(backupSummary({ ...answer, rows: taken }, ANSWERS_END)).toBe('No night missed. Last restore practised 19 days ago.');
+    const three = answer.rows!.map((each, i) => ({ ...each, cells: { ...each.cells, state: i < 3 ? 'missed' : 'taken' } }));
+    expect(backupSummary({ ...answer, rows: three }, ANSWERS_END)).toMatch(/^3 nights missed\. /);
+  });
+
+  it('marks a certificate with under 30 days left, the soonest first', () => {
+    expect(CERTIFICATE_SOON_DAYS).toBe(30);
+    const rows = certificateRows(monitorAnswers().certificates);
+    expect(rows.map((row) => [row.hostname, row.text, row.soon])).toEqual([
+      ['mock.example.com', '22 days', true],
+      ['docs.acme.example', '41 days', false],
+      ['studio.example.com', '58 days', false],
+      ['api.example.com', '64 days', false],
+      ['mcp.example.com', '64 days', false],
+      ['app.example.com', '71 days', false],
+      ['browse.example.com', '71 days', false],
+    ]);
+    expect(rows[0].share).toBeCloseTo((22.4 / 90) * 100, 6);
+    expect(certificateSummary(rows)).toBe('Under 30 days left: mock.example.com. The proxy should have renewed it by now.');
+    expect(certificateSummary(rows.slice(1))).toBe('Every certificate has 30 days or more.');
+  });
+
+  it('draws the line at 30 days exactly, and says when one has a day, hours or nothing left', () => {
+    const days = (...left: (number | null)[]) =>
+      certificateRows({
+        panel: 'certificates',
+        kind: 'table',
+        status: 'ok',
+        rows: left.map((days_left, i) => ({ id: `h${i}`, cells: { hostname: `h${i}`, days_left } })),
+      });
+    const rows = days(30, 29.99, 1.5, 0.4, -2, 400, null);
+    expect(rows.map((row) => [row.text, row.soon])).toEqual([
+      ['Ended', true],
+      ['Under a day', true],
+      ['1 day', true],
+      ['29 days', true],
+      ['30 days', false],
+      ['400 days', false],
+    ]);
+    expect(rows.map((row) => Math.round(row.share))).toEqual([0, 0, 2, 33, 33, 100]);
+    expect(certificateSummary(rows)).toBe('Under 30 days left: h4, h3, h2 and h1. The proxy should have renewed them by now.');
   });
 });

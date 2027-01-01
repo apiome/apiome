@@ -471,6 +471,98 @@ export function crossingTime(fit: LinearFit, threshold: number, from: number): n
   return t >= from ? t : null;
 }
 
+/** The shortest history a forecast is made from: a week. Under it, a trend is a guess. */
+export const FORECAST_MIN_HISTORY_MS = 7 * 86_400_000;
+
+/**
+ * How far either side of the trend a forecast may be, `ahead` milliseconds after the last reading.
+ *
+ * Twice the scatter of the readings around their line, plus four tenths of the trend's own change:
+ * it widens with distance, as the design's band does.
+ *
+ * @param fit The line through the history.
+ * @param ahead Milliseconds after the last reading.
+ * @returns The half-width of the band, in the readings' unit.
+ */
+export function forecastSpread(fit: LinearFit, ahead: number): number {
+  return 2 * fit.spread + Math.abs(fit.slope) * Math.max(0, ahead) * 0.4;
+}
+
+/** Where a trend is heading, and how sure that is. */
+export interface Forecast {
+  /**
+   * - `none`: no reading at all;
+   * - `short`: under a week of readings, so nothing is forecast;
+   * - `over`: the latest reading is already at the threshold;
+   * - `flat`: the trend is level or falling, and never reaches it;
+   * - `heading`: it reaches it at `crossing`, and no sooner than `earliest` or later than `latest`.
+   */
+  state: 'none' | 'short' | 'over' | 'flat' | 'heading';
+  /** The latest reading. */
+  now: number | null;
+  /** When it was read. */
+  last: number;
+  /** From the first reading to the last, in milliseconds. */
+  history: number;
+  /** The line through the history; `null` when there is none, or the history is too short. */
+  fit: LinearFit | null;
+  /** `heading`: when the trend, carried on from the latest reading, reaches the threshold. */
+  crossing: number | null;
+  /** `heading`: when the top of the band reaches it, which is the soonest it may be. */
+  earliest: number | null;
+  /** `heading`: when the bottom of the band reaches it, which is the latest. */
+  latest: number | null;
+}
+
+/**
+ * Carry a history's trend forward to a threshold.
+ *
+ * The trend starts from the latest reading (what is on the disk now), with the slope of the line
+ * through the whole history. The range is where the band of {@link forecastSpread} meets the
+ * threshold, so the dates said in words are the ones the drawing shows.
+ *
+ * @param times Times, ascending.
+ * @param values Values; `null` is a gap.
+ * @param threshold The value to act by.
+ * @param minHistory The shortest history to forecast from (default a week).
+ * @returns The forecast. See {@link Forecast}.
+ */
+export function forecast(
+  times: readonly number[],
+  values: readonly Reading[],
+  threshold: number,
+  minHistory = FORECAST_MIN_HISTORY_MS,
+): Forecast {
+  let first = -1;
+  let end = -1;
+  for (let i = 0; i < times.length; i++) {
+    if (!isReading(values[i])) continue;
+    if (first < 0) first = i;
+    end = i;
+  }
+  const nothing = { fit: null, crossing: null, earliest: null, latest: null };
+  if (end < 0) return { state: 'none', now: null, last: times[times.length - 1] ?? 0, history: 0, ...nothing };
+  const now = values[end] as number;
+  const last = times[end];
+  const history = last - times[first];
+  const fit = history >= minHistory ? linearFit(times, values) : null;
+  if (!fit) return { state: 'short', now, last, history, ...nothing };
+  if (now >= threshold) return { state: 'over', now, last, history, ...nothing, fit };
+  if (!(fit.slope > 0)) return { state: 'flat', now, last, history, ...nothing, fit };
+  const room = threshold - now;
+  const scatter = 2 * fit.spread;
+  return {
+    state: 'heading',
+    now,
+    last,
+    history,
+    fit,
+    crossing: last + room / fit.slope,
+    earliest: last + Math.max(0, room - scatter) / (1.4 * fit.slope),
+    latest: last + (room + scatter) / (0.6 * fit.slope),
+  };
+}
+
 /**
  * The shade (0–6) of one heatmap cell, from its share of its column — the mockup's formula.
  *

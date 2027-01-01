@@ -53951,6 +53951,83 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   stroke-linejoin: round;
 }
 
+/* Safety net (OPS-1.10, #8181): the backups' bars, and the certificates' rows. */
+.ops-backups__bar {
+  fill: currentColor;
+}
+
+.ops-backups__missed {
+  fill: var(--danger-fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ops-backups__summary {
+  fill: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.ops-certs {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ops-certs__row {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) 1fr max-content;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: var(--fs-sm);
+}
+
+.ops-certs__name {
+  overflow: hidden;
+  color: var(--fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-certs__bar {
+  position: relative;
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--border);
+}
+
+.ops-certs__bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.ops-certs__row--soon .ops-certs__bar i {
+  background: var(--warn);
+}
+
+.ops-certs__days {
+  min-width: 76px;
+  color: var(--fg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ops-certs__summary {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.ops-certs__summary--soon {
+  color: var(--fg);
+}
+
 /* The toolbar every chart answers to. */
 .ops-toolbar {
   display: flex;

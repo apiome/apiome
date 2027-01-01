@@ -1,0 +1,50 @@
+---
+slug: operations-machines-and-safety-net
+title: "Apiome 1.1: Machines and storage, and Safety net, on the Operations dashboard"
+description: "Two new sections on the monitor site: each container against its limit, a disk forecast that says how sure it is, 30 nights of backups with the missed ones marked, and certificates that end soon."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** Disks fill, certificates expire and backups stop quietly. The
+[Operations dashboard](/admin/operations-dashboard) now shows each of them weeks ahead. (#8181)
+
+{/* truncate */}
+
+### For operators
+
+- **Machines and storage:** processor and memory for each container against its own limit, the disk
+  used over 30 days with a forecast, and the network at the proxy.
+- **The disk forecast gives a date and a range:** *71% now, 90% in about 46 days, between 31 and 79*.
+  The range is narrow when the disk fills steadily and wide when it does not. With under a week of
+  readings it forecasts nothing, and says how many days it has.
+- **Safety net:** a bar for each of the last 30 nights of backups, certificate days left, requests
+  refused at the proxy, and sign-ins.
+- **A skipped backup shows as missed the next day**, with a red ✕ on its night. The line under the bars
+  says when a restore was last practised, and whether it failed.
+- **A certificate with under 30 days left is marked** with ⚠ and named in words under the list. The proxy
+  should have renewed it by then, so a marked one means that renewal is failing.
+- The disk forecast and the backups always show 30 days, whatever range the page is on.
+- How to read both sections: [Machines and storage](/admin/operations-dashboard#machines-and-storage) and
+  [Safety net](/admin/operations-dashboard#safety-net).
+
+Not on the page yet: a strip of alerts firing, a table of containers with their restarts, webhook
+deliveries, and a table of statements.
+
+### Upgrade
+
+Nothing to run. The backups panel reads `APIOME_BACKUP_DIR` from apiome-rest. Where it is not set, or
+apiome-rest cannot read the directory, the panel says so and the rest of the page is not affected.
+
+### For people building on the API
+
+OpenAPI 1.811.0, apiome-rest 1.999.0:
+
+- A new panel, `backups` (`GET /v1/monitor/table/backups`): today and the 29 nights before it, each
+  `taken`, `missed` or `none`, with the size and duration of the night's full backup, and `restore`, the
+  last practised restore. It has no range.
+- A panel's `source` can now be `backups`, beside `metrics` and `postgres`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up` now writes 30 nights of backup history, with one night missed and one practised
+restore, into `.test-stack/<name>/backups` ([Test a change](/admin/test-a-change#the-backups)).

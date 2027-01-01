@@ -564,13 +564,19 @@ availability).
 
 ### 5.1 What the monitor shows of the backups
 
-The operations dashboard reads the backup directory (`APIOME_BACKUP_DIR`) and shows, for the last 30 days
-(`GET /v1/ops/backups/history?days=N`, platform administrator):
+The monitor site's Operations page (`/monitor`, **Safety net**) draws the last 30 nights of backups with the
+missed ones marked, and says when a restore was last practised. How to read it:
+[Read the Operations dashboard](../../apiome-docs/docs/admin/operations-dashboard.mdx#safety-net). Look there
+first when you wonder whether last night's backup ran.
+
+It reads the backup directory (`APIOME_BACKUP_DIR`, which apiome-rest must be able to read) and shows, for
+the last 30 days (also `GET /v1/ops/backups/history?days=N`, platform administrator):
 
 - **Each backup:** time, size and **duration**. The duration is written into the manifest as `durationSeconds` by
   backups taken from this release on; an older manifest has none and shows a dash.
 - **Missed nights.** A night is a UTC calendar day. It is missed when it is over, it comes after the first backup in the
-  directory, and no **full** backup was taken on it. A data-record export does not count.
+  directory, and no **full** backup was taken on it. A data-record export does not count. So a backup that was
+  skipped shows as missed the next day, not the same day.
 - **The last practised restore.** Every `backup drill` (pass or fail) writes `<backup id>.drill.json` next to the
   manifest: the time, the backup and the result. The newest record is shown. Do not delete these files; they are
   not pruned with the backups.
