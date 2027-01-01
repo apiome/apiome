@@ -1886,7 +1886,8 @@ The monitor site and this API answer from the metrics database alone. What works
 | The Operations page, every range | Works, with a bar that says since when the database is unreachable |
 | Panels from the services, the containers, the disks and the proxy | Carry on |
 | Panels from PostgreSQL and the job queue | Stop at the last reading: `null` after it, and `stopped_at` says when it was |
-| The timeline | `unavailable` |
+| The timeline, the track record and the incidents | `unavailable` |
+| The alert rules | Worked out from the metrics database, for the last 24 hours of the range |
 | The app, the REST API, MCP, imports, exports, the admin console | Do not work until PostgreSQL answers |
 
 - **The `database` panel says whether PostgreSQL answers.** Its one row, `postgres`, has `state` (`ok` or
@@ -1961,13 +1962,57 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `backups` | table | Today and the 29 nights before it (UTC days), one row a night: `state` is `taken`, `missed` or `none` (before the first backup, or today with none yet), with the size in bytes and the duration of the night's full backup. `restore` is the last practised restore. It has no range and is read from `APIOME_BACKUP_DIR`: `unavailable` when none is set or it cannot be read |
 | `certificates` | table | Days left of each hostname's certificate, the soonest to end first, by its last reading in the day before the end of the range. Negative once it has expired |
 | `proxy_refusals` | series | Requests per minute answered `404` by the proxy itself (an internal path), and every `413` and `429`, whether the proxy or a service gave it |
+| `alerts_firing` | series | Each [alert rule](#the-alert-rules): `0` quiet, `1` warning (its limit is crossed), `2` firing; `null` when it could not be read. Each time shows the worst since the one before |
+| `track_record` | table | Of the last 90 days: time on target in percent, incidents, the median time until one was noticed and until things were back to normal, deploys, and deploys that needed a fix |
+| `days_on_target` | table | Today and the 89 days before it (UTC), one row a day: `state` is `on_target`, `off_target` or `none` (nothing read), with the minutes off target, the incidents and the longest one's minutes |
+| `deploys_per_week` | table | This week and the 12 before it, from Monday (UTC): deploys, and how many needed a fix |
+| `incidents` | table | The [incidents](./incidents.mdx) of the last 90 days, newest first, with the three lines written on each. `ok` without rows when there was none |
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the container panels return every container. The
 panels of the outside probe are added with the collector that feeds them. The dashboard does not draw
 `requests_by_client`, `imports_by_outcome`, `mcp_questions`, `webhook_deliveries`, `job_lease_expiries`,
 `event_loop_delay`, `rest_threads_busy`, `transactions`, `checkpoints`, `temporary_files`, `rows_read`,
-`top_statements`, `held_back`, `time_waiting`, `disk_response_time` and `containers` yet: the API answers them.
+`top_statements`, `held_back`, `time_waiting`, `disk_response_time`, `containers`, `alerts_firing`, `track_record`,
+`days_on_target`, `deploys_per_week` and `incidents` yet: the API answers them.
+
+The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
+without it they are `unavailable`. `alerts_firing` works without it, for the last 24 hours of the range.
+
+### The alert rules
+
+Every minute a scheduled job, `alert_rules`, works out ten rules from the metrics history and records when each was
+off target. A rule whose limit is crossed **warns**, and **fires** once the limit has been crossed for the
+minutes in the third column. **It sends nothing to anybody**: it is shown, and recorded.
+
+| Rule | Its limit is crossed when | Fires after | Makes an [incident](./incidents.mdx) |
+| --- | --- | --- | --- |
+| **Database unreachable** | Neither the scheduler nor PostgreSQL's collector reaches PostgreSQL | 1 minute | yes |
+| **Job waiting over 10 min** | The oldest due job of a kind has waited longer than `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS`, or its kind's own limit in `APIOME_JOB_ALERT_QUEUE_AGE_BY_KIND` | 1 minute | yes |
+| **Job leases expiring** | `APIOME_JOB_ALERT_LEASE_EXPIRIES` (3) or more jobs of one kind lost their lease in `APIOME_JOB_ALERT_WINDOW_SECONDS` | 1 minute | yes |
+| **Scheduler lag over 5 min** | A schedule has been due for longer than `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS`, or no scheduler answers | 1 minute | yes |
+| **No worker answering** | No worker answers the metrics database | 2 minutes | yes |
+| **p99 over 1 s** | REST's slowest 1% of requests took over 1 second, in the minute | 5 minutes | yes |
+| **5xx over 1%** | More than 1% of REST's requests in the minute were answered `5xx` | 5 minutes | yes |
+| **Disk over 90%** | A disk is more than 90% full | 5 minutes | no |
+| **Certificate under 30 days** | A certificate has under 30 days left | never: it only warns | no |
+| **Backup missed** | The day before (UTC) has no full backup. Until the next one is taken | at once | no |
+
+- **The job limits are your settings**, the ones the [queue's alerts](./watch-the-job-queue.mdx) and the limit lines use,
+  and a rule's name follows them. `0` turns the rule off. The other limits are fixed.
+- **A rule that could not be read is not quiet.** While a service or the metrics database does not answer, the
+  rules that need it have a gap. A minute in which REST got no request is on target.
+- **REST being down altogether is not one of the ten.** It shows as a gap in the p99 and 5xx rules, and as
+  failing in `service_health`.
+- **Nothing is lost while PostgreSQL or the worker is down.** The next run works out the minutes missed. The
+  first run goes back over the history the metrics database has, up to 90 days.
+- **The worker reads the backup directory** for the last rule: it needs `APIOME_BACKUP_DIR` and the volume, as
+  `docker-compose.prod.yml` gives it.
+- **What is kept:** the times each rule was off target for 100 days, and the incidents for good.
+
+**Time on target** is the share of the recorded minutes of those 90 days that lie in no incident. **A deploy** is one
+version: the events that REST, the worker and the scheduler write within an hour of each other are one. It **needed a fix**
+when an incident started in the hour after it, or when the next deploy went back to an earlier version.
 
 ### Cache, time limit and settings
 
@@ -1981,7 +2026,7 @@ panels of the outside probe are added with the collector that feeds them. The da
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `APIOME_METRICS_URL` | unset (`http://victoriametrics:8428` in `docker-compose.prod.yml`) | The metrics database REST asks. Unset: every panel that reads it is `unavailable` |
+| `APIOME_METRICS_URL` | unset (`http://victoriametrics:8428` in `docker-compose.prod.yml`) | The metrics database REST asks, and the worker for the [alert rules](#the-alert-rules). Unset: every panel that reads it is `unavailable`, and no rule is recorded |
 | `APIOME_METRICS_RETENTION` | `60d` | The metrics database's own retention; a range may not start before it |
 | `APIOME_MONITOR_QUERY_TIMEOUT_SECONDS` | `4` | The time limit of one query, 0.5 to 30 seconds |
 | `APIOME_MONITOR_QUERY_CONCURRENCY` | `4` | Panels of one batch answered at the same time, 1 to 16 |
@@ -3677,7 +3722,8 @@ suite runs follow their own `APIOME_*_RETENTION_DAYS` settings.
 The operations dashboard marks what changed on its time charts. Each REST process (`rest-api`,
 `rest-worker`, `rest-scheduler`, or `rest-all`) writes one **deploy** event when it starts on a version it
 has not run before, so five replicas of one version write one event. A **threshold** event marks where a
-limit drawn on a chart was crossed; it sends no alert.
+limit drawn on a chart was crossed; it sends no alert. From the deploys the monitor API counts the
+[deploys per week](#the-alert-rules) and those that needed a fix.
 
 A platform administrator adds a note to an event with `PUT /v1/ops/events/{id}/note`, using an admin
 console session; the console has no screen for it yet. The monitor site cannot write. Reading the timeline

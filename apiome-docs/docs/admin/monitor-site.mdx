@@ -45,7 +45,8 @@ cookie is refused from then on, by apiome-ui and by apiome-rest. Otherwise the s
 - **The two passwords must differ.** With `MONITOR_PASSWORD` equal to `ADMIN_PASSWORD`, or
   `MONITOR_SESSION_SECRET` equal to `ADMIN_SESSION_SECRET`, apiome-ui and apiome-rest refuse to start,
   with *Refusing to start: MONITOR_PASSWORD is the same as ADMIN_PASSWORD*.
-- **Read-only.** A monitor session reads and changes nothing. A request under `/api/monitor` or
+- **Read-only.** A monitor session reads and changes nothing. What is written on an incident is written in the
+  admin console ([Write down an incident](./incidents.mdx)). A request under `/api/monitor` or
   `/v1/monitor` that would change something, other than signing in or out, is refused with `405`.
   So is any request, to apiome-ui or to apiome-rest, that would change something and carries a
   `monitor_session` cookie or an `X-Monitor-Session` header, wherever it goes. Someone signed in to

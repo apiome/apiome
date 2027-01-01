@@ -328,6 +328,11 @@ New in 1.0, with no loop before them: `retention_jobs` (`retention.jobs`, every 
 the nineteen daily purges `retention_<name>` (`retention.<name>`), listed under
 [Data retention](./data-retention.mdx#what-is-kept-for-how-long).
 
+New in 1.1: `alert_rules` (`sweep.alert_rules`, every 60 s) works out the
+[alert rules](./operating-apiome.mdx#the-alert-rules) for the minutes since its last run, from the metrics
+history, and records the incidents. It needs `APIOME_METRICS_URL` and `APIOME_BACKUP_DIR` on the worker; without
+the first it does nothing.
+
 A scheduled kind has **one attempt** and background priority (`200`): a job that fails, or whose
 worker dies, ends as `failed`, and the schedule's next slot is the retry.
 

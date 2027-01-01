@@ -386,6 +386,13 @@ def _agreement_lifecycle(db: Any) -> Any:
     return process_agreement_lifecycle(db)
 
 
+def _alert_rules(db: Any) -> Any:
+    """Work out the alert rules since the last run; record their periods and incidents (OPS-1.17, #8190)."""
+    from .ops_incidents import process_alert_rules
+
+    return process_alert_rules(db)
+
+
 # ── Retention (#7787) ────────────────────────────────────────────────────────────────────────────
 
 #: Most batches one run of the job-table retention takes (each up to the batch size).
@@ -735,6 +742,13 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "Regenerate and deliver subscribed SDKs after a publish",
         setting="APIOME_SDK_REGEN_INTERVAL",
         lease_seconds=300,
+    ),
+    ScheduledJob(
+        "alert_rules",
+        "sweep.alert_rules",
+        _alert_rules,
+        _fixed(60),
+        "Work out the alert rules from the metrics history; record incidents",
     ),
     ScheduledJob(
         "retention_jobs",

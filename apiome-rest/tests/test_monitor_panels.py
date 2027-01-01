@@ -24,13 +24,13 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import monitor_panel_routes, monitor_panels, monitor_session
+from app import monitor_panel_routes, monitor_panels, monitor_session, ops_rules
 from app.config import settings
 from app.main import app
 from app.monitor_metrics import (
@@ -944,11 +944,18 @@ def test_comparing_returns_the_period_before_at_the_same_offsets():
 # ---------------------------------------------------------------------------------------------
 
 
+def _stopped(*_asked: Any) -> Any:
+    """A reader of a PostgreSQL that does not answer."""
+    raise TimeoutError("stopped")
+
+
 def test_with_the_metrics_database_stopped_each_panel_says_it_is_unavailable(monkeypatch):
     # Nothing listens on port 1: the connection is refused, as for a stopped database.
     stopped = MetricsStore("http://127.0.0.1:1", 1.0)
     monkeypatch.setattr(monitor_panel_routes, "metrics_store", lambda: stopped)
     monkeypatch.setattr(monitor_panel_routes, "_read_events", lambda since, until: [])
+    monkeypatch.setattr(monitor_panel_routes, "_read_rules", _stopped)
+    monkeypatch.setattr(monitor_panel_routes, "_read_record", _stopped)
     monkeypatch.setattr(settings, "backup_dir", None)
     began = time.monotonic()
     for name, panel in PANELS.items():
@@ -962,6 +969,9 @@ def test_with_the_metrics_database_stopped_each_panel_says_it_is_unavailable(mon
         elif panel.source == "backups":
             # Not the metrics database's: it says what it is missing itself.
             assert body["detail"] == "No backup directory is set for this installation."
+        elif panel.section == "record":
+            # The record is PostgreSQL's, which is stopped here too.
+            assert body["status"] == "unavailable", name
         else:
             assert body["status"] == "no_data", name
     statuses = {}
@@ -1421,7 +1431,8 @@ def test_every_panel_of_database_and_machines_is_there():
         "containers",
     }
     assert sections["product"] == {"imports_by_outcome", "mcp_questions"}
-    assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins"}
+    assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins", "alerts_firing"}
+    assert sections["record"] == {"track_record", "days_on_target", "deploys_per_week", "incidents"}
 
 
 def test_connections_are_told_by_service_against_the_configured_limit():
@@ -1951,3 +1962,132 @@ def test_a_band_that_came_later_does_not_take_the_stack_away():
         values = _series_of(_answer(fake, name))[late]["values"]
         assert [values[i] for i in came_later] == [0.0] * 30
         assert [values[i] for i in nothing_read] == [None] * 5, "nothing was read: still a gap"
+
+
+# ---------------------------------------------------------------------------------------------
+# Alert rules, and the record of incidents (OPS-1.17, #8190)
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def at_now(monkeypatch) -> None:
+    """The clock the alert rules' newest minute is taken from, at the windows' end."""
+    monkeypatch.setattr(monitor_panels.time, "time", lambda: _NOW)
+
+
+def _worker_down(minutes: range) -> FakeStore:
+    """A store in which no worker answered in ``minutes``, counted from the window's first one."""
+    fake = FakeStore()
+    first = _window().start
+
+    def make(window: TimeWindow) -> List[SeriesData]:
+        times = range(window.start, window.end + 1, window.step)
+        return [SeriesData(labels={}, points={t: 0.0 if (t - first) // 60 in minutes else 1.0 for t in times})]
+
+    fake.data[ops_rules.Q_RULE_WORKER_UP] = make
+    return fake
+
+
+def test_a_firing_rule_shows_for_the_right_minutes_without_postgresql(at_now):
+    answer = _answer(_worker_down(range(10, 25)), "alerts_firing", read_rules=_stopped)
+    assert answer["status"] == "ok" and answer["unit"] == "level"
+    assert [s["id"] for s in answer["series"]] == [rule.id for rule in ops_rules.RULES]
+    worker = _series_of(answer)["no_worker"]
+    assert worker["name"] == "No worker answering"
+    # Two minutes of warning, then firing until a worker answers again.
+    assert worker["values"][8:27] == [0, 0, 1, 1] + [2] * 13 + [0, 0]
+    assert set(_series_of(answer)["slow_requests"]["values"]) == {None}
+
+
+def test_recorded_minutes_come_from_postgresql_and_the_rest_from_the_metrics_database(at_now):
+    start = _window().start // 60 * 60
+    asked: List[Any] = []
+
+    def recorded(since: Any) -> Dict[str, Any]:
+        asked.append(since)
+        fired = ops_rules.Period("no_worker", ops_rules.OFF_TARGET, start + 600, start + 720, None)
+        return {"from": start - 86400, "until": start + 20 * 60, "periods": [fired]}
+
+    # The metrics database would say the worker was down from minute 0: those are recorded already.
+    fake = _worker_down(range(0, 25))
+    values = _series_of(_answer(fake, "alerts_firing", read_rules=recorded))["no_worker"]["values"]
+    assert values[8:27] == [0, 0, 1, 1] + [2] * 13 + [0, 0]
+    assert asked[0].timestamp() == _window().start
+
+
+_RECORD = {
+    "figures": {
+        "time_on_target": 99.9662,
+        "minutes_off": 44,
+        "incidents": 1,
+        "noticed_after": 180,
+        "back_after": None,
+        "deploys": 26,
+        "deploys_a_week": 2.02,
+        "deploys_needing_fix": 1,
+        "needing_fix_share": 3.8,
+    },
+    "days": [{"day": "2027-01-02", "state": "off_target", "minutes_off": 44, "incidents": 1, "longest": 44}],
+    "weeks": [{"week": "2026-12-28", "deploys": 2, "needed_fix": 1}],
+    "incidents": [
+        {
+            "id": "00000000-0000-4000-8000-0000000000a1",
+            "started_at": "2027-01-02T10:00:00+00:00",
+            "noticed_at": "2027-01-02T10:03:00+00:00",
+            "ended_at": None,
+            "rules": [{"id": "no_worker", "name": "No worker answering"}, {"id": "x", "name": "Scheduler lag"}],
+            "saw": "Imports stood still",
+            "cause": None,
+            "changed": None,
+            "lines_updated_at": "2027-01-02T11:00:00+00:00",
+        }
+    ],
+}
+
+
+def test_the_record_shows_figures_days_weeks_and_incidents_with_their_lines():
+    reads: List[int] = []
+
+    def read() -> Dict[str, Any]:
+        reads.append(1)
+        return _RECORD
+
+    ctx = PanelContext(FakeStore(), QueryCache(), read_record=read)  # type: ignore[arg-type]
+    names = ("track_record", "days_on_target", "deploys_per_week", "incidents")
+    answers = {name: evaluate(ctx, PANELS[name], _window(), False) for name in names}
+    assert {answer["status"] for answer in answers.values()} == {"ok"}
+    assert len(reads) == 1, "four panels, read once"
+
+    figures = {row["id"]: row["cells"] for row in answers["track_record"]["rows"]}
+    assert figures["time_on_target"] == {"figure": "Time on target", "value": 99.9662, "note": "44 minutes off"}
+    assert figures["deploys"]["note"] == "2.0 a week"
+    assert figures["deploys_needing_fix"]["note"] == "4% of them"
+    assert figures["back_after"] == {"figure": "Back to normal after", "value": None, "note": None}
+    assert answers["deploys_per_week"]["rows"][0]["cells"]["needed_fix"] == 1
+
+    (incident,) = answers["incidents"]["rows"]
+    assert incident["cells"] == {
+        "started": "2027-01-02T10:00:00+00:00",
+        "ended": None,
+        "saw": "Imports stood still",
+        "noticed_after": 180.0,
+        "back_after": None,
+        "cause": None,
+        "changed": None,
+        "rules": "No worker answering, Scheduler lag",
+        "lines_updated": "2027-01-02T11:00:00+00:00",
+    }
+    assert set(incident["cells"]) == {key for key, _, _ in PANELS["incidents"].columns}
+
+
+def test_no_incident_is_an_answer_once_the_rules_are_worked_out():
+    calm = {**_RECORD, "incidents": []}
+    answer = _answer(FakeStore(), "incidents", read_record=lambda: calm)
+    assert (answer["status"], answer["rows"]) == ("ok", [])
+    unknown = {**calm, "figures": {**_RECORD["figures"], "time_on_target": None}}  # type: ignore[dict-item]
+    assert _answer(FakeStore(), "incidents", read_record=lambda: unknown)["status"] == "no_data"
+
+
+def test_the_record_is_unavailable_while_postgresql_does_not_answer():
+    assert _answer(FakeStore(), "track_record", read_record=_stopped)["status"] == "unavailable"
+    assert _answer(FakeStore(), "track_record")["status"] == "unavailable"

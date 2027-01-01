@@ -1,0 +1,77 @@
+---
+title: Write down an incident
+description: The Incidents page of the admin console, and how incidents are recorded.
+sidebar_position: 3.7
+tags: [admin, operations]
+---
+
+<Route path="/admin/dashboard/incidents" />
+
+<Legacy />
+
+Apiome records each time an alert rule fired: when it started, when it was noticed, and when things were
+back to normal. On the **Incidents** page of the [admin console](./admin-console.mdx) you add what the
+numbers cannot say.
+
+<Screenshot id="admin-incidents" alt="The Incidents page of the admin console: one incident with its three fields open to be written, and below it one whose lines are written, each with its start, the rules that fired, and how long it took to be noticed and to end" />
+
+**Apiome tells nobody.** An alert rule is shown and recorded; no message is sent when one fires.
+
+## Write the lines
+
+1. **Click “Incidents”** in the admin console's sidebar. The newest incident is first.
+2. **Click “Write the lines”** on one of them.
+3. **Fill in what you know**, up to 200 characters each:
+   - **What people saw:** *Exports queued and REST slow*
+   - **Cause:** *Export pool too small for one bulk export*
+   - **What changed:** *Pool raised from 2 to 4*
+4. **Click “Save”.** The time it was written is recorded and shown beside the button.
+
+**Change the lines** opens them again. An emptied line is removed. The times and the rules cannot be
+changed: they come from the readings.
+
+The monitor site shows the lines and cannot write them: the same request with a monitor session is refused
+with `405`.
+
+## What counts as an incident
+
+An incident is a time off target in which a rule fired.
+
+| | |
+| --- | --- |
+| **Started** | The first minute the rule's limit was crossed |
+| **Noticed after** | From then until the first rule fired: a rule waits a little, so that a blip is not an incident |
+| **Back to normal after** | From the start until every rule was back |
+
+- **Rules that overlap are one incident**, and so are two times off target 5 minutes apart or less.
+- **Three rules make no incident**: a disk filling up, a certificate about to end and a missed backup warn
+  of trouble to come, and nobody is badly served yet.
+- **Time nothing was read for** does not count as off target. It counts neither way in the record.
+
+Which rules there are and where their limits lie: [The alert rules](./operating-apiome.mdx#the-alert-rules).
+
+## When an incident appears
+
+- **Within about two minutes** of the rule firing, while the worker and PostgreSQL run.
+- **Afterwards, when they did not run.** The rules are worked out from the metrics history, so the minutes
+  PostgreSQL or the worker was down are filled in when they are back. The first run after the upgrade goes back
+  over the history there is, up to 90 days.
+- **An incident that ended and starts again within 5 minutes** goes on as the same one and keeps its lines.
+
+Incidents are kept: nothing deletes them. They need the [metrics history](./operating-apiome.mdx#metrics-history);
+without it the page stays empty.
+
+## With the API
+
+| Route | Does |
+| --- | --- |
+| `GET /v1/admin/incidents` | The incidents, newest first. `limit`: 1 to 500, 100 when left out |
+| `PUT /v1/admin/incidents/{incident_id}/lines` | Writes `saw`, `cause` and `changed`. A field left out stays as it is, and an empty one is removed |
+
+Both need an admin session. The monitor site reads the same incidents from the monitor API's
+[`incidents` panel](./operating-apiome.mdx#the-panels).
+
+## Where next
+
+- [Read the Operations dashboard](./operations-dashboard.mdx)
+- [Operating Apiome](./operating-apiome.mdx#the-alert-rules)

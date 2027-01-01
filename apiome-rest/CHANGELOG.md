@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1002.0] - 2027-01-01
+
+### Added
+- **Alert rules over time, and a record of incidents** (OPS-1.17, #8190). OpenAPI 1.814.0. Migration V524.
+  - Scheduled job `alert_rules`, every minute: ten rules worked out from the metrics history, and their incidents.
+  - `GET /v1/admin/incidents` and `PUT /v1/admin/incidents/{incident_id}/lines`, with an admin session.
+  - Panels `alerts_firing`, `track_record`, `days_on_target`, `deploys_per_week` and `incidents`; section `record`.
+
 ## [1.1001.0] - 2027-01-01
 
 ### Added

@@ -826,6 +826,11 @@ The operations dashboard marks every deploy on its time charts (OPS-1.5, #8176).
 - **Add a note.** `PUT /v1/ops/events/{id}/note` with `{"note": "..."}` (2000 characters; an empty text clears it)
   needs an admin session, the one the admin console holds (the console has no screen for it yet). The monitor site at `/monitor` only reads: it has no notes
   and no write access.
+- **Alert rules and incidents** (OPS-1.17, #8190). The worker works out the alert rules every minute and records the
+  incidents (migration `V524__ops_incidents_8190.sql`). Nothing to set up: it takes `APIOME_METRICS_URL` and the backup
+  volume (read-only) from `docker-compose.prod.yml`. After an incident, write what people saw, the cause and what changed on
+  the admin console's **Incidents** page. No message is sent when a rule fires. Each rule and its limit: *The alert rules*
+  in `apiome-docs/docs/admin/operating-apiome.mdx`.
 - **Other services.** The UI, Browse, MCP and the mock do not connect to PostgreSQL, so they write no event of their own;
   the deploy of the stack is the REST event.
 

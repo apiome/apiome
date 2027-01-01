@@ -62,6 +62,8 @@ SWEEP_CALLS = {
     "agreement_lifecycle": [("app.agreement_lifecycle", "process_agreement_lifecycle")],
     # JOB-1.17 (#8000): the former sdk_regen worker loop.
     "sdk_regen": [("app.sdk_regen_worker", "process_sdk_regen_sweep")],
+    # OPS-1.17 (#8190): records when each alert rule was off target, and the incidents.
+    "alert_rules": [("app.ops_incidents", "process_alert_rules")],
 }
 
 # JOB-1.19 (#8002): the MCP health sweep only queues ``mcp.health_check`` jobs now, so it is plain.
@@ -164,9 +166,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 41
+    assert len(set(names)) == len(names) == 42
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 41
+    assert len(scheduled_kinds()) == 42
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -175,14 +177,14 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_twenty_one_sweeps_job_retention_the_eighteen_purges_and_deleted_tenants():
+def test_the_table_is_the_twenty_two_sweeps_job_retention_the_eighteen_purges_and_deleted_tenants():
     names = {job.name for job in SCHEDULED_JOBS}
-    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 21
+    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 22
     assert {"retention_jobs", "retention_deleted_tenants"} <= names
     assert set(PURGES) | set(ARGLESS_PURGES) <= names
     # The nine purges nothing called, the eight V502 added (#7787), and V506's (#7923).
     assert len(PURGES) + len(ARGLESS_PURGES) == 9 + 8 + 1
-    assert len(names) == 21 + 1 + 18 + 1
+    assert len(names) == 22 + 1 + 18 + 1
 
 
 def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):

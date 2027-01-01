@@ -157,6 +157,7 @@ from .openapi_enrichment import enrich_openapi_spec
 from .openapi_generator import generate_class_openapi_spec
 from .openapi_upgrade_routes import router as openapi_upgrade_router
 from .ops_events import record_deploy
+from .ops_incident_routes import router as ops_incident_router
 from .ops_routes import health_router, ops_router
 from .overlay_lint_routes import router as overlay_lint_router
 from .ownership_policy_routes import router as ownership_policy_router
@@ -338,7 +339,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.813.0",
+    version="1.814.0",
 )
 
 
@@ -920,6 +921,8 @@ app.include_router(mcp_tool_router)
 # Observability & ops (#3617): liveness/readiness probes + platform-admin ops dashboard.
 app.include_router(health_router)
 app.include_router(ops_router)
+# The admin console's incidents (OPS-1.17, #8190): GET /v1/admin/incidents, PUT /v1/admin/incidents/{id}/lines.
+app.include_router(ops_incident_router)
 app.include_router(document_migration_router)
 app.include_router(document_store_ops_router)
 app.include_router(document_store_admin_router)

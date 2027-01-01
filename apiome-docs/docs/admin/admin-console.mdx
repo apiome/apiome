@@ -11,7 +11,7 @@ tags: [admin, legacy]
 
 The **admin console** is where the operator of an Apiome installation manages everything that
 spans workspaces: user accounts, tenants, licenses, feature flags, property templates,
-the sign-in providers and the status of the document store. It is separate from the app — it has its own password, its own session
+the sign-in providers, the status of the document store and the incidents. It is separate from the app — it has its own password, its own session
 and its own sidebar — and nobody reaches it from the app's rail. **Browse to `/admin`** on the
 apiome-ui host.
 
@@ -80,6 +80,7 @@ The sidebar, headed **Super Admin · Apiome Console**, lists **Overview** and, u
 | **Feature Flags** | Flags and flag groups — [Feature flags](./feature-flags.mdx) |
 | **Property Templates** | Reusable property definitions — [Property templates](./property-templates.mdx) |
 | **Document store** | Where the REST API keeps documents, whether it answers, and **Test connection** — [Document store](./document-store.mdx#in-the-admin-console) |
+| **Incidents** | Each time an alert rule fired, and the lines you write on it — [Write down an incident](./incidents.mdx) |
 | **Payments**, **Database**, **Monitoring** | Not built yet: each opens a 404 — *This page could not be found.* |
 | **System settings** | The sign-in providers — [Sign-in providers](./auth-providers.mdx) |
 
@@ -113,9 +114,10 @@ The console's sign-in is a route of apiome-ui itself, not of the REST API:
 
 The management screens read and write the database through apiome-ui's server, and have no REST or
 CLI equivalent. The exceptions are [Sign-in providers](./auth-providers.mdx), which apiome-ui forwards to
-apiome-rest's `/v1/admin/auth-providers`, and [Document store](./document-store.mdx#in-the-admin-console),
+apiome-rest's `/v1/admin/auth-providers`, [Document store](./document-store.mdx#in-the-admin-console),
 forwarded to `/v1/admin/document-store` (platform administrators can call the same data at
-`/v1/ops/document-store`) — see the [API reference](../reference/api-reference.md).
+`/v1/ops/document-store`), and [Incidents](./incidents.mdx#with-the-api), forwarded to
+`/v1/admin/incidents` — see the [API reference](../reference/api-reference.md).
 
 ## Where next
 
