@@ -1835,10 +1835,32 @@
       ]
     },
     {
+      "id": "monitor-operations-statements",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-top_statements\"] table",
+      "scrollTo": "[data-testid=\"monitor-panel-top_statements\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "monitor-operations-machines",
       "route": "/monitor",
       "waitFor": "[data-testid=\"monitor-panel-disk_used\"] svg",
       "scrollTo": "[data-testid=\"monitor-machines\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-operations-containers",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-containers\"] table",
+      "scrollTo": "[data-testid=\"monitor-panel-containers\"]",
       "data": "fixture:hive-a11y/monitor-operations.html",
       "sources": [
         "apiome-ui/src/app/monitor",

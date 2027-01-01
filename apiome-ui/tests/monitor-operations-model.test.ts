@@ -11,7 +11,9 @@ import {
   ALWAYS_COMPARED,
   CERTIFICATE_SOON_DAYS,
   DISK_ACT_BY,
+  DATABASE_PANELS,
   MACHINES_PANELS,
+  MAX_PANELS_PER_REQUEST,
   METRICS_PANELS,
   SAFETY_PANELS,
   backupNights,
@@ -34,9 +36,11 @@ import {
   answerableZoom,
   axisStart,
   chartSeries,
+  containerRows,
   databaseState,
   eventMarks,
   healthRows,
+  inRequests,
   isPanelAnswer,
   keyFigures,
   kitUnit,
@@ -51,6 +55,7 @@ import {
   routeRows,
   servicesNotCollected,
   sparkPath,
+  statementRows,
   viewQuery,
   viewSearch,
   type PanelAnswer,
@@ -148,7 +153,7 @@ describe('what is asked for', () => {
       ['open_streams', 6],
       ['slowest_routes', 12],
     ]);
-    expect([...ALWAYS_COMPARED]).toEqual(['key_figures', 'slowest_routes']);
+    expect([...ALWAYS_COMPARED]).toEqual(['key_figures', 'slowest_routes', 'top_statements']);
   });
 });
 
@@ -329,6 +334,89 @@ describe('the slowest routes', () => {
   });
 });
 
+describe('the statements that take the most database time', () => {
+  it('print calls, mean time, share and the change against the range before', () => {
+    const rows = statementRows(monitorAnswers().top_statements);
+    expect(rows[0]).toMatchObject({
+      id: '-7036512490216634781',
+      statement: 'SELECT versions',
+      callsPerSecond: '41',
+      mean: '2.9 ms',
+      share: '38%',
+      bar: 38.4,
+      against: '▲ 28%',
+    });
+    expect(rows[0].trendWords).toMatch(/^time per second from .* ms to .* ms, highest 224 ms$/);
+    // Two statements can have one name: their ids tell them apart.
+    expect(rows[4]).toMatchObject({ statement: 'SELECT versions', against: 'New in this range' });
+    expect(rows[5]).toMatchObject({ share: 'under 1%', against: 'same as previous' });
+  });
+
+  it('fall back to the id without a name, and say what was not read', () => {
+    const [row] = statementRows({ panel: 'top_statements', kind: 'table', status: 'ok', rows: [{ id: '17', cells: {} }] });
+    expect(row).toEqual({
+      id: '17',
+      statement: '17',
+      callsPerSecond: 'No reading',
+      mean: 'No reading',
+      share: 'No reading',
+      bar: 0,
+      against: 'No reading',
+      trend: [],
+      trendWords: 'no readings',
+    });
+  });
+
+  it('carry no text of a statement, whatever else an answer holds', () => {
+    const answer = monitorAnswers().top_statements;
+    answer.rows![0].cells.query = "SELECT * FROM users WHERE email = 'ada@example.com'";
+    expect(JSON.stringify(statementRows(answer))).not.toContain('ada@example.com');
+  });
+});
+
+describe('the containers', () => {
+  const row = (cells: Record<string, number | string | null>) =>
+    containerRows({ panel: 'containers', kind: 'table', status: 'ok', rows: [{ id: 'rest', cells }] })[0];
+
+  it('flag a restart and an out-of-memory kill, and nothing that did not happen', () => {
+    const rows = containerRows(monitorAnswers().containers);
+    expect(rows.find((each) => each.container === 'apiome-worker')).toEqual({
+      container: 'apiome-worker',
+      version: '1.984.1',
+      up: '1.9 h',
+      restarts: { text: '2', flagged: true },
+      oomKills: { text: '1', flagged: true },
+      processor: '42%',
+      memory: '58%',
+      heldBack: '3.4%',
+    });
+    expect(rows.filter((each) => each.restarts.flagged).map((each) => each.container)).toEqual(['apiome-worker', 'mcp']);
+    expect(rows.filter((each) => each.oomKills.flagged)).toHaveLength(1);
+  });
+
+  it('give the time up in hours, and in days from two on', () => {
+    expect(row({ up: 40 }).up).toBe('40 s');
+    expect(row({ up: 47 * 3600 }).up).toBe('47.0 h');
+    expect(row({ up: 48 * 3600 }).up).toBe('2 d');
+    expect(row({ up: 41.9 * 86_400 }).up).toBe('41 d');
+  });
+
+  it('tell a container without a limit from one that was not read', () => {
+    expect(row({ processor: 12, held_back: null }).heldBack).toBe('No limit');
+    expect(row({ processor: 12, held_back: 0 }).heldBack).toBe('0%');
+    expect(row({})).toEqual({
+      container: 'rest',
+      version: 'Not known',
+      up: 'No reading',
+      restarts: { text: 'No reading', flagged: false },
+      oomKills: { text: 'No reading', flagged: false },
+      processor: 'No reading',
+      memory: 'No reading',
+      heldBack: 'No reading',
+    });
+  });
+});
+
 describe('states', () => {
   const answers = monitorAnswers();
   const down = (panel: string, kind = 'series'): PanelAnswer => ({
@@ -454,11 +542,32 @@ describe('Jobs and Database', () => {
     ]);
   });
 
-  it('fit in one request with everything in view and compared: the monitor API takes 40 panels', () => {
+  it('has the design’s Database panels in the design’s order', () => {
+    expect(DATABASE_PANELS.map((panel) => [panel.id, panel.span])).toEqual([
+      ['connections_by_service', 6],
+      ['statement_time', 6],
+      ['lock_waits', 4],
+      ['cache_hit_ratio', 4],
+      ['longest_transaction', 4],
+      ['write_ahead_log', 4],
+      ['dead_rows', 4],
+      ['table_sizes', 4],
+      ['transactions', 3],
+      ['checkpoints', 3],
+      ['temporary_files', 3],
+      ['rows_read', 3],
+      ['top_statements', 12],
+    ]);
+  });
+
+  it('go in requests of 40 panels at most, which is what the monitor API answers', () => {
     const everything = panelsToAsk(['key_figures', ...SECTION_PANELS.map((panel) => panel.id)]);
-    const view = { range: '6h', zoom: null, compare: true } as const;
-    const together = everything.filter((name) => panelQuery(view, name).time.range === '6h');
-    expect(together.length).toBeLessThanOrEqual(40);
+    expect(MAX_PANELS_PER_REQUEST).toBe(40);
+    const parts = inRequests(everything);
+    expect(parts.map((part) => part.length)).toEqual([40, everything.length - 40]);
+    expect(parts.flat()).toEqual(everything);
+    expect(inRequests(everything.slice(0, 40))).toHaveLength(1);
+    expect(inRequests([])).toEqual([]);
   });
 
   it('start an axis where the design does, unless a reading is lower', () => {
@@ -517,6 +626,12 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
       ['container_memory', 'multiples', 12],
       ['disk_used', 'forecast', 8],
       ['proxy_network', 'chart', 4],
+      ['held_back', 'chart', 4],
+      ['time_waiting', 'chart', 4],
+      ['disk_response_time', 'chart', 4],
+      ['event_loop_delay', 'chart', 6],
+      ['rest_threads_busy', 'chart', 6],
+      ['containers', 'containers', 12],
     ]);
     expect(SAFETY_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
       ['alerts_firing', 'alerts', 12],
