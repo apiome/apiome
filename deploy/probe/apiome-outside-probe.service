@@ -1,0 +1,32 @@
+# The outside probe as a systemd service, for a machine that is NOT the one Apiome runs on
+# (OPS-1.14, #8187). Installing it: docs/runbooks/PRODUCTION_DEPLOY.md §4.12.
+#
+#   /opt/apiome-probe/outside_probe.py       a copy of deploy/probe/outside_probe.py
+#   /etc/apiome-outside-probe.env            mode 600, owned by root:
+#       APIOME_PROBE_TOKEN=<the installation's APIOME_PROBE_TOKEN>
+#       APIOME_PROBE_REPORT_URL=https://api.example.com/v1/admin/probe-readings
+#       APIOME_PROBE_ADDRESSES=app=https://app.example.com/login api=https://api.example.com/readyz
+#
+# One process asks each address once a minute. What it could not send is kept in
+# /var/lib/apiome-outside-probe/spool.jsonl, at most a day of it, and survives a restart.
+
+[Unit]
+Description=Apiome outside probe: one request a minute to each public address
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/apiome-outside-probe.env
+ExecStart=/usr/bin/python3 /opt/apiome-probe/outside_probe.py --loop --spool %S/apiome-outside-probe/spool.jsonl
+Restart=always
+# A minute, so that a probe that keeps failing to start still asks no address more than once a minute.
+RestartSec=60
+DynamicUser=yes
+StateDirectory=apiome-outside-probe
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

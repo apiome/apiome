@@ -834,6 +834,106 @@ The operations dashboard marks every deploy on its time charts (OPS-1.5, #8176).
 - **Other services.** The UI, Browse, MCP and the mock do not connect to PostgreSQL, so they write no event of their own;
   the deploy of the stack is the REST event.
 
+### 4.12 The outside probe
+
+Every other number of the operations dashboard is measured inside the stack. When the proxy, a certificate or the
+network is the problem, the inside looks healthy while nobody reaches Apiome. The outside probe (OPS-1.14, #8187) is a
+small script, `deploy/probe/outside_probe.py`, that runs on **another machine**. Once a minute it makes one request to
+each public address and reports whether it answered, and how long the name lookup, the connection, the secure
+handshake and the wait for the first byte took. The dashboard draws *Seen from outside* from it.
+
+The probe never reaches the metrics database, which has no published port (§4.10). It posts to
+`POST /v1/admin/probe-readings` on the API's public address with a token of its own, and REST writes the readings.
+
+**1. Make the token, on the production machine.** At least 32 characters, used for nothing else:
+
+```bash
+echo "APIOME_PROBE_TOKEN=$(openssl rand -hex 32)" >> .env
+dc up -d rest
+```
+
+REST will not start with a token under 32 characters, or with one that is also `INTERNAL_SERVICE_TOKEN`,
+`ADMIN_PASSWORD` or `MONITOR_PASSWORD`. Without the token the route answers `503` and records nothing.
+
+**2. Choose what to ask.** One URL for each public address you run, by its name. Ask for what a visitor gets:
+
+| Name | Ask for | Why this path |
+|------|---------|---------------|
+| `app` | `https://<studio>/login` | The sign-in page, as `deploy/check_ui.py` reads it |
+| `browse` | `https://<browse>/` | A page: it answers `503` while Browse refuses pages, which is what a visitor sees |
+| `api` | `https://<api>/readyz` | Answers `200` only while REST reaches the database |
+| `mcp` | `https://<mcp>/health` | |
+| `mock` | `https://<mock>/health` | |
+| `docs` | `https://<docs>/` | |
+
+Leave out an address you do not run: it shows as *no reading*. A `2xx` or a `3xx` is an answer; anything else, or no
+answer within 10 seconds, is *failed*. An answer that took more than a second in all is *answered slowly*
+(`APIOME_PROBE_SLOW_SECONDS` on REST). A redirect is an answer and is not followed.
+
+**3. Run it somewhere else.** Never on the production machine: there it would say *reachable* while the network in
+front of the machine is down. Run it in **one** place only, or each address is asked twice a minute.
+
+- **On GitHub's runners** (nothing to keep running). The workflow `.github/workflows/outside-probe.yml` is off until
+  its settings exist. In a fork or copy of this repository on GitHub:
+
+  ```bash
+  gh variable set OUTSIDE_PROBE_REPORT_URL --body "https://<api>/v1/admin/probe-readings"
+  gh variable set OUTSIDE_PROBE_ADDRESSES --body "app=https://<studio>/login api=https://<api>/readyz mcp=https://<mcp>/health"
+  gh secret set OUTSIDE_PROBE_TOKEN        # paste the value of APIOME_PROBE_TOKEN
+  gh workflow run outside-probe.yml
+  ```
+
+  A run asks for 5 hours 40 minutes and the next takes over; a run that waited while a newer one arrived is shown as
+  cancelled, which is expected. GitHub starts scheduled runs late when it is busy, so a few minutes without a reading
+  can happen between two runs. To stop it: `gh variable delete OUTSIDE_PROBE_REPORT_URL`, then cancel the run in progress.
+
+- **On a machine of your own** with Python 3.9 or newer and systemd. Nothing else to install:
+
+  ```bash
+  sudo install -D -m 755 deploy/probe/outside_probe.py /opt/apiome-probe/outside_probe.py
+  sudo install -m 644 deploy/probe/apiome-outside-probe.service /etc/systemd/system/
+  sudo install -m 600 /dev/null /etc/apiome-outside-probe.env
+  sudoedit /etc/apiome-outside-probe.env     # the three settings named at the top of the service file
+  sudo systemctl enable --now apiome-outside-probe
+  journalctl -u apiome-outside-probe -f      # one line a minute
+  ```
+
+  Without systemd, run one round a minute from cron, with a spool so that nothing is lost between rounds:
+  `* * * * * . /etc/apiome-outside-probe.env; export APIOME_PROBE_TOKEN APIOME_PROBE_REPORT_URL APIOME_PROBE_ADDRESSES; python3 /opt/apiome-probe/outside_probe.py --spool /var/lib/apiome-outside-probe/spool.jsonl`
+
+**4. Check it.** The probe prints one line for each round:
+
+```
+app=200 in 84 ms api=200 in 61 ms mcp=200 in 58 ms; sent 3
+```
+
+and after two minutes the metrics database has a level for each address (0 in time, 1 slowly, 2 failed):
+
+```bash
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=apiome_outside_probe_level' && echo
+```
+
+**What you see when something is wrong.**
+
+| The probe prints | It means |
+|------------------|----------|
+| `app=failed at lookup` | The name has no address: DNS |
+| `app=failed at connect` | Nothing accepts a connection: the machine, a firewall, or the proxy is stopped |
+| `app=failed at handshake` | The certificate is expired, is for another name, or TLS is refused |
+| `app=failed at wait` | Connected, and no answer within 10 seconds, or the connection was closed |
+| `app=502 in 12 ms` | The proxy answers and the service behind it does not |
+| `kept for later (the report was answered 403)` | The probe's token is not the one REST has |
+| `kept for later (the report was answered 503)` | REST has no `APIOME_PROBE_TOKEN`, or the metrics database is stopped |
+| `kept for later (the report was answered by nobody)` | The API's address cannot be reached; see below |
+
+**When the proxy itself is down** the probe cannot report either: its report goes through the same proxy. The dashboard
+then shows *no reading*, never *reachable*. The probe keeps what it could not send, at most a day of it, and sends it
+with its own times when the API answers again, so the outage is then drawn as *failed* for the minutes it lasted. A
+probe that is stopped leaves *no reading* after two minutes.
+
+**Rotate the token.** Set the new `APIOME_PROBE_TOKEN` in `.env`, `dc up -d rest`, then give it to the probe (the
+secret, or the environment file and `systemctl restart apiome-outside-probe`). In between, the probe keeps its readings.
+
 ---
 
 ## 5. Bootstrap the first tenant & admin
@@ -1114,6 +1214,7 @@ point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BAC
 | Bootstrap tenant/user/key | `dc --profile migrate run --rm migrate tenants create …` |
 | Metrics database: what it reads | `dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=up'` |
 | Metrics database: PostgreSQL's numbers arrive (`1`) | `dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=pg_up'` |
+| Outside probe: the last level of each address (0, 1 or 2) | `dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=apiome_outside_probe_level'` |
 | Tail logs | `dc logs -f rest` |
 | Tear down (keep data) | `dc down` |
 

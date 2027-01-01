@@ -9,6 +9,8 @@ monitor API (:mod:`app.monitor_panel_routes`) asks it here, with queries the ser
   as the query's own limit and is the limit of the HTTP call, so a slow query ends on both sides.
 * **Stopped is said once.** After a connection is refused, every query for the next
   :data:`DOWN_HOLD_SECONDS` fails at once instead of each waiting for its own refusal.
+* **One write.** :meth:`MetricsStore.write` adds the readings of the outside probe (OPS-1.14, #8187),
+  which no collector inside the stack can take: they are measured on another machine.
 * **A gap stays a gap.** A reading the database has no value for is absent from what is returned;
   ``NaN`` and infinities are dropped. Nothing here fills in a zero.
 
@@ -22,7 +24,7 @@ import math
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import httpx
 
@@ -40,6 +42,13 @@ __all__ = [
 ]
 
 _log = get_logger("app.monitor_metrics")
+
+#: The metrics database's paths for :meth:`MetricsStore.write`: readings in the Prometheus text format,
+#: making what was written findable at once, and forgetting the answers it kept. ``deploy/tests/
+#: test_outside_probe.py`` calls the same three on the version production runs.
+IMPORT_PATH = "/api/v1/import/prometheus"
+FLUSH_PATH = "/internal/force_flush"
+RESET_CACHE_PATH = "/internal/resetRollupResultCache"
 
 #: After a refused connection, how long every query fails without trying again.
 DOWN_HOLD_SECONDS = 5.0
@@ -170,6 +179,53 @@ class MetricsStore:
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise MetricsUnavailableError(f"the metrics database's answer was not understood: {exc}") from exc
         return result
+
+    def write(self, lines: Sequence[str], backfill: bool = False) -> None:
+        """Write readings that no collector reads: the outside probe's (OPS-1.14, #8187).
+
+        Args:
+            lines: Readings in the Prometheus text format, each with its time in epoch milliseconds
+                (``name{label="value"} 1.5 1767225600000``). The caller builds them from values it
+                checked: nothing a client sent is put into a line as it came.
+            backfill: Some readings are minutes old. The database keeps the answers to queries it
+                was asked, and would go on giving them without the late readings. It is told to make
+                the readings findable (:data:`FLUSH_PATH`), then to forget those answers
+                (:data:`RESET_CACHE_PATH`).
+
+        Raises:
+            MetricsUnavailableError: No address is set, the call failed or timed out, or the
+                database refused the readings.
+        """
+        if not self.configured:
+            raise MetricsUnavailableError("APIOME_METRICS_URL is not set")
+        if not lines:
+            return
+        body = ("\n".join(lines) + "\n").encode("utf-8")
+        try:
+            response = self._http().post(
+                f"{self.base_url}{IMPORT_PATH}",
+                content=body,
+                headers={"Content-Type": "text/plain"},
+            )
+        except httpx.HTTPError as exc:
+            raise MetricsUnavailableError(f"the metrics database did not take the readings: {exc!r}") from exc
+        if response.status_code not in (200, 204):
+            raise MetricsUnavailableError(
+                f"the metrics database answered {response.status_code} to the readings: {response.text[:200]}"
+            )
+        if backfill:
+            # In this order: a reset before the readings can be found would let the next query keep an
+            # answer without them. Both are the database's own paths, and take a POST only.
+            for path in (FLUSH_PATH, RESET_CACHE_PATH):
+                try:
+                    answer = self._http().post(f"{self.base_url}{path}")
+                    problem = None if answer.status_code in (200, 204) else f"answered {answer.status_code}"
+                except httpx.HTTPError as exc:
+                    problem = repr(exc)
+                if problem:
+                    # The readings are written; a chart may go on without them for a while.
+                    _log.warning("monitor.late_readings_not_shown_yet", path=path, error=problem)
+                    break
 
     def query_range(self, expr: str, start: int, end: int, step: int) -> List[SeriesData]:
         """Evaluate ``expr`` at every ``step`` seconds from ``start`` to ``end`` (epoch seconds).

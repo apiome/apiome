@@ -14,6 +14,9 @@ name: Deploy Proxy
 # certificate metrics (OPS-1.4, #8175).
 # `deploy/tests/test_container_kills.py` kills a container for memory on the runner's own Docker and checks that
 # the collector, the scrape file and the monitor API's queries make it one kill and one restart (OPS-1.13, #8186).
+# `deploy/tests/test_outside_probe.py` runs the outside probe against stub addresses behind a stand-in proxy (one
+# request a round for each address; every address failed with the proxy stopped), and writes readings to the real
+# metrics database as REST does, read back with the monitor API's queries (OPS-1.14, #8187).
 #
 # Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
 
@@ -30,6 +33,9 @@ on:
       - 'apiome-rest/openapi.json'
       - 'apiome-rest/src/app/*routes.py'
       - 'apiome-rest/src/app/monitor_panels.py'
+      - 'apiome-rest/src/app/monitor_metrics.py'
+      - 'apiome-rest/src/app/probe_readings.py'
+      - 'scripts/test-stack/front_proxy.py'
       - 'apiome-rest/src/app/slate_domains.py'
       - 'apiome-mock/src/**'
       - '.github/workflows/deploy-proxy.yml'
@@ -131,6 +137,12 @@ jobs:
           VICTORIA_METRICS_REQUIRED: '1'
           DOCKER_REQUIRED: '1'
         run: python3 -m unittest -v deploy/tests/test_container_kills.py
+
+      # The outside probe, and its readings in the real metrics database (OPS-1.14, #8187).
+      - name: Outside probe tests
+        env:
+          VICTORIA_METRICS_REQUIRED: '1'
+        run: python3 -m unittest -v deploy/tests/test_outside_probe.py
 
       # Browse is off without its profile, and has the public address with it.
       - name: Compose configuration

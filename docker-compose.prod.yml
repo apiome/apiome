@@ -157,6 +157,13 @@ services:
       APIOME_METRICS_URL: http://victoriametrics:8428
       APIOME_METRICS_RETENTION: ${APIOME_METRICS_RETENTION:-60d}
       APIOME_MONITOR_QUERY_TIMEOUT_SECONDS: ${APIOME_MONITOR_QUERY_TIMEOUT_SECONDS:-4}
+      # The outside probe (OPS-1.14, #8187): a script on another machine asks each public address once a
+      # minute and reports to POST /v1/admin/probe-readings with this token, as X-Probe-Token. REST writes
+      # the readings to the metrics database, which still has no published port. Unset, the route answers
+      # 503 and "Seen from outside" has no reading. Under 32 characters, or equal to another secret, REST
+      # will not start. An address that took longer than the second setting "answered slowly". Runbook §4.12.
+      APIOME_PROBE_TOKEN: ${APIOME_PROBE_TOKEN:-}
+      APIOME_PROBE_SLOW_SECONDS: ${APIOME_PROBE_SLOW_SECONDS:-1}
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:

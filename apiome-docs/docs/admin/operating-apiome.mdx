@@ -102,7 +102,8 @@ The admin console's own settings — `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` an
 `APIOME_TRUSTED_PROXY_HOPS` also sets the client address apiome-ui uses for its other sign-in and
 sign-up limits. The monitor site's — `MONITOR_PASSWORD` and `MONITOR_SESSION_SECRET` — are on
 [The monitor site](./monitor-site.mdx), and the settings of the API behind it under
-[The monitor API](#the-monitor-api).
+[The monitor API](#the-monitor-api). The outside probe's, `APIOME_PROBE_TOKEN` and
+`APIOME_PROBE_SLOW_SECONDS`, are under [The outside probe](#the-outside-probe).
 
 ### Database connections
 
@@ -1797,6 +1798,47 @@ What reading them costs the machine:
 Only the proxy's own certificates are listed: not those of another proxy or of a CDN in front of it. A
 hostname that left stays until the proxy deletes its certificate.
 
+### The outside probe
+
+Every number above is measured inside the stack. When the proxy, a certificate or the network is the
+problem, the inside looks healthy while nobody reaches Apiome. The outside probe is a small script,
+`deploy/probe/outside_probe.py`, that runs on **another machine**. Once a minute it makes one request to
+each public address it is given (`app`, `browse`, `api`, `mcp`, `mock`, `docs`) and reports what
+happened. Installing it, and what to ask each address for: the production runbook,
+`docs/runbooks/PRODUCTION_DEPLOY.md` §4.12.
+
+- **One request a minute for each address, and no more.** One connection and one `GET`. It does not try
+  again, and it does not follow a redirect. Its report is one more request a minute, to the API.
+- **It never reaches the metrics database.** It posts its readings to `POST /v1/admin/probe-readings` with
+  a token of its own, in the `X-Probe-Token` header, and REST writes them. A missing token is `401`, a
+  wrong one `403`, and neither records anything. No session, API key or internal token opens the route,
+  and the token opens nothing else.
+- **REST decides what a reading means.** *Failed*: a step failed, nothing answered within 10 seconds, or
+  the answer was not a `2xx` or a `3xx`. *Answered slowly*: all steps together took longer than
+  `APIOME_PROBE_SLOW_SECONDS`. Otherwise *answered in time*.
+- **No reading is never "reachable".** The panels read the last two minutes only. A probe that stopped,
+  or that cannot report, leaves a gap.
+- **When the proxy is down, the report cannot arrive either:** it goes through the same proxy. The probe
+  keeps what it could not send, at most a day of it, and sends it with its own times when the API
+  answers again. The dashboard shows no reading during the outage, and *failed* for those minutes
+  afterwards.
+
+| Metric | Labels | What it is |
+| --- | --- | --- |
+| `apiome_outside_probe_level` | `address` | `0` answered in time, `1` answered slowly, `2` failed |
+| `apiome_outside_probe_step_seconds` | `address`, `step` | Where the time of an answered request went: `lookup` (finding the address of the name), `connect`, `handshake` (the secure handshake, certificate checked) and `wait` (from the request sent to the first byte). A failed request has none |
+
+They have no `job` and no `up`: nothing collects them. A reading's time is the probe's, so keep that
+machine's clock right: REST leaves out a reading more than a day old or more than two minutes ahead
+of its own clock, and counts it as `refused` in its answer.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `APIOME_PROBE_TOKEN` | unset | The token the probe reports with, at least 32 characters. Unset: the route answers `503` and nothing is recorded. REST does not start with a shorter one, or with one that is also `INTERNAL_SERVICE_TOKEN`, `ADMIN_PASSWORD` or `MONITOR_PASSWORD` |
+| `APIOME_PROBE_SLOW_SECONDS` | `1` | An address that took longer than this to answer, in seconds, answered slowly. Up to 30 |
+
+What it adds: at most 30 series, and six requests a minute that any visitor could make.
+
 ### How much disk it takes
 
 Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
@@ -1963,15 +2005,17 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `certificates` | table | Days left of each hostname's certificate, the soonest to end first, by its last reading in the day before the end of the range. Negative once it has expired |
 | `proxy_refusals` | series | Requests per minute answered `404` by the proxy itself (an internal path), and every `413` and `429`, whether the proxy or a service gave it |
 | `alerts_firing` | series | Each [alert rule](#the-alert-rules): `0` quiet, `1` warning (its limit is crossed), `2` firing; `null` when it could not be read. Each time shows the worst since the one before |
+| `outside_reachable` | series | For `app`, `browse`, `api`, `mcp`, `mock` and `docs`, as [the outside probe](#the-outside-probe) found them: `0` answered in time, `1` answered slowly, `2` failed; `null` when the probe reported nothing in the two minutes before. Each time shows the worst since the one before |
+| `outside_first_byte_steps` | series | The time to the first byte from outside, in milliseconds, as a stack of its steps: name lookup, connect, secure handshake and waiting for Apiome. The average over the addresses that answered |
 | `track_record` | table | Of the last 90 days: time on target in percent, incidents, the median time until one was noticed and until things were back to normal, deploys, and deploys that needed a fix |
 | `days_on_target` | table | Today and the 89 days before it (UTC), one row a day: `state` is `on_target`, `off_target` or `none` (nothing read), with the minutes off target, the incidents and the longest one's minutes |
 | `deploys_per_week` | table | This week and the 12 before it, from Monday (UTC): deploys, and how many needed a fix |
 | `incidents` | table | The [incidents](./incidents.mdx) of the last 90 days, newest first, with the three lines written on each. `ok` without rows when there was none |
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
-disks) returns the eight with the highest peaks; the container panels return every container. The
-panels of the outside probe are added with the collector that feeds them. The dashboard does not draw
-`imports_by_outcome`, `mcp_questions`, `track_record`, `days_on_target`, `deploys_per_week` and `incidents` yet: the API answers them.
+disks) returns the eight with the highest peaks; the container panels return every container. The dashboard does not draw
+`imports_by_outcome`, `mcp_questions`, `outside_reachable`, `outside_first_byte_steps`, `track_record`,
+`days_on_target`, `deploys_per_week` and `incidents` yet: the API answers them.
 
 The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
 without it they are `unavailable`. `alerts_firing` works without it, for the last 24 hours of the range.

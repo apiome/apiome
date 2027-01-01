@@ -125,6 +125,35 @@ class SeedMetricsTest(unittest.TestCase):
         self.assertFalse(stopped & set(self.one("apiome_mock_streams_open")["timestamps"]))
         self.assertTrue(stopped <= set(self.one("up", job="rest")["timestamps"]))
 
+    def test_the_outside_probe_reported_once_a_minute_for_each_address(self) -> None:
+        history = seed_metrics.History(END, 12.0, 15)
+        lines = [json.loads(line) for line in seed_metrics.outside_probe(history)]
+        levels = {line["metric"]["address"]: line for line in lines if line["metric"]["__name__"] == "apiome_outside_probe_level"}
+        self.assertEqual(list(levels), ["app", "browse", "api", "mcp", "mock", "docs"])
+        for address, line in levels.items():
+            # As REST writes them: the address and nothing else, and never a job a collector would add.
+            self.assertEqual(set(line["metric"]), {"__name__", "address"})
+            gaps = {b - a for a, b in zip(line["timestamps"], line["timestamps"][1:])}
+            # A minute apart, but for the 8 hours the metrics database was stopped.
+            self.assertEqual(gaps, {60_000, 8 * 3600_000 + 60_000}, address)
+            self.assertLessEqual(set(line["values"]), {0, 1, 2})
+        self.assertEqual(set(levels["docs"]["values"]), {0})
+        self.assertEqual(set(levels["api"]["values"]), {0, 1, 2}, "the API was slow, then failed, in the incident")
+        self.assertEqual(levels["mock"]["values"].count(2), 180, "the mock was stopped for 3 hours")
+        self.assertEqual(levels["browse"]["values"].count(2), 4)
+
+    def test_a_failed_request_has_no_time_to_a_first_byte(self) -> None:
+        failed = {
+            at for at, value in zip(self.one("apiome_outside_probe_level", address="api")["timestamps"],
+                                    self.one("apiome_outside_probe_level", address="api")["values"]) if value == 2
+        }
+        self.assertTrue(failed)
+        steps = [line for line in self.by_name["apiome_outside_probe_step_seconds"] if line["metric"]["address"] == "api"]
+        self.assertEqual([line["metric"]["step"] for line in steps], ["lookup", "connect", "handshake", "wait"])
+        for line in steps:
+            self.assertFalse(failed & set(line["timestamps"]), line["metric"])
+            self.assertTrue(all(0 < value < 5 for value in line["values"]), "seconds, not milliseconds")
+
     def test_the_last_incident_is_slow_and_failing(self) -> None:
         history = seed_metrics.History(END, 12.0, INTERVAL)
         worst = max(range(history.count), key=lambda i: history.incident[i])

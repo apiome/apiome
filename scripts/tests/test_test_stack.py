@@ -245,6 +245,64 @@ class TestStackScriptTest(unittest.TestCase):
         self.assertIn("  worker: stopped", result.stdout)
         self.assertIn("  scheduler: stopped", result.stdout)
 
+    def test_the_probe_needs_the_metrics_database(self) -> None:
+        result = self.run_script("up", "--with", "probe", APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("--with probe needs metrics too", result.stderr)
+        self.assert_no_state()
+
+    def test_the_probe_asks_only_the_services_that_run_each_through_a_port_of_the_proxy(self) -> None:
+        source = SCRIPT.read_text()
+        function = source[source.index("probe_addresses() {") :].split("\n}\n")[0] + "\n}\n"
+        ports = "PROBE_PORT=3900 UI_PORT=3000 BROWSE_PORT=3001 REST_PORT=8000 MCP_PORT=8765 MOCK_PORT=8775"
+        for options, expected in (
+            ("metrics,probe", "app 3900 3000 /login\napi 3902 8000 /livez\n"),
+            (
+                "browse,mock,mcp,metrics,probe",
+                "app 3900 3000 /login\nbrowse 3901 3001 /\napi 3902 8000 /livez\nmcp 3903 8765 /health\nmock 3904 8775 /health\n",
+            ),
+        ):
+            result = subprocess.run(
+                ["bash", "-c", f'{function}{ports}; WITH="$1"; probe_addresses', "test", options],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(result.stdout, expected, options)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_each_port_of_the_stand_in_proxy_is_checked_before_creating_anything(self) -> None:
+        if any((ROOT / ".test-stack").glob("*/ui.pid")):
+            self.skipTest("a test stack runs from this checkout; up refuses a second one before the port check")
+        self.stub("uv")
+        self.stub("victoria-metrics-prod")
+        # The first port is the app's, the third the API's: both are always asked.
+        for offset in (0, 2):
+            with self.subTest(offset), socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen()
+                port = listener.getsockname()[1]
+                result = self.run_script(
+                    "up",
+                    "--with",
+                    "metrics,probe",
+                    APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres",
+                    APIOME_TEST_STACK_PROBE_PORT=str(port - offset),
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"port {port} is in use", result.stderr)
+                self.assertIn("APIOME_TEST_STACK_PROBE_PORT", result.stderr)
+                self.assert_no_state()
+
+    def test_status_names_the_proxy_and_the_probe(self) -> None:
+        state = ROOT / ".test-stack" / self.name
+        state.mkdir(parents=True)
+        (state / "stack.env").write_text("BACKEND=postgres\nDB_NAME=x\nWITH=metrics,probe\nPROBE_PORT=1\nMETRICS_PORT=1\n")
+        result = self.run_script("status")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("  proxy: stopped", result.stdout)
+        self.assertIn("  probe: stopped", result.stdout)
+
     @unittest.skipUnless(NODE, "needs node")
     def test_names_uv_when_it_is_missing(self) -> None:
         result = self.run_script("up", APIOME_TEST_STACK_PG_URL="postgresql://postgres@127.0.0.1:1/postgres")
