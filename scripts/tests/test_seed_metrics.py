@@ -59,7 +59,7 @@ class SeedMetricsTest(unittest.TestCase):
 
     def test_every_metric_a_panel_reads_is_seeded(self) -> None:
         source = PANELS.read_text()
-        read = set(re.findall(r"\bapiome_[a-z0-9_]+", source))
+        read = set(re.findall(r"\b(?:apiome|container|machine|node|caddy)_[a-z0-9_]+(?=[\[{])", source))
         self.assertTrue(read)
         self.assertLessEqual(read, set(self.by_name), "a panel reads a metric the seed does not write")
         self.assertIn("up", self.by_name)

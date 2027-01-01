@@ -78,10 +78,11 @@ verified the restore — and grades it `pass` / `warn` / `fail` against these ta
 
 **Not in any backup:** the encryption keys (§3.6); stored documents kept in a bucket or a directory
 (§3.7); and cluster-wide objects — roles, role passwords, tablespaces — and other
-databases on the same server. In the Docker Compose deployment there are four roles: the
+databases on the same server. In the Docker Compose deployment there are five roles: the
 `POSTGRES_USER` the Postgres container creates on first start, so a new container recreates it;
-`apiome_browse_ro`, the read-only role of Browse, which migration V510 creates; and `apiome_mcp` and
-`apiome_mock`, the roles of those services, which migration V517 creates (§4.3, step 3). On
+`apiome_browse_ro`, the read-only role of Browse, which migration V510 creates; `apiome_mcp` and
+`apiome_mock`, the roles of those services, which migration V517 creates (§4.3, step 3); and
+`apiome_metrics`, the role of the metrics collector, which migration V523 creates. On
 a managed or shared server, keep the role definitions yourself, for example
 `pg_dumpall --globals-only --no-role-passwords > globals.sql` after every role change, stored with
 your infrastructure code.
@@ -438,6 +439,8 @@ the instant you chose, compare with a replay from before it started.
    \password apiome_mock
    ALTER ROLE apiome_mock SET statement_timeout = '30s';
    ```
+   The archive grants nothing to `apiome_metrics`, so it can wait until the restore is done: run
+   `apiome-db/scripts/V523__metrics_role_8175.sql`, then give it its password (`PRODUCTION_DEPLOY.md` §4.10).
 4. **Create an empty database and restore** into it:
    ```bash
    createdb apiome_restore

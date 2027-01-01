@@ -1,0 +1,156 @@
+# What the metrics database learns from PostgreSQL (OPS-1.4, #8175). Read by `postgres-exporter` in
+# docker-compose.prod.yml, which runs each query every 30 seconds as the role apiome_metrics (migration
+# V523) and publishes the columns as `<name>_<column>`. Every metric is described in
+# operating-apiome.mdx.
+#
+# Only these queries run: the exporter's own collectors are off, because they publish several thousand
+# series for a schema of this size. Each query fails on its own, so one that cannot run (a table locked by
+# a migration, no pg_stat_statements) leaves the others as they are.
+#
+# Two rules for a query here:
+#   * Statistics only. The role cannot read a table of the schema apiome, and no query may publish
+#     pg_stat_activity.query or a statement's text: both can hold a customer's value.
+#   * Few series. A label is a name from a short list, or the query has a LIMIT.
+#
+# apiome-db/test/metrics-role.test.ts runs every query as the role on a migrated database.
+
+# Connections by the name each service gives its own (application_name). Any other name is `other`.
+apiome_pg_connections:
+  query: |
+    SELECT CASE WHEN application_name ~ '^apiome-[a-z-]{1,40}$' THEN application_name ELSE 'other' END
+             AS application_name,
+           count(*) AS open
+      FROM pg_stat_activity
+     WHERE backend_type = 'client backend'
+     GROUP BY 1
+  metrics:
+    - application_name:
+        usage: LABEL
+        description: The name the service gives its connections
+    - open:
+        usage: GAUGE
+        description: Connections open now
+
+# The configured values the dashboard draws as limit lines.
+apiome_pg_settings:
+  query: |
+    SELECT current_setting('max_connections')::float8 AS max_connections,
+           current_setting('autovacuum_vacuum_scale_factor')::float8 AS vacuum_scale_factor
+  metrics:
+    - max_connections:
+        usage: GAUGE
+        description: The most connections the server accepts
+    - vacuum_scale_factor:
+        usage: GAUGE
+        description: The share of a table's rows that must be dead before it is vacuumed
+
+apiome_pg_sessions:
+  query: |
+    SELECT count(*) FILTER (WHERE wait_event_type = 'Lock') AS waiting_on_lock,
+           coalesce(max(extract(epoch FROM clock_timestamp() - xact_start)), 0)::float8
+             AS longest_transaction_seconds
+      FROM pg_stat_activity
+     WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
+  metrics:
+    - waiting_on_lock:
+        usage: GAUGE
+        description: Sessions waiting for a lock now
+    - longest_transaction_seconds:
+        usage: GAUGE
+        description: How long the oldest open transaction has been open
+
+apiome_pg_cache:
+  query: |
+    SELECT blks_hit AS hit_blocks_total, blks_read AS read_blocks_total
+      FROM pg_stat_database
+     WHERE datname = current_database()
+  metrics:
+    - hit_blocks_total:
+        usage: COUNTER
+        description: Blocks found in PostgreSQL's own cache
+    - read_blocks_total:
+        usage: COUNTER
+        description: Blocks asked of the operating system
+
+apiome_pg_wal:
+  query: |
+    SELECT pg_wal_lsn_diff(
+             CASE WHEN pg_is_in_recovery() THEN pg_last_wal_replay_lsn() ELSE pg_current_wal_lsn() END,
+             '0/0')::float8 AS written_bytes_total
+  metrics:
+    - written_bytes_total:
+        usage: COUNTER
+        description: Bytes of write-ahead log written
+
+# The 20 largest tables and the 20 with the most dead rows; the rest together are `other`. The size is the
+# table with its indexes and its out-of-line values.
+apiome_pg_table:
+  query: |
+    WITH sizes AS (
+      SELECT relname::text AS name, n_dead_tup, n_live_tup,
+             coalesce(pg_total_relation_size(relid), 0) AS bytes
+        FROM pg_stat_user_tables
+    ), ranked AS (
+      SELECT *, row_number() OVER (ORDER BY bytes DESC, name) <= 20
+                OR (n_dead_tup > 0 AND row_number() OVER (ORDER BY n_dead_tup DESC, name) <= 20) AS listed
+        FROM sizes
+    )
+    SELECT CASE WHEN listed THEN name ELSE 'other' END AS table_name,
+           sum(bytes)::float8 AS size_bytes,
+           sum(n_dead_tup)::float8 AS dead_rows,
+           sum(n_live_tup)::float8 AS live_rows
+      FROM ranked
+     GROUP BY 1
+  metrics:
+    - table_name:
+        usage: LABEL
+        description: The table, or other
+    - size_bytes:
+        usage: GAUGE
+        description: Size on disk, with indexes and out-of-line values
+    - dead_rows:
+        usage: GAUGE
+        description: Rows deleted or replaced and not vacuumed yet
+    - live_rows:
+        usage: GAUGE
+        description: Rows in use
+
+# The 50 statements that took the most time since the statistics were last reset. The name is the verb and the
+# first table, both identifiers, never the statement's text: a value cannot be in it. Needs the extension
+# pg_stat_statements (runbook section 4.10).
+apiome_pg_statements:
+  query: |
+    WITH top AS (
+      SELECT queryid, sum(calls) AS calls, sum(total_exec_time) AS ms,
+             regexp_replace(regexp_replace(min(query), '''[^'']*(''|$)|/\*.*?\*/|--[^\n]*', ' ', 'g'),
+                            '\s+', ' ', 'g') AS text
+        FROM pg_stat_statements
+       WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+         AND queryid IS NOT NULL
+       GROUP BY queryid
+       ORDER BY ms DESC, queryid
+       LIMIT 50
+    ), named AS (
+      SELECT *, upper(substring(text FROM '^[\s(]*([A-Za-z]+)')) AS verb FROM top
+    )
+    SELECT queryid::text AS queryid,
+           CASE WHEN verb IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'WITH') THEN
+             concat_ws(' ', verb, left(lower(substring(text FROM
+               '(?i)\m(?:from|into|update|join)\s+(?:only\s+)?(?:"?[a-z_][a-z0-9_]*"?\.)?"?([a-z_][a-z0-9_]*)')), 60))
+           ELSE coalesce(verb, 'OTHER') END AS name,
+           calls::float8 AS calls_total,
+           (ms / 1000)::float8 AS seconds_total
+      FROM named
+  metrics:
+    - queryid:
+        usage: LABEL
+        description: PostgreSQL's id of the statement
+    - name:
+        usage: LABEL
+        description: The statement's verb and first table
+    - calls_total:
+        usage: COUNTER
+        description: Times the statement ran
+    - seconds_total:
+        usage: COUNTER
+        description: Time the statement took

@@ -1,0 +1,49 @@
+---
+slug: infrastructure-metrics
+title: "Apiome 1.1: PostgreSQL, containers, disks and the proxy in the metrics history"
+description: "Connections, locks, costly statements, each container against its limit, disk use, refusals at the proxy and certificate expiry, collected for the operations dashboard."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The metrics history now covers what Apiome runs on: PostgreSQL, the
+containers, the machine's disks, and the proxy with its certificates. (#8175)
+
+{/* truncate */}
+
+### For operators
+
+- **PostgreSQL:** connections by service against the most it accepts, lock waits, the longest open
+  transaction, cache hit ratio, write-ahead log, dead rows and size by table, and the costliest
+  statements.
+- **The machine:** processor and memory of each container against its limit, disk use and network. A
+  container without a limit is measured against the whole machine, and its name says so.
+- **The proxy:** requests refused with `404`, `413` and `429`, and the days left of every hostname's
+  certificate, customers' domains included.
+- **No customer data.** The role that reads PostgreSQL sees its statistics and cannot read a row of any
+  table. A statement is kept as a number and a short name such as `SELECT versions`, never its values.
+- **Private.** The four new containers have no published port. Stopped, each leaves a gap in its own
+  graphs and nothing else.
+- Every metric: [What PostgreSQL, the machine and the proxy publish](/admin/operating-apiome#what-postgresql-the-machine-and-the-proxy-publish).
+
+The Operations page does not draw these yet. Its Database and Machines sections come with later parts
+of 1.1.
+
+### For people building on the API
+
+The [monitor API](/admin/operating-apiome#the-panels) has 14 more panels (OpenAPI 1.808.0, apiome-rest
+1.996.0), in the sections `database`, `machines` and `safety`, and the units `mbs` (megabytes per
+second) and `gb`. The worker and the scheduler now name their PostgreSQL connections `apiome-worker` and
+`apiome-scheduler`; both were `apiome-rest`. Change any script that looks for the old name.
+
+## Upgrading
+
+1. Run the migrations (V523 creates the role `apiome_metrics`), then `dc up -d`, which starts the four
+   collectors, and `dc restart caddy victoriametrics`, which read their changed files.
+2. Give `apiome_metrics` a password, set `APIOME_METRICS_DB_PASSWORD` and create the extension
+   `pg_stat_statements`: the production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10. Until then
+   the PostgreSQL panels have no readings; everything else works.
+
+One of the collectors, `cadvisor`, holds the Docker socket to learn which service a container belongs
+to. It stands on a network of its own without a way out. The runbook says how to leave it off.
+
+apiome-docs 0.755.0, apiome-db 0.348.0.

@@ -763,6 +763,11 @@ def _lost_while_idle(conn: Any) -> bool:
     return False
 
 
+def _application_name() -> str:
+    """The name this process gives its connections, by its role: PostgreSQL then tells them apart."""
+    return f"apiome-{settings.role}" if settings.role in ("worker", "scheduler") else "apiome-rest"
+
+
 def _connection_options(database_url: str) -> Dict[str, Any]:
     """Connection keywords that keep one stuck session from hanging the server.
 
@@ -777,7 +782,7 @@ def _connection_options(database_url: str) -> Dict[str, Any]:
         Keyword arguments for ``psycopg2.connect``.
     """
     kwargs: Dict[str, Any] = {
-        "application_name": "apiome-rest",
+        "application_name": _application_name(),
         "keepalives": 1,
         "keepalives_idle": 30,
         "keepalives_interval": 10,

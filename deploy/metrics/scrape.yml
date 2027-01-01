@@ -12,6 +12,10 @@
 # operating-apiome.mdx. A target that does not answer is `up` 0, and the last error is on the database's
 # /targets page (runbook §4.10). Browse runs only with the `browse` profile; without it, its `up` stays 0.
 #
+# PostgreSQL, the containers, the machine's disks, the proxy and its certificates since #8175: the five jobs at
+# the end. Each keeps only the metrics named in its `metric_relabel_configs`: what a panel does not read is
+# not stored. A metric a new panel needs is added there first.
+#
 # Check this file without starting anything:
 #   victoria-metrics-prod -promscrape.config=deploy/metrics/scrape.yml -promscrape.config.dryRun
 
@@ -58,3 +62,66 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["browse:9464"]
+
+  # PostgreSQL, through the role apiome_metrics and the queries in postgres-queries.yml. Each collection
+  # runs them, so half as often as the rest.
+  - job_name: postgres
+    scrape_interval: 30s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: apiome_pg_.+|pg_up|pg_exporter_last_scrape_error
+        action: keep
+      - regex: server
+        action: labeldrop
+
+  # Processor, memory and network of each container, and the size of the machine. A container is told by its
+  # Compose project, service and name: its id and image change at each deploy, and would start new series.
+  - job_name: cadvisor
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_(cpu_usage_seconds_total|spec_cpu_(quota|period)|memory_working_set_bytes|spec_memory_limit_bytes|network_(receive|transmit)_bytes_total)|machine_(cpu_cores|memory_bytes)
+        action: keep
+      # Containers of no Compose service, and the whole machine as a container.
+      - source_labels: [__name__, container_label_com_docker_compose_service]
+        regex: container_[^;]+;
+        action: drop
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - source_labels: [container_label_com_docker_compose_project]
+        target_label: project
+      - regex: id|image|container_label_.+|boot_id|machine_id|system_uuid
+        action: labeldrop
+
+  # The machine's disks: real devices only, not memory, the boot partition or a container's layers.
+  - job_name: node
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["node-exporter:9100"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: node_filesystem_(size|avail)_bytes
+        action: keep
+
+  # The proxy: requests by status. Caddy counts one it refused itself in `request_duration` only, and one a
+  # service answered in `response_duration` too; the difference is what the proxy refused. Port 9180 is not
+  # public.
+  - job_name: caddy
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["caddy:9180"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: caddy_http_(request|response)_duration_seconds_count
+        action: keep
+
+  # When each certificate the proxy holds expires, customers' domains included (certificate_exporter.py).
+  - job_name: certificates
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["certificate-exporter:9466"]

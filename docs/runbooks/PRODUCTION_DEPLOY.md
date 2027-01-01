@@ -56,7 +56,10 @@ container, set `APIOME_REST_ROLE=all` and leave the other two stopped.
 container of its own next to another proxy. Both are in §4.8.
 
 **`victoriametrics`**, the metrics database, is not in the picture either: it reads every service's metrics each
-15 seconds and keeps the history for the operations dashboard. It has no port and nothing depends on it (§4.10).
+15 seconds and keeps the history for the operations dashboard. Four small collectors stand beside it and read what
+no service publishes: **`postgres-exporter`** (PostgreSQL), **`cadvisor`** (the containers), **`node-exporter`** (the
+machine's disks) and **`certificate-exporter`** (when each certificate expires). None of the five has a port and
+nothing depends on them (§4.10).
 
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by
 Caddy over the internal compose network; Postgres is internal-only. The overlay's header comment
@@ -665,6 +668,7 @@ for 30 days is 172,800 samples, so:
 | 1 | 190 KB | 380 KB |
 | About 1,050: the database itself and `up` for each service (this release, before #8173) | 200 MB | 400 MB |
 | 10,000: an estimate once every service publishes its metrics (one REST replica that has answered 300 routes publishes about 5,000) | 1.9 GB | 3.8 GB |
+| At most about 500: PostgreSQL, 16 containers, the disks, the proxy and the certificates, an estimate from what is kept of each (#8175). PostgreSQL's are collected every 30 seconds, so they take half | 95 MB | 190 MB |
 
 The index adds about 1%. Measure your own after a day of running:
 
@@ -676,8 +680,9 @@ dc exec victoriametrics du -sh /storage
 
 Multiply the series by 190 KB for a month.
 
-**Check it.** All seven services are listed, with `up` 1 for each that publishes metrics, and the last error for each that
-does not:
+**Check it.** The seven services, the metrics database itself and five collections of §4.10's second half (`postgres`,
+`cadvisor`, `node`, `caddy`, `certificates`) are listed, with `up` 1 for each that answers, and the last error for each
+that does not. `browse` is 0 without its profile:
 
 ```bash
 dc ps victoriametrics                                   # healthy
@@ -697,6 +702,85 @@ run `dc restart victoriametrics`. To check the file first, run
 
 **Start again from nothing.** `dc stop victoriametrics`, `dc rm -f victoriametrics`, then
 `docker volume rm <project>_apiome_metrics_data` (`docker volume ls` names it) and `dc up -d victoriametrics`.
+
+#### What the metrics database reads from PostgreSQL and the machine
+
+The **Database** and **Machines and storage** panels, and two of the **Safety net**, are fed by these (OPS-1.4, #8175):
+
+| Collection | Read from | What it gives |
+| --- | --- | --- |
+| `postgres`, every 30 s | `postgres-exporter`, with the queries of [`deploy/metrics/postgres-queries.yml`](../../deploy/metrics/postgres-queries.yml) | Connections by service against `max_connections`, lock waits, the longest open transaction, the cache hit ratio, the write-ahead log, size and dead rows of the largest tables, and the 50 costliest statements |
+| `cadvisor` | `cadvisor` | Processor and memory of each container with its limit, the size of the machine, and network traffic |
+| `node` | `node-exporter` | Size and free space of each disk |
+| `caddy` | Caddy itself, on port `9180`, which is not published | Requests by status: what the proxy refused with `404`, `413` and `429` |
+| `certificates` | `certificate-exporter`, from Caddy's volume | When the certificate of each hostname expires, customers' domains included |
+
+All but PostgreSQL's start working with `dc up -d`. PostgreSQL's need a role, once per database server.
+
+**1. Give the role its password.** Migration V523 creates `apiome_metrics`. It is a member of `pg_monitor`, so it reads
+PostgreSQL's statistics, and it has no right on the `apiome` schema, so it can read no row of any table. It is
+read-only and holds at most 3 connections. Generate the password with `openssl rand -hex 24`, keep it in the secret
+manager, and open `psql` as the owner:
+
+```bash
+dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+ALTER ROLE apiome_metrics LOGIN;
+\password apiome_metrics
+-- The costliest statements. Without it, only that panel stays empty.
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+```
+
+**2. Set it in `.env`** and recreate the collector:
+
+```env
+APIOME_METRICS_DB_PASSWORD=<the password of apiome_metrics>
+```
+
+```bash
+dc up -d postgres-exporter
+```
+
+Without the password the collector runs, cannot sign in, and the Database panels say there are no readings. It never
+signs in as the owner instead.
+
+**3. Check it.** After a minute, the first prints `1`; the second, in `psql`, is refused with `permission denied for
+schema apiome`:
+
+```bash
+dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=pg_up' && echo
+```
+
+```sql
+SET ROLE apiome_metrics;
+SELECT count(*) FROM apiome.users;
+RESET ROLE;
+```
+
+What to know about them:
+
+- **`pg_monitor` shows the text of running statements**, which can hold a value somebody typed. No query of the
+  collector reads that text. From `pg_stat_statements` it takes the statement's number and a short name, its verb and
+  first table, such as `SELECT versions`; never a parameter. Keep the password as you keep the others.
+- **`cadvisor` holds the Docker socket**, which is as good as root on the machine. It needs it to tell which service a
+  container belongs to. `node-exporter` sees the machine's files read-only, and `certificate-exporter` the volume with
+  Caddy's private keys, of which it opens the certificates only. So these three are on a network of their own,
+  `apiome-metrics`, which has no way out and which only the metrics database shares. Don't add a service to it, and
+  don't publish a port.
+- **Not wanted on your machine?** `dc stop cadvisor` (or any of the four) leaves a gap in its own panels and nothing
+  else.
+- **Docker's data somewhere else?** When `docker info -f '{{.DockerRootDir}}'` is not `/var/lib/docker`, mount that
+  directory in `cadvisor` in place of it, at the same path.
+- **Which limit.** A container with `mem_limit` or `cpus` is drawn against it. One without is drawn against the whole
+  machine, and its name says `(of the machine)`.
+- **Only Caddy's certificates.** Those of a host that runs nginx, or of a CDN, are not listed. A hostname that left
+  stays until Caddy deletes its certificate from the volume.
+
+**Change what is read.** A new number from PostgreSQL goes into `postgres-queries.yml`, then
+`dc restart postgres-exporter`. From the others, `deploy/metrics/scrape.yml` stores only the metrics it names: add it
+there, then `dc restart victoriametrics`.
 
 ### 4.11 The timeline: deploys and notes
 
@@ -809,7 +893,9 @@ stop its automatic update before you migrate. Run its check when everything is u
 
 The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8). So does the first
 that applies V517: give the roles of MCP and the mock their passwords (§4.9). Until then both work as before, with a
-warning in their log at each start.
+warning in their log at each start. And the first that applies V523: give `apiome_metrics` its password (§4.10). Until
+then the dashboard has no PostgreSQL numbers. That upgrade also changes `deploy/Caddyfile` and `deploy/metrics/scrape.yml`,
+which running containers do not pick up by themselves: run `dc restart caddy victoriametrics` after `dc up -d`.
 
 Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's environment file sets
 `NEXT_PUBLIC_REST_API_BASE_URL`: Browse exits at start without it (#7608). A host that runs
@@ -961,11 +1047,17 @@ services:
     environment:
       DATABASE_URL: postgresql://apiome_browse_ro:PASS@your-db.example.com:5432/apiome
     depends_on: !override []
+  postgres-exporter:              # §4.10; the password stays in .env
+    environment:
+      DATA_SOURCE_URI: your-db.example.com:5432/apiome?sslmode=require&application_name=apiome-metrics
 ```
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.managed.yml up -d
 ```
+
+When `migrate` warns that `apiome_metrics is not in pg_monitor`, run the `GRANT` it prints as the provider's administrator.
+For the costliest statements, turn on `pg_stat_statements` in the provider's settings.
 
 Run the gated migration (§4.4) and backups (§6) against the managed host the same way — the
 `migrate` / `backup` services read the same `POSTGRES_*` connection settings. Use the provider's
@@ -988,6 +1080,7 @@ point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BAC
 | Check the encryption keys | `dc --profile ops run --rm --entrypoint node backup dist/cli.js backup keys` |
 | Bootstrap tenant/user/key | `dc --profile migrate run --rm migrate tenants create …` |
 | Metrics database: what it reads | `dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=up'` |
+| Metrics database: PostgreSQL's numbers arrive (`1`) | `dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=pg_up'` |
 | Tail logs | `dc logs -f rest` |
 | Tear down (keep data) | `dc down` |
 

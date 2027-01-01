@@ -45,6 +45,8 @@ ENV = {
     "ACME_EMAIL": "ops@example.test",
 }
 MIB = 1024 * 1024
+#: Where the proxy serves its own metrics (OPS-1.4, #8175): a port the Compose file never publishes.
+METRICS_ADDRESS = ":9180"
 TOKEN_HEADER = "X-Internal-Service-Token"
 #: The body timeout the tests run with, in seconds; streams below last longer than this.
 TEST_BODY_TIMEOUT = 2
@@ -122,7 +124,7 @@ class Stub(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             return
         body = str(received).encode()
-        self.send_response(200)
+        self.send_response(next((code for code in (404, 429) if self.path == f"/answers/{code}"), 200))
         self.send_header("Content-Length", str(len(body)))
         for name in ("For", "Host", "Proto"):
             self.send_header(f"Seen-{name}", self.headers.get(f"X-Forwarded-{name}", ""))
@@ -176,7 +178,14 @@ class Proxy:
         tls_site.pop("tls_connection_policies", None)
         tls_site["automatic_https"] = {"disable": True}
         tls_site["read_timeout"] = TEST_BODY_TIMEOUT * 1_000_000_000
+        # The metrics page (#8175), moved to a free port; the self-hosted Pact Broker's file has none.
+        metrics_site = next((s for s in servers.values() if METRICS_ADDRESS in s["listen"]), None)
         config["apps"]["http"]["servers"] = {"site": tls_site}
+        if metrics_site:
+            self.metrics_port = free_port()
+            metrics_site["listen"] = [f"127.0.0.1:{self.metrics_port}"]
+            metrics_site["automatic_https"] = {"disable": True}
+            config["apps"]["http"]["servers"]["metrics"] = metrics_site
         for node in walk(tls_site):
             if node.get("handler") == "reverse_proxy":
                 node["upstreams"] = [{"dial": f"127.0.0.1:{self.stub.server_port}"}]
@@ -328,7 +337,14 @@ class LimitTests(CaddyCase):
 
 
 class HeaderTests(CaddyCase):
-    """HSTS on customers' own hostnames."""
+    """HSTS on customers' own hostnames, and the headers of a refusal."""
+
+    def test_a_hidden_path_answers_with_the_security_headers_and_does_not_name_the_proxy(self) -> None:
+        for host, path in ((API, "/v1/internal/x"), (MOCK, "/__sandbox__")):
+            headers = self.proxy.request(host, path)[1]
+            self.assertIn("preload", headers.get("Strict-Transport-Security", ""), host)
+            self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff", host)
+            self.assertNotIn("Server", headers, host)
 
     def test_a_custom_domain_is_not_bound_beyond_its_own_hostname(self) -> None:
         source = (ROOT / "apiome-rest" / "src" / "app" / "slate_domains.py").read_text()
@@ -355,6 +371,53 @@ class BrowseTests(CaddyCase):
             os.environ.pop("DEPLOY_BROWSE_DOMAIN", None)  # the workflow sets it
             hosts = [host for node in walk(adapt(CADDYFILE)) for host in node.get("host", []) if "browse" in host]
         self.assertEqual(hosts, ["browse.localhost"])
+
+
+class MetricsTests(CaddyCase):
+    """The proxy's own numbers (OPS-1.4, #8175)."""
+
+    def page(self, path: str = "/metrics") -> tuple[int, str]:
+        """Status and text of a path on the metrics port."""
+        connection = http.client.HTTPConnection("127.0.0.1", self.proxy.metrics_port, timeout=10)
+        self.addCleanup(connection.close)
+        connection.request("GET", path)
+        response = connection.getresponse()
+        return response.status, response.read().decode()
+
+    def counted(self, which: str, code: str) -> float:
+        """Requests with a status: every one (``request``), or the ones a service answered (``response``)."""
+        pattern = rf'^caddy_http_{which}_duration_seconds_count\{{code="{code}",.*\}} (\S+)$'
+        return sum(float(value) for value in re.findall(pattern, self.page()[1], re.M))
+
+    def refusals(self) -> list[float]:
+        """What the dashboard draws (``monitor_panels.py``): 404s the proxy raised, then every 413 and 429."""
+        own = self.counted("request", "404") - self.counted("response", "404")
+        return [own, self.counted("request", "413"), self.counted("request", "429")]
+
+    def test_each_refusal_is_counted_and_told_from_a_services_own_404(self) -> None:
+        before = self.refusals()
+        self.assertEqual(self.proxy.request(API, "/v1/internal/x")[0], 404)
+        self.assertEqual(self.proxy.request(MOCK, "/__sandbox__/x")[0], 404)
+        self.assertEqual(self.proxy.request(MCP, "/mcp", "POST", b"x" * (5 * MIB))[0], 413)
+        for _ in range(3):
+            self.assertEqual(self.proxy.request(MOCK, "/answers/429")[0], 429)
+        for _ in range(4):
+            self.assertEqual(self.proxy.request(API, "/answers/404")[0], 404)
+        self.assertEqual([after - was for after, was in zip(self.refusals(), before)], [2, 1, 3])
+
+    def test_the_page_names_no_hostname_and_serves_nothing_else(self) -> None:
+        self.proxy.request(CUSTOM, "/")
+        status, text = self.page()
+        self.assertEqual(status, 200)
+        for host in (API, CUSTOM):
+            self.assertNotIn(host, text)
+        self.assertEqual(self.page("/config/")[0], 404)
+
+    def test_no_public_hostname_answers_with_it(self) -> None:
+        for host in (API, MCP, MOCK, STUDIO, BROWSE, CUSTOM):
+            self.assertNotIn(b"caddy_http", self.proxy.request(host, "/metrics")[2], host)
+        ports = re.search(r"^  caddy:\n.*?^    ports:\n(.*?)^    \w", (ROOT / "docker-compose.prod.yml").read_text(), re.S | re.M)
+        self.assertNotIn(METRICS_ADDRESS[1:], ports[1])
 
 
 class PactBrokerTests(CaddyCase):

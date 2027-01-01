@@ -10,7 +10,9 @@ production collects), under the names and labels the services really publish
 * requests of REST by route, method and status class as a histogram, and of the UI, Browse, MCP
   and the mock; requests in flight; SQL statements per request; open streams; sign-ins;
 * the job queue by kind, worker slots, jobs finished, schedule lag, import and export failures;
-* ``up`` for each of the seven services.
+* PostgreSQL's statistics, the containers' processor, memory and network, the disks, the proxy's answers
+  and the certificates it holds, as the collectors of OPS-1.4 (#8175) publish them;
+* ``up`` for each of the seven services and the five collectors.
 
 It is the same history every time for a given end time (no randomness but a fixed seed), and it
 has things to look at:
@@ -58,6 +60,11 @@ SERVICES = {
     "mock": "mock:9464",
     "studio": "studio:9464",
     "browse": "browse:9464",
+    "postgres": "postgres-exporter:9187",
+    "cadvisor": "cadvisor:8080",
+    "node": "node-exporter:9100",
+    "caddy": "caddy:9180",
+    "certificates": "certificate-exporter:9466",
 }
 
 # (route, method, share of the service's requests, median seconds, 4xx share, 5xx weight in an incident)
@@ -125,6 +132,74 @@ FAILURES = (
     ("export", "TARGET_REJECTED", "github", 0.001),
     ("export", "TIMEOUT", "s3", 0.0005),
 )
+
+GIB = 1024**3
+#: Connection name -> connections when calm, and how many more in an incident.
+PG_CONNECTIONS = {
+    "apiome-rest": (15, 30),
+    "apiome-worker": (6, 12),
+    "apiome-scheduler": (2, 0),
+    "apiome-mcp-catalog": (3, 2),
+    "apiome-mcp-agent": (2, 3),
+    "apiome-mock": (3, 2),
+    "apiome-ui": (3, 4),
+    "apiome-browse": (2, 1),
+    "other": (1, 0),
+}
+#: (query id, name, milliseconds of database time a second when calm, more in an incident, calls a second)
+PG_STATEMENTS = (
+    ("-7036512490216634781", "SELECT versions", 92.0, 260.0, 41.0),
+    ("2268713904417715532", "SELECT class_properties", 71.0, 640.0, 18.0),
+    ("5590022138467200913", "SELECT projects", 48.0, 60.0, 66.0),
+    ("-1184203377526189004", "UPDATE job", 33.0, 410.0, 9.0),
+    ("810446302975521876", "INSERT agent_invocations", 21.0, 15.0, 12.0),
+    ("3920817765402219958", "WITH job", 14.0, 120.0, 4.0),
+)
+#: (table, gigabytes now, gigabytes a day, rows in use, hours between two vacuums, most dead rows in percent)
+PG_TABLES = (
+    ("document_blobs", 24.0, 0.15, 410_000, 40.0, 4.0),
+    ("agent_invocations", 11.0, 0.07, 9_200_000, 9.0, 19.0),
+    ("version_quality_scores", 4.0, 0.025, 1_300_000, 30.0, 6.0),
+    ("class_properties", 3.1, 0.02, 2_700_000, 26.0, 8.0),
+    ("versions", 1.2, 0.01, 61_000, 19.0, 9.0),
+    ("job", 0.4, 0.0, 48_000, 3.1, 17.0),
+    ("other", 2.3, 0.01, 900_000, 24.0, 5.0),
+)
+#: (Compose service, cores when busy, more in an incident, MiB in use, more in an incident, limits: cores and
+#: MiB, or ``None``). The product's services have no limit, as in docker-compose.prod.yml.
+CONTAINERS = (
+    ("postgres", 1.1, 2.3, 2900, 900, None),
+    ("rest", 0.9, 1.6, 780, 420, None),
+    ("apiome-worker", 0.5, 1.9, 610, 900, None),
+    ("apiome-scheduler", 0.03, 0.0, 190, 0, None),
+    ("mcp", 0.3, 0.2, 260, 40, None),
+    ("mock", 0.15, 0.0, 210, 0, None),
+    ("studio", 0.5, 0.3, 540, 60, None),
+    ("browse", 0.3, 0.1, 380, 20, None),
+    ("caddy", 0.1, 0.1, 60, 20, None),
+    ("victoriametrics", 0.04, 0.03, 190, 40, (0.5, 512)),
+    ("postgres-exporter", 0.005, 0.0, 22, 0, (0.25, 64)),
+    ("cadvisor", 0.03, 0.01, 88, 10, (0.25, 256)),
+)
+MACHINE_CORES, MACHINE_MIB = 8, 16384
+#: (mount point, device, GiB, percent used now, percent a day)
+DISKS = (("/", "/dev/sda2", 200, 71.0, 0.42), ("/mnt/backups", "/dev/sdb1", 500, 38.0, 0.2))
+#: (status, requests a second when calm, more in an incident, the same for the ones the proxy refused itself)
+PROXY_ANSWERS = (
+    ("200", 310.0, -40.0, 0.0, 0.0),
+    ("404", 2.13, 0.5, 0.03, 0.5),
+    ("413", 0.006, 0.0, 0.006, 0.0),
+    ("429", 0.07, 0.1, 0.0, 0.0),
+)
+#: Hostname -> days its certificate has left at the end of the history.
+CERTIFICATES = {
+    "api.example.com": 61,
+    "mcp.example.com": 61,
+    "mock.example.com": 60,
+    "studio.example.com": 61,
+    "browse.example.com": 44,
+    "docs.customer.example": 18,
+}
 
 
 def log_normal_cdf(x: float, median: float, sigma: float) -> float:
@@ -423,6 +498,88 @@ def series(history: History) -> Iterator[bytes]:
             counter("apiome-worker", per_second, per_second * 30),
             worker,
         )
+    yield from infrastructure(h)
+
+
+def infrastructure(h: History) -> Iterator[bytes]:
+    """What the collectors of OPS-1.4 (#8175) publish: PostgreSQL, the containers, the disks, the proxy."""
+    n, noise, day, incident = h.count, h.noise, h.day, h.incident
+    #: Days before the end, for what grows slowly.
+    ago = [(n - 1 - i) * h.interval / DAY for i in range(n)]
+
+    def line(metric: str, job: str, values: Sequence[float], /, **more: str) -> bytes:
+        return h.line({"__name__": metric, "job": job, "instance": SERVICES[job], **more}, values, h.holes(job))
+
+    def total(calm: float, hot: float, unit: float = 1.0) -> List[int]:
+        """A running total of ``calm`` a second through the day and ``hot`` more in an incident."""
+        return [int((a * calm + b * hot) * unit) for a, b in zip(h.calm_total, h.incident_total)]
+
+    for application, (calm, hot) in PG_CONNECTIONS.items():
+        values = [round(calm * (0.5 + 0.5 * day[i]) + hot * incident[i]) for i in range(n)]
+        yield line("apiome_pg_connections_open", "postgres", values, application_name=application)
+    yield line("apiome_pg_settings_max_connections", "postgres", [100] * n)
+    yield line("apiome_pg_settings_vacuum_scale_factor", "postgres", [0.2] * n)
+    yield line(
+        "apiome_pg_sessions_waiting_on_lock",
+        "postgres",
+        [round(max(0.0, 0.3 + 0.6 * noise[3][i] + 13 * incident[i])) for i in range(n)],
+    )
+    yield line(
+        "apiome_pg_sessions_longest_transaction_seconds",
+        "postgres",
+        [round(max(0.2, 3 + 3 * noise[4][i] + 150 * incident[i]), 1) for i in range(n)],
+    )
+    yield line("apiome_pg_cache_hit_blocks_total", "postgres", total(41000, 30000))
+    yield line("apiome_pg_cache_read_blocks_total", "postgres", total(240, 3600))
+    yield line("apiome_pg_wal_written_bytes_total", "postgres", total(1.9, 7.5, 1024**2))
+    for queryid, name, calm, hot, calls in PG_STATEMENTS:
+        seconds = [round((a * calm + b * hot) / 1000, 3) for a, b in zip(h.calm_total, h.incident_total)]
+        yield line("apiome_pg_statements_seconds_total", "postgres", seconds, queryid=queryid, name=name)
+        yield line("apiome_pg_statements_calls_total", "postgres", total(calls, 0), queryid=queryid, name=name)
+    for table, size, growth, rows, hours, worst in PG_TABLES:
+        period = hours * HOUR
+        dead = [round(rows * worst / 100 * ((h.start + i * h.interval) % period) / period) for i in range(n)]
+        sizes = [round((size - growth * ago[i]) * GIB) for i in range(n)]
+        yield line("apiome_pg_table_size_bytes", "postgres", sizes, table_name=table)
+        yield line("apiome_pg_table_dead_rows", "postgres", dead, table_name=table)
+        yield line("apiome_pg_table_live_rows", "postgres", [rows] * n, table_name=table)
+
+    for number, (service, cores, hot_cores, mib, hot_mib, limits) in enumerate(CONTAINERS):
+        common = {"project": "apiome", "service": service, "name": f"apiome-{service}-1"}
+        cpu = [round(a * cores + b * hot_cores, 2) for a, b in zip(h.calm_total, h.incident_total)]
+        wobble = noise[number % 8]
+        memory = [round((mib * (1 + 0.06 * wobble[i]) + hot_mib * incident[i]) * 1024**2) for i in range(n)]
+        yield line("container_cpu_usage_seconds_total", "cadvisor", cpu, cpu="total", **common)
+        yield line("container_memory_working_set_bytes", "cadvisor", memory, **common)
+        # As cAdvisor: a container without a limit has no processor quota, and a memory limit of 0.
+        if limits:
+            yield line("container_spec_cpu_quota", "cadvisor", [round(limits[0] * 100_000)] * n, **common)
+            yield line("container_spec_cpu_period", "cadvisor", [100_000] * n, **common)
+        limit = limits[1] * 1024**2 if limits else 0
+        yield line("container_spec_memory_limit_bytes", "cadvisor", [limit] * n, **common)
+        if service == "caddy":
+            for way, calm, hot in (("transmit", 14.0, 9.0), ("receive", 3.0, 5.0)):
+                sent = total(calm, hot, 1024**2)
+                yield line(f"container_network_{way}_bytes_total", "cadvisor", sent, interface="eth0", **common)
+    yield line("machine_cpu_cores", "cadvisor", [MACHINE_CORES] * n)
+    yield line("machine_memory_bytes", "cadvisor", [MACHINE_MIB * 1024**2] * n)
+
+    for mountpoint, device, gib, used, growth in DISKS:
+        common = {"mountpoint": mountpoint, "device": device, "fstype": "ext4"}
+        free = [round(gib * GIB * (1 - (used - growth * ago[i]) / 100)) for i in range(n)]
+        yield line("node_filesystem_size_bytes", "node", [gib * GIB] * n, **common)
+        yield line("node_filesystem_avail_bytes", "node", free, **common)
+
+    for code, calm, hot, refused, hot_refused in PROXY_ANSWERS:
+        common = {"handler": "subroute", "code": code, "method": "GET", "server": "srv0"}
+        every, own = total(calm, hot), total(refused, hot_refused)
+        answered = [a - b for a, b in zip(every, own)]
+        yield line("caddy_http_request_duration_seconds_count", "caddy", every, **common)
+        yield line("caddy_http_response_duration_seconds_count", "caddy", answered, **common)
+
+    for hostname, left in CERTIFICATES.items():
+        ends = [h.end + left * DAY] * n
+        yield line("apiome_certificate_expiry_timestamp_seconds", "certificates", ends, hostname=hostname)
 
 
 #: A slow route's requests in its one minute, and the bucket most of them fall in (seconds).

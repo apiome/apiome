@@ -513,6 +513,53 @@ Q_BURN_SIX_HOURS = (
 #: Import and export failures over the whole range.
 Q_IMPORT_EXPORT_FAILURES = "sum by (kind, code, adapter) (increase(apiome_import_export_failures_total[$range])) > 0"
 
+# What the collectors of OPS-1.4 (#8175) read: PostgreSQL's statistics, the containers, the disks, the proxy.
+#: PostgreSQL connections by the name each service gives its own, and the most the server accepts.
+Q_PG_CONNECTIONS = "sum by (application_name) (max_over_time(apiome_pg_connections_open[$window]))"
+Q_PG_CONNECTIONS_MAX = "max(max_over_time(apiome_pg_settings_max_connections[$window]))"
+#: Milliseconds of PostgreSQL's time a second, by statement.
+Q_PG_STATEMENT_TIME = "1000 * sum by (queryid, name) (rate(apiome_pg_statements_seconds_total[$window]))"
+#: Rows deleted or replaced and not vacuumed, in percent of the rows in use, for tables of 1,000 rows or
+#: more (two dead rows of four say nothing), and the percentage at which PostgreSQL vacuums a table.
+Q_PG_DEAD_ROWS = (
+    '100 * max by (table_name) (avg_over_time(apiome_pg_table_dead_rows{table_name!="other"}[$window])) '
+    '/ (max by (table_name) (avg_over_time(apiome_pg_table_live_rows{table_name!="other"}[$window])) >= 1000)'
+)
+Q_PG_VACUUM_AT = "100 * max(max_over_time(apiome_pg_settings_vacuum_scale_factor[$window]))"
+#: Gigabytes on disk, by table.
+Q_PG_TABLE_SIZES = "max by (table_name) (max_over_time(apiome_pg_table_size_bytes[$window])) / 1073741824"
+#: Each container's processor time in cores and its limit, and the cores of the machine. No limit, no series.
+Q_CONTAINER_CPU = "sum by (project, service) (rate(container_cpu_usage_seconds_total[$window]))"
+Q_CONTAINER_CPU_LIMIT = (
+    "sum by (project, service) (max_over_time(container_spec_cpu_quota[$window]) "
+    "/ max_over_time(container_spec_cpu_period[$window]))"
+)
+Q_MACHINE_CORES = "max(max_over_time(machine_cpu_cores[$window]))"
+#: Each container's memory in bytes and its limit (0: none), and the memory of the machine.
+Q_CONTAINER_MEMORY = "sum by (project, service) (max_over_time(container_memory_working_set_bytes[$window]))"
+Q_CONTAINER_MEMORY_LIMIT = "sum by (project, service) (max_over_time(container_spec_memory_limit_bytes[$window]))"
+Q_MACHINE_MEMORY = "max(max_over_time(machine_memory_bytes[$window]))"
+#: Requests a minute at the proxy by status: every one, and the ones a service answered. Caddy counts a
+#: request it refused itself in the first only.
+Q_PROXY_REQUESTS = "60 * sum by (code) (rate(caddy_http_request_duration_seconds_count[$window]))"
+Q_PROXY_ANSWERED = "60 * sum by (code) (rate(caddy_http_response_duration_seconds_count[$window]))"
+#: Days until each hostname's certificate ends, by its last reading in the day before the end of the range,
+#: whatever the range: the date moves once in two months, and a collector that restarts must not empty the table.
+Q_CERTIFICATE_DAYS = (
+    "(max by (hostname) (last_over_time(apiome_certificate_expiry_timestamp_seconds[1d])) - time()) / 86400"
+)
+
+#: The services that connect to PostgreSQL, by the start of the name they give their connections.
+CONNECTION_SERVICES: Tuple[Tuple[str, str, str], ...] = (
+    ("apiome-rest", "rest", "REST"),
+    ("apiome-worker", "worker", "Worker"),
+    ("apiome-scheduler", "scheduler", "Scheduler"),
+    ("apiome-mcp", "mcp", "MCP"),
+    ("apiome-mock", "mock", "Mock"),
+    ("apiome-ui", "ui", "UI"),
+    ("apiome-browse", "browse", "Browse"),
+)
+
 #: The services, by their job in ``deploy/metrics/scrape.yml``, in the design's order.
 SERVICES: Tuple[Tuple[str, str], ...] = (
     ("studio", "UI"),
@@ -550,13 +597,15 @@ class SeriesQuery:
 
     Attributes:
         expr: The query; ``$window`` is the rate window.
-        by: The label whose value names each series it returns.
+        by: The label whose value identifies each series it returns.
+        named_by: The label that holds each series' name; without it, the value of ``by``.
         id: The series' id when the query returns one series (no ``by``).
         name: That series' name.
     """
 
     expr: str
     by: Optional[str] = None
+    named_by: Optional[str] = None
     id: str = ""
     name: str = ""
 
@@ -571,10 +620,12 @@ class Panel:
         title: The panel's title in the design.
         section: The dashboard section it belongs to.
         unit: The unit of its values, one the chart kit formats (``n``, ``ms``, ``s``, ``pct``,
-            ``perSec``, ``x``) or ``level`` (0 healthy, 1 slow, 2 failing).
+            ``perSec``, ``x``, ``mbs``, ``gb``) or ``level`` (0 healthy, 1 slow, 2 failing).
         chart: How a ``series`` panel is drawn: ``line``, ``stack`` or ``strip``.
         source: ``metrics`` (the metrics database) or ``postgres``.
         limit: A line to draw: its value and its label.
+        limit_query: A line at a value the installation configures: the query that reads it, and its
+            label. The last reading in the range is the line; without one there is no line.
         legend: The series, in order, when they are fixed: ``(id, name)``.
         queries: The queries of a plain ``series`` panel.
         zero_where_read: Apply :func:`_zero_where_read` (counters by a label).
@@ -590,6 +641,7 @@ class Panel:
     chart: str = "line"
     source: str = "metrics"
     limit: Optional[Tuple[float, str]] = None
+    limit_query: Optional[Tuple[str, str]] = None
     legend: Tuple[Tuple[str, str], ...] = ()
     queries: Tuple[SeriesQuery, ...] = ()
     zero_where_read: bool = False
@@ -610,6 +662,8 @@ def _plain_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Li
         result = ctx.range(query.expr, window)
         if query.by:
             found.update(_by_label(result, window, query.by))
+            if query.named_by:
+                names.update({s.labels.get(query.by, ""): s.labels.get(query.named_by, "") for s in result})
         elif result:
             found[query.id] = _grid(window, result[0].points)
     if panel.legend or all(not query.by for query in panel.queries):
@@ -717,6 +771,97 @@ def _collector_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> Lis
     ]
 
 
+def _add(total: Values, values: Values) -> Values:
+    """Two series added up; a time only one of them was read at has that one's value."""
+    return [b if a is None else a if b is None else a + b for a, b in zip(total, values)]
+
+
+def _connection_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """PostgreSQL connections by service; a name no service uses counts as ``Other``."""
+    found: Dict[str, Values] = {key: [None] * window.count for key, _ in panel.legend}
+    for application, values in _by_label(ctx.range(Q_PG_CONNECTIONS, window), window, "application_name").items():
+        service = next(
+            (key for name, key, _ in CONNECTION_SERVICES if application == name or application.startswith(f"{name}-")),
+            "other",
+        )
+        found[service] = _add(found[service], values)
+    return _zero_where_read([(key, name, found[key]) for key, name in panel.legend])
+
+
+def _table_size_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The largest tables in gigabytes, and every other table together as ``Other``."""
+    sizes = _by_label(ctx.range(Q_PG_TABLE_SIZES, window), window, "table_name")
+    other = sizes.pop("other", [None] * window.count)
+    ranked = sorted(sizes, key=lambda table: (-max(_finite(sizes[table]), default=0.0), table))
+    for table in ranked[MAX_DYNAMIC_SERIES - 1 :]:
+        other = _add(other, sizes[table])
+    lines = [(table, table, sizes[table]) for table in ranked[: MAX_DYNAMIC_SERIES - 1]]
+    return lines + [("other", "Other", other)] if lines or _finite(other) else []
+
+
+def _container_lines(
+    ctx: PanelContext, window: TimeWindow, used_query: str, limit_query: str, machine_query: str
+) -> List[Line]:
+    """Each container's use in percent of its limit; without a limit, of the machine, and named so.
+
+    Containers are told by their Compose service. Two projects on the machine with a service of the same
+    name are told by ``project/service``.
+    """
+
+    def by_container(query: str) -> Dict[Tuple[str, str], Values]:
+        return {
+            (s.labels.get("project", ""), s.labels["service"]): _grid(window, s.points)
+            for s in ctx.range(query, window)
+            if s.labels.get("service")
+        }
+
+    empty: Values = [None] * window.count
+    used, limits = by_container(used_query), by_container(limit_query)
+    machine = next((_grid(window, s.points) for s in ctx.range(machine_query, window)), empty)
+    services = [service for _, service in used]
+    lines: List[Line] = []
+    for project, service in sorted(used, key=lambda container: (container[1], container[0])):
+        limit = limits.get((project, service), empty)
+        values = [
+            None if value is None or not (limit[i] or machine[i]) else 100.0 * value / (limit[i] or machine[i])
+            for i, value in enumerate(used[(project, service)])
+        ]
+        key = service if services.count(service) == 1 else f"{project}/{service}"
+        # Named by what it has now: the last reading, and a limit at that time or not.
+        last = max((i for i, value in enumerate(values) if value is not None), default=0)
+        lines.append((key, key if limit[last] else f"{key} (of the machine)", values))
+    return lines
+
+
+def _container_cpu_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """Each container's processor time, in percent of its limit or of the machine."""
+    return _container_lines(ctx, window, Q_CONTAINER_CPU, Q_CONTAINER_CPU_LIMIT, Q_MACHINE_CORES)
+
+
+def _container_memory_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """Each container's memory, in percent of its limit or of the machine."""
+    return _container_lines(ctx, window, Q_CONTAINER_MEMORY, Q_CONTAINER_MEMORY_LIMIT, Q_MACHINE_MEMORY)
+
+
+def _proxy_refusal_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """Requests refused at the proxy per minute, by status; zero at a time it answered others only.
+
+    ``404`` is the proxy's own, for an internal path: the 404s the services answered are taken off.
+    ``413`` and ``429`` are all of them: a body over the limit, and the services' rate limits.
+    """
+    empty: Values = [None] * window.count
+    every = _by_label(ctx.range(Q_PROXY_REQUESTS, window), window, "code")
+    answered = _by_label(ctx.range(Q_PROXY_ANSWERED, window), window, "code").get("404", empty)
+    read = [any(values[i] is not None for values in every.values()) for i in range(window.count)]
+    lines: List[Line] = []
+    for key, name in panel.legend:
+        values = [0.0 if value is None and read[i] else value for i, value in enumerate(every.get(key, empty))]
+        if key == "404":
+            values = [None if value is None else max(0.0, value - (answered[i] or 0.0)) for i, value in enumerate(values)]
+        lines.append((key, name, values))
+    return lines
+
+
 def _service_health_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
     """Each service's level at each time: 0 healthy, 1 slow, 2 failing its target.
 
@@ -757,6 +902,11 @@ def _build_series(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: 
             entry["previous"] = [_tidy(value) for value in before.get(key, [None] * window.count)]
         series.append(entry)
     data: Dict[str, Any] = {"times": window.times_ms(), "series": series}
+    if panel.limit_query:
+        expr, label = panel.limit_query
+        readings = [v for found in ctx.range(expr, window) for v in _finite(_grid(window, found.points))]
+        if readings:
+            data["limit"] = {"value": _tidy(readings[-1]), "label": label}
     return data, any(value is not None for _, _, values in lines for value in values)
 
 
@@ -976,6 +1126,25 @@ def _build_import_export_failures(
                 "cells": {"kind": kind, "code": code, "adapter": adapter, "failures": round(sample.value, 3)},
             }
         )
+    return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
+
+
+#: Rows of the certificates table, the soonest to end first.
+MAX_CERTIFICATE_ROWS = 200
+
+
+def _build_certificates(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """Days left of each certificate the proxy holds at the end of the range, the soonest to end first."""
+    samples = sorted(
+        (s for s in ctx.instant(Q_CERTIFICATE_DAYS, window) if s.labels.get("hostname")),
+        key=lambda s: (s.value, s.labels["hostname"]),
+    )
+    rows = [
+        {"id": s.labels["hostname"], "cells": {"hostname": s.labels["hostname"], "days_left": round(s.value, 2)}}
+        for s in samples[:MAX_CERTIFICATE_ROWS]
+    ]
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
 
 
@@ -1266,7 +1435,162 @@ _PANELS: Tuple[Panel, ...] = (
             ("failures", "Failures", "n"),
         ),
     ),
+    # Database: PostgreSQL
+    Panel(
+        id="connections_by_service",
+        kind="series",
+        title="Connections by service",
+        section="database",
+        chart="stack",
+        limit_query=(Q_PG_CONNECTIONS_MAX, "max_connections"),
+        legend=tuple((key, name) for _, key, name in CONNECTION_SERVICES) + (("other", "Other"),),
+        lines=_connection_lines,
+    ),
+    Panel(
+        id="statement_time",
+        kind="series",
+        title="Time spent by statement",
+        section="database",
+        unit="ms",
+        chart="stack",
+        queries=(SeriesQuery(Q_PG_STATEMENT_TIME, by="queryid", named_by="name"),),
+    ),
+    Panel(
+        id="lock_waits",
+        kind="series",
+        title="Sessions waiting on a lock",
+        section="database",
+        queries=(
+            SeriesQuery(
+                "max(max_over_time(apiome_pg_sessions_waiting_on_lock[$window]))", id="waiting", name="Waiting"
+            ),
+        ),
+    ),
+    Panel(
+        id="cache_hit_ratio",
+        kind="series",
+        title="Cache hit ratio",
+        section="database",
+        unit="pct",
+        queries=(
+            SeriesQuery(
+                "100 * sum(rate(apiome_pg_cache_hit_blocks_total[$window])) "
+                "/ (sum(rate(apiome_pg_cache_hit_blocks_total[$window])) "
+                "+ sum(rate(apiome_pg_cache_read_blocks_total[$window])))",
+                id="hit_ratio",
+                name="Hit ratio",
+            ),
+        ),
+    ),
+    Panel(
+        id="longest_transaction",
+        kind="series",
+        title="Longest open transaction",
+        section="database",
+        unit="s",
+        limit=(120.0, "Warn"),
+        queries=(
+            SeriesQuery(
+                "max(max_over_time(apiome_pg_sessions_longest_transaction_seconds[$window]))",
+                id="longest",
+                name="Longest",
+            ),
+        ),
+    ),
+    Panel(
+        id="write_ahead_log",
+        kind="series",
+        title="Write-ahead log",
+        section="database",
+        unit="mbs",
+        queries=(SeriesQuery("sum(rate(apiome_pg_wal_written_bytes_total[$window])) / 1048576", id="wal", name="WAL"),),
+    ),
+    Panel(
+        id="dead_rows",
+        kind="series",
+        title="Dead rows by table",
+        section="database",
+        unit="pct",
+        limit_query=(Q_PG_VACUUM_AT, "Vacuum"),
+        queries=(SeriesQuery(Q_PG_DEAD_ROWS, by="table_name"),),
+    ),
+    Panel(
+        id="table_sizes",
+        kind="series",
+        title="Size by table",
+        section="database",
+        unit="gb",
+        chart="stack",
+        lines=_table_size_lines,
+    ),
+    # Machines and storage
+    Panel(
+        id="container_cpu",
+        kind="series",
+        title="Processor by container, % of its limit",
+        section="machines",
+        unit="pct",
+        lines=_container_cpu_lines,
+    ),
+    Panel(
+        id="container_memory",
+        kind="series",
+        title="Memory by container, % of its limit",
+        section="machines",
+        unit="pct",
+        lines=_container_memory_lines,
+    ),
+    Panel(
+        id="disk_used",
+        kind="series",
+        title="Disk used",
+        section="machines",
+        unit="pct",
+        queries=(
+            SeriesQuery(
+                "100 * (1 - min by (mountpoint) (min_over_time(node_filesystem_avail_bytes[$window])) "
+                "/ max by (mountpoint) (max_over_time(node_filesystem_size_bytes[$window])))",
+                by="mountpoint",
+            ),
+        ),
+    ),
+    Panel(
+        id="proxy_network",
+        kind="series",
+        title="Network at the proxy",
+        section="machines",
+        unit="mbs",
+        queries=(
+            SeriesQuery(
+                'sum(rate(container_network_transmit_bytes_total{service="caddy"}[$window])) / 1048576',
+                id="out",
+                name="Out",
+            ),
+            SeriesQuery(
+                'sum(rate(container_network_receive_bytes_total{service="caddy"}[$window])) / 1048576',
+                id="in",
+                name="In",
+            ),
+        ),
+    ),
     # Safety net
+    Panel(
+        id="certificates",
+        kind="table",
+        title="Certificate days left",
+        section="safety",
+        build=_build_certificates,
+        columns=(("hostname", "Hostname", "text"), ("days_left", "Days left", "n")),
+    ),
+    Panel(
+        id="proxy_refusals",
+        kind="series",
+        title="Refused at the proxy, per minute",
+        section="safety",
+        chart="stack",
+        legend=(("404", "404 internal path"), ("413", "413 body too large"), ("429", "429 rate limited")),
+        lines=_proxy_refusal_lines,
+    ),
     Panel(
         id="sign_ins",
         kind="series",

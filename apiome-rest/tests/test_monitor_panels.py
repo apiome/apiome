@@ -310,12 +310,41 @@ _PUBLISHED = {
     "apiome_schedule_lag_seconds",
     "apiome_import_export_failures_total",
 }
+#: What the collectors of PostgreSQL, the machine and the proxy publish (#8175).
+_COLLECTED = {
+    "apiome_pg_connections_open",
+    "apiome_pg_settings_max_connections",
+    "apiome_pg_settings_vacuum_scale_factor",
+    "apiome_pg_statements_seconds_total",
+    "apiome_pg_sessions_waiting_on_lock",
+    "apiome_pg_sessions_longest_transaction_seconds",
+    "apiome_pg_cache_hit_blocks_total",
+    "apiome_pg_cache_read_blocks_total",
+    "apiome_pg_wal_written_bytes_total",
+    "apiome_pg_table_dead_rows",
+    "apiome_pg_table_live_rows",
+    "apiome_pg_table_size_bytes",
+    "container_cpu_usage_seconds_total",
+    "container_spec_cpu_quota",
+    "container_spec_cpu_period",
+    "container_memory_working_set_bytes",
+    "container_spec_memory_limit_bytes",
+    "container_network_transmit_bytes_total",
+    "container_network_receive_bytes_total",
+    "machine_cpu_cores",
+    "machine_memory_bytes",
+    "node_filesystem_avail_bytes",
+    "node_filesystem_size_bytes",
+    "caddy_http_request_duration_seconds_count",
+    "caddy_http_response_duration_seconds_count",
+    "apiome_certificate_expiry_timestamp_seconds",
+}
 
 
 def test_every_query_reads_only_metrics_the_services_publish():
     for expr in _held_queries():
-        names = set(re.findall(r"\bapiome_[a-z0-9_]+", expr)) | set(re.findall(r"\bup\b(?=\[)", expr))
-        assert names and names <= _PUBLISHED, expr
+        names = set(re.findall(r"\b[a-z][a-z0-9_]*(?=[\[{])", expr))
+        assert names and names <= _PUBLISHED | _COLLECTED, expr
         # A zero filled in by the query would hide a gap.
         assert "vector(" not in expr and " default " not in expr, expr
 
@@ -1083,3 +1112,170 @@ def test_a_refused_connection_is_not_tried_again_at_once():
         with pytest.raises(MetricsUnavailableError):
             metrics.query("up", 1)
     assert calls == [1]
+
+
+# ---------------------------------------------------------------------------------------------
+# Database, Machines and storage, and the proxy (OPS-1.4, #8175)
+# ---------------------------------------------------------------------------------------------
+
+
+def _series_of(answer: dict) -> Dict[str, dict]:
+    return {series["id"]: series for series in answer["series"]}
+
+
+def test_every_panel_of_database_and_machines_is_there():
+    sections: Dict[str, set] = {}
+    for name, panel in PANELS.items():
+        sections.setdefault(panel.section, set()).add(name)
+    assert sections["database"] == {
+        "connections_by_service",
+        "statement_time",
+        "lock_waits",
+        "cache_hit_ratio",
+        "longest_transaction",
+        "write_ahead_log",
+        "dead_rows",
+        "table_sizes",
+    }
+    assert sections["machines"] == {"container_cpu", "container_memory", "disk_used", "proxy_network"}
+    assert {"certificates", "proxy_refusals"} <= sections["safety"]
+
+
+def test_connections_are_told_by_service_against_the_configured_limit():
+    fake = FakeStore()
+    fake.data["apiome_pg_connections_open"] = _both(
+        _flat({"application_name": "apiome-rest"}, 9),
+        _flat({"application_name": "apiome-worker"}, 4, skip=range(5, 9)),
+        _flat({"application_name": "apiome-mcp-catalog"}, 3),
+        _flat({"application_name": "apiome-mcp-agent"}, 2),
+        _flat({"application_name": "apiome-metrics"}, 1),
+        _flat({"application_name": "other"}, 2),
+    )
+    fake.data["apiome_pg_settings_max_connections"] = _flat({}, 250)
+    answer = _answer(fake, "connections_by_service")
+    assert answer["limit"] == {"value": 250, "label": "max_connections"}
+    series = _series_of(answer)
+    assert [s["name"] for s in answer["series"]] == [
+        "REST", "Worker", "Scheduler", "MCP", "Mock", "UI", "Browse", "Other",
+    ]  # fmt: skip
+    assert series["mcp"]["values"][0] == 5  # both of its pools
+    assert series["other"]["values"][0] == 3
+    # A service with no connection open holds none; that is a zero, since PostgreSQL was read.
+    assert series["worker"]["values"][6] == 0
+    assert series["browse"]["values"][0] == 0
+
+
+def test_a_configured_limit_that_was_not_read_draws_no_line():
+    fake = FakeStore()
+    fake.data["apiome_pg_connections_open"] = _flat({"application_name": "apiome-rest"}, 9)
+    answer = _answer(fake, "connections_by_service")
+    assert answer["status"] == "ok"
+    assert "limit" not in answer
+
+
+def test_connections_are_a_gap_when_postgresql_was_not_read():
+    fake = FakeStore()
+    fake.data["apiome_pg_connections_open"] = _flat({"application_name": "apiome-rest"}, 9, skip=range(3, 6))
+    series = _series_of(_answer(fake, "connections_by_service"))
+    assert series["rest"]["values"][2:7] == [9, None, None, None, 9]
+    assert series["ui"]["values"][2:7] == [0, None, None, None, 0]
+
+
+def test_statements_are_told_by_id_and_shown_by_their_short_name():
+    fake = FakeStore()
+    fake.data["apiome_pg_statements_seconds_total"] = _both(
+        _flat({"queryid": "11", "name": "SELECT versions"}, 20),
+        _flat({"queryid": "-7", "name": "SELECT versions"}, 90),
+    )
+    answer = _answer(fake, "statement_time")
+    assert [(s["id"], s["name"]) for s in answer["series"]] == [("-7", "SELECT versions"), ("11", "SELECT versions")]
+
+
+def test_the_largest_tables_are_named_and_the_rest_add_up():
+    fake = FakeStore()
+    fake.data["apiome_pg_table_size_bytes"] = _both(
+        *(_flat({"table_name": f"table_{n}"}, 20 - n) for n in range(10)), _flat({"table_name": "other"}, 5)
+    )
+    answer = _answer(fake, "table_sizes")
+    assert [s["id"] for s in answer["series"]] == [f"table_{n}" for n in range(7)] + ["other"]
+    assert _series_of(answer)["other"]["values"][0] == 5 + 13 + 12 + 11
+
+
+def _containers(fake: FakeStore, used: str, limits: Dict[str, Callable], machine: str, size: float) -> None:
+    fake.data[used] = _both(
+        _flat({"project": "apiome", "service": "rest"}, 2), _flat({"project": "apiome", "service": "cadvisor"}, 1)
+    )
+    fake.data.update(limits)
+    fake.data[machine] = _flat({}, size)
+
+
+def test_a_container_without_a_limit_shows_its_use_of_the_machine_and_says_so():
+    fake = FakeStore()
+    limit = _flat({"project": "apiome", "service": "cadvisor"}, 4)  # no quota, no series
+    _containers(fake, "container_cpu_usage", {"container_spec_cpu_quota": limit}, "machine_cpu_cores", 8)
+    series = _series_of(_answer(fake, "container_cpu"))
+    assert (series["rest"]["name"], series["rest"]["values"][0]) == ("rest (of the machine)", 25)
+    assert (series["cadvisor"]["name"], series["cadvisor"]["values"][0]) == ("cadvisor", 25)
+
+    fake = FakeStore()
+    limits = _both(
+        _flat({"project": "apiome", "service": "rest"}, 0),  # cAdvisor's "no limit"
+        _flat({"project": "apiome", "service": "cadvisor"}, 2),
+    )
+    _containers(fake, "container_memory_working_set", {"container_spec_memory": limits}, "machine_memory_bytes", 16)
+    series = _series_of(_answer(fake, "container_memory"))
+    assert (series["rest"]["name"], series["rest"]["values"][0]) == ("rest (of the machine)", 12.5)
+    assert (series["cadvisor"]["name"], series["cadvisor"]["values"][0]) == ("cadvisor", 50)
+
+
+def test_two_projects_with_a_service_of_one_name_are_told_apart():
+    fake = FakeStore()
+    fake.data["container_cpu_usage"] = _both(
+        _flat({"project": "apiome", "service": "rest"}, 2), _flat({"project": "broker", "service": "rest"}, 1)
+    )
+    fake.data["machine_cpu_cores"] = _flat({}, 4)
+    assert [s["name"] for s in _answer(fake, "container_cpu")["series"]] == [
+        "apiome/rest (of the machine)",
+        "broker/rest (of the machine)",
+    ]
+
+
+def test_the_proxys_own_404_is_told_from_a_services():
+    fake = FakeStore()
+    fake.data["caddy_http_request_duration"] = _both(
+        _flat({"code": "200"}, 600), _flat({"code": "404"}, 12), _flat({"code": "429"}, 3)
+    )
+    fake.data["caddy_http_response_duration"] = _both(_flat({"code": "200"}, 600), _flat({"code": "404"}, 10))
+    series = _series_of(_answer(fake, "proxy_refusals"))
+    assert [series[code]["values"][0] for code in ("404", "413", "429")] == [2, 0, 3]
+
+
+def test_a_proxy_that_was_not_read_is_a_gap_and_a_quiet_one_is_zero():
+    fake = FakeStore()
+    fake.data["caddy_http_request_duration"] = _flat({"code": "200"}, 600, skip=range(2, 4))
+    answer = _answer(fake, "proxy_refusals")
+    assert answer["status"] == "ok"
+    assert all(series["values"][1:5] == [0, None, None, 0] for series in answer["series"])
+
+
+def test_certificates_are_listed_soonest_to_end_first():
+    fake = FakeStore()
+    fake.samples["apiome_certificate_expiry"] = [
+        Sample(labels={"hostname": "api.example.com"}, value=61.0),
+        Sample(labels={"hostname": "docs.customer.example"}, value=-1.5),
+        Sample(labels={"hostname": "mcp.example.com"}, value=18.25),
+    ]
+    answer = _answer(fake, "certificates")
+    assert [(row["id"], row["cells"]["days_left"]) for row in answer["rows"]] == [
+        ("docs.customer.example", -1.5),
+        ("mcp.example.com", 18.25),
+        ("api.example.com", 61.0),
+    ]
+
+
+@pytest.mark.parametrize("range_name", ["1h", "30d"])
+def test_certificates_outlive_a_stop_of_their_collector(range_name):
+    """The last reading of a day counts on every range, so a collector that restarts does not empty the table."""
+    fake = FakeStore()
+    _answer(fake, "certificates", resolve_window(range_name=range_name))
+    assert any("apiome_certificate_expiry_timestamp_seconds[1d]" in expr for expr in fake.asked)

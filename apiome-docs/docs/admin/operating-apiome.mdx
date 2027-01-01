@@ -32,8 +32,9 @@ Production applies
 `docker-compose.prod.yml` on
 top of `docker-compose.yml`: it adds
 `caddy` (TLS from Let's Encrypt, the only service with host ports — `80` and `443`), `backup`
-(encrypted scheduled backups), the Studio image and `victoriametrics` (the
-[metrics history](#metrics-history)), and keeps `seed` out of `up`. The Studio image
+(encrypted scheduled backups), the Studio image, `victoriametrics` (the
+[metrics history](#metrics-history)) with its four collectors `postgres-exporter`, `cadvisor`,
+`node-exporter` and `certificate-exporter`, and keeps `seed` out of `up`. The Studio image
 builds from `private-suite/designer/Dockerfile` with the `private-suite` repository checked out
 beside `apiome-ui` in the same tree, so `docker compose build` leaves the web app and Studio on the
 same sign-in code; rebuild both whenever you move the checkout.
@@ -197,8 +198,9 @@ site set limits on every connection they open, so a stuck session ends with an e
 `DATABASE_URL` already carries an `options` parameter, so yours win.
 
 If the app stops responding, look at what the sessions are doing. Each service names its
-connections (`apiome-rest`, `apiome-ui`, `apiome-browse`, and `apiome-mcp-catalog` /
-`apiome-mcp-agent` for the MCP server's two pools):
+connections (`apiome-rest`, `apiome-worker`, `apiome-scheduler`, `apiome-ui`, `apiome-browse`, and
+`apiome-mcp-catalog` / `apiome-mcp-agent` for the MCP server's two pools). One process that runs every
+role (`APIOME_ROLE=all`) is `apiome-rest`:
 
 ```sql
 SELECT pid, application_name, state, wait_event_type, wait_event,
@@ -1521,8 +1523,9 @@ Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel.
 
 In production, `victoriametrics` keeps a history of every service's metrics, for the operations
 dashboard. Every 15 seconds it reads `rest`, `apiome-worker`, `apiome-scheduler`, `mcp`, `mock`,
-`studio` and `browse` (the list is `deploy/metrics/scrape.yml`), and its own numbers. For each service
-it stores `up`: 1 when the service answered with metrics, 0 when it did not.
+`studio` and `browse` (the list is `deploy/metrics/scrape.yml`), and its own numbers. It also reads
+[PostgreSQL, the containers, the disks and the proxy](#what-postgresql-the-machine-and-the-proxy-publish).
+For each of them it stores `up`: 1 when it answered with metrics, 0 when it did not.
 
 - **Private.** It has no published port and no route in the proxy. Only services on the Compose
   network reach it.
@@ -1539,6 +1542,7 @@ it stores `up`: 1 when the service answered with metrics, 0 when it did not.
 | `APIOME_METRICS_MIN_FREE_DISK` | `5GB` | It stops writing while less than this is free on its disk, which PostgreSQL shares. |
 | `APIOME_METRICS_MEMORY_LIMIT` | `512m` | The container's memory limit. |
 | `APIOME_METRICS_CPUS` | `0.5` | The container's processor limit. |
+| `APIOME_METRICS_DB_PASSWORD` | unset | The password of `apiome_metrics`, the role PostgreSQL's numbers are read with. Unset: the Database panels have no readings. |
 
 ### What REST, the worker and the scheduler publish
 
@@ -1683,6 +1687,50 @@ dc exec victoriametrics wget -qO- http://mcp:9464/metrics | head -40
 dc exec victoriametrics wget -qO- 'http://127.0.0.1:8428/api/v1/query?query=sum%20by%20(job)%20(apiome_http_requests_in_flight)' && echo
 ```
 
+### What PostgreSQL, the machine and the proxy publish
+
+These numbers come from no service of Apiome's. Four small collectors in `docker-compose.prod.yml`, and
+the proxy itself, publish them on ports that are never public. Only the metrics named here are kept.
+
+**PostgreSQL**, every 30 seconds, from `postgres-exporter` (job `postgres`). The queries are in
+`deploy/metrics/postgres-queries.yml`:
+
+| Metric | Type | Labels | What it counts |
+| --- | --- | --- | --- |
+| `pg_up` | Gauge | none | 1 while the collector can sign in, 0 when it cannot |
+| `apiome_pg_connections_open` | Gauge | `application_name` | Connections, by the name each service gives its own |
+| `apiome_pg_settings_max_connections` | Gauge | none | The most connections PostgreSQL accepts |
+| `apiome_pg_settings_vacuum_scale_factor` | Gauge | none | The share of changed rows at which PostgreSQL vacuums a table |
+| `apiome_pg_sessions_waiting_on_lock` | Gauge | none | Sessions waiting for a lock |
+| `apiome_pg_sessions_longest_transaction_seconds` | Gauge | none | How long the oldest open transaction has been open |
+| `apiome_pg_cache_hit_blocks_total`, `apiome_pg_cache_read_blocks_total` | Counter | none | Blocks found in PostgreSQL's memory, and blocks it had to read |
+| `apiome_pg_wal_written_bytes_total` | Counter | none | Bytes of write-ahead log |
+| `apiome_pg_table_size_bytes`, `apiome_pg_table_dead_rows`, `apiome_pg_table_live_rows` | Gauge | `table_name` | Size with indexes, dead rows and live rows of the 20 largest tables and the 20 with the most dead rows; the rest together are `other` |
+| `apiome_pg_statements_seconds_total`, `apiome_pg_statements_calls_total` | Counter | `queryid`, `name` | Time in and calls of the 50 costliest statements |
+
+- **The role reads statistics only.** `apiome_metrics` (migration V523) is a member of PostgreSQL's
+  `pg_monitor` and has no right on any of Apiome's tables, so it cannot read a customer's row.
+- **No parameter value is kept.** A statement is a number and a short name, its verb and first table:
+  `SELECT versions`. Neither its text nor its values leave PostgreSQL.
+- **It needs two steps once**: the role's password, and the extension `pg_stat_statements` for the
+  statements. They are in the production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10.
+
+**The machine and the proxy**, every 15 seconds:
+
+| Metric | Job | Labels | What it counts |
+| --- | --- | --- | --- |
+| `container_cpu_usage_seconds_total`, `container_spec_cpu_quota`, `container_spec_cpu_period` | `cadvisor` | `project`, `service`, `name` | Processor time of a container, and its limit when it has one |
+| `container_memory_working_set_bytes`, `container_spec_memory_limit_bytes` | `cadvisor` | the same | Memory of a container, and its limit (`0`: none) |
+| `container_network_receive_bytes_total`, `container_network_transmit_bytes_total` | `cadvisor` | the same, `interface` | Network traffic of a container, with the other containers included |
+| `machine_cpu_cores`, `machine_memory_bytes` | `cadvisor` | none | The size of the machine |
+| `node_filesystem_size_bytes`, `node_filesystem_avail_bytes` | `node` | `mountpoint`, `device`, `fstype` | Each disk, and its free space |
+| `caddy_http_request_duration_seconds_count`, `caddy_http_response_duration_seconds_count` | `caddy` | `server`, `handler`, `method`, `code` | Requests at the proxy by status. One the proxy refused itself is in the first only |
+| `apiome_certificate_expiry_timestamp_seconds` | `certificates` | `hostname` | When the certificate the proxy holds for a hostname expires, customers' domains included |
+| `apiome_certificate_files_unreadable` | `certificates` | none | Certificate files that could not be read |
+
+Only the proxy's own certificates are listed: not those of another proxy or of a CDN in front of it. A
+hostname that left stays until the proxy deletes its certificate.
+
 ### How much disk it takes
 
 Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
@@ -1691,7 +1739,8 @@ retention. REST adds 14 series for each route, method and status class that has 
 and one more for each route that runs SQL, on each replica: a replica that has answered 300 routes adds
 about 5,000. The worker and scheduler add a few dozen each, and the job queue about 7 for each job
 kind. MCP, the mock, Studio and Browse add 14 series for each route, method and status class that has
-answered, a few dozen each. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
+answered, a few dozen each. PostgreSQL, the containers, the disks and the proxy add a few hundred
+together. The production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has the measurement, how
 to measure your own, and how to check, change and upgrade it. Why VictoriaMetrics and not Prometheus:
 `docs/decisions/0003-metrics-history-in-victoriametrics.md`.
 
@@ -1788,10 +1837,25 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `job_lease_expiries` | series | Jobs whose lease ran out, per hour |
 | `import_export_failures` | table | Import and export failures in the range, by error code and source or target |
 | `sign_ins` | series | Sign-ins per minute, succeeded and failed |
+| `connections_by_service` | series | PostgreSQL connections by service. The limit is the server's `max_connections` |
+| `statement_time` | series | Milliseconds of PostgreSQL's time per second, for the statements that take the most |
+| `lock_waits` | series | Sessions waiting on a lock |
+| `cache_hit_ratio` | series | Share of blocks found in PostgreSQL's memory, in percent |
+| `longest_transaction` | series | How long the oldest open transaction has been open. The limit is 2 minutes |
+| `write_ahead_log` | series | Write-ahead log written, in megabytes per second (unit `mbs`) |
+| `dead_rows` | series | Dead rows in percent of the live ones, for tables of 1,000 rows or more. The limit is where PostgreSQL vacuums a table by itself |
+| `table_sizes` | series | The largest tables with their indexes, and the rest as `Other`, in gigabytes (unit `gb`) |
+| `container_cpu`, `container_memory` | series | Each container's processor and memory, in percent of its limit. A container without a limit is in percent of the whole machine, and its name ends in `(of the machine)` |
+| `disk_used` | series | Each disk, in percent |
+| `proxy_network` | series | Traffic out of and into the proxy, in megabytes per second. Traffic to the services behind it counts too |
+| `certificates` | table | Days left of each hostname's certificate, the soonest to end first, by its last reading in the day before the end of the range. Negative once it has expired |
+| `proxy_refusals` | series | Requests per minute answered `404` by the proxy itself (an internal path), and every `413` and `429`, whether the proxy or a service gave it |
 
-A panel whose series are not fixed (jobs by kind, slots by pool) returns the eight with the highest
-peaks. The panels of the later dashboard sections (database, machines, the outside probe, product
-use) are added with the collectors that feed them.
+A panel whose series are not fixed (jobs by kind, slots by pool, statements, tables with dead rows,
+disks) returns the eight with the highest peaks; the two container panels return every container. The
+Operations page draws the database, machine and safety net panels in a later part of 1.1; until then
+they answer here. The panels of the outside probe and of product use are added with the collectors that
+feed them.
 
 ### Cache, time limit and settings
 
@@ -1811,10 +1875,11 @@ use) are added with the collectors that feed them.
 | `APIOME_MONITOR_QUERY_CONCURRENCY` | `4` | Panels of one batch answered at the same time, 1 to 16 |
 
 **How long the 30-day view takes.** Measured on the test stack's seeded history (35 days, a reading
-every 15 seconds, about 1,000 series) with the metrics database held to one processor and its own
+every 15 seconds, about 1,000 series at the time) with the metrics database held to one processor and its own
 cache off: the slowest panel answers in 1.1 seconds, and all 20 in one batch in 1.0 second. The three
 panels added since (`collectors`, `error_budget`, `error_budget_burn`) answer the 30-day view in under
-0.1 second each on the same history, measured without those two limits. To measure your own:
+0.1 second each on the same history, measured without those two limits; so do the database, machine and
+safety net panels, on about 1,150 series. To measure your own:
 
 ```bash
 scripts/test-stack.sh up --with metrics

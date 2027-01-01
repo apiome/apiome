@@ -10,6 +10,8 @@ name: Deploy Proxy
 # `deploy/tests/test_check_ui.py` tests the check that runs after a UI deploy (REL-20, #8110).
 # `deploy/tests/test_metrics_db.py` checks the private metrics database (OPS-1.1, #8172): no port, no
 # route, nothing waits for it, and a number scraped before a restart is read after it.
+# `deploy/tests/test_infrastructure_metrics.py` checks the collectors of PostgreSQL, container, disk and
+# certificate metrics (OPS-1.4, #8175).
 #
 # Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
 
@@ -114,6 +116,12 @@ jobs:
           VICTORIA_METRICS_REQUIRED: '1'
         run: python3 -m unittest -v deploy/tests/test_metrics_db.py
 
+      # PostgreSQL, containers, disks, the proxy and certificates (OPS-1.4, #8175).
+      - name: Infrastructure metrics tests
+        env:
+          VICTORIA_METRICS_REQUIRED: '1'
+        run: python3 -m unittest -v deploy/tests/test_infrastructure_metrics.py
+
       # Browse is off without its profile, and has the public address with it.
       - name: Compose configuration
         run: |
@@ -131,6 +139,9 @@ jobs:
           roles=$(APIOME_MCP_DB_PASSWORD=one APIOME_MOCK_DB_PASSWORD=two compose config mcp mock)
           grep -F 'APIOME_MCP_DATABASE_URL: postgresql://postgres:one@postgres:5432/apiome?user=apiome_mcp' <<< "$roles"
           grep -F 'APIOME_MOCK_DATABASE_URL: postgresql://postgres:two@postgres:5432/apiome?user=apiome_mock' <<< "$roles"
+          # The PostgreSQL collector (#8175): its own role with or without a password, never the owner.
+          grep -F 'DATA_SOURCE_USER: apiome_metrics' <<< "$(compose config postgres-exporter)"
+          grep -F 'DATA_SOURCE_PASS: three' <<< "$(APIOME_METRICS_DB_PASSWORD=three compose config postgres-exporter)"
 
       # The nginx version of the rules, with a throwaway certificate where the file names one.
       - name: nginx -t

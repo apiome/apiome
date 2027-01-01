@@ -52,6 +52,20 @@
 			read_header 10s
 			read_body 5m
 		}
+		# Count requests for the metrics database (OPS-1.4, #8175); the page is the :9180 site below.
+		metrics
+	}
+}
+
+# ─────────────────────────────── Metrics ───────────────────────────────
+# Caddy's own numbers, for the metrics database on the Compose network (OPS-1.4, #8175). Port 9180 is
+# never published, and no site routes to it. It is a site of its own so that the admin endpoint, which
+# can change this configuration, stays on localhost. No hostname and no address is in a label.
+:9180 {
+	# `route` keeps this order; on its own, Caddy would run `respond` first.
+	route {
+		metrics /metrics
+		respond 404
 	}
 }
 
@@ -61,6 +75,10 @@
 # answer 404 here, token or not. deploy/tests/test_caddy_rules.py reads the REST and mock sources
 # and fails when an internal route is missing from this list.
 #
+# `error`, not `respond`: Caddy counts a refusal it raises apart from a 404 a service answered, and the
+# operations dashboard draws it (OPS-1.4, #8175). `handle_errors` sends the answer, with the headers any other
+# answer has. Nothing else in this file raises a 404.
+#
 # /v1/ops/* is public on purpose: every route checks for a platform administrator, and
 # administrators open /v1/ops/dashboard in a browser. To keep it to an office or VPN address, add
 # to the API site:  @ops { path /v1/ops/*
@@ -68,12 +86,30 @@
 #                   respond @ops 404
 (rest_internal) {
 	@internal path /v1/internal /v1/internal/* /v1/tenants/*/sso/providers/*/provision
-	respond @internal 404
+	error @internal 404
+	handle_errors 404 {
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			-Server
+		}
+		respond 404
+	}
 }
 
 (mock_internal) {
 	@internal path /__sandbox__ /__sandbox__/* /__preview__ /__preview__/*
-	respond @internal 404
+	error @internal 404
+	handle_errors 404 {
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			-Server
+		}
+		respond 404
+	}
 }
 
 # ─────────────────────────────── REST API ───────────────────────────────

@@ -148,6 +148,16 @@ def _connect_kwargs(monkeypatch) -> dict:
     return seen
 
 
+@pytest.mark.parametrize(
+    "role, name",
+    [("api", "apiome-rest"), ("all", "apiome-rest"), ("worker", "apiome-worker"), ("scheduler", "apiome-scheduler")],
+)
+def test_connections_are_named_by_the_process_role(monkeypatch, role: str, name: str) -> None:
+    # The operations dashboard counts connections by this name (#8175).
+    monkeypatch.setattr(database_module.settings, "role", role)
+    assert _connect_kwargs(monkeypatch)["application_name"] == name
+
+
 def test_new_connections_carry_timeouts_and_keepalives(monkeypatch) -> None:
     kwargs = _connect_kwargs(monkeypatch)
     assert kwargs["connect_timeout"] == 10
