@@ -1,0 +1,47 @@
+---
+slug: seen-from-outside
+title: "Apiome 1.1: is each public address reachable from outside"
+description: "A probe on another machine asks each public address once a minute: answered in time, answered slowly or failed, and where the time to the first byte went."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** Every number so far was measured inside the stack. When the proxy, a certificate or
+the network is the problem, the inside looks healthy while nobody reaches Apiome. A probe on another machine now
+asks from outside. (#8187)
+
+{/* truncate */}
+
+### For operators
+
+- **A small script, run somewhere else:** `deploy/probe/outside_probe.py`, Python's standard library only. Once a
+  minute it makes one request to each public address you give it (app, browse, api, mcp, mock, docs), and no more.
+- **For each address:** answered in time, answered slowly or failed, and the time taken by the name lookup, the
+  connection, the secure handshake and the wait for Apiome. A failure names its step: an expired certificate fails
+  at the handshake, a stopped proxy at the connection.
+- **The metrics database still has no published port.** The probe reports to the API with a token of its own, and
+  REST writes the readings. A missing or wrong token is refused and nothing is recorded.
+- **No reading is never "reachable".** A probe that stopped shows as no reading after two minutes.
+- **When the proxy is down,** the report cannot arrive either. The probe keeps up to a day of readings and sends
+  them when the API answers again: the outage is then drawn as failed for the minutes it lasted.
+- **Where to run it:** on a machine of your own (a systemd service file is included), or on GitHub's runners with
+  the workflow `.github/workflows/outside-probe.yml`, which is off until you set its two variables and its secret.
+- What it measures and what each setting does: [Operating Apiome](/admin/operating-apiome#the-outside-probe).
+
+The Operations dashboard does not draw these yet. The monitor API answers them.
+
+### Upgrade
+
+No migration. To turn it on, set `APIOME_PROBE_TOKEN` (at least 32 characters, `openssl rand -hex 32`) in `.env`,
+run `dc up -d rest`, and install the probe: the production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.12.
+Without the token nothing changes: the route answers `503` and the two panels have no reading.
+
+### For people building on the API
+
+OpenAPI 1.815.0, apiome-rest 1.1003.0. New: `POST /v1/admin/probe-readings`, for the probe's token only. New
+panels in the [monitor API](/admin/operating-apiome#the-panels): `outside_reachable` and
+`outside_first_byte_steps`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics,probe` runs the probe through a stand-in proxy; stop that proxy and every
+address is failed within two minutes ([Test a change](/admin/test-a-change#the-outside-probe)).

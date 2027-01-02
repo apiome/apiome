@@ -1004,6 +1004,23 @@ class Settings(BaseSettings):
         ),
     )
 
+    # The outside probe (OPS-1.14, #8187): a script on another machine asks each public address once a
+    # minute and posts what happened to ``POST /v1/admin/probe-readings``, which writes it to the
+    # metrics database.
+    #: The probe's own token, sent as ``X-Probe-Token``; at least 32 characters. Unset: the route
+    #: answers 503 and nothing is recorded.
+    probe_token: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("APIOME_PROBE_TOKEN", "probe_token"),
+    )
+    #: An address that took longer than this to answer, in seconds, "answered slowly".
+    probe_slow_seconds: float = Field(
+        default=1.0,
+        gt=0,
+        le=30.0,
+        validation_alias=AliasChoices("APIOME_PROBE_SLOW_SECONDS", "probe_slow_seconds"),
+    )
+
     # Internal service-to-service token gating the resolved auth-provider read path (OLO-8.5,
     # #4971). The DB-over-env merge resolver in apiome-ui reads decrypted provider config from
     # ``GET /v1/internal/auth-providers/resolved`` while building NextAuth providers *during a

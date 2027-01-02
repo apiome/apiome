@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.814.0",
+    "version": "1.815.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -76819,7 +76819,7 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "Observed At timestamp (ISO 8601).",
-                          "example": "2027-01-01T21:02:20Z"
+                          "example": "2027-01-01T23:19:38Z"
                         },
                         "method": {
                           "type": "string",
@@ -170058,6 +170058,83 @@
         }
       }
     },
+    "/v1/admin/probe-readings": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Report what the outside probe saw",
+        "description": "Record whether each public address answered, and where the time went.\n\nFor the outside probe (`deploy/probe/outside_probe.py`), which sends `X-Probe-Token`. Each reading\nis written to the metrics database at its own time, as *answered in time*, *answered slowly* or\n*failed*; the Operations dashboard reads them from there. A `503` means nothing was recorded and\nthe report should be sent again.",
+        "operationId": "post_probe_readings_v1_admin_probe_readings_post",
+        "parameters": [
+          {
+            "name": "X-Probe-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Reportwhattheoutsideprobesaw Xprobe Token schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Reportwhattheoutsideprobesaw Xprobe Token schema."
+                }
+              ],
+              "description": "The probe's token: the value of `APIOME_PROBE_TOKEN`.",
+              "title": "X-Probe-Token"
+            },
+            "description": "The probe's token: the value of `APIOME_PROBE_TOKEN`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeReport",
+                "description": "Request body for reportwhattheoutsideprobesawrequest."
+              }
+            }
+          },
+          "description": "Request body for report what the outside probe saw."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for report what the outside probe saw.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeReportResult",
+                  "description": "Response payload for reportwhattheoutsideprobesawresponse200."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No probe token"
+          },
+          "403": {
+            "description": "Invalid probe token"
+          },
+          "503": {
+            "description": "APIOME_PROBE_TOKEN is not set, or the metrics database did not take the readings"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for reportwhattheoutsideprobesawresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/portal/{tenant_slug}/auth/magic-link": {
       "post": {
         "tags": [
@@ -178475,14 +178552,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the step's first send began.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the step's last send finished.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "additionalProperties": false,
@@ -178676,14 +178753,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run finished.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "steps": {
             "items": {
@@ -185966,7 +186043,7 @@
             "format": "date-time",
             "title": "Captured At",
             "description": "Captured At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "via": {
             "type": "string",
@@ -186195,7 +186272,7 @@
             "format": "date-time",
             "title": "Last Reported At",
             "description": "Last Reported At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "type": "object",
@@ -186378,7 +186455,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -186539,7 +186616,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -186677,14 +186754,14 @@
             "format": "date-time",
             "title": "First Call At",
             "description": "First Call At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "last_call_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Call At",
             "description": "Last Call At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "call_count": {
             "type": "integer",
@@ -186711,7 +186788,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session goes, unless more calls arrive.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "field_usage": {
             "$ref": "#/components/schemas/CaptureFieldUsageTotals",
@@ -192304,7 +192381,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "Started At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "completed_at": {
             "anyOf": [
@@ -194208,7 +194285,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "type": "object",
@@ -194264,7 +194341,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "workspaces": {
             "items": {
@@ -194907,7 +194984,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "comment_count": {
             "type": "integer",
@@ -195146,7 +195223,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "comment_count": {
             "type": "integer",
@@ -196974,14 +197051,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "duration_ms": {
             "type": "integer",
@@ -200851,7 +200928,7 @@
             "type": "string",
             "title": "Operation Uuid",
             "description": "The apiome.path_operation UUID.",
-            "example": "6f2c3c16-5bb7-45df-b17e-26217caef1fe"
+            "example": "3b9b682d-9422-45ac-b90c-5efd4a168bda"
           },
           "method": {
             "type": "string",
@@ -207437,7 +207514,7 @@
             "type": "string",
             "title": "Deleted At",
             "description": "Deleted At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "deleted_by": {
             "anyOf": [
@@ -207726,7 +207803,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "Statement timestamp (ISO-8601, UTC).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "envelope": {
             "additionalProperties": true,
@@ -210686,7 +210763,7 @@
             "format": "date-time",
             "title": "Synchronized At",
             "description": "When `commit_sha` / `source_digest` last moved.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "browse_url": {
             "anyOf": [
@@ -219427,7 +219504,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "reports": {
             "items": {
@@ -219755,7 +219832,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "additionalProperties": false,
@@ -221787,7 +221864,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "Last Activity At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "comments": {
             "items": {
@@ -234541,7 +234618,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run started.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "finished_at": {
             "anyOf": [
@@ -234762,13 +234839,13 @@
             "type": "string",
             "title": "Acquired At",
             "description": "When it was taken (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
             "description": "When it lapses without a heartbeat (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "takeover": {
             "anyOf": [
@@ -243549,7 +243626,7 @@
             "format": "date-time",
             "title": "Checked At",
             "description": "Checked At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "status": {
             "type": "string",
@@ -244867,7 +244944,7 @@
             "type": "string",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "client_id": {
             "type": "string",
@@ -255085,7 +255162,7 @@
             "type": "string",
             "title": "Practised At",
             "description": "When it finished, ISO 8601.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "result": {
             "anyOf": [
@@ -255282,7 +255359,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session ends by itself.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "type": "object",
@@ -257063,14 +257140,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "The first minute a rule's line was crossed.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "noticed_at": {
             "type": "string",
             "format": "date-time",
             "title": "Noticed At",
             "description": "When the first rule fired.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "ended_at": {
             "anyOf": [
@@ -258948,7 +259025,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this rollup was computed (it is computed on every read).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "counts": {
             "$ref": "#/components/schemas/PactHealthCounts",
@@ -259133,7 +259210,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -259354,7 +259431,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -260995,7 +261072,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this was computed.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "pair": {
             "$ref": "#/components/schemas/PactPairHealth",
@@ -269681,7 +269758,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the consent stops authorizing runs. Required, timezone-aware, in the future.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "profiles_allowed": {
             "items": {
@@ -269787,14 +269864,14 @@
             "format": "date-time",
             "title": "Approved At",
             "description": "When it was granted.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
             "title": "Expires At",
             "description": "When it stops authorizing runs.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "profiles_allowed": {
             "items": {
@@ -269894,6 +269971,198 @@
         ],
         "title": "ProbeConsentRecord",
         "description": "A stored consent, as the API returns it."
+      },
+      "ProbeReading": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "enum": [
+              "app",
+              "browse",
+              "api",
+              "mcp",
+              "mock",
+              "docs"
+            ],
+            "title": "Address",
+            "description": "Which public address.",
+            "example": "app"
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "At",
+            "description": "When the request began, in epoch seconds.",
+            "example": 1
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 100.0,
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Status",
+            "description": "The HTTP status; null when nothing answered."
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lookup",
+                  "connect",
+                  "handshake",
+                  "wait"
+                ],
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Failed At",
+            "description": "The step that failed; null when the request was answered."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Error",
+            "description": "The kind of failure, for the probe's own log. Not stored."
+          },
+          "lookup_seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": 0.0,
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Lookup Seconds",
+            "description": "Finding the address of the name."
+          },
+          "connect_seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": 0.0,
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Connect Seconds",
+            "description": "Opening the connection."
+          },
+          "handshake_seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": 0.0,
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Handshake Seconds",
+            "description": "The secure handshake; absent over plain HTTP."
+          },
+          "wait_seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": 0.0,
+                "description": "Probe Reading schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Reading schema."
+              }
+            ],
+            "title": "Wait Seconds",
+            "description": "From the request sent to the first byte of the answer."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "at"
+        ],
+        "title": "ProbeReading",
+        "description": "One request the probe made to one public address."
+      },
+      "ProbeReport": {
+        "properties": {
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeReading"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Readings",
+            "description": "One for each request made, oldest first."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "readings"
+        ],
+        "title": "ProbeReport",
+        "description": "The readings of one or more rounds of the probe."
+      },
+      "ProbeReportResult": {
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "title": "Recorded",
+            "description": "Readings written to the metrics database.",
+            "example": 1
+          },
+          "refused": {
+            "type": "integer",
+            "title": "Refused",
+            "description": "Readings left out: their time is more than a day back, or more than two minutes ahead.",
+            "example": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "recorded",
+          "refused"
+        ],
+        "title": "ProbeReportResult",
+        "description": "What was done with a report."
       },
       "ProfileDeliveryRequest": {
         "properties": {
@@ -275195,7 +275464,7 @@
             "type": "string",
             "title": "Taken At",
             "description": "When the score was taken (ISO-8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "source": {
             "type": "string",
@@ -275959,7 +276228,7 @@
             "format": "date-time",
             "title": "Session Expires At",
             "description": "When the current session ends.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "additionalProperties": false,
@@ -275987,7 +276256,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "return_to": {
             "anyOf": [
@@ -283664,7 +283933,7 @@
             "format": "date-time",
             "title": "Resolved At",
             "description": "When the target was resolved.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "additionalProperties": false,
@@ -288335,14 +288604,14 @@
             "format": "date-time",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "last_seen_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "additionalProperties": false,
@@ -288504,7 +288773,7 @@
             "format": "date-time",
             "title": "Received At",
             "description": "Received At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "accepted": {
             "type": "integer",
@@ -302193,13 +302462,13 @@
             "type": "string",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "last_seen_at": {
             "type": "string",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           }
         },
         "additionalProperties": false,
@@ -304459,7 +304728,7 @@
             "format": "date-time",
             "title": "Detected At",
             "description": "Detected At timestamp (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "detected_by": {
             "anyOf": [
@@ -305919,7 +306188,7 @@
             "type": "string",
             "title": "Requested At",
             "description": "When they asked (ISO 8601).",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "can_force_after": {
             "type": "string",
@@ -315684,14 +315953,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2027-01-01T21:02:20Z"
+            "example": "2027-01-01T23:19:38Z"
           },
           "outcome": {
             "anyOf": [

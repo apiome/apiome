@@ -269,6 +269,7 @@ from .signup_policy_routes import router as signup_policy_router
 from .monitor_routes import MonitorReadOnlyMiddleware, router as monitor_router
 from .monitor_panel_routes import router as monitor_panel_router
 from .monitor_session import validate_monitor_settings
+from .probe_routes import router as probe_router, validate_probe_settings
 from .slate_agent_outputs_routes import router as slate_agent_outputs_router
 from .slate_cache_routes import router as slate_cache_router
 from .slate_cdn_crypto import validate_slate_cdn_credential_keys
@@ -339,7 +340,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.814.0",
+    version="1.815.0",
 )
 
 
@@ -950,6 +951,9 @@ app.include_router(monitor_router)
 # The monitor API (OPS-1.6, #8177): the dashboard's named panels, answered from the private metrics
 # database for the monitor session only: GET /v1/monitor/panels, /series, /heatmap, /table, /events, /batch.
 app.include_router(monitor_panel_router)
+# The outside probe's report (OPS-1.14, #8187): POST /v1/admin/probe-readings, for the holder of
+# APIOME_PROBE_TOKEN only; 503 while it is unset. Written to the metrics database, not PostgreSQL.
+app.include_router(probe_router)
 app.include_router(portal_auth_router)
 app.include_router(consumer_feedback_router)
 app.include_router(sdk_beacon_router)
@@ -975,6 +979,8 @@ async def startup_event():
     # One password (or session secret) for both the monitor site and the admin console is refused
     # (OPS-1.26, #8383).
     validate_monitor_settings()
+    # A probe token that is short, or that is also another secret, is refused (OPS-1.14, #8187).
+    validate_probe_settings()
     # Each role has its own connection budget unless DB_POOL_MAX_IN_USE is set (JOB-1.3, #7901).
     apply_role_connection_budget(log=_startup_log)
     db.connect()

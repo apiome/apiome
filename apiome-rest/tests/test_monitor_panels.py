@@ -370,12 +370,14 @@ _COLLECTED = {
     "caddy_http_response_duration_seconds_count",
     "apiome_certificate_expiry_timestamp_seconds",
 }
+#: What REST writes for the outside probe (#8187).
+_REPORTED = {"apiome_outside_probe_level", "apiome_outside_probe_step_seconds"}
 
 
 def test_every_query_reads_only_metrics_the_services_publish():
     for expr in _held_queries():
         names = set(re.findall(r"\b[a-z][a-z0-9_]*(?=[\[{])", expr))
-        assert names and names <= _PUBLISHED | _COLLECTED, expr
+        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED, expr
         # A zero filled in by the query would hide a gap.
         assert "vector(" not in expr and " default " not in expr, expr
 
@@ -1433,6 +1435,7 @@ def test_every_panel_of_database_and_machines_is_there():
     assert sections["product"] == {"imports_by_outcome", "mcp_questions"}
     assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins", "alerts_firing"}
     assert sections["record"] == {"track_record", "days_on_target", "deploys_per_week", "incidents"}
+    assert sections["outside"] == {"outside_reachable", "outside_first_byte_steps"}
 
 
 def test_connections_are_told_by_service_against_the_configured_limit():
@@ -2123,3 +2126,64 @@ def test_no_incident_is_an_answer_once_the_rules_are_worked_out():
 def test_the_record_is_unavailable_while_postgresql_does_not_answer():
     assert _answer(FakeStore(), "track_record", read_record=_stopped)["status"] == "unavailable"
     assert _answer(FakeStore(), "track_record")["status"] == "unavailable"
+
+
+# ---------------------------------------------------------------------------------------------
+# Seen from outside: the probe on another machine (OPS-1.14, #8187)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_probe_writes_the_metrics_its_panels_read():
+    from app import probe_readings
+
+    assert {probe_readings.METRIC_LEVEL, probe_readings.METRIC_STEP_SECONDS} == _REPORTED
+
+
+def test_each_address_is_in_time_slow_or_failed_and_one_never_reported_is_a_gap():
+    fake = FakeStore()
+    fake.data["apiome_outside_probe_level"] = _both(
+        _flat({"address": "app"}, 0.0),
+        _flat({"address": "api"}, 2.0),
+        _flat({"address": "mcp"}, 1.0, skip=range(10, 20)),
+    )
+    answer = _answer(fake, "outside_reachable")
+    assert (answer["status"], answer["unit"], answer["chart"]) == ("ok", "level", "strip")
+    assert [series["id"] for series in answer["series"]] == ["app", "browse", "api", "mcp", "mock", "docs"]
+    series = _series_of(answer)
+    assert set(series["app"]["values"]) == {0.0}
+    assert set(series["api"]["values"]) == {2.0}
+    assert series["mcp"]["values"][9:21] == [1.0] + [None] * 10 + [1.0]
+    # Nothing was reported for Browse: no reading, and never "answered in time".
+    assert set(series["browse"]["values"]) == {None}
+
+
+def test_a_probe_that_stopped_is_no_reading_after_two_minutes():
+    fake = FakeStore()
+    _answer(fake, "outside_reachable", _window(3600, 15))
+    _answer(fake, "outside_reachable", _window(30 * 86400, 7200))
+    # Two of the probe's minutes at a short step, and never less than the step.
+    assert "max_over_time(apiome_outside_probe_level[120s])" in fake.asked[0]
+    assert "max_over_time(apiome_outside_probe_level[7200s])" in fake.asked[1]
+    assert _answer(fake, "outside_reachable")["status"] == "no_data"
+
+
+def test_the_time_to_first_byte_is_a_stack_of_the_four_steps():
+    fake = FakeStore()
+    fake.data["apiome_outside_probe_step_seconds"] = _both(
+        _flat({"step": "lookup"}, 7.0),
+        _flat({"step": "connect"}, 2.0),
+        _flat({"step": "wait"}, 40.0, skip=range(5, 8)),
+    )
+    answer = _answer(fake, "outside_first_byte_steps")
+    assert (answer["unit"], answer["chart"]) == ("ms", "stack")
+    assert [series["name"] for series in answer["series"]] == [
+        "Name lookup",
+        "Connect",
+        "Secure handshake",
+        "Waiting for Apiome",
+    ]
+    series = _series_of(answer)
+    # No secure handshake over plain HTTP: zero where the others were read, so the stack has no hole.
+    assert set(series["handshake"]["values"]) == {0.0}
+    assert series["wait"]["values"][4:9] == [40.0, 0.0, 0.0, 0.0, 40.0]
+    assert "1000 * avg by (step)" in fake.asked[0]

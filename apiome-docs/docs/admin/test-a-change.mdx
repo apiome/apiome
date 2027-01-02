@@ -88,7 +88,7 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,310
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,340
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
 2 to 3 GB of memory. The stack's REST API, its app and its PostgreSQL are then collected every 15 seconds, so
 their newest numbers are real. So are those of Browse, the mock and the MCP server when
@@ -101,9 +101,10 @@ The history is the same each time, and has things to look at:
 
 | When, before `up` | What |
 | --- | --- |
-| 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing |
+| 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing. From outside, the app and the API are slow, then failed |
 | 2 h | The worker killed for memory, and started again. It had started again by itself once more, 3 days before |
-| 14 hours | The mock stopped for 3 hours |
+| 14 hours | The mock stopped for 3 hours, and failed from outside for as long |
+| 6 days | Browse failed from outside for four minutes |
 | 5 days | REST restarted: its counters start again from zero |
 | 11 days | The metrics database stopped for 8 hours: a gap in every series |
 | 23 days | An older incident of 18 minutes |
@@ -217,6 +218,59 @@ xargs -0 -a "/proc/$(cat ../.test-stack/default/scheduler.pid)/environ" sh -c \
 ```
 
 Within two minutes the time it was gone is recorded as an [incident](./incidents.mdx), with the same minutes.
+
+## The outside probe
+
+In production a script on another machine asks each public address once a minute, and the dashboard says
+what it found ([The outside probe](./operating-apiome.mdx#the-outside-probe)). The test stack has no
+proxy and no second machine, so `--with probe` starts a stand-in for both:
+
+```bash
+scripts/test-stack.sh up --with metrics,probe
+```
+
+- `scripts/test-stack/front_proxy.py` gives each service that runs a second port, from `3900`
+  (`APIOME_TEST_STACK_PROBE_PORT`): the app on `3900`, Browse on `3901`, the API on `3902`, the MCP server
+  on `3903` and the mock on `3904`. It passes every byte on.
+- `deploy/probe/outside_probe.py`, the script production runs, asks those ports once a minute and reports
+  to `http://localhost:8000/v1/admin/probe-readings` with the token `apiome-probe-dev-token-for-the-test-stack`.
+  Its log, one line a minute: `.test-stack/default/probe.log`.
+
+The 35 days of history hold readings for all six addresses. From `up` on, the readings of the app and the
+API are real, and so are those of Browse, the MCP server and the mock when they run. The stack has no
+docs site: `docs` has no reading after `up`.
+
+Sign in to the monitor site ([The metrics database](#the-metrics-database)) and ask:
+
+```bash
+curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/series/outside_reachable?range=1h'
+curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/series/outside_first_byte_steps?range=1h'
+```
+
+The last values of `app` and `api` are `0`: answered in time. Now **stop the proxy**:
+
+```bash
+kill "$(cat .test-stack/default/proxy.pid)"
+```
+
+Within two minutes the last values of both are `2`, failed, and `probe.log` says
+`app=failed at connect api=failed at connect`. Here the probe reports straight to REST, so the failure
+is seen at once. In production its report goes through the proxy it checks: the dashboard has no reading
+while the proxy is down, and the probe sends the missed minutes as failed when it is back.
+
+Stop the probe instead (`kill "$(cat .test-stack/default/probe.pid)"`) and, two minutes later, the last
+values are `null`: no reading, never "answered".
+
+A report without the token, or with a wrong one, is refused and records nothing:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H 'X-Probe-Token: wrong' \
+  -d '{"readings":[{"address":"app","at":'"$(date +%s)"',"status":200}]}' \
+  http://localhost:8000/v1/admin/probe-readings        # 403; without the header, 401
+```
+
+`deploy/tests/test_outside_probe.py` runs the same things without a stack: stub addresses behind the
+stand-in proxy, and a real metrics database when `victoria-metrics-prod` is there.
 
 ## Two at once
 

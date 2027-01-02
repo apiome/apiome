@@ -17,6 +17,8 @@ production collects), under the names and labels the services really publish
 * why one of them is slow (OPS-1.13, #8186): PostgreSQL's transactions, checkpoints, temporary files and rows
   read; each container's restarts, out-of-memory kills and time held back; the time work stood waiting; the
   disks' response time; and the version each service runs;
+* what the outside probe reported (OPS-1.14, #8187): each public address answered in time, slowly or not at
+  all, once a minute, and where the time to a first byte went;
 * ``up`` for each of the seven services and the five collectors.
 
 It is the same history every time for a given end time (no randomness but a fixed seed), and it
@@ -25,6 +27,8 @@ has things to look at:
 * an incident 2 h 40 min before the end: REST slow and failing, jobs queueing;
 * an older incident 23 days before the end;
 * the mock stopped for 3 hours, 14 hours before the end (``up`` 0, its other series absent);
+* seen from outside: the app and the API slow and then failed in both incidents, the mock failed while it
+  was stopped, and Browse failed for four minutes 6 days before the end;
 * the metrics database itself stopped for 8 hours, 11 days before the end: **a gap in everything**,
   long enough to show in the 30-day view, whose step is 3 hours;
 * the worker killed for memory once, in the last incident, and restarted once more 3 days before the end;
@@ -639,6 +643,7 @@ def series(history: History) -> Iterator[bytes]:
             worker,
         )
     yield from infrastructure(h)
+    yield from outside_probe(h)
 
 
 def infrastructure(h: History) -> Iterator[bytes]:
@@ -752,6 +757,65 @@ def infrastructure(h: History) -> Iterator[bytes]:
     for hostname, left in CERTIFICATES.items():
         ends = [h.end + left * DAY] * n
         yield line("apiome_certificate_expiry_timestamp_seconds", "certificates", ends, hostname=hostname)
+
+
+#: The public addresses the outside probe asks (OPS-1.14, #8187), as REST names them, and how much of the wait
+#: for a first byte each takes of the API's.
+PROBE_ADDRESSES = (("app", 1.6), ("browse", 1.3), ("api", 1.0), ("mcp", 0.9), ("mock", 0.5), ("docs", 0.4))
+#: Step -> its milliseconds when calm, and how much more at an incident's worst.
+PROBE_STEPS = (("lookup", 7.0, 0.0), ("connect", 2.0, 1.0), ("handshake", 4.0, 2.0), ("wait", 52.0, 900.0))
+PROBE_INTERVAL = 60
+
+
+def probe_level(h: History, address: str, i: int) -> int:
+    """What the outside probe found at reading ``i``: 0 answered in time, 1 answered slowly, 2 failed.
+
+    In an incident the app and the API fail at its worst and are slow around it, and MCP is slow. The mock did
+    not answer while it was stopped. Browse failed for four minutes, 6 days before the end: its certificate.
+    """
+    incident = h.incident[i]
+    first, last = h.mock_down
+    if address == "mock":
+        return 2 if first <= i < last else 0
+    if address == "browse":
+        first, last = h._span(6 * DAY + 3 * HOUR, 4 * MINUTE)
+        return 2 if first <= i < last else 0
+    if address in ("app", "api"):
+        return 2 if incident > (0.92 if address == "app" else 0.8) else 1 if incident > 0.3 else 0
+    if address == "mcp":
+        return 1 if incident > 0.45 else 0
+    return 0
+
+
+def outside_probe(h: History) -> Iterator[bytes]:
+    """What the outside probe reported: one reading a minute for each public address, as REST writes them.
+
+    No ``job`` and no ``instance``: nothing collects these, the probe posts them. A minute the metrics database
+    was stopped has none, as everything else. A failed request has no time to a first byte.
+    """
+    every = max(1, PROBE_INTERVAL // h.interval)
+    dark_first, dark_last = h.dark
+    minutes = [i for i in range(0, h.count, every) if not dark_first <= i < dark_last]
+
+    def line(labels: Dict[str, str], points: List[Tuple[int, float]]) -> bytes:
+        record = {
+            "metric": labels,
+            "values": [value for _, value in points],
+            "timestamps": [(h.start + i * h.interval) * 1000 for i, _ in points],
+        }
+        return (json.dumps(record, separators=(",", ":")) + "\n").encode()
+
+    for address, share in PROBE_ADDRESSES:
+        levels = {i: probe_level(h, address, i) for i in minutes}
+        yield line({"__name__": "apiome_outside_probe_level", "address": address}, sorted(levels.items()))
+        answered = [i for i in minutes if levels[i] < 2]
+        for step, calm, hot in PROBE_STEPS:
+            wobble = h.noise[5 if step == "wait" else 6]
+            factor = share if step == "wait" else 1.0
+            points = [
+                (i, round((calm * (1 + 0.15 * wobble[i]) + hot * h.incident[i]) * factor / 1000, 6)) for i in answered
+            ]
+            yield line({"__name__": "apiome_outside_probe_step_seconds", "address": address, "step": step}, points)
 
 
 def lifetimes(h: History, service: str) -> Tuple[List[int], List[int], List[int]]:

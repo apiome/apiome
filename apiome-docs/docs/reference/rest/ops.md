@@ -1,6 +1,6 @@
 ---
 title: "Ops"
-description: "REST endpoints tagged ops: 22 operations."
+description: "REST endpoints tagged ops: 23 operations."
 sidebar_position: 72
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.814.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.815.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `ops` · 22 operations
+Tag: `ops` · 23 operations
 
 ## `GET /health` {#health-check-health-get}
 
@@ -180,6 +180,41 @@ Request body for write an incident's lines.
 | 404 | No such incident | — |
 | 405 | The request carries a monitor session | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/admin/probe-readings` {#post-probe-readings-v1-admin-probe-readings-post}
+
+**Report what the outside probe saw**
+
+Record whether each public address answered, and where the time went.
+
+For the outside probe (`deploy/probe/outside_probe.py`), which sends `X-Probe-Token`. Each reading
+is written to the metrics database at its own time, as *answered in time*, *answered slowly* or
+*failed*; the Operations dashboard reads them from there. A `503` means nothing was recorded and
+the report should be sent again.
+
+Operation id: `post_probe_readings_v1_admin_probe_readings_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Probe-Token` | header | string or null | no | The probe's token: the value of `APIOME_PROBE_TOKEN`. |
+
+**Request body** (required)
+
+Request body for report what the outside probe saw.
+
+- `application/json` — [`ProbeReport`](#schema-probereport)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for report what the outside probe saw. | `application/json` [`ProbeReportResult`](#schema-probereportresult) |
+| 401 | No probe token | — |
+| 403 | Invalid probe token | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+| 503 | APIOME_PROBE_TOKEN is not set, or the metrics database did not take the readings | — |
 
 ## `GET /v1/ops/backups` {#ops-backups-v1-ops-backups-get}
 
@@ -715,3 +750,20 @@ The latest incidents, newest first.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `incidents` | array of [`OpsIncident`](#schema-opsincident) | yes | Incidents. |
+
+### `ProbeReport` {#schema-probereport}
+
+The readings of one or more rounds of the probe.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `readings` | array of `ProbeReading` | yes | One for each request made, oldest first. |
+
+### `ProbeReportResult` {#schema-probereportresult}
+
+What was done with a report.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `recorded` | integer | yes | Readings written to the metrics database. |
+| `refused` | integer | yes | Readings left out: their time is more than a day back, or more than two minutes ahead. |

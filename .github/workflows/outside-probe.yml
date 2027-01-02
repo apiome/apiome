@@ -1,0 +1,61 @@
+name: Outside Probe
+
+# The outside probe (OPS-1.14, #8187): once a minute, from outside the production machine, one request
+# to each public address of an Apiome installation, reported to its POST /v1/admin/probe-readings.
+# The Operations dashboard draws "Seen from outside" from it.
+#
+# It is off until this repository has the variable OUTSIDE_PROBE_REPORT_URL. To turn it on:
+#
+#   variable OUTSIDE_PROBE_REPORT_URL   https://<the API's public address>/v1/admin/probe-readings
+#   variable OUTSIDE_PROBE_ADDRESSES    name=url pairs separated by spaces, names from
+#                                       app, browse, api, mcp, mock, docs
+#   secret   OUTSIDE_PROBE_TOKEN        the installation's APIOME_PROBE_TOKEN
+#
+# No address is written in this file: which machine runs Apiome stays out of the repository.
+#
+# A job may run for six hours at most, so one run asks for 5 hours 40 minutes and the next takes over:
+# a run is started every four hours, waits for the one before it (`concurrency`), and a run that
+# waited while a newer one arrived is cancelled by GitHub, which is expected. Between two runs a
+# minute or two may have no reading. GitHub starts scheduled runs late when it is busy, and stops
+# them in a repository with no activity for 60 days: for a probe that must not pause, run
+# deploy/probe/outside_probe.py on a machine of your own instead (docs/runbooks/PRODUCTION_DEPLOY.md
+# §4.12), and leave the variable unset here. Never both: each address would be asked twice a minute.
+#
+# It runs on a GitHub-hosted runner on purpose: the self-hosted runners may share a machine or a
+# network with the installation, and the probe must see what a stranger sees.
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One probe at a time, ever: a new run waits for the one that is asking.
+concurrency:
+  group: outside-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Ask each public address once a minute
+    if: vars.OUTSIDE_PROBE_REPORT_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout the probe
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/probe
+          sparse-checkout-cone-mode: false
+
+      - name: Probe
+        env:
+          APIOME_PROBE_TOKEN: ${{ secrets.OUTSIDE_PROBE_TOKEN }}
+          APIOME_PROBE_REPORT_URL: ${{ vars.OUTSIDE_PROBE_REPORT_URL }}
+          APIOME_PROBE_ADDRESSES: ${{ vars.OUTSIDE_PROBE_ADDRESSES }}
+        # 20,400 seconds: 5 hours 40 minutes. What it prints names each address by its short name
+        # (app=200 in 84 ms), never its URL or the token.
+        run: python3 deploy/probe/outside_probe.py --loop --for 20400

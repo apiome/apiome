@@ -2,7 +2,7 @@
 #
 # One command starts a seeded Apiome test stack, so a change can be tried unattended (REL-6, #8088).
 #
-#   scripts/test-stack.sh up [--with browse,mock,mcp,metrics,worker]   start it; prints the URLs, sign-in and API key
+#   scripts/test-stack.sh up [--with browse,mock,mcp,metrics,worker,probe]   start it; prints the URLs, sign-in and API key
 #   scripts/test-stack.sh status                        say what runs (exit 0 when everything answers)
 #   scripts/test-stack.sh down                          stop it and remove its data
 #
@@ -29,6 +29,15 @@
 # With `metrics`, the UI, Browse, the mock and the MCP server publish their numbers on ports of their own and the
 # metrics database collects each one that runs (OPS-1.12, #8185).
 #
+# The outside probe (`--with metrics,probe`, OPS-1.14 #8187): production answers the internet through one
+# proxy, and a probe on another machine asks each public address once a minute. Here
+# scripts/test-stack/front_proxy.py stands in for that proxy, with one port for each service that runs
+# (from APIOME_TEST_STACK_PROBE_PORT: app, browse, api, mcp, mock), and deploy/probe/outside_probe.py asks
+# them and reports straight to REST. Stop the proxy and every address is failed within two minutes:
+#   kill "$(cat .test-stack/default/proxy.pid)"
+# Stop the probe instead and they have no reading:
+#   kill "$(cat .test-stack/default/probe.pid)"
+#
 # The database:
 #   * APIOME_TEST_STACK_PG_URL set: a scratch database on that PostgreSQL (16, with pgvector). The
 #     stack creates it, marks it, and drops it on `down`; it never touches a database it did not
@@ -51,6 +60,7 @@
 #   APIOME_TEST_STACK_PG_METRICS_PORT default 9187  PostgreSQL's numbers, for the metrics database
 #   APIOME_TEST_STACK_WORKER_PORT  default 8001     APIOME_TEST_STACK_SCHEDULER_PORT  default 8002 (health and metrics)
 #   APIOME_TEST_STACK_{UI,BROWSE,MCP,MOCK}_METRICS_PORT  default 9464 to 9467 (with metrics only)
+#   APIOME_TEST_STACK_PROBE_PORT   default 3900: the stand-in proxy's first port of five (with probe only)
 #   VICTORIA_METRICS_BIN           the metrics database's binary, instead of one on the PATH or Docker
 #   APIOME_TEST_STACK_TIMEOUT      seconds to wait for each service (default 300)
 #   UV_PYTHON                      Python for the uv services (default 3.12, as in their Docker images)
@@ -75,6 +85,8 @@ SEED_TENANT_SLUG="acme-corp"
 # their own. The stack gives both services the same development values; they must differ.
 DEV_ADMIN_PASSWORD="apiome-admin-dev"
 DEV_MONITOR_PASSWORD="apiome-monitor-dev"
+# The outside probe's token (OPS-1.14, #8187), for REST and the probe of this stack.
+DEV_PROBE_TOKEN="apiome-probe-dev-token-for-the-test-stack"
 
 DOCKER_IMAGE="pgvector/pgvector:pg16-bookworm"
 # The version `victoriametrics` in docker-compose.prod.yml runs.
@@ -82,7 +94,9 @@ METRICS_DOCKER_IMAGE="victoriametrics/victoria-metrics:v1.159.0"
 PG_METRICS_SERVER="$ROOT/scripts/test-stack/postgres_exporter.py"
 METRICS_SEEDER="$ROOT/scripts/test-stack/seed_metrics.py"
 BACKUPS_SEEDER="$ROOT/scripts/test-stack/seed_backups.py"
-OPTIONAL_SERVICES="browse mock mcp metrics worker"
+FRONT_PROXY="$ROOT/scripts/test-stack/front_proxy.py"
+OUTSIDE_PROBE="$ROOT/deploy/probe/outside_probe.py"
+OPTIONAL_SERVICES="browse mock mcp metrics worker probe"
 
 # The Python services run on the interpreter their Docker images use. Left to itself, uv may pick a
 # newer one that their binary dependencies (psycopg2-binary, rpds-py) have no wheels for yet.
@@ -134,6 +148,7 @@ load_settings() {
   BROWSE_METRICS_PORT="$(int_setting APIOME_TEST_STACK_BROWSE_METRICS_PORT $((9465 + offset)))"
   MCP_METRICS_PORT="$(int_setting APIOME_TEST_STACK_MCP_METRICS_PORT $((9466 + offset)))"
   MOCK_METRICS_PORT="$(int_setting APIOME_TEST_STACK_MOCK_METRICS_PORT $((9467 + offset)))"
+  PROBE_PORT="$(int_setting APIOME_TEST_STACK_PROBE_PORT $((3900 + offset)))"
   METRICS_DAYS="$(int_setting APIOME_TEST_STACK_METRICS_DAYS 35)"
   ((METRICS_DAYS >= 1 && METRICS_DAYS <= 60)) || die "APIOME_TEST_STACK_METRICS_DAYS must be from 1 to 60, got \"$METRICS_DAYS\"."
   TIMEOUT="$(int_setting APIOME_TEST_STACK_TIMEOUT 300)"
@@ -205,6 +220,7 @@ save_state() {
     printf 'WITH=%s\n' "$WITH"
     printf 'METRICS_PORT=%s\nPG_METRICS_PORT=%s\nMETRICS_BACKEND=%s\n' "$METRICS_PORT" "$PG_METRICS_PORT" "$METRICS_BACKEND"
     printf 'WORKER_PORT=%s\nSCHEDULER_PORT=%s\n' "$WORKER_PORT" "$SCHEDULER_PORT"
+    printf 'PROBE_PORT=%s\n' "$PROBE_PORT"
     printf 'AUTH_SECRET=%s\nMOCK_TOKEN=%s\nMCP_SECRET=%s\n' "$AUTH_SECRET" "$MOCK_TOKEN" "$MCP_SECRET"
   } >"$STATE_FILE"
   chmod 600 "$STATE_FILE"
@@ -216,7 +232,7 @@ load_state() {
   local key value
   while IFS='=' read -r key value; do
     case "$key" in
-      BACKEND | DB_NAME | PG_URL | DATABASE_URL | UI_PORT | BROWSE_PORT | REST_PORT | MCP_PORT | MOCK_PORT | DB_PORT | WITH | METRICS_PORT | PG_METRICS_PORT | METRICS_BACKEND | WORKER_PORT | SCHEDULER_PORT | AUTH_SECRET | MOCK_TOKEN | MCP_SECRET)
+      BACKEND | DB_NAME | PG_URL | DATABASE_URL | UI_PORT | BROWSE_PORT | REST_PORT | MCP_PORT | MOCK_PORT | DB_PORT | WITH | METRICS_PORT | PG_METRICS_PORT | METRICS_BACKEND | WORKER_PORT | SCHEDULER_PORT | PROBE_PORT | AUTH_SECRET | MOCK_TOKEN | MCP_SECRET)
         printf -v "$key" '%s' "$value"
         ;;
     esac
@@ -532,6 +548,7 @@ start_app_role() {
     "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
     "ADMIN_PASSWORD=$DEV_ADMIN_PASSWORD" \
     "MONITOR_PASSWORD=$DEV_MONITOR_PASSWORD" \
+    "APIOME_PROBE_TOKEN=$DEV_PROBE_TOKEN" \
     APIOME_DOCUMENT_STORE=db \
     uv run --frozen python -m app
 }
@@ -614,6 +631,32 @@ start_mcp() {
   wait_for mcp "http://127.0.0.1:$MCP_PORT/health"
 }
 
+# The public addresses of this stack, as the outside probe names them: one line for each service that
+# runs, "<name> <the stand-in proxy's port> <the service's port> <the path to ask for>".
+probe_addresses() {
+  printf 'app %s %s /login\n' "$PROBE_PORT" "$UI_PORT"
+  if [[ ",$WITH," == *",browse,"* ]]; then printf 'browse %s %s /\n' "$((PROBE_PORT + 1))" "$BROWSE_PORT"; fi
+  printf 'api %s %s /livez\n' "$((PROBE_PORT + 2))" "$REST_PORT"
+  if [[ ",$WITH," == *",mcp,"* ]]; then printf 'mcp %s %s /health\n' "$((PROBE_PORT + 3))" "$MCP_PORT"; fi
+  if [[ ",$WITH," == *",mock,"* ]]; then printf 'mock %s %s /health\n' "$((PROBE_PORT + 4))" "$MOCK_PORT"; fi
+}
+
+# The stand-in proxy, and the probe that asks each address through it once a minute. The report goes
+# straight to REST: with the proxy stopped, the probe still says that every address failed.
+start_probe() {
+  local name listen target path
+  local -a pairs=() addresses=()
+  while read -r name listen target path; do
+    pairs+=("$listen=$target")
+    addresses+=(--address "$name=http://127.0.0.1:$listen$path")
+  done < <(probe_addresses)
+  start_service proxy "$STATE_DIR" uv run --no-project python "$FRONT_PROXY" "${pairs[@]}"
+  wait_for proxy "http://127.0.0.1:$PROBE_PORT/login"
+  start_service probe "$STATE_DIR" env "APIOME_PROBE_TOKEN=$DEV_PROBE_TOKEN" \
+    uv run --no-project python "$OUTSIDE_PROBE" --loop \
+    --report-url "http://127.0.0.1:$REST_PORT/v1/admin/probe-readings" "${addresses[@]}"
+}
+
 # Prove the printed credentials work: sign in to the UI, and list projects with the API key.
 check_credentials() {
   local body
@@ -635,7 +678,7 @@ check_credentials() {
 }
 
 # Every service of this stack, in stop order.
-ALL_SERVICES="ui browse mcp mock worker scheduler rest"
+ALL_SERVICES="probe proxy ui browse mcp mock worker scheduler rest"
 
 summary() {
   local db
@@ -658,6 +701,10 @@ EOF
   if [[ ",$WITH," == *",worker,"* ]]; then
     log "  Worker     http://127.0.0.1:$WORKER_PORT   (stop it: kill \"\$(cat .test-stack/$STACK_NAME/worker.pid)\")"
     log "  Scheduler  http://127.0.0.1:$SCHEDULER_PORT"
+  fi
+  if [[ ",$WITH," == *",probe,"* ]]; then
+    log "  Probe      asks each address once a minute through the stand-in proxy on $PROBE_PORT and up"
+    log "             (stop the proxy: kill \"\$(cat .test-stack/$STACK_NAME/proxy.pid)\")"
   fi
   cat <<EOF
   Database   $DATABASE_URL
@@ -720,8 +767,11 @@ cmd_up() {
   done
   local item
   for item in ${WITH//,/ }; do
-    [[ " $OPTIONAL_SERVICES " == *" $item "* ]] || die "unknown service \"$item\" in --with: choose from browse, mock, mcp, metrics, worker."
+    [[ " $OPTIONAL_SERVICES " == *" $item "* ]] || die "unknown service \"$item\" in --with: choose from browse, mock, mcp, metrics, worker, probe."
   done
+  if [[ ",$WITH," == *",probe,"* && ",$WITH," != *",metrics,"* ]]; then
+    die "--with probe needs metrics too: the probe's readings are written to the metrics database. Use --with metrics,probe."
+  fi
 
   refuse_production
   choose_backend
@@ -759,6 +809,12 @@ cmd_up() {
     port="${!var}"
     port_busy "$port" && die "port $port is in use. Set APIOME_TEST_STACK_$var, or APIOME_TEST_STACK_PORT_OFFSET, to another."
   done
+  if [[ ",$WITH," == *",probe,"* ]]; then
+    # The stand-in proxy's other ports: one for each service that runs, after the first.
+    while read -r _ port _; do
+      port_busy "$port" && die "port $port is in use: the stand-in proxy listens from APIOME_TEST_STACK_PROBE_PORT ($PROBE_PORT) up. Set it, or APIOME_TEST_STACK_PORT_OFFSET, to another."
+    done < <(probe_addresses)
+  fi
 
   # Fresh secrets per stack: the UI and REST share the first, REST and the mock the second.
   AUTH_SECRET="$(random_secret)"
@@ -783,6 +839,7 @@ cmd_up() {
   if [[ ",$WITH," == *",mcp,"* ]]; then start_mcp; fi
   start_ui
   if [[ ",$WITH," == *",browse,"* ]]; then start_browse; fi
+  if [[ ",$WITH," == *",probe,"* ]]; then start_probe; fi
   log "==> Checking the sign-in and the API key"
   check_credentials
   trap - ERR
@@ -815,9 +872,10 @@ cmd_status() {
   fi
   local service url pid all=0
   log "Stack \"$STACK_NAME\" ($BACKEND database $DB_NAME):"
-  # The worker's option starts two services, and so does the metrics database's.
+  # The worker's option starts two services, and so do the metrics database's and the probe's.
   local with=",$WITH,"
   with="${with/,worker,/,worker,scheduler,}"
+  with="${with/,probe,/,proxy,probe,}"
   if [[ "$with" == *",metrics,"* ]]; then with="${with}pg-metrics,"; fi
   for service in rest ui ${with//,/ }; do
     case "$service" in
@@ -830,7 +888,19 @@ cmd_status() {
       scheduler) url="http://127.0.0.1:$SCHEDULER_PORT/readyz" ;;
       metrics) url="http://127.0.0.1:$METRICS_PORT/health" ;;
       pg-metrics) url="http://127.0.0.1:$PG_METRICS_PORT/" ;;
+      proxy) url="http://127.0.0.1:$PROBE_PORT/login" ;;
+      probe) url="" ;;
     esac
+    if [[ "$service" == "probe" ]]; then
+      # It listens nowhere: it runs, or it does not.
+      if pid="$(running_pid probe)"; then
+        log "  probe: running (pid $pid), asks each address once a minute"
+      else
+        log "  probe: stopped"
+        all=1
+      fi
+      continue
+    fi
     if [[ "$service" == "metrics" && "$METRICS_BACKEND" == "docker" ]]; then
       # A container has no pid file: it runs when it answers.
       if curl -fsS -o /dev/null --max-time 5 "$url" 2>/dev/null; then

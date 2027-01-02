@@ -55,6 +55,8 @@ from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, SeriesData
 from .ops_rules import MINUTE, NOT_READ, RULES, Period, advance, evaluate_rules, levels, rule_name
+from .probe_readings import ADDRESSES as PROBE_ADDRESSES
+from .probe_readings import STEPS as PROBE_STEPS
 
 __all__ = [
     "MAX_POINTS",
@@ -673,6 +675,12 @@ Q_CERTIFICATE_DAYS = (
     "(max by (hostname) (last_over_time(apiome_certificate_expiry_timestamp_seconds[1d])) - time()) / 86400"
 )
 
+#: What the outside probe reported (OPS-1.14, #8187): the worst level of each address in the window (0 in
+#: time, 1 slowly, 2 failed), and the average time of each step, in milliseconds, over the addresses that
+#: answered. ``$probe`` is the probe's window (:data:`PROBE_WINDOW_SECONDS`), not the collectors'.
+Q_PROBE_LEVEL = "max by (address) (max_over_time(apiome_outside_probe_level[$probe]))"
+Q_PROBE_STEPS = "1000 * avg by (step) (avg_over_time(apiome_outside_probe_step_seconds[$probe]))"
+
 #: Whether PostgreSQL answers, as the two that read it on a schedule last found it: the scheduler
 #: (``apiome_job_queue_read_ok``) and PostgreSQL's collector (``pg_up``). 1 when one of them reached it. A
 #: collector that never had a reading (it has no password yet) is not believed when it says 0.
@@ -1079,6 +1087,25 @@ def _proxy_refusal_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) ->
             values = [None if value is None else max(0.0, value - (answered[i] or 0.0)) for i, value in enumerate(values)]
         lines.append((key, name, values))
     return lines
+
+
+#: The window the probe's readings are read over: two of its minutes, so one late report is no gap, and a
+#: probe that stopped is "no reading" two minutes after its last one.
+PROBE_WINDOW_SECONDS = 120
+
+
+def _probe_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The outside probe's panels: the series of the legend, by the label the panel's query groups by.
+
+    A time without a reading of the probe is a gap: an address is never drawn as reachable because
+    nothing said otherwise. A step the others have and one has not (no secure handshake over plain HTTP)
+    is zero, so the stack has no hole.
+    """
+    (query,) = panel.queries
+    expr = query.expr.replace("$probe", f"{max(window.step, PROBE_WINDOW_SECONDS)}s")
+    found = _by_label(ctx.range(expr, window), window, query.by or "")
+    lines = [(key, name, found.get(key, [None] * window.count)) for key, name in panel.legend]
+    return _zero_where_read(lines) if panel.zero_where_read else lines
 
 
 def _service_health_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
@@ -2447,6 +2474,30 @@ _PANELS: Tuple[Panel, ...] = (
         chart="strip",
         legend=tuple((rule.id, rule_name(rule.id)) for rule in RULES),
         lines=_alert_lines,
+    ),
+    # Seen from outside: the probe on another machine
+    Panel(
+        id="outside_reachable",
+        kind="series",
+        title="Reachable from outside, by address",
+        section="outside",
+        unit="level",
+        chart="strip",
+        legend=PROBE_ADDRESSES,
+        queries=(SeriesQuery(Q_PROBE_LEVEL, by="address"),),
+        lines=_probe_lines,
+    ),
+    Panel(
+        id="outside_first_byte_steps",
+        kind="series",
+        title="Time to first byte from outside, by step",
+        section="outside",
+        unit="ms",
+        chart="stack",
+        legend=PROBE_STEPS,
+        queries=(SeriesQuery(Q_PROBE_STEPS, by="step"),),
+        zero_where_read=True,
+        lines=_probe_lines,
     ),
     # Track record: the last 90 days
     Panel(

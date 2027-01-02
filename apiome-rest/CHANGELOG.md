@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1003.0] - 2027-01-01
+
+### Added
+- **The outside probe's readings** (OPS-1.14, #8187). OpenAPI 1.815.0. No migration.
+  - `POST /v1/admin/probe-readings`, for the holder of `APIOME_PROBE_TOKEN` (header `X-Probe-Token`) only: `401`
+    without it, `403` with a wrong one, `503` while it is unset. Nothing is recorded in any of the three.
+  - Metrics `apiome_outside_probe_level` and `apiome_outside_probe_step_seconds`, written to the metrics database
+    at each reading's own time.
+  - Panels `outside_reachable` and `outside_first_byte_steps`; section `outside`.
+  - Settings `APIOME_PROBE_TOKEN` and `APIOME_PROBE_SLOW_SECONDS`. REST does not start with a token under 32
+    characters, or with one that is also another secret.
+
 ## [1.1002.0] - 2027-01-01
 
 ### Added
