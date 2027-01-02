@@ -371,7 +371,7 @@ class Settings(BaseSettings):
         le=10000,
         validation_alias=AliasChoices("APIOME_JOB_RETENTION_BATCH_SIZE", "job_retention_batch_size"),
     )
-    # Queue metrics and alerts (JOB-1.9, #7907): ``GET /v1/ops/jobs`` and the ops dashboard read
+    # Queue metrics and alerts (JOB-1.9, #7907): ``GET /v1/ops/jobs`` and ``/v1/ops/status`` read
     # the job table and raise these alerts. A threshold of 0 turns its alert off.
     #
     # job_alert_window_seconds         How far back the finished-job counts, the duration
@@ -3661,7 +3661,7 @@ class Settings(BaseSettings):
     )
 
     # Observability & error handling (RC1-3.2, #3617). Structured JSON logs, request-id
-    # propagation, in-process request metrics, and an ops dashboard that surfaces backup status.
+    # propagation, in-process request metrics, and the ops routes that surface backup status.
     #
     # log_level     standard logging level name (DEBUG/INFO/WARNING/ERROR/CRITICAL).
     # log_json      emit one JSON object per log line (production default). Set false for
@@ -3696,14 +3696,14 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_DB_STATEMENT_WARN_THRESHOLD", "db_statement_warn_threshold"),
     )
 
-    # Backup status surfacing (RC1-3.2 reads RC1-1.3 manifests, #3617/#3613). The ops dashboard
-    # scans this directory for ``*.manifest.json`` sidecars to report the latest backup per scope.
+    # Backup status surfacing (RC1-3.2 reads RC1-1.3 manifests, #3617/#3613). The ops routes
+    # and the monitor site scan this directory for ``*.manifest.json`` sidecars to report the latest backup per scope.
     # When unset, backup status is reported as "unconfigured" rather than failing.
     backup_dir: Optional[str] = Field(
         default=None,
         validation_alias=AliasChoices("APIOME_BACKUP_DIR", "backup_dir"),
     )
-    # A backup older than this many hours is flagged "stale" on the ops dashboard (RPO guard).
+    # A backup older than this many hours is flagged "stale" by ``GET /v1/ops/backups`` (RPO guard).
     backup_stale_after_hours: int = Field(
         default=24,
         validation_alias=AliasChoices(

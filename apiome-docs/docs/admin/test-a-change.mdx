@@ -115,7 +115,7 @@ The history is the same each time, and has things to look at:
 
 | When, before `up` | What |
 | --- | --- |
-| 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing. From outside, the app and the API are slow, then failed. In the browser, the web app's pages load slowly |
+| 2 h 40 min | The design's incident, 44 minutes: an export pool too small for one bulk export. REST slow and failing, exports queueing. From outside, the app and the API are slow, then failed. In the browser, the web app's pages load slowly. The export pool is raised from 2 slots to 4 58 minutes after it began |
 | 2 h | The worker killed for memory, and started again. It had started again by itself once more, 3 days before |
 | 14 hours | The mock stopped for 3 hours, and failed from outside for as long |
 | 6 days | Browse failed from outside for four minutes |
@@ -126,6 +126,19 @@ The history is the same each time, and has things to look at:
 The stack works out the [alert rules](./operating-apiome.mdx#the-alert-rules) over this history within a minute of
 its start: the [Incidents page](./incidents.mdx), `http://localhost:3000/admin/dashboard/incidents`, lists both incidents.
 Five deploys are seeded with them (`apiome-db/seed/dev/012_ops_events.sql`), two of them shortly before an incident.
+The same file has the three written lines of each incident, and the alert and the change of the last one on the
+timeline. [Read an incident](./operations-dashboard.mdx#read-an-incident) walks through it.
+
+So that the hourly count has a quality score to show, `up --with metrics` also opens the quality report of the two
+published Orders API versions, which scores them.
+
+**Every panel of both dashboards has something to show with this one command.** Only Browse's, the mock's, MCP's,
+the worker's and the scheduler's newest readings are missing, and *Agents connected now* says *No reading*. The
+bar names the services that are not being collected. To collect all seven:
+
+```bash
+scripts/test-stack.sh up --with metrics,browse,mock,mcp,worker,probe
+```
 
 It needs **`victoria-metrics-prod`** (version 1.159.0, from its
 [releases](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)) on the `PATH` or

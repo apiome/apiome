@@ -1,4 +1,4 @@
-"""Health, readiness, and the minimal ops dashboard (RC1-3.2, #3617).
+"""Health, readiness, and the operator's JSON routes (RC1-3.2, #3617).
 
 Two planes of endpoints:
 
@@ -13,18 +13,18 @@ Two planes of endpoints:
       shipped format is visible without an authenticated call, and the **document store** as a
       dependency (COA-5.9): its status (``ok`` / ``degraded`` / ``unavailable``) and backend.
 
-* **Ops dashboard** (platform-admin only — it exposes operational internals and backup metadata):
+* **Operator routes** (platform-admin only — they expose operational internals and backup metadata):
     - ``GET /v1/ops/metrics``  — request rate, error rate, latency percentiles, uptime, in-flight.
     - ``GET /v1/ops/backups``  — latest backup status read from RC1-1.3 manifests.
     - ``GET /v1/ops/backups/history`` — the backups of the last days, nights missed, last practised
       restore (OPS-1.5, #8176).
     - ``GET /v1/ops/events``   — the timeline: deploys, changes, threshold crossings; ``PUT
       /v1/ops/events/{id}/note`` adds a note (admin session; OPS-1.5, #8176).
-    - ``GET /v1/ops/status``   — combined metrics + backup status + the job queue (one call for the
-      dashboard).
+    - ``GET /v1/ops/status``   — combined metrics + backup status + the job queue, in one call.
     - ``GET /v1/ops/jobs``     — the shared job queue (JOB-1.9, #7907): per kind, per kind and
       tenant and per schedule, with its alerts (see :mod:`app.job_metrics`).
-    - ``GET /v1/ops/dashboard``— a tiny self-contained HTML view of the above.
+    - ``GET /v1/ops/dashboard``— redirects to the Operations page of the monitor site, which
+      replaced the HTML page that was here (OPS-1.11, #8182). The one route here with no sign-in.
     - ``GET /v1/ops/toolchain``— bundled tool packaging/availability (MFI-5.2, #3751) plus the
       active sandbox posture every tool runs under (MFI-5.3, #3752) and, per gated tool, the
       formats it gates and whether it is a hard dependency (FMT-1.3, #5414).
@@ -41,9 +41,9 @@ from typing import Any, Dict
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from uuid import UUID
 
@@ -75,10 +75,13 @@ from .toolchain_selfcheck import (
 # Liveness/readiness probes live at the root (no /v1 prefix) so orchestration health checks stay
 # stable and unauthenticated.
 health_router = APIRouter(tags=["ops"])
-# The dashboard plane is platform-admin gated.
+# The operator plane is platform-admin gated, but for the redirect that replaced the old HTML page.
 ops_router = APIRouter(prefix="/v1/ops", tags=["ops"])
 
 _log = get_logger("app.ops_routes")
+
+#: Where the Operations page is on apiome-ui.
+MONITOR_PATH = "/monitor"
 
 
 @health_router.get("/livez")
@@ -168,7 +171,7 @@ def _metrics_payload() -> Dict[str, Any]:
         "latency_ms": snap.latency_ms,
         # Catalog analysis guardrail counters (CPDO-4.2): analyzer completions/failures by
         # reason category, sensitive reads, page serves. Counts only — never payload content —
-        # so the ops dashboard can reveal analyzer failures without seeing what was analysed.
+        # so an operator can see analyzer failures without seeing what was analysed.
         "catalog_analysis": analysis_telemetry.snapshot(),
         # Import/export pipeline observability (IXH-6.6): per-stage duration histograms and
         # byte totals, job totals by adapter/target×format×outcome, and failure counters by
@@ -276,19 +279,19 @@ def ops_event_note(
 def _jobs_payload(tenant_limit: int) -> Dict[str, Any]:
     """The job queue snapshot, or ``{"status": "unavailable"}`` when the queue cannot be read.
 
-    The dashboard must still render requests and backups when the job table is unreachable, so a
+    ``/v1/ops/status`` must still answer requests and backups when the job table is unreachable, so a
     failed read is reported, not raised. The error text stays in the log.
     """
     try:
         return job_queue_snapshot(db, tenant_limit=tenant_limit)
-    except Exception as exc:  # noqa: BLE001 - one unreadable card must not fail the dashboard
+    except Exception as exc:  # noqa: BLE001 - one unreadable part must not fail the call
         _log.warning("job.queue_snapshot_failed", error=str(exc))
         return {"status": "unavailable", "kinds": [], "tenants": [], "schedules": [], "alerts": []}
 
 
 @ops_router.get("/status")
 def ops_status(auth_data: Dict[str, Any] = Depends(validate_authentication)) -> JSONResponse:
-    """Combined metrics, backup status and job queue — one call backing the dashboard. Platform-admin only.
+    """Combined metrics, backup status and job queue — in one call. Platform-admin only.
 
     ``jobs`` is the snapshot of ``GET /v1/ops/jobs`` without the per-tenant rows; it is
     ``{"status": "unavailable"}`` when the job table cannot be read.
@@ -424,191 +427,17 @@ async def ops_toolchain(
     return JSONResponse(content={"summary": summary, "sandbox": sandbox, "tools": tools})
 
 
-@ops_router.get("/dashboard", response_class=HTMLResponse)
-def ops_dashboard(
-    request: Request,
-    auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> HTMLResponse:
-    """A minimal, self-contained HTML ops dashboard. Platform-admin only.
+@ops_router.get(
+    "/dashboard",
+    response_class=RedirectResponse,
+    status_code=307,
+    responses={307: {"description": "The Operations page, on the monitor site."}},
+)
+def ops_dashboard() -> RedirectResponse:
+    """Send the reader to the Operations page, ``/monitor`` on apiome-ui (OPS-1.11, #8182).
 
-    The page server-renders the current metrics + backup status and polls ``/v1/ops/status`` for
-    live refresh. It is intentionally dependency-free (no external JS/CSS) so it works in locked-down
-    environments and never reaches out to a CDN.
+    The HTML page REST used to draw here is retired. The address still answers, so that a bookmark
+    finds the new one. It asks for no sign-in: it reads nothing, and the monitor site asks for its
+    own password. The JSON routes under ``/v1/ops`` are unchanged.
     """
-    enforce_platform_admin(db, auth_data)
-    snapshot = {"metrics": _metrics_payload(), "backups": _backup_payload(), "jobs": _jobs_payload(0)}
-    return HTMLResponse(content=_render_dashboard_html(snapshot, settings.request_id_header))
-
-
-def _render_dashboard_html(snapshot: Dict[str, Any], request_id_header: str) -> str:
-    """Render the minimal dashboard HTML. Kept inline to avoid a templating dependency."""
-    import html
-    import json
-
-    initial = html.escape(json.dumps(snapshot))
-    rid_header = html.escape(request_id_header)
-    # The client-side script re-renders from JSON it fetches; all dynamic values go through
-    # textContent (never innerHTML) so backup ids / error strings cannot inject markup.
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apiome — Ops Dashboard</title>
-<style>
-  body {{ font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; background: #0f172a; color: #e2e8f0; }}
-  h1 {{ font-size: 1.25rem; margin: 0 0 1rem; }}
-  .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }}
-  .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem; }}
-  .card h2 {{ font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;
-              color: #94a3b8; margin: 0 0 0.5rem; }}
-  .metric {{ font-size: 1.75rem; font-weight: 600; }}
-  .row {{ display: flex; justify-content: space-between; padding: 0.15rem 0; font-size: 0.9rem; }}
-  .row span:first-child {{ color: #94a3b8; }}
-  .badge {{ display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px;
-            font-size: 0.75rem; font-weight: 600; }}
-  .ok {{ background: #14532d; color: #bbf7d0; }}
-  .warn {{ background: #713f12; color: #fde68a; }}
-  .bad {{ background: #7f1d1d; color: #fecaca; }}
-  .wide {{ grid-column: 1 / -1; }}
-  .firing span:last-child {{ color: #fecaca; font-weight: 600; }}
-  footer {{ margin-top: 1.5rem; font-size: 0.75rem; color: #64748b; }}
-</style>
-</head>
-<body>
-  <h1>Apiome — Ops Dashboard</h1>
-  <div class="grid" id="cards"></div>
-  <footer>Auto-refreshes every 5s · request id header: <code>{rid_header}</code></footer>
-<script>
-  const INITIAL = JSON.parse("{initial}"
-    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&#x27;/g, "'").replace(/&amp;/g, '&'));
-  function badgeClass(status) {{
-    if (status === 'ok' || status === 'ready' || status === 'alive') return 'ok';
-    if (['stale', 'empty', 'unconfigured', 'no-data', 'off'].includes(status)) return 'warn';
-    return 'bad';
-  }}
-  function card(title, bodyNodes, extraClass) {{
-    const c = document.createElement('div'); c.className = extraClass ? 'card ' + extraClass : 'card';
-    const h = document.createElement('h2'); h.textContent = title; c.appendChild(h);
-    bodyNodes.forEach(n => c.appendChild(n)); return c;
-  }}
-  function row(label, value) {{
-    const r = document.createElement('div'); r.className = 'row';
-    const a = document.createElement('span'); a.textContent = label;
-    const b = document.createElement('span'); b.textContent = value;
-    r.appendChild(a); r.appendChild(b); return r;
-  }}
-  function bigMetric(value) {{
-    const d = document.createElement('div'); d.className = 'metric'; d.textContent = value; return d;
-  }}
-  function render(data) {{
-    const m = data.metrics || {{}}, b = data.backups || {{}}, lat = m.latency_ms || {{}};
-    const cards = document.getElementById('cards'); cards.textContent = '';
-    cards.appendChild(card('Requests', [bigMetric(m.total_requests ?? 0),
-      row('per second', (m.requests_per_second ?? 0).toFixed(2)), row('in flight', m.in_flight ?? 0)]));
-    cards.appendChild(card('Errors (5xx)', [bigMetric(((m.error_rate ?? 0) * 100).toFixed(2) + '%'),
-      row('count', m.error_count ?? 0)]));
-    cards.appendChild(card('Latency (ms)', [row('p50', lat.p50 ?? 0), row('p95', lat.p95 ?? 0),
-      row('p99', lat.p99 ?? 0), row('max', lat.max ?? 0)]));
-    const backupNodes = [];
-    const badge = document.createElement('span');
-    badge.className = 'badge ' + badgeClass(b.status); badge.textContent = b.status || 'unknown';
-    backupNodes.push(badge);
-    backupNodes.push(row('count', b.backup_count ?? 0));
-    if (b.latest_age_seconds != null) backupNodes.push(row('latest age (h)', (b.latest_age_seconds / 3600).toFixed(1)));
-    if (b.latest && b.latest.created_at) backupNodes.push(row('latest', b.latest.created_at));
-    cards.appendChild(card('Backups', backupNodes));
-    cards.appendChild(card('Uptime', [bigMetric(Math.round((m.uptime_seconds ?? 0)) + 's')]));
-    // Import/export pipeline aggregates (IXH-6.6): job counts by kind and outcome, byte
-    // totals, and the top failure codes. All values via textContent, like every card above.
-    const ie = m.import_export || {{}};
-    const jobNodes = [];
-    let jobTotal = 0;
-    for (const kind of ['import', 'export']) {{
-      const outcomes = {{}};
-      let bytesIn = 0, bytesOut = 0;
-      for (const byFormat of Object.values((ie.jobs || {{}})[kind] || {{}})) {{
-        for (const byOutcome of Object.values(byFormat)) {{
-          for (const [outcome, cell] of Object.entries(byOutcome)) {{
-            outcomes[outcome] = (outcomes[outcome] || 0) + (cell.count || 0);
-            jobTotal += cell.count || 0;
-            bytesIn += cell.bytes_in_total || 0;
-            bytesOut += cell.bytes_out_total || 0;
-          }}
-        }}
-      }}
-      for (const [outcome, count] of Object.entries(outcomes)) {{
-        jobNodes.push(row(kind + ' ' + outcome, count));
-      }}
-      if (bytesIn) jobNodes.push(row(kind + ' bytes in', bytesIn));
-      if (bytesOut) jobNodes.push(row(kind + ' bytes out', bytesOut));
-    }}
-    cards.appendChild(card('Import/Export jobs', [bigMetric(jobTotal), ...jobNodes]));
-    const failNodes = [];
-    const failCounts = [];
-    for (const kind of ['import', 'export']) {{
-      for (const [code, byAdapter] of Object.entries((ie.failures || {{}})[kind] || {{}})) {{
-        const total = Object.values(byAdapter).reduce((a, b) => a + b, 0);
-        failCounts.push([kind + ' ' + code, total]);
-      }}
-    }}
-    failCounts.sort((a, b) => b[1] - a[1]);
-    for (const [label, total] of failCounts.slice(0, 8)) failNodes.push(row(label, total));
-    const failTotal = failCounts.reduce((a, [, n]) => a + n, 0);
-    cards.appendChild(card('Import/Export failures', [bigMetric(failTotal), ...failNodes]));
-    // Export health (X8): failure rate, the alert, the whole-job p95 and the targets that fail.
-    const eh = m.export_health || {{}}, alert = eh.alert || {{}}, dur = eh.job_duration_ms || {{}};
-    const pct = (v) => v == null ? '—' : (v * 100).toFixed(1) + '%';
-    const healthNodes = [];
-    const alertBadge = document.createElement('span');
-    alertBadge.className = 'badge ' + (alert.state === 'firing' ? 'bad' : badgeClass(alert.state));
-    alertBadge.textContent = 'alert: ' + (alert.state || 'unknown');
-    healthNodes.push(alertBadge);
-    healthNodes.push(row('success rate', pct(eh.success_rate)));
-    healthNodes.push(row('last ' + Math.round((alert.window_seconds ?? 0) / 60) + ' min',
-      (alert.window_failed ?? 0) + ' of ' + (alert.window_jobs ?? 0) + ' failed'));
-    healthNodes.push(row('alert at', pct(alert.threshold_rate) + ' of ' + (alert.min_jobs ?? 0) + '+ jobs'));
-    healthNodes.push(row('p95 job time', dur.p95_upper_ms == null ? '—'
-      : (dur.p95_over_last_bucket ? '> ' : '≤ ') + (dur.p95_upper_ms / 1000) + ' s'));
-    for (const t of (eh.per_target || []).filter((t) => t.failed > 0).slice(0, 5)) {{
-      healthNodes.push(row(t.target + ' failed', t.failed + ' (' + pct(t.failure_rate) + ')'));
-    }}
-    cards.appendChild(card('Export health', [bigMetric(pct(eh.failure_rate) + ' failed'), ...healthNodes]));
-    // Job queue (JOB-1.9): totals, the alerts firing now, and every kind's queue. Read from the
-    // job table, so these are the whole installation's numbers, not this replica's.
-    const jq = data.jobs || {{}}, jt = jq.totals || {{}}, jobAlerts = jq.alerts || [];
-    const age = (s) => s == null ? '—' : (s < 120 ? Math.round(s) + ' s' : (s / 60).toFixed(1) + ' min');
-    const queueBadge = document.createElement('span');
-    queueBadge.className = 'badge ' + (jq.status === 'firing' ? 'bad' : badgeClass(jq.status));
-    queueBadge.textContent = jq.status === 'unavailable' ? 'queue unavailable'
-      : 'alerts: ' + jobAlerts.length + ' firing';
-    cards.appendChild(card('Job queue', [bigMetric((jt.queued ?? 0) + ' queued'), queueBadge,
-      row('running', jt.running ?? 0), row('oldest wait', age(jt.oldest_queued_seconds)),
-      row('last ' + Math.round((jq.window_seconds ?? 0) / 60) + ' min', (jt.succeeded ?? 0) + ' ok · '
-        + (jt.failed ?? 0) + ' failed'),
-      row('lease expiries', jt.lease_expiries ?? 0)]));
-    const alertNodes = jobAlerts.length ? jobAlerts.map((a) => {{
-      const r = row(a.alert, a.message); r.className = 'row firing'; return r;
-    }}) : [row('firing', 'none')];
-    alertNodes.push(row('schedules running late', (jq.schedules || []).filter((s) => s.alert === 'firing').length));
-    cards.appendChild(card('Job alerts', alertNodes));
-    const kindNodes = (jq.kinds || []).map((k) => {{
-      const r = row(k.kind, (k.queued ?? 0) + ' queued · ' + (k.running ?? 0) + ' running · oldest '
-        + age(k.oldest_queued_seconds) + ' · ' + (k.failed ?? 0) + ' failed · p95 '
-        + age((k.duration_seconds || {{}}).p95));
-      if (Object.values(k.alerts || {{}}).includes('firing')) r.className = 'row firing';
-      return r;
-    }});
-    cards.appendChild(card('Jobs by kind', kindNodes, 'wide'));
-  }}
-  render(INITIAL);
-  async function refresh() {{
-    try {{ const r = await fetch('/v1/ops/status', {{ headers: {{ 'Accept': 'application/json' }} }});
-      if (r.ok) render(await r.json()); }} catch (e) {{ /* keep last good render */ }}
-  }}
-  setInterval(refresh, 5000);
-</script>
-</body>
-</html>
-"""
+    return RedirectResponse(f"{settings.ui_public_url.rstrip('/')}{MONITOR_PATH}", status_code=307)

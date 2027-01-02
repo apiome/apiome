@@ -74,6 +74,32 @@ is ready:
   days, and the whole [Track record](#track-record) the last 90. The figures, the sign-up steps and the free
   workspaces of [Product use](#product-use) are those of the last count.
 
+## Read an incident
+
+Start at the top and work down: first whether people are hurt, then since when, then what changed, then where
+the time goes. The example is the incident the [test stack](#try-it-on-the-test-stack) records, the one of the
+design: **an export pool too small for one bulk export**. Open `/monitor?range=6h`: it starts about 2 h 40 min
+before the stack did, just after a deploy.
+
+| Section | What it tells you | In this incident | Check first |
+| --- | --- | --- | --- |
+| **Key figures** | Whether anything is wrong at all, against the range before | Availability is down, worst p99 and longest wait are up | The figure that changed most, and **Alerts firing** |
+| [Traffic](#traffic) | What users feel, and when it began | p99 passes 1 second and `5xx` passes 1% a few minutes after a deploy | Which event is marked just before the line turns, then **Slowest routes** |
+| [Seen from outside](#seen-from-outside) | Whether people elsewhere can reach Apiome | The app and the API answer slowly, then fail | Which addresses fail together. All of them points at the proxy or the machine |
+| [Track record](#track-record) | Whether this happens often, and whether deploys cause it | A tall bar today, and a deploy that needed a fix | The incident's row: noticed after, back to normal after, and the written cause |
+| [Product use](#product-use) | What people were doing | More imports fail than usual | Imports by outcome, for the moment they started to fail |
+| [Jobs](#jobs) | Whether background work keeps up | `export.run` jobs pile up and wait over 10 minutes, and the export pool's 2 slots are all in use | **Worker slots in use**: full slots mean the pool is too small or its jobs too slow. No worker means it is down |
+| [Database](#database) | Whether PostgreSQL is the slow part | Sessions wait on locks, a transaction stays open for minutes and connections rise | **Sessions waiting on a lock** and **Longest open transaction**, then the statement that took the most time |
+| [Machines and storage](#machines-and-storage) | Whether a limit was reached | The worker is killed for memory and restarts, and work waits for the disk | **Out-of-memory kills** in the containers table, then **Time work stood waiting** |
+| [Safety net](#safety-net) | Which rules noticed, and what else is at risk | The rules for job waiting, slow requests and failed requests fire | The first rule to fire. Then backups and certificates, which fail quietly |
+| [Cost of watching](#cost-of-watching) | Whether collecting all this is itself a load | Nothing changes: it is not part of the incident | Only when a figure says *over its budget* |
+
+The marks on the charts tell the story in order: the **Deploy**, the **Alert** that the oldest export waited
+over 10 minutes, and the **Change** that ended it, *Export pool raised from 2 to 4*. The written lines of the
+incident are in the [Track record](#track-record): *Exports queued and REST slow*, *Export pool too small for
+one bulk export*, *Pool raised from 2 to 4*. The pool's size is `APIOME_EXPORT_MAX_CONCURRENT_WORKERS`
+([Background jobs](./background-jobs.mdx#pools-and-fairness)).
+
 ## The seven key figures
 
 The first five figures are for the whole range, and the line under each compares it with the range before.
@@ -618,6 +644,85 @@ again.
 The table of sources counts the numbers kept of each source, not of each panel.
 
 A job type does not link to its jobs yet.
+
+## Every panel: unit and source
+
+What each panel counts in, and where its numbers come from. The meaning of each is in its section above, and
+the sources are described under [Where every number comes from](#where-every-number-comes-from).
+
+| Section | Panel | Unit | Source |
+| --- | --- | --- | --- |
+| Key figures | The seven key figures | Percent, requests a second, seconds, connections, rules, hours | App counters, Stored history |
+| Traffic | Service health | Healthy, slow or failing | App counters |
+| Traffic | Response time distribution, REST | Requests, by response time | App counters |
+| Traffic | Latency percentiles | Milliseconds and seconds | App counters |
+| Traffic | Requests per second by result | Requests a second | App counters |
+| Traffic | Error rate (5xx) | Percent of requests | App counters |
+| Traffic | Requests per second by client | Requests a second | App counters |
+| Traffic | Error budget left, 30 days at 99.9% | Percent of the budget | Stored history |
+| Traffic | How fast the budget is burning | Times the allowed rate (×) | Stored history |
+| Traffic | Requests in flight by service | Requests | App counters |
+| Traffic | SQL statements per request, p95 | Statements | App counters |
+| Traffic | Open streams | Sessions and streams | App counters |
+| Traffic | Slowest routes in this range | Requests a second, time, percent, statements | App counters |
+| Seen from outside | Reachable from outside, by address | Answered, slowly or failed | Outside probe |
+| Seen from outside | Time to first byte from outside, by step | Milliseconds | Outside probe |
+| Seen from outside | Page load in the browser, p75 | Seconds | Browser beacon |
+| Seen from outside | Delay after a click in the browser, p75 | Milliseconds | Browser beacon |
+| Track record | The six figures | Percent, incidents, minutes, deploys | Stored history |
+| Track record | On target, day by day | Minutes off target a day | Stored history |
+| Track record | Deploys per week | Deploys | Stored history |
+| Track record | Incidents | Minutes | Stored history |
+| Product use | The five figures | Workspaces, projects, versions, score of 100, sessions | Hourly count, App counters |
+| Product use | Projects in the library, by format | Projects | Hourly count |
+| Product use | Workspaces that did something | Workspaces | Hourly count |
+| Product use | Quality score across all projects | Score of 100 | Hourly count |
+| Product use | Imports per hour by outcome | Imports an hour | App counters |
+| Product use | Questions answered over MCP, per minute | Questions a minute | App counters |
+| Product use | From sign-up to first value, last 30 days | People, and percent of sign-ups | Hourly count |
+| Product use | Free workspaces, by projects used | Workspaces | Hourly count |
+| Jobs | Waiting jobs by type | Jobs | App counters |
+| Jobs | Oldest waiting job by type | Seconds and minutes | App counters |
+| Jobs | Worker slots in use | Percent of slots | App counters |
+| Jobs | Run time by type, p95 | Seconds | App counters |
+| Jobs | Finished per minute by outcome | Jobs a minute | App counters |
+| Jobs | Scheduler lag | Seconds | App counters |
+| Jobs | Failures by format and stage | Failed imports and exports | App counters |
+| Jobs | Webhook deliveries per minute by outcome | Attempts a minute | App counters |
+| Jobs | Jobs whose lease ran out, per hour | Jobs an hour | App counters |
+| Database | Connections by service | Connections | PostgreSQL views |
+| Database | Time spent by statement | Milliseconds a second | pg_stat_statements |
+| Database | Sessions waiting on a lock | Sessions | PostgreSQL views |
+| Database | Cache hit ratio | Percent of blocks | PostgreSQL views |
+| Database | Longest open transaction | Seconds and minutes | PostgreSQL views |
+| Database | Write-ahead log | MB a second | PostgreSQL views |
+| Database | Dead rows by table | Percent of live rows | PostgreSQL views |
+| Database | Size by table | GB | PostgreSQL views |
+| Database | Transactions per second | Transactions a second | PostgreSQL views |
+| Database | Checkpoints per hour | Checkpoints an hour | PostgreSQL views |
+| Database | Temporary files written | MB a second | PostgreSQL views |
+| Database | Rows read per second, by how | Rows a second | PostgreSQL views |
+| Database | Statements that take the most database time | Calls a second, time, percent | pg_stat_statements |
+| Machines and storage | Processor by container, % of its limit | Percent of the limit | cgroup files |
+| Machines and storage | Memory by container, % of its limit | Percent of the limit | cgroup files |
+| Machines and storage | Disk used, with 30-day forecast | Percent of the disk | Host files |
+| Machines and storage | Network at the proxy | MB a second | cgroup files |
+| Machines and storage | Held back at its processor limit | Percent of the time | cgroup files |
+| Machines and storage | Time work stood waiting, whole machine | Percent of the time | Host files |
+| Machines and storage | Disk response time | Milliseconds | Host files |
+| Machines and storage | Event loop delay, p99 | Milliseconds | App counters |
+| Machines and storage | REST worker threads busy | Percent of threads | App counters |
+| Machines and storage | Containers | Versions, time, restarts, kills, percent | cgroup files |
+| Safety net | Alerts firing | Quiet, warning or firing | Stored history |
+| Safety net | Backups, last 30 nights | GB a night | Stored history |
+| Safety net | Certificate days left | Days | Caddy |
+| Safety net | Refused at the proxy, per minute | Requests a minute | Caddy |
+| Safety net | Sign-ins per minute | Sign-ins a minute | App counters |
+| Cost of watching | The seven figures | Numbers kept, readings a minute, days, MB, percent, panels | Metrics database, your browser |
+| Cost of watching | Where every number comes from | Panels, numbers kept, seconds | Stored history |
+| Cost of watching | Metrics database processor, % of one core | Percent of one core | Metrics database |
+| Cost of watching | Metrics database memory | MB | Metrics database |
+| Cost of watching | History on disk | MB | Metrics database |
 
 ## Try it on the test stack
 

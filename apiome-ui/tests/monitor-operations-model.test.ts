@@ -5,8 +5,13 @@
  * the key figures against the period before, and when the page says that the metrics database is
  * down or that a service is not being collected.
  */
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import {
   DATABASE_CHECK_MS,
+  OPERATIONS,
+  sourceOf,
   OPERATIONS_RANGES,
   ALWAYS_COMPARED,
   CERTIFICATE_SOON_DAYS,
@@ -1140,5 +1145,24 @@ describe('Product use (OPS-1.19, #8192)', () => {
       ['In the last day', 'emerald'],
       ['In the last 7 days', 'violet'],
     ]);
+  });
+});
+
+describe('the guide', () => {
+  it('names the unit and source of every panel of the page (OPS-1.11, #8182)', () => {
+    const guide = readFileSync(join(__dirname, '../../apiome-docs/docs/admin/operations-dashboard.mdx'), 'utf8');
+    const reference = guide.split('## Every panel: unit and source')[1].split('\n## ')[0];
+    const rows = new Map(
+      reference
+        .split('\n')
+        .filter((line) => line.startsWith('| '))
+        .map((line) => line.split('|').map((cell) => cell.trim()))
+        .map(([, , title, unit, source]) => [title, { unit, source }]),
+    );
+    for (const spec of OPERATIONS.panels) {
+      const row = rows.get(spec.title);
+      expect({ panel: spec.title, source: row?.source }).toEqual({ panel: spec.title, source: sourceOf(spec.source).name });
+      expect(row?.unit).toBeTruthy();
+    }
   });
 });

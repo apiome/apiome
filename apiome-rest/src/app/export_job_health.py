@@ -18,7 +18,7 @@ The alert is evaluated over the last ``APIOME_EXPORT_FAILURE_ALERT_WINDOW_SECOND
 (default 10) completed-or-failed jobs and at least ``APIOME_EXPORT_FAILURE_ALERT_RATE`` (default
 0.2) of them failed. Canceled jobs are a user's choice, not a failure, so they count in neither.
 Each change of state writes one ``export.failure_rate_alert`` log line (``warning`` when it fires,
-``info`` when it clears), which a log pipeline can page on; ``/v1/ops/dashboard`` shows the state.
+``info`` when it clears), which a log pipeline can page on; ``GET /v1/ops/import-export`` answers with the state.
 A rate of ``0`` or less turns the alert off.
 """
 
@@ -245,7 +245,7 @@ class ExportJobHealth:
     # ------------------------------------------------------------------
 
     def summary(self, import_export_snapshot: Mapping[str, Any]) -> Dict[str, Any]:
-        """The export health view the ops endpoints and the dashboard read.
+        """The export health view the ops endpoints answer with.
 
         Args:
             import_export_snapshot: :meth:`app.import_export_metrics.ImportExportMetrics.snapshot`,

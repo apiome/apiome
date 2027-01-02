@@ -1,4 +1,4 @@
-"""Backup status surfacing for the ops dashboard (RC1-3.2 over RC1-1.3, #3617/#3613).
+"""Backup status surfacing for the ops routes (RC1-3.2 over RC1-1.3, #3617/#3613).
 
 The apiome-db backup tooling writes, for every backup artifact, a plaintext ``*.manifest.json``
 sidecar (see ``apiome-db/src/backup/manifest.ts``). The manifest is *always* unencrypted and
@@ -6,7 +6,7 @@ contains only metadata — scope, creation time, size, checksum — so an operat
 report backup health without holding the encryption key.
 
 This module scans the configured backup directory for those manifests and summarizes them into the
-shape the ops dashboard needs: the latest backup overall and per scope, its age, and whether it is
+shape the ops routes need: the latest backup overall and per scope, its age, and whether it is
 stale relative to the configured RPO guard. It is deliberately read-only and tolerant: a missing or
 unreadable directory yields a clear "unconfigured"/"unavailable" status rather than an exception, so
 surfacing backup health can never take the API down.
@@ -26,7 +26,7 @@ _MANIFEST_SUFFIX = ".manifest.json"
 
 @dataclass
 class BackupManifestSummary:
-    """The fields of a backup manifest the ops dashboard cares about."""
+    """The fields of a backup manifest the ops routes care about."""
 
     id: str
     kind: str  # "full" | "tenant" | "project"

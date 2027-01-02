@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.820.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.821.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `ops` · 24 operations
 
@@ -292,28 +292,19 @@ Operation id: `ops_backup_history_v1_ops_backups_history_get`
 
 **Ops Dashboard**
 
-A minimal, self-contained HTML ops dashboard. Platform-admin only.
+Send the reader to the Operations page, ``/monitor`` on apiome-ui (OPS-1.11, #8182).
 
-The page server-renders the current metrics + backup status and polls ``/v1/ops/status`` for
-live refresh. It is intentionally dependency-free (no external JS/CSS) so it works in locked-down
-environments and never reaches out to a CDN.
+The HTML page REST used to draw here is retired. The address still answers, so that a bookmark
+finds the new one. It asks for no sign-in: it reads nothing, and the monitor site asks for its
+own password. The JSON routes under ``/v1/ops`` are unchanged.
 
 Operation id: `ops_dashboard_v1_ops_dashboard_get`
-
-**Parameters**
-
-| Name | In | Type | Required | Description |
-| --- | --- | --- | --- | --- |
-| `tenant_slug` | query | string | yes | URL-safe tenant slug that scopes the request. |
-| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
-| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
 **Responses**
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for ops dashboard. | `text/html` string |
-| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+| 307 | The Operations page, on the monitor site. | — |
 
 ## `GET /v1/ops/document-migration` {#document-migration-status-v1-ops-document-migration-get}
 
@@ -613,7 +604,7 @@ Operation id: `ops_metrics_v1_ops_metrics_get`
 
 **Ops Status**
 
-Combined metrics, backup status and job queue — one call backing the dashboard. Platform-admin only.
+Combined metrics, backup status and job queue — in one call. Platform-admin only.
 
 ``jobs`` is the snapshot of ``GET /v1/ops/jobs`` without the per-tenant rows; it is
 ``{"status": "unavailable"}`` when the job table cannot be read.

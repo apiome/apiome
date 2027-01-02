@@ -341,7 +341,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.820.0",
+    version="1.821.0",
 )
 
 
@@ -920,7 +920,7 @@ app.include_router(mcp_collection_router)
 # MCP tool catalog + capability presets (MTG-1.1 / MTG-5.1): GET /api-keys/mcp-tools,
 # GET /api-keys/mcp-capability-presets for CLI + admin UX.
 app.include_router(mcp_tool_router)
-# Observability & ops (#3617): liveness/readiness probes + platform-admin ops dashboard.
+# Observability & ops (#3617): liveness/readiness probes + the platform-admin ops routes.
 app.include_router(health_router)
 app.include_router(ops_router)
 # The admin console's incidents (OPS-1.17, #8190): GET /v1/admin/incidents, PUT /v1/admin/incidents/{id}/lines.

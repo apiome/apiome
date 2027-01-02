@@ -411,8 +411,8 @@ Any failing scenario fails the pull request.
 
 ## Watch it
 
-A registered kind shows up on the ops dashboard's **Jobs by kind** card and in `GET /v1/ops/jobs`
-with no extra code, and its `queue_age`, `lease_expiries` and `no_worker` alerts are on. If people
+A registered kind shows up in `GET /v1/ops/jobs`, and in the charts by type of the
+[Operations dashboard](./operations-dashboard.mdx#jobs), with no extra code, and its `queue_age`, `lease_expiries` and `no_worker` alerts are on. If people
 wait for the kind, or it is slow by nature, give it its own queue-age limit in
 `APIOME_JOB_ALERT_QUEUE_AGE_BY_KIND` (for example `{"export.run": 1800}`). See
 [Watch and run the job queue](./watch-the-job-queue.mdx).

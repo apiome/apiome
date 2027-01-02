@@ -72,7 +72,7 @@ def _status_class(status_code: int) -> str:
 
 @dataclass
 class MetricsSnapshot:
-    """Immutable view of the registry at one instant (what the ops dashboard renders)."""
+    """Immutable view of the registry at one instant (what ``GET /v1/ops/metrics`` answers with)."""
 
     uptime_seconds: float
     total_requests: int
@@ -162,7 +162,7 @@ def _latency_percentiles(sorted_samples: list[float]) -> Dict[str, float]:
     }
 
 
-# Single process-wide registry. Imported by the ops routes to render the dashboard.
+# Single process-wide registry. Imported by the ops routes to answer with it.
 metrics = MetricsRegistry(_start_monotonic=time.monotonic())
 
 

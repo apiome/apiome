@@ -417,12 +417,3 @@ def test_ops_status_still_answers_when_the_queue_cannot_be_read(_auth_override):
         r = client.get("/v1/ops/status")
     assert r.status_code == 200
     assert r.json()["jobs"]["status"] == "unavailable" and "metrics" in r.json()
-
-
-def test_ops_dashboard_renders_the_job_cards(_auth_override):
-    with patch("app.ops_routes.db") as mdb:
-        mdb.is_platform_admin.return_value = True
-        r = client.get("/v1/ops/dashboard")
-    assert r.status_code == 200
-    for title in ("Job queue", "Job alerts", "Jobs by kind"):
-        assert title in r.text

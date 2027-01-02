@@ -74,7 +74,7 @@ enumerates every change versus the dev base.
 |------|-----|
 | `404` for `/v1/internal/*` and `/v1/tenants/*/sso/providers/*/provision` on the API hostname | Service-to-service routes that rest on one shared token. The services call them at `http://rest:8000`, inside the network. |
 | `404` for `/__sandbox__` and `/__preview__` on the mock hostname | The same; REST calls them at `http://mock:8775`. |
-| `/v1/ops/*` stays **public** | Every route checks for a platform administrator, who opens `/v1/ops/dashboard` in a browser. The Caddyfile shows how to limit it to an address. |
+| `/v1/ops/*` stays **public** | Every route that answers with data checks for a platform administrator. The one that does not, `/v1/ops/dashboard`, only redirects to the monitor site's `/monitor`, which has its own password. The Caddyfile shows how to limit the routes to an address. |
 | `413` for a body over 48 MiB (API, Studio), 4 MiB (MCP), 2 MiB (mock, Browse), 1 MiB (customers' domains) | A large request stops at the proxy. The largest import, a 32 MiB archive, is about 43 MiB sent as base64. If you raise `APIOME_ARCHIVE_MAX_TOTAL_BYTES`, raise `max_size` too. |
 | 10 s for a request's headers, 5 min for its body | A slow sender cannot hold a connection. Responses have no limit, so event streams and MCP sessions stay open. |
 | `Strict-Transport-Security: max-age=86400` on customers' domains, without `includeSubDomains` or `preload` | It must bind only the hostname the customer attached, not their other subdomains. |
@@ -1031,8 +1031,8 @@ reference (users / tenants / api-keys / backup).
 ## 6. Backups wired in
 
 The overlay ships a profile-gated `backup` service (the RC1-1.3 tooling) that writes
-AES-256-GCM-encrypted, off-site-mirrored backups to a volume REST reads, so the ops dashboard
-(`/v1/ops/backups`, RC1-3.2) reports their freshness. Schedule it from the host — e.g. in
+AES-256-GCM-encrypted, off-site-mirrored backups to a volume REST reads, so the monitor site's
+Safety net and `/v1/ops/backups` (RC1-3.2) report their freshness. Schedule it from the host — e.g. in
 `/etc/cron.d/apiome`:
 
 ```cron

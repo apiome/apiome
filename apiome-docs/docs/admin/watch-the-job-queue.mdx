@@ -13,16 +13,12 @@ it, and what to do when one fires. The rules the queue follows are on
 
 ## Read the queue
 
-Sign in as a platform administrator and **open `/v1/ops/dashboard`** on the REST API. Three cards
-show the queue and refresh every 5 seconds:
+**To see the queue over time**, open the [Operations dashboard](./operations-dashboard.mdx#jobs) of the
+monitor site, at `/monitor`: waiting jobs and the oldest wait by type, worker slots in use, run time, outcomes
+and scheduler lag. It needs the [metrics history](./operating-apiome.mdx#metrics-history).
 
-| Card | Shows |
-| --- | --- |
-| **Job queue** | Jobs queued and running, how long the oldest due job has waited, jobs that finished or failed in the window, and lease expiries. The badge counts the alerts firing. |
-| **Job alerts** | Each alert firing now, in one line, and how many schedules are running late |
-| **Jobs by kind** | Every job kind: queued, running, oldest wait, failures in the window and p95 run time. A kind with an alert firing is highlighted. |
-
-The same numbers, with a row per tenant, come from `GET /v1/ops/jobs`:
+**To read the queue as it is now**, with its alerts and a row per tenant, call `GET /v1/ops/jobs` as a
+platform administrator:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" \
@@ -79,7 +75,7 @@ Every job kind and every schedule has these alerts:
 An alert stops firing as soon as its condition clears. A schedule that uses a cron expression, a
 disabled schedule, or a row this release does not run never fires `scheduler_lag`.
 
-Alerts are checked each time someone reads the queue: an open dashboard, or a call to
+Alerts are checked each time someone reads the queue with
 `GET /v1/ops/jobs` or `GET /v1/ops/status`. Each time an alert starts or stops firing, the REST API
 logs one `job.queue_alert` line, a warning when it fires. Page on it with a log-based rule:
 
@@ -134,7 +130,7 @@ change to the job code. Drain first when you want no job interrupted:
    A worker claims nothing more after `SIGTERM`. It gives running jobs `APIOME_SHUTDOWN_GRACE_SECONDS`
    (25 seconds) to finish, then hands the rest back without counting the attempt.
 4. **Deploy**, then start the workers, then the scheduler.
-5. **Check the dashboard**: `queue_age` may fire for a few minutes while the backlog drains, and
+5. **Check the queue** (`GET /v1/ops/jobs`): `queue_age` may fire for a few minutes while the backlog drains, and
    should then clear. A schedule that came due during the deploy runs once.
 
 ### Replay failed jobs

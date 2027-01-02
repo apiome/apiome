@@ -1,5 +1,5 @@
-"""Integration tests for the error envelope, request-id middleware, health probes, and ops
-dashboard (RC1-3.2, #3617).
+"""Integration tests for the error envelope, request-id middleware, health probes, and the
+operator routes (RC1-3.2, #3617).
 
 These drive the real FastAPI app via TestClient so the middleware stack, exception handlers, and
 routes are exercised end to end.
@@ -168,7 +168,7 @@ def test_health_unhealthy_when_db_down():
 
 
 # ---------------------------------------------------------------------------
-# Ops dashboard (platform-admin gated)
+# Operator routes (platform-admin gated)
 # ---------------------------------------------------------------------------
 
 
@@ -214,20 +214,14 @@ def test_ops_status_combines_metrics_and_backups(_auth_override):
     assert "metrics" in body and "backups" in body
 
 
-def test_ops_dashboard_renders_html(_auth_override):
+def test_ops_dashboard_sends_the_reader_to_the_operations_page(monkeypatch):
+    # No credentials: a bookmark opened in a browser sends none.
+    monkeypatch.setattr(settings, "ui_public_url", "https://app.example.com/")
     with patch("app.ops_routes.db") as mdb:
-        mdb.is_platform_admin.return_value = True
-        r = client.get("/v1/ops/dashboard")
-    assert r.status_code == 200
-    assert r.headers["content-type"].startswith("text/html")
-    assert "Ops Dashboard" in r.text
-
-
-def test_ops_dashboard_requires_platform_admin(_auth_override):
-    with patch("app.ops_routes.db") as mdb:
-        mdb.is_platform_admin.return_value = False
-        r = client.get("/v1/ops/dashboard")
-    assert r.status_code == 403
+        r = client.get("/v1/ops/dashboard", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "https://app.example.com/monitor"
+    assert mdb.mock_calls == [], "the redirect reads nothing"
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +266,7 @@ def test_ops_import_export_renders_the_aggregates_and_documented_tags(_auth_over
 
 
 def test_ops_metrics_payload_includes_import_export(_auth_override):
-    """The general metrics payload (and thus /v1/ops/status + the dashboard poll)
+    """The general metrics payload (and thus /v1/ops/status)
     carries the import/export aggregates."""
     with patch("app.ops_routes.db") as mdb:
         mdb.is_platform_admin.return_value = True
@@ -282,22 +276,13 @@ def test_ops_metrics_payload_includes_import_export(_auth_override):
     assert set(body["import_export"]) == {"stages", "jobs", "failures"}
 
 
-def test_ops_dashboard_renders_import_export_cards(_auth_override):
-    with patch("app.ops_routes.db") as mdb:
-        mdb.is_platform_admin.return_value = True
-        r = client.get("/v1/ops/dashboard")
-    assert r.status_code == 200
-    assert "Import/Export jobs" in r.text
-    assert "Import/Export failures" in r.text
-
-
 # ---------------------------------------------------------------------------
 # X8: export job health
 # ---------------------------------------------------------------------------
 
 
 def test_ops_metrics_payload_includes_export_health(_auth_override):
-    """/v1/ops/metrics (and so /v1/ops/status and the dashboard poll) carries the summary."""
+    """/v1/ops/metrics (and so /v1/ops/status) carries the summary."""
     from app.export_job_health import export_job_health
     from app.import_export_metrics import import_export_metrics
 
@@ -333,12 +318,3 @@ def test_ops_import_export_includes_export_health(_auth_override):
     assert set(r.json()["export_health"]) == {
         "totals", "success_rate", "failure_rate", "job_duration_ms", "per_target", "alert",
     }
-
-
-def test_ops_dashboard_renders_export_health_card(_auth_override):
-    with patch("app.ops_routes.db") as mdb:
-        mdb.is_platform_admin.return_value = True
-        r = client.get("/v1/ops/dashboard")
-    assert r.status_code == 200
-    assert "Export health" in r.text
-    assert "p95 job time" in r.text
