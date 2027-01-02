@@ -160,10 +160,13 @@ class QuestionMiddleware(Middleware):
 
     Args:
         counter: A counter with the one label ``tool``.
+        record: Called once for each call counted, while the caller's key is still this request's: the
+            API Library passes :func:`apiome_mcp.question_days.record_question` (OPS-1.24, #8199).
     """
 
-    def __init__(self, counter: Counter) -> None:
+    def __init__(self, counter: Counter, record: Callable[[], None] | None = None) -> None:
         self._counter = counter
+        self._record = record
         for tool in (*QUESTION_TOOLS, OTHER):
             counter.labels(tool)  # every tool has a series from the start, at 0
 
@@ -177,6 +180,8 @@ class QuestionMiddleware(Middleware):
         tool = context.message.name
         if tool != "ping":
             self._counter.labels(tool if tool in QUESTION_TOOLS else OTHER).inc()
+            if self._record is not None:
+                self._record()
         return result
 
 

@@ -199,6 +199,11 @@ def test_a_workspace_counts_in_the_windows_of_the_last_thing_it_did(world):
         "VALUES (%s, 'p', '1', %s, 4)",
         (world.workspace(), NOW.date()),
     )
+    # Somebody opened a quality report two days ago, which is recorded by day (V526): in the week, not in the day.
+    world.cursor.execute(
+        "INSERT INTO apiome.workspace_activity_day (tenant_id, day, action) VALUES (%s, %s, 'quality_score')",
+        (world.workspace(), (NOW - 2 * DAY).date()),
+    )
     # Work that no person or key started is nothing a workspace did.
     world.cursor.execute(
         "INSERT INTO apiome.workflow_audit (tenant_id, action, outcome, created_at) VALUES (%s, 'x', 'ok', %s)",
@@ -207,7 +212,7 @@ def test_a_workspace_counts_in_the_windows_of_the_last_thing_it_did(world):
     world.workspace()
 
     found = world.count()
-    assert [found["workspaces_active", within] for within in ("hour", "day", "week")] == [1, 4, 5]
+    assert [found["workspaces_active", within] for within in ("hour", "day", "week")] == [1, 4, 6]
 
 
 def test_the_quality_score_is_of_each_projects_newest_scored_version(world):
@@ -297,11 +302,20 @@ def test_the_role_ends_with_the_jobs_own_transaction(world):
         db.close()
 
 
-def test_every_statement_takes_under_a_second(world, monkeypatch):
-    """Nightly on the scale database (``.github/workflows/apiome-db-scale.yml``): every workspace, as of today."""
+def test_every_statement_takes_under_a_second(world, monkeypatch, capsys):
+    """Nightly on the scale database (``.github/workflows/apiome-db-scale.yml``): every workspace.
+
+    Counted twice: as of today, and as of the day after the scale seed's last day of activity
+    (``ACTIVITY_LAST_DAY`` in ``apiome-db/src/seed-scale.ts``), when the 13 weeks the Adoption counts read hold
+    every seeded version and every workspace's activity. A statement's time is the slower of the two.
+    """
     monkeypatch.setattr(settings, "product_use_excluded_workspaces", "apiome")
-    names = {text: name for name, text in vars(product_use).items() if name.startswith("Q_")}
+    names = {
+        text: name for name, text in vars(product_use).items() if name.startswith("Q_") and isinstance(text, str)
+    }
+    names.update({text: f"adoption.{name}" for name, text in product_use.Q_ADOPTION.items()})
     took: Dict[str, float] = {}
+    best: Dict[str, float] = {}
     run = world.db.execute_query
 
     def timed(query: str, params: Any = None) -> Any:
@@ -309,12 +323,19 @@ def test_every_statement_takes_under_a_second(world, monkeypatch):
         rows = run(query, params)
         name = names.get(query, "settings")
         # The best of two: the first may wait for the disk.
-        took[name] = min(took.get(name, 9e9), time.perf_counter() - began)
+        best[name] = min(best.get(name, 9e9), time.perf_counter() - began)
         return rows
 
     monkeypatch.setattr(world.db, "execute_query", timed)
-    for _ in range(2):
-        product_use.count(world.db, datetime.now(timezone.utc))
-        world.cursor.execute("RESET ROLE")
+    for moment in (datetime.now(timezone.utc), datetime(2026, 1, 5, 12, tzinfo=timezone.utc)):
+        best.clear()
+        for _ in range(2):
+            product_use.count(world.db, moment)
+            world.cursor.execute("RESET ROLE")
+        for name, seconds in best.items():
+            took[name] = max(took.get(name, 0.0), seconds)
+    with capsys.disabled():
+        slowest = sorted(took.items(), key=lambda item: -item[1])[:5]
+        print("\nslowest counts: " + ", ".join(f"{name} {seconds * 1000:.0f} ms" for name, seconds in slowest))
     assert set(names.values()) < set(took)
     assert {name: seconds for name, seconds in took.items() if seconds >= 1} == {}

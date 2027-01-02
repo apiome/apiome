@@ -12,7 +12,8 @@ name: Apiome DB Scale Plan Check
 #    threshold or a blown time budget. The per-query report goes to the job summary.
 # 4. Self-test: plan-check on plan-check/broken-query.json must fail.
 # 5. REST statement budgets (apiome-rest/tests/test_query_budgets_db.py) on the scale database.
-# 6. The hourly product-use counts, each under a second (apiome-rest/tests/test_product_use_db.py).
+# 6. The hourly product-use and Adoption counts, each under a second (apiome-rest/tests/test_product_use_db.py,
+#    test_adoption_db.py).
 # 7. Summarize the slowest statements from pg_stat_statements.
 #
 # Nightly rather than per PR: the build takes minutes and plan timings are only comparable on the
@@ -171,7 +172,7 @@ jobs:
 
       - name: Each hourly product-use count takes under a second
         working-directory: apiome-rest
-        run: uv run pytest tests/test_product_use_db.py -v -p no:cacheprovider
+        run: uv run pytest tests/test_product_use_db.py tests/test_adoption_db.py -v -p no:cacheprovider
 
       - name: Slowest statements (pg_stat_statements)
         if: always()

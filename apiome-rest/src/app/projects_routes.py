@@ -49,6 +49,7 @@ from .openapi_project_tags import (
     validate_tags,
 )
 from .auth import validate_authentication, get_authenticated_user_id
+from .workspace_activity import record as record_activity
 from .permissions import enforce_permission, Resource, Action
 from .plan_limits import PlanLimitReached
 from .reserved_names import PROJECT_SLUG, taken_message
@@ -138,6 +139,7 @@ def list_projects(
     Raises:
         HTTPException: 400 for a malformed cursor.
     """
+    record_activity(auth_data, "library")
     projects = db.get_projects_for_tenant(
         auth_data['tenant_id'],
         include_deleted=include_deleted,

@@ -4,6 +4,9 @@
  * Here: what the script promises and, on a database migrated to the current head
  * (`APIOME_DB_SCHEMA_TEST_URL`; skipped without it), exactly which columns the role may read.
  * `apiome-rest/tests/test_product_use_db.py` runs the counts themselves as the role.
+ *
+ * V526 (OPS-1.24, #8199) lets the role read one more table, `workspace_activity_day`: its grant is held to
+ * the same rules here.
  */
 
 import fs from "node:fs";
@@ -12,13 +15,16 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SQL = fs.readFileSync(new URL("../scripts/V525__product_use_role_8189.sql", import.meta.url), "utf8");
+const LATER_SQL = fs.readFileSync(new URL("../scripts/V526__workspace_activity_day_8199.sql", import.meta.url), "utf8");
+/** The statements of later scripts that grant this role something. */
+const LATER_GRANTS = (LATER_SQL.replace(/--[^\n]*/g, "").match(/GRANT [^;]* TO apiome_product_use;/g) ?? []).join("\n");
 const CODE = SQL.replace(/--[^\n]*/g, "");
 const SCHEMA_TEST_URL = process.env.APIOME_DB_SCHEMA_TEST_URL?.trim() ?? "";
 const ROLE = "apiome_product_use";
 
 /** The grants the script names, as `table.column`, sorted. */
-function granted(): string[] {
-  const found = [...CODE.matchAll(/GRANT SELECT \(([^)]+)\)\s+ON apiome\.([a-z_]+) TO apiome_product_use;/g)];
+function granted(code = `${CODE}\n${LATER_GRANTS}`): string[] {
+  const found = [...code.matchAll(/GRANT SELECT \(([^)]+)\)\s+ON apiome\.([a-z_]+) TO apiome_product_use;/g)];
   return found.flatMap(([, columns, table]) => columns.split(",").map((column) => `${table}.${column.trim()}`)).sort();
 }
 
@@ -32,6 +38,9 @@ describe("V525: the script", () => {
     const onTables = [...CODE.matchAll(/GRANT ([^;]*) ON (?!SCHEMA)[^;]*;/g)].map((match) => match[1].trim());
     expect(onTables.length).toBeGreaterThan(10);
     for (const right of onTables) expect(right).toMatch(/^SELECT \(/);
+    expect(granted(LATER_GRANTS)).toEqual(
+      ["action", "day", "tenant_id", "times"].map((column) => `workspace_activity_day.${column}`),
+    );
     expect(CODE).not.toMatch(/ALTER DEFAULT PRIVILEGES|pg_read_all_data/i);
   });
 
@@ -101,6 +110,9 @@ describe.skipIf(!SCHEMA_TEST_URL)("V525 on a migrated database", () => {
     await client.query("SAVEPOINT again");
     await client.query(`GRANT SELECT ON apiome.users TO ${ROLE}`);
     await client.query(SQL);
+    // V525 takes back everything first, also what a later script granted.
+    expect(await readable()).toEqual(granted(CODE));
+    await client.query(LATER_GRANTS);
     expect(await readable()).toEqual(granted());
     await client.query("ROLLBACK TO SAVEPOINT again");
   });

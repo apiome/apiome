@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.817.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.818.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `monitor` · 8 operations
 
@@ -319,6 +319,7 @@ One panel's answer. The fields after `step` depend on `kind`.
 | `stopped_at` | integer or null | no | `series` fed by PostgreSQL, while PostgreSQL cannot be reached: its last reading, in epoch milliseconds. Every value after it is `null`. |
 | `counted_at` | integer or null | no | Product use, counted once an hour: when the last good count was made, in epoch milliseconds. |
 | `old` | boolean or null | no | Product use: a run has failed since the last good count, or the next one is overdue. The numbers are still that count's. |
+| `of` | number or null | no | `active_workspaces_did`: how many workspaces were active, which each row's share is of. Absent when that is too few to say. |
 | `times` | array of integer or null | no | `series`, `heatmap`: the times, in epoch milliseconds. |
 | `series` | array of `MonitorSeries` or null | no | `series`: the series. |
 | `uppers` | array of number or null | no | `heatmap`: each bucket's upper bound, ascending. |

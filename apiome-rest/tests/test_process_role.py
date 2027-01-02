@@ -41,7 +41,8 @@ def test_every_background_task_has_exactly_one_owner(monkeypatch):
     monkeypatch.setattr(background_tasks.settings, "mock_server_enabled", True)
     names = set(background_tasks.background_task_factories())
     assert names == set(SWEEP_ROLES) | HTTP_BUFFER_TASKS
-    assert len(names) == 6  # three queue drains, the job runner, the scheduler, the mock flush
+    # Three queue drains, the job runner, the scheduler, and the two buffers: the mock's and the workspaces'.
+    assert len(names) == 7
     assert not WORKER_TASKS & SCHEDULER_TASKS
     assert not (WORKER_TASKS | SCHEDULER_TASKS) & HTTP_BUFFER_TASKS
     assert SCHEDULER_TASKS == {"job_scheduler"}
@@ -113,6 +114,13 @@ def test_mock_activity_flush_follows_http_serving():
     assert runs_task("mock_activity_flush", "all") is True
     assert runs_task("mock_activity_flush", "worker") is False
     assert runs_task("mock_activity_flush", "scheduler") is False
+
+
+def test_workspace_activity_flush_follows_http_serving():
+    assert runs_task("workspace_activity_flush", "api") is True
+    assert runs_task("workspace_activity_flush", "all") is True
+    assert runs_task("workspace_activity_flush", "worker") is False
+    assert runs_task("workspace_activity_flush", "scheduler") is False
 
 
 def test_unknown_task_is_refused():
@@ -190,6 +198,7 @@ def quiet_startup(monkeypatch):
         },
     )
     monkeypatch.setattr("app.mock_data_plane.flush_activity", lambda *_a, **_k: 0)
+    monkeypatch.setattr("app.workspace_activity.flush_activity_days", lambda *_a, **_k: 0)
     monkeypatch.setattr(main, "close_sweep_databases", lambda: None)
     # Keep the budget change off the shared settings object.
     monkeypatch.setattr(main.settings, "db_pool_max_in_use", main.settings.db_pool_max_in_use)
@@ -216,19 +225,20 @@ def _start_in_role(main, monkeypatch, role):
     return asyncio.run(run())
 
 
-def test_api_role_starts_zero_background_sweeps(quiet_startup, monkeypatch):
+def test_api_role_starts_no_sweep_but_its_own_buffer(quiet_startup, monkeypatch):
     main = quiet_startup
     monkeypatch.setattr(main.settings, "mock_server_enabled", False)
     started, sweeps, _ = _start_in_role(main, monkeypatch, "api")
-    assert started == []
-    assert sweeps == []
-
-
-def test_api_role_runs_only_the_mock_request_buffer(quiet_startup, monkeypatch):
-    started, sweeps, left = _start_in_role(quiet_startup, monkeypatch, "api")
-    assert started == ["mock_activity_flush"]
+    assert started == ["workspace_activity_flush"]
     assert not set(started) & set(SWEEP_ROLES)
     assert len(sweeps) == 1
+
+
+def test_api_role_runs_only_the_request_buffers(quiet_startup, monkeypatch):
+    started, sweeps, left = _start_in_role(quiet_startup, monkeypatch, "api")
+    assert started == ["mock_activity_flush", "workspace_activity_flush"]
+    assert not set(started) & set(SWEEP_ROLES)
+    assert len(sweeps) == 2
     assert left == []
 
 

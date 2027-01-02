@@ -28,6 +28,8 @@ __all__ = ["background_task_factories", "start_background_tasks", "stop_backgrou
 _tasks: List["asyncio.Task[None]"] = []
 #: Whether this process started the mock flush (its buffer is written once more at shutdown).
 _flushes_mock_activity = False
+#: Whether this process started the workspace activity flush (OPS-1.24, #8199), and so flushes at shutdown.
+_flushes_workspace_activity = False
 
 
 def background_task_factories(apiome_version: str = "") -> Dict[str, Callable[[], Coroutine[Any, Any, None]]]:
@@ -45,6 +47,7 @@ def background_task_factories(apiome_version: str = "") -> Dict[str, Callable[[]
     from .mock_data_plane import activity_flush_loop
     from .sdk_regen_worker import set_worker_apiome_version
     from .worker_loops import worker_loop_factories
+    from .workspace_activity import activity_flush_loop as workspace_activity_flush_loop
 
     set_worker_apiome_version(apiome_version)
     factories: Dict[str, Callable[[], Coroutine[Any, Any, None]]] = dict(worker_loop_factories())
@@ -52,6 +55,7 @@ def background_task_factories(apiome_version: str = "") -> Dict[str, Callable[[]
     factories["job_scheduler"] = scheduler_loop
     if settings.mock_server_enabled:
         factories["mock_activity_flush"] = activity_flush_loop
+    factories["workspace_activity_flush"] = workspace_activity_flush_loop
     return factories
 
 
@@ -72,7 +76,7 @@ def start_background_tasks(
         ValueError: This process runs jobs and ``APIOME_JOB_POOLS`` or ``APIOME_JOB_WORKER_POOLS``
             is not valid.
     """
-    global _flushes_mock_activity
+    global _flushes_mock_activity, _flushes_workspace_activity
     if runs_task("job_runner", role):
         # A typo in the pool settings stops start-up here, where it is seen, not inside the task.
         from .job_runner import validate_runner_settings
@@ -84,6 +88,8 @@ def start_background_tasks(
             _tasks.append(task)
             if name == "mock_activity_flush":
                 _flushes_mock_activity = True
+            if name == "workspace_activity_flush":
+                _flushes_workspace_activity = True
     names = started_tasks()
     if log is not None:
         log.info("background tasks started: %s", ", ".join(names) or "none")
@@ -97,7 +103,7 @@ async def stop_background_tasks(db: Any = None) -> None:
         db: The process's shared database handle; when this process flushed mock request counts,
             what was served since the last flush is written through it before it closes.
     """
-    global _flushes_mock_activity
+    global _flushes_mock_activity, _flushes_workspace_activity
     tasks, _tasks[:] = list(_tasks), []
     for task in tasks:
         task.cancel()
@@ -109,3 +115,9 @@ async def stop_background_tasks(db: Any = None) -> None:
             from .mock_data_plane import flush_activity
 
             await asyncio.to_thread(flush_activity, db)
+    if _flushes_workspace_activity:
+        _flushes_workspace_activity = False
+        if db is not None:
+            from .workspace_activity import flush_activity_days
+
+            await asyncio.to_thread(flush_activity_days, db)

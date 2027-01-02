@@ -77,7 +77,7 @@ WORKER_TASKS: FrozenSet[str] = WORKER_SWEEPS | frozenset({"job_runner"})
 SCHEDULER_TASKS: FrozenSet[str] = frozenset({"job_scheduler"})
 
 #: Process-local write buffers flushed on a timer; they follow HTTP serving, not a background role.
-HTTP_BUFFER_TASKS: FrozenSet[str] = frozenset({"mock_activity_flush"})
+HTTP_BUFFER_TASKS: FrozenSet[str] = frozenset({"mock_activity_flush", "workspace_activity_flush"})
 
 #: Owning role of each background task, built from the two sets above.
 SWEEP_ROLES: Dict[str, str] = {

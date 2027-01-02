@@ -309,6 +309,63 @@ Within a minute both panels answer `"old": true`, with the same numbers. The pag
 *waiting for a new count* under the figures and beside each counted panel's title. To undo it, run the migration's script,
 `apiome-db/scripts/V525__product_use_role_8189.sql`, and the `UPDATE` again.
 
+## Adoption counts
+
+The same job counts who comes back and how deeply they use Apiome
+([Adoption](./operating-apiome.mdx#adoption)). The metrics history has 35 days of seeded counts, and the seed says what
+each seeded workspace did in the last three weeks, so that you can check the stack's own counts by hand:
+
+| Workspace | What the seed says it did | So it is |
+| --- | --- | --- |
+| Acme Corp | In each of the last three weeks, something on two days. In the last seven days: the library on two days, one quality report, 5 questions over MCP on two days | Active this week |
+| Globex Inc | The library on one day of the last seven (3 days ago), and something on two days of the week before | Not active this week: it went quiet |
+| Aurora Labs | Questions over MCP 19 and 20 days ago | Last active in the last 4 weeks |
+| Borealis Studio, Cascade Foundation | Nothing | Quiet for longer |
+
+A week is seven full UTC days, so today counts for nothing yet.
+
+```bash
+scripts/test-stack.sh up --with metrics
+```
+
+1. Sign in to the monitor site ([The metrics database](#the-metrics-database)) and wait two minutes.
+2. Ask for three of the panels:
+
+   ```bash
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/series/workspaces_by_last_active?range=24h'
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/table/active_workspaces_did?range=24h'
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/table/adoption_figures?range=24h'
+   ```
+
+   In the first, `week` has `latest` `1`, `four_weeks` `2` and `longer` `2`: five workspaces, as the product-use count
+   says. In the second, `of` is `1`, and the rows `quality_score`, `library` and `mcp_question` have `workspaces` `1`
+   and `share` `100`; the other four have `0`. In the third, `active` is `1` with the note *20% of all workspaces*,
+   `mcp_questions` is `5`, and `retained_4_weeks` has no value and the note *no workspace first imported 4 weeks ago*.
+3. **One day is not active, two are.** Sign in to the app as `ada@example.com` and switch to Globex Inc. Open
+   **Projects**: that is the library browsed, today. Then, with the `psql` of the stack's database, move what Globex
+   did today to yesterday, and run the job now:
+
+   ```sql
+   UPDATE apiome.workspace_activity_day SET day = day - 1
+   WHERE tenant_id = '00000000-0000-4000-8000-000000000020' AND day = (now() AT TIME ZONE 'UTC')::date;
+   UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'product_use';
+   ```
+
+   The row is written within 15 seconds of the page. Within a minute of the `UPDATE`, `week` is `2` and `four_weeks`
+   is `1`: Globex now did something on two days of the last seven. When the first statement changes no row, the page
+   was opened less than 15 seconds ago: run it again.
+4. **A question over MCP counts.** Start the stack `--with metrics,mcp`, ask the MCP server anything with the seeded
+   key, and read the row it wrote, at most 15 seconds later:
+
+   ```sql
+   SELECT day, times FROM apiome.workspace_activity_day
+   WHERE action = 'mcp_question' AND day = (now() AT TIME ZONE 'UTC')::date;
+   ```
+
+To see **too few to say**, start the stack with `APIOME_PRODUCT_USE_MIN_GROUP=3`. After the next count
+`workspaces_by_last_active` has `"too_few": true` on all three series: two of them are of two workspaces, and the third
+could be worked out from the total. `active_workspaces_did` then has no `of`, and `"too_few": true` on every row.
+
 ## Browser timings
 
 For 1 page view in 10, the visitor's browser reports how long the page took to load and to react to a click

@@ -14,6 +14,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SQL = fs.readFileSync(new URL("../scripts/V517__mcp_and_mock_database_roles_8107.sql", import.meta.url), "utf8");
 const CODE = SQL.replace(/--[^\n]*/g, "");
+/** What later scripts grant the two roles: V526 (#8199) lets apiome_mcp count questions by workspace and day. */
+const LATER_GRANTS = (
+  fs
+    .readFileSync(new URL("../scripts/V526__workspace_activity_day_8199.sql", import.meta.url), "utf8")
+    .replace(/--[^\n]*/g, "")
+    .match(/GRANT [^;]* TO apiome_(mcp|mock);/g) ?? []
+).join("\n");
 const SCHEMA_TEST_URL = process.env.APIOME_DB_SCHEMA_TEST_URL?.trim() ?? "";
 const ROLES = ["apiome_mcp", "apiome_mock"];
 
@@ -69,6 +76,10 @@ describe.skipIf(!SCHEMA_TEST_URL)("V517 on a migrated database", () => {
     await client.query("GRANT DELETE ON apiome.versions TO apiome_mock");
     expect(await grants()).not.toEqual(before);
     await client.query(SQL);
+    // V517 takes back everything first, also what a later script granted.
+    expect(LATER_GRANTS).toBe("GRANT SELECT, INSERT, UPDATE (times) ON apiome.workspace_activity_day TO apiome_mcp;");
+    expect(await grants()).not.toEqual(before);
+    await client.query(LATER_GRANTS);
     expect(await grants()).toEqual(before);
   });
 

@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1006.0] - 2027-01-01
+
+### Added
+- **Adoption counts** (OPS-1.24, #8199). OpenAPI 1.818.0. Needs migration V526.
+  - The job `product_use` also counts retention by week of first import, workspaces by when they were last active,
+    those gained, back and gone quiet, first and later versions imported, versions per project, what active
+    workspaces did, questions over MCP per workspace that asks, sign-ups, and the median time to a first import and
+    to a first quality score. A week is seven full UTC days.
+  - A workspace is active in a week when it did something on at least two different days of it.
+  - A share is written as two counts, never as a percentage; neither is written when its group has fewer than
+    `APIOME_PRODUCT_USE_MIN_GROUP` workspaces.
+  - `GET …/lint` of a version or a library item, and the lists of projects and of the API Library, record that the
+    caller's workspace did so today, in `apiome.workspace_activity_day`. Counted in memory and written every 15
+    seconds by the new background task `workspace_activity_flush`, wherever HTTP is served.
+  - Panels `adoption_figures`, `retention_by_first_import`, `retention_after_first_import`,
+    `workspaces_by_last_active`, `workspaces_gained_and_quiet`, `versions_imported_per_week`,
+    `versions_per_project`, `active_workspaces_did`, `mcp_questions_per_workspace`, `sign_ups_per_week` and
+    `time_to_first_value`. A series may hold `count` and `of`, a row `counts`, an answer `of`.
+
+### Changed
+- *Workspaces that did something* (`active_workspaces`) also counts a quality report opened and the library listed.
+
 ## [1.1005.0] - 2027-01-01
 
 ### Added

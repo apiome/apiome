@@ -906,6 +906,55 @@ PRODUCT_COUNTS: Tuple[Tuple[str, Dict[str, str], float, float], ...] = (
 #: Workspaces that did something at the busiest hour of the day, in a day and in 7 days.
 PRODUCT_ACTIVE = (("hour", 64, 6), ("day", 292, 34), ("week", 618, 70))
 
+#: The Adoption counts of the same job (OPS-1.24, #8199), in the same form. The names and labels are those of
+#: app/adoption.py. The three groups by last activity add up to every workspace.
+ADOPTION_COUNTS: Tuple[Tuple[str, Dict[str, str], float, float], ...] = (
+    ("adoption_workspaces_last_active", {"when": "week"}, 742, 106),
+    ("adoption_workspaces_last_active", {"when": "four_weeks"}, 214, 30),
+    ("adoption_workspaces_last_active", {"when": "longer"}, 164, 24),
+    ("adoption_workspaces_changed", {"how": "new"}, 41, 6),
+    ("adoption_workspaces_changed", {"how": "came_back"}, 17, 3),
+    ("adoption_workspaces_changed", {"how": "went_quiet"}, 23, 2),
+    ("adoption_versions_imported", {"order": "later"}, 2180, 310),
+    ("adoption_versions_imported", {"order": "first"}, 496, 52),
+    ("adoption_versions_per_project", {"part": "median"}, 4, 0),
+    ("adoption_versions_per_project", {"part": "top_tenth"}, 19, 2),
+    ("adoption_mcp_askers", {}, 282, 40),
+    ("adoption_mcp_questions", {"part": "median"}, 23, 4),
+    ("adoption_mcp_questions", {"part": "top_tenth"}, 140, 20),
+    ("adoption_sign_ups", {}, 74, 9),
+    # People got there faster over the month: these were higher before.
+    ("adoption_seconds_to", {"step": "first_import"}, 540, -180),
+    ("adoption_seconds_to", {"step": "quality_score"}, 690, -210),
+)
+#: Versions per project, on average: not a whole number.
+ADOPTION_MEAN_VERSIONS = (4.7, 0.4)
+#: Of the workspaces active this week, the share that did each thing in it.
+ADOPTION_DID: Tuple[Tuple[str, float], ...] = (
+    ("import", 0.84),
+    ("quality_score", 0.71),
+    ("library", 0.63),
+    ("mcp_question", 0.38),
+    ("export", 0.29),
+    ("mock", 0.17),
+    ("contract_test", 0.09),
+)
+#: How many workspaces first imported in week 0 (the last seven full days) to week 8, and how many fewer 30 days
+#: before.
+ADOPTION_COHORTS: Tuple[Tuple[int, int], ...] = (
+    (44, 6),
+    (41, 5),
+    (39, 5),
+    (43, 6),
+    (37, 4),
+    (35, 4),
+    (38, 5),
+    (33, 4),
+    (31, 3),
+)
+#: The share of them active in the week of their first import, and in each week after it.
+ADOPTION_STILL_ACTIVE = (0.88, 0.62, 0.51, 0.45, 0.41, 0.38, 0.36, 0.34, 0.33)
+
 
 def product_use(h: History) -> Iterator[bytes]:
     """What the worker counted once an hour. No ``job`` and no ``instance``: nothing collects these.
@@ -942,6 +991,30 @@ def product_use(h: History) -> Iterator[bytes]:
         level = grown(now, less)
         busy = (lambda i: round(level(i) * max(0.15, h.day[i]))) if within == "hour" else level
         yield line("workspaces_active", {"within": within}, counted, busy)
+
+    for name, labels, now, less in ADOPTION_COUNTS:
+        yield line(name, labels, counted, grown(now, less))
+    now, less = ADOPTION_MEAN_VERSIONS
+    span = (h.count - 1) * h.interval or 1
+    yield line(
+        "adoption_versions_per_project",
+        {"part": "mean"},
+        counted,
+        lambda i: round(now - less * (h.count - 1 - i) * h.interval / max(span, 30 * DAY), 2),
+    )
+    active = grown(*next((now, less) for name, labels, now, less in ADOPTION_COUNTS if labels == {"when": "week"}))
+    for action, share in ADOPTION_DID:
+        yield line("adoption_did", {"action": action}, counted, lambda i, share=share: round(active(i) * share))
+    for cohort, (now, less) in enumerate(ADOPTION_COHORTS):
+        size = grown(now, less)
+        yield line("adoption_cohort", {"cohort": str(cohort)}, counted, size)
+        for after, share in enumerate(ADOPTION_STILL_ACTIVE[: cohort + 1]):
+            yield line(
+                "adoption_cohort_active",
+                {"cohort": str(cohort), "week": str(after)},
+                counted,
+                lambda i, size=size, share=share: round(size(i) * share),
+            )
 
 
 def lifetimes(h: History, service: str) -> Tuple[List[int], List[int], List[int]]:

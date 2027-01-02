@@ -26,6 +26,8 @@
  * | mcp_endpoints / versions / capability items | 2,000 / 10,000 / 200,000 |                    |
  * | usage_source / usage_daily  | 5,000 / 500,000 | the large tenant's projects             |
  * | workflow_audit / access_audit | 500,000 / 200,000 |                                       |
+ * | workspace_activity_day      | 54,600    | 3 actions a day for 13 weeks, every tenant (V526) |
+ * | versions (source format)    | 200,000   | every revision is an import (OPS-1.24), updated |
  * | job / job_schedule          | 300,000 / 1,000 | shared job queue (V496): 3 % queued, 1 % running |
  * | version_content_counts      | 200,000   | Home's count rollup (V423), one row per version |
  * | versions (publish counts)   | 180,000   | operation_count / schema_count (V424), updated  |
@@ -98,6 +100,13 @@ const SIZE_KEYS: ReadonlyArray<keyof ScaleParams> = [
   "mcpItemsPerVersion",
 ];
 
+/** Days of activity each tenant has in `workspace_activity_day`: the 13 weeks the Adoption counts read. */
+const ACTIVITY_DAYS = 91;
+/** The last of those days, just after the seeded versions were made. */
+export const ACTIVITY_LAST_DAY = "2026-01-04";
+/** What the table records (V526). */
+const ACTIVITY_ACTIONS = ["quality_score", "library", "mcp_question"] as const;
+
 /**
  * Steps inserted without user triggers (see {@link ScaleStep.bypassTriggers}). Tenants, projects
  * and versions keep theirs: the free-license and MCP search-document triggers fill rows that the
@@ -117,6 +126,8 @@ const BYPASS_TRIGGER_STEPS: ReadonlySet<string> = new Set([
   "jobs",
   // An UPDATE of every published revision; the content-stamp trigger would compare each row.
   "version_publish_counts",
+  // An UPDATE of every revision, of a column no trigger derives anything from.
+  "version_import_formats",
 ]);
 
 /** JSON Schema types of each project's library properties (`properties` rows), in order. */
@@ -423,6 +434,34 @@ export function buildScaleSteps(params: ScaleParams): ScaleStep[] {
              timestamptz '2026-01-01' + n * interval '30 seconds'
         FROM ${series(params.accessAuditRows)}
       ON CONFLICT DO NOTHING`),
+    // What every tenant did on every day of 13 weeks (V526, OPS-1.24 #8199): the most the hourly Adoption
+    // counts can have to read. The days end on 2026-01-04, so a count made "on 2026-01-05" also reads every
+    // version and audit row above (apiome-rest/tests/test_product_use_db.py does that).
+    {
+      ...step("workspace_activity", "apiome.workspace_activity_day", T * ACTIVITY_DAYS * ACTIVITY_ACTIONS.length, "", `
+      INSERT INTO apiome.workspace_activity_day (tenant_id, day, action, times)
+      SELECT ${id("tenant", `n / ${ACTIVITY_DAYS * ACTIVITY_ACTIONS.length}`)},
+             date '${ACTIVITY_LAST_DAY}' - ((n / ${ACTIVITY_ACTIONS.length}) % ${ACTIVITY_DAYS})::int,
+             (ARRAY[${ACTIVITY_ACTIONS.map((a) => `'${a}'`).join(", ")}])[1 + n % ${ACTIVITY_ACTIONS.length}],
+             1 + n % 40
+        FROM ${series(T * ACTIVITY_DAYS * ACTIVITY_ACTIONS.length)}
+      ON CONFLICT DO NOTHING`),
+      doneSql:
+        "SELECT count(*) >= " + ACTIVITY_DAYS * ACTIVITY_ACTIONS.length + " AS done FROM apiome.workspace_activity_day " +
+        `WHERE tenant_id = '${scaleId("tenant", T - 1)}'`,
+    },
+    // Every revision as an import (OPS-1.24 #8199): the product-use and Adoption counts read imports only, and
+    // a revision made here has no source format. With it each tenant has a first import and 10 per project.
+    {
+      ...step("version_import_formats", "apiome.versions", versions, "", `
+      UPDATE apiome.versions v
+         SET source_format = 'openapi'
+       WHERE v.project_id IN ${SCALE_PROJECT_IDS_SQL}
+         AND v.source_format IS NULL`),
+      doneSql:
+        "SELECT NOT EXISTS (SELECT 1 FROM apiome.versions v " +
+        `WHERE v.project_id IN ${SCALE_PROJECT_IDS_SQL} AND v.source_format IS NULL) AS done`,
+    },
     // The shared job queue (V496, JOB-1.2 #7900): a long finished history with a backlog of
     // queued work and running jobs on top, so the claim, lease-expiry and retention plans are
     // measured against the rows they must skip. Timestamps are fixed: due rows sit in 2026 and

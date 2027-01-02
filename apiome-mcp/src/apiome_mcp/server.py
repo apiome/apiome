@@ -39,6 +39,7 @@ from apiome_mcp.pact_tools import (
 )
 from apiome_mcp.ping_tool import build_ping_response
 from apiome_mcp.project_list_tool import build_project_list_response
+from apiome_mcp.question_days import record_question, start_question_days, stop_question_days
 from apiome_mcp.registry_middleware import RegistryFailClosedMiddleware
 from apiome_mcp.settings import get_settings
 from apiome_mcp.spec_describe_component_tool import build_spec_describe_component_response
@@ -82,12 +83,15 @@ async def database_lifespan(server: Any) -> Any:
                 _log.warning("database_pool_probe_failed_at_startup", error=str(exc))
             await warn_if_owner_role(pool, MCP_ROLE)
             sweep = start_agent_usage_sweep(pool, settings)
+            # OPS-1.24 (#8199): the questions each workspace asked today, written every few seconds.
+            asked = start_question_days(pool)
             try:
                 # DBP-1.21: one batched writer for audit rows, one HTTP client for embeddings.
                 async with running_audit_writer(pool, settings):
                     async with embedding_http_client(settings) as client:
                         yield {MCP_DB_POOL_KEY: pool, EMBEDDING_HTTP_CLIENT_KEY: client}
             finally:
+                await stop_question_days(asked, pool)
                 await stop_agent_usage_sweep(sweep)
         finally:
             _log.info("database_pool_closing")
@@ -97,8 +101,9 @@ async def database_lifespan(server: Any) -> Any:
 # RCM-9 (#7640): an unexpected exception answers "Error calling tool 'x'" without its text. A message
 # meant for the client is a ToolError (see apiome_mcp.tool_errors).
 mcp = FastMCP("Apiome", lifespan=database_lifespan, mask_error_details=True)
-# Middleware run order is reversed on the way in (last added runs first).
-# Inbound: count of answers (OPS-1.12, #8185) → Stash Bearer → key gate → registry fail-closed → capability gate → tool.
+# The first middleware added runs outermost.
+# Inbound: capability gate (verifies the key) → registry fail-closed → key gate → count of answers (OPS-1.12,
+# #8185) → tool.
 # The key gate refuses every request but ping (and a stdio initialize) without a valid MCP API key.
 # MTG-2.1 (#4770): never strip tools from tools/list by enable-set (contrast AGX-3.1).
 # MTG-5.5 (#4789): do not merge AGX list-filtering into catalog middleware — AGX_COORDINATION.md.
@@ -106,7 +111,9 @@ mcp = FastMCP("Apiome", lifespan=database_lifespan, mask_error_details=True)
 mcp.add_middleware(CapabilityCallGateMiddleware())
 mcp.add_middleware(RegistryFailClosedMiddleware())
 mcp.add_middleware(McpKeyRequiredMiddleware())
-mcp.add_middleware(QuestionMiddleware(questions))
+# The count is innermost: a call a gate refuses never reaches it, and the key the capability gate verified is
+# still this request's when an answer is counted for its workspace (OPS-1.24, #8199).
+mcp.add_middleware(QuestionMiddleware(questions, record_question))
 
 # MCP is read-only (docs/decisions/0002-mcp-is-read-only.md, #8127): every tool says so in its annotations,
 # and tests/test_tools_are_read_only.py fails for one that does not. Writing goes through REST or the CLI.

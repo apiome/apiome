@@ -456,7 +456,8 @@ the instant you chose, compare with a replay from before it started.
    `apiome-db/scripts/V510__browse_read_only_role_8096.sql`,
    `apiome-db/scripts/V517__mcp_and_mock_database_roles_8107.sql` and
    `apiome-db/scripts/V525__product_use_role_8189.sql`, and then with any later migration
-   that grants to one of the roles (the scripts can be run any number of times).
+   that grants to one of the roles: today that is `apiome-db/scripts/V526__workspace_activity_day_8199.sql`
+   (the scripts can be run any number of times).
 5. **Confirm** the schema version — the restored `public.flyway_schema_history` must show every
    migration as applied:
    ```bash

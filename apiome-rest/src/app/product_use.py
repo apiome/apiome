@@ -9,7 +9,8 @@ request path, and writes what it counted to the metrics database, where the Oper
 * the median and the lowest-tenth quality score across all projects;
 * first and second versions imported in the last 7 days;
 * the sign-up steps of the accounts made in the last 30 days;
-* free workspaces by projects used, where the installation limits them.
+* free workspaces by projects used, where the installation limits them;
+* the Adoption counts: who comes back, how deeply they use Apiome, and who signs up (:mod:`app.adoption`).
 
 What each one counts exactly is in ``apiome-docs/docs/admin/operating-apiome.mdx`` (*Product use*).
 
@@ -39,6 +40,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
+from . import adoption
 from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, metrics_store
@@ -167,8 +169,9 @@ LIMIT 1
 """
 
 #: When each workspace last did something, and how many did in each window. A sign-in is not something done;
-#: work no person or key started is not either. The mock counts requests by UTC day: a day is taken as its
-#: first moment, so a workspace is never counted in a window its requests may have missed.
+#: work no person or key started is not either. The mock counts requests by UTC day, and so does
+#: ``workspace_activity_day`` (V526: a quality report opened, the library listed, a question over MCP): a day is
+#: taken as its first moment, so a workspace is never counted in a window what it did may have missed.
 Q_ACTIVE = f"""
 WITH last AS (
     SELECT GREATEST(
@@ -185,6 +188,10 @@ WITH last AS (
          WHERE m.tenant_id = t.id AND m.request_count > 0
            AND m.usage_date >= (%(week)s AT TIME ZONE 'UTC')::date
            AND m.usage_date <= (%(now)s AT TIME ZONE 'UTC')::date),
+        (SELECT max(a.day)::timestamp AT TIME ZONE 'UTC' FROM apiome.workspace_activity_day a
+         WHERE a.tenant_id = t.id
+           AND a.day >= (%(week)s AT TIME ZONE 'UTC')::date
+           AND a.day <= (%(now)s AT TIME ZONE 'UTC')::date),
         (SELECT max(k.last_used_at) FROM apiome.mcp_api_keys k WHERE k.tenant_id = t.id),
         (SELECT max(k.last_used_at) FROM apiome.api_keys k WHERE k.tenant_id = t.id)
     ) AS at
@@ -272,25 +279,29 @@ WHERE before < 2
 GROUP BY before
 """
 
-#: The accounts made in the last 30 days, and how many took each step and every one before it. Left out: an
-#: account that belongs to excluded workspaces only, and one made together with one (the accounts the first
-#: migration creates).
+#: Whether account ``u`` is a sign-up that counts. Left out: an account that belongs to excluded workspaces
+#: only, and one made together with one (the accounts the first migration creates).
+_SIGN_UP = """(
+    u.deleted_at IS NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM apiome.tenants t WHERE t.slug = ANY(%(excluded)s) AND t.created_at = u.created_at
+    )
+    AND (
+        NOT EXISTS (SELECT 1 FROM apiome.tenant_users tu WHERE tu.user_id = u.id)
+        OR EXISTS (
+            SELECT 1 FROM apiome.tenant_users tu
+            JOIN apiome.tenants t ON t.id = tu.tenant_id
+            WHERE tu.user_id = u.id AND t.slug <> ALL(%(excluded)s)
+        )
+    )
+)"""
+
+#: The accounts made in the last 30 days, and how many took each step and every one before it.
 Q_SIGN_UPS = f"""
 WITH people AS MATERIALIZED (
     SELECT u.id
     FROM apiome.users u
-    WHERE u.deleted_at IS NULL AND u.created_at > %(month)s AND u.created_at <= %(now)s
-      AND NOT EXISTS (
-          SELECT 1 FROM apiome.tenants t WHERE t.slug = ANY(%(excluded)s) AND t.created_at = u.created_at
-      )
-      AND (
-          NOT EXISTS (SELECT 1 FROM apiome.tenant_users tu WHERE tu.user_id = u.id)
-          OR EXISTS (
-              SELECT 1 FROM apiome.tenant_users tu
-              JOIN apiome.tenants t ON t.id = tu.tenant_id
-              WHERE tu.user_id = u.id AND t.slug <> ALL(%(excluded)s)
-          )
-      )
+    WHERE u.created_at > %(month)s AND u.created_at <= %(now)s AND {_SIGN_UP}
 ), imports AS (
     SELECT v.creator_id, v.project_id, count(*) AS versions, bool_or(v.quality_score IS NOT NULL) AS scored
     FROM people
@@ -321,6 +332,9 @@ SELECT count(*) AS signed_up,
        count(*) FILTER (WHERE first_import AND quality_score AND second_version AND agent) AS agent
 FROM steps
 """
+
+#: The Adoption counts' statements (:mod:`app.adoption`), under the same rules.
+Q_ADOPTION: Mapping[str, str] = adoption.statements(_LIVE, _IMPORTED, _SIGN_UP)
 
 
 # --------------------------------------------------------------------------------------------
@@ -398,11 +412,14 @@ class Counts:
         least: The fewest workspaces a told number may cover.
         told: ``(metric, label, label value, number)``.
         too_few: ``(metric, label value)``.
+        cells: Numbers with more than one label, or kept by the size of their group (:meth:`add_share`):
+            ``(metric, labels, number)``.
     """
 
     least: int
     told: List[Tuple[str, str, str, float]] = field(default_factory=list)
     too_few: List[Tuple[str, str]] = field(default_factory=list)
+    cells: List[Tuple[str, Dict[str, str], float]] = field(default_factory=list)
 
     def add(self, metric: str, number: float, covers: Optional[int] = None, label: str = "", of: str = "") -> None:
         """Keep a number, or only that it covers too few.
@@ -429,6 +446,27 @@ class Counts:
             else:
                 self.told.append((metric, label, of, float(number)))
 
+    def add_share(self, metric: str, number: int, group: int, labels: Mapping[str, str]) -> None:
+        """Keep how many of a group, or only that the group is too small for a share of it to be told.
+
+        The group's own size is kept with :meth:`add_group`, under the same rule, so a share always has
+        both its numbers or neither.
+
+        Args:
+            metric: The metric's name after :data:`PREFIX`.
+            number: How many of the group.
+            group: How many workspaces the group has.
+            labels: The metric's labels. Their values, joined by ``:``, are what :data:`TOO_FEW` names.
+        """
+        if 0 < group < self.least:
+            self.hold(metric, ":".join(labels.values()))
+        else:
+            self.cells.append((metric, dict(labels), float(number)))
+
+    def add_group(self, metric: str, size: int, labels: Mapping[str, str]) -> None:
+        """Keep the size of a group that shares are of (:meth:`add_share`)."""
+        self.add_share(metric, size, size, labels)
+
     def hold(self, metric: str, of: str = "") -> None:
         """Keep only that the number covers too few."""
         self.too_few.append((metric, of))
@@ -437,6 +475,7 @@ class Counts:
         """The counts as readings of the metrics database, all of them at ``at`` (epoch seconds)."""
         stamp = at * 1000
         out = [_line(metric, {label: of} if label else {}, number, stamp) for metric, label, of, number in self.told]
+        out += [_line(metric, labels, number, stamp) for metric, labels, number in self.cells]
         out += [_line(TOO_FEW, {"count": metric, "of": of}, 1, stamp) for metric, of in self.too_few]
         return out
 
@@ -493,8 +532,9 @@ def count(db: Any, now: datetime) -> Counts:
         quality = db.execute_query(Q_QUALITY, asked)[0]
         imports = db.execute_query(Q_IMPORTS, asked)
         people = db.execute_query(Q_SIGN_UPS, asked)[0]
+        counts = Counts(max(1, int(settings.product_use_min_group)))
+        adoption.count_adoption(db, counts, now, Q_ADOPTION, asked["excluded"])
 
-    counts = Counts(max(1, int(settings.product_use_min_group)))
     # The owner's own: how many, whatever the number.
     counts.told.append(("workspaces_left_out", "", "", float(left_out[0]["n"])))
     _count_workspaces(counts, workspaces, int(limit[0]["allowed"]) if limit else 5)
@@ -599,7 +639,7 @@ def process_product_use(
             _log.warning("product_use.failure_not_marked", error=str(exc))
         raise
     return {
-        "counts": len(counts.told),
+        "counts": len(counts.told) + len(counts.cells),
         "too_few": len(counts.too_few),
         "seconds": round(time.monotonic() - began, 3),
     }

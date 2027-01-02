@@ -1,0 +1,58 @@
+---
+slug: adoption-counts
+title: "Apiome 1.1: who comes back, and how deeply they use Apiome"
+description: "Retention by week of first import, what active workspaces do, versions per project, questions over MCP, sign-ups and the time to first value. Real numbers, every percentage with its counts, and never a group too small to share."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The hourly count of what people do with Apiome now also says whether they come back. These
+are the numbers of the Adoption dashboard, which comes next. (#8199)
+
+{/* truncate */}
+
+### For operators
+
+- **Active has one meaning.** A workspace is active in a week when it did something on at least two different days of
+  it: an import, a quality score looked at, the library browsed, a question over MCP, an export, a mock or a contract
+  test run. In the app, over MCP or with an API key. A sign-in alone is nothing done.
+- **Retention:** for each week's workspaces that first imported, how many were still active in every week after, and 1,
+  4 and 8 weeks later.
+- **Depth of use:** first and later versions imported per week, versions per project, what the active workspaces did in
+  the week, and questions over MCP per workspace that asks.
+- **Growth:** sign-ups per week, and the median time from sign-up to a first import and to a first quality score.
+  Workspaces by when they were last active, and those gained, back and gone quiet in the week.
+- **Every percentage has its counts.** The job stores how many and out of how many, never a percentage. A share of a
+  group under 10 workspaces is *too few to say*; `APIOME_PRODUCT_USE_MIN_GROUP` changes the 10.
+- **Your own workspaces are left out**, as in the other product-use counts:
+  `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES`.
+- **Three things are now on record by day:** a quality report opened, the library listed and a question answered over
+  MCP, for each workspace, in the new table `apiome.workspace_activity_day`. Which workspace, which day, how many times,
+  and nothing else. **They start on the day you upgrade**, so retention for the weeks before it is counted from imports,
+  exports, mock and contract runs only, and looks lower than it was.
+- **Off every page's path.** Six more statements an hour on the worker, as the same read-only role. On 200,000
+  imported versions the slowest took about 0.3 seconds.
+- *Workspaces that did something* on the Operations dashboard counts these three too, from now on.
+- What each number counts, exactly: [Operating Apiome](/admin/operating-apiome#adoption).
+
+No page draws these yet. The monitor API answers them.
+
+### Upgrade
+
+Run migration V526 before the new REST and MCP start: it creates the table and lets the roles `apiome_mcp` and
+`apiome_product_use` use it. Nothing else to set. A REST or MCP that starts before the migration logs a warning every
+15 seconds and keeps its counts in memory until the table is there.
+
+### For people building on the API
+
+OpenAPI 1.818.0, apiome-rest 1.1006.0, apiome-mcp 0.30.0, apiome-db 0.351.0. New panels in the
+[monitor API](/admin/operating-apiome#the-panels): `adoption_figures`, `retention_by_first_import`,
+`retention_after_first_import`, `workspaces_by_last_active`, `workspaces_gained_and_quiet`,
+`versions_imported_per_week`, `versions_per_project`, `active_workspaces_did`, `mcp_questions_per_workspace`,
+`sign_ups_per_week` and `time_to_first_value`. A series may hold `count` and `of`, a row `counts`, and an answer `of`:
+the workspaces behind a percentage. A column's unit may be `date`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` has 35 days of seeded counts, and three weeks of what the seeded workspaces
+did, so the stack's own numbers can be checked by hand
+([Test a change](/admin/test-a-change#adoption-counts)).
