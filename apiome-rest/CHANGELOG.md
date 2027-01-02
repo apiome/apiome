@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1009.0] - 2027-01-01
+
+### Changed
+- **The old operations page is retired** (OPS-1.11, #8182). OpenAPI 1.821.0. `GET /v1/ops/dashboard` no longer
+  draws a page: it answers `307` to `/monitor` under `APIOME_UI_PUBLIC_URL`, with no sign-in (it reads nothing,
+  and the monitor site asks for its own password). The JSON routes under `/v1/ops` are unchanged.
+
 ## [1.1008.0] - 2027-01-01
 
 ### Added

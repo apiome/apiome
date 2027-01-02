@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.820.0
+  version: 1.821.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -123410,8 +123410,8 @@ paths:
       tags:
       - ops
       summary: Ops Status
-      description: 'Combined metrics, backup status and job queue — one call backing
-        the dashboard. Platform-admin only.
+      description: 'Combined metrics, backup status and job queue — in one call. Platform-admin
+        only.
 
 
         ``jobs`` is the snapshot of ``GET /v1/ops/jobs`` without the per-tenant rows;
@@ -123734,66 +123734,21 @@ paths:
       tags:
       - ops
       summary: Ops Dashboard
-      description: 'A minimal, self-contained HTML ops dashboard. Platform-admin only.
+      description: 'Send the reader to the Operations page, ``/monitor`` on apiome-ui
+        (OPS-1.11, #8182).
 
 
-        The page server-renders the current metrics + backup status and polls ``/v1/ops/status``
-        for
+        The HTML page REST used to draw here is retired. The address still answers,
+        so that a bookmark
 
-        live refresh. It is intentionally dependency-free (no external JS/CSS) so
-        it works in locked-down
+        finds the new one. It asks for no sign-in: it reads nothing, and the monitor
+        site asks for its
 
-        environments and never reaches out to a CDN.'
+        own password. The JSON routes under ``/v1/ops`` are unchanged.'
       operationId: ops_dashboard_v1_ops_dashboard_get
-      parameters:
-      - name: tenant_slug
-        in: query
-        required: true
-        schema:
-          type: string
-          title: Tenant Slug
-          description: Tenant Slug schema.
-        description: URL-safe tenant slug that scopes the request.
-      - name: authorization
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            description: Ops Dashboardauthorization schema.
-          - type: 'null'
-            description: Ops Dashboardauthorization schema.
-          title: Authorization
-          description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
-      - name: X-API-Key
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            description: Ops Dashboard Xapikey schema.
-          - type: 'null'
-            description: Ops Dashboard Xapikey schema.
-          title: X-Api-Key
-          description: X-Api-Key schema.
-        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
       responses:
-        '200':
-          description: Successful response for ops dashboard.
-          content:
-            text/html:
-              schema:
-                type: string
-                description: Response payload for ops dashboardresponse200.
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-                description: Response payload for ops dashboardresponse422.
+        '307':
+          description: The Operations page, on the monitor site.
   /v1/admin/incidents:
     get:
       tags:
@@ -150458,7 +150413,7 @@ components:
           type: string
           title: Operation Uuid
           description: The apiome.path_operation UUID.
-          example: 95131569-f28f-4104-bd3f-20ed71b58ee2
+          example: 3adf7157-f8eb-449d-ad78-ea79adec3cff
         method:
           type: string
           title: Method

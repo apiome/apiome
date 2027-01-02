@@ -7,7 +7,8 @@ import { SIGNED_OUT_SPEC_FILES } from './e2e/signed-out-specs';
  *
  * Runs the top-level `e2e/*.spec.ts` files listed in `SIGNED_OUT_SPEC_FILES`
  * (`e2e/signed-out-specs.ts`): the ones that need no session, no REST API and no Postgres, because
- * they drive the `/design-system` galleries or fixture pages mounted into `GET /login`. CI runs it
+ * they drive the `/design-system` galleries, fixture pages mounted into `GET /login`, or the monitor
+ * site with its batch route answered in the browser. CI runs it
  * on every pull request in `.github/workflows/apiome-ui-e2e.yml`.
  *
  * The app under test gets the same pinned login environment as the accessibility gate (GitHub +
@@ -33,6 +34,8 @@ function signedOutServerEnv(): Record<string, string> {
     GITLAB_CLIENT_ID: 'mock-gitlab-client',
     GITLAB_CLIENT_SECRET: 'mock-gitlab-secret',
     NEXT_PUBLIC_BETA_MODE: '',
+    // The monitor site is off without a password; `monitor-operations.spec.ts` signs in with this one.
+    MONITOR_PASSWORD: 'apiome-monitor-dev',
   };
 }
 

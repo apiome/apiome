@@ -26,7 +26,9 @@ production collects), under the names and labels the services really publish
 It is the same history every time for a given end time (no randomness but a fixed seed), and it
 has things to look at:
 
-* an incident 2 h 40 min before the end: REST slow and failing, jobs queueing;
+* the design's incident 2 h 40 min before the end: REST slow and failing, jobs queueing, and the export pool
+  raised from 2 slots to 4 afterwards (the timeline and the incident's lines are in
+  apiome-db/seed/dev/012_ops_events.sql);
 * an older incident 23 days before the end;
 * the mock stopped for 3 hours, 14 hours before the end (``up`` 0, its other series absent);
 * seen from outside: the app and the API slow and then failed in both incidents, the mock failed while it
@@ -155,6 +157,9 @@ JOB_KINDS = (
     ("sweep.repository_refresh", 5.3, 0.3),
 )
 JOB_POOLS = (("export", 4, 34.0, 78.0), ("import", 4, 24.0, 24.0), ("scheduled", 2, 18.0, 6.0))
+#: Pool -> its slots until it was raised, and how long before the end that was: the change that ended the last
+#: incident, marked on the timeline at the same time.
+POOL_RAISED = {"export": (2, 102 * MINUTE)}
 RUNNER_OUTCOMES = (
     ("succeeded", 0.366, -0.16),
     ("failed", 0.006, 0.04),
@@ -601,11 +606,14 @@ def series(history: History) -> Iterator[bytes]:
         )
     yield h.line(labels("apiome_scheduler_leader", "apiome-scheduler"), [1] * n, scheduler)
     for pool, slots, busy, hot_busy in JOB_POOLS:
-        yield h.line(labels("apiome_job_pool_slots", "apiome-worker", pool=pool), [slots] * n, worker)
+        before, raised_before_end = POOL_RAISED.get(pool, (slots, 0))
+        raised = h._span(raised_before_end, 0)[0]
+        held = [before if i < raised else slots for i in range(n)]
+        yield h.line(labels("apiome_job_pool_slots", "apiome-worker", pool=pool), held, worker)
         yield h.line(
             labels("apiome_job_pool_slots_busy", "apiome-worker", pool=pool),
             [
-                round(slots * min(100.0, max(0.0, busy * day[i] + 9 * noise[6][i] + hot_busy * incident[i])) / 100, 2)
+                round(held[i] * min(100.0, max(0.0, busy * day[i] + 9 * noise[6][i] + hot_busy * incident[i])) / 100, 2)
                 for i in range(n)
             ],
             worker,

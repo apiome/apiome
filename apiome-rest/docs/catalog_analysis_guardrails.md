@@ -99,7 +99,7 @@ Structured events (`event=catalog.analysis`) and in-process counters via
 Never: node names or values, source text or locations, item names, free-form
 reason text. Non-allowlisted categories are dropped, not logged. Counters are
 exposed to platform admins as the `catalog_analysis` block of
-`GET /v1/ops/metrics` (and `/v1/ops/status` behind the ops dashboard), so
+`GET /v1/ops/metrics` (and `/v1/ops/status`), so
 analyzer failures are visible without any payload content.
 
 ## Retention

@@ -85,6 +85,16 @@ class SeedMetricsTest(unittest.TestCase):
         jobs = set(re.findall(r"job_name: (\S+)", scrape))
         self.assertEqual({line["metric"]["job"] for line in self.by_name["up"]}, jobs)
 
+    def test_the_export_pool_is_raised_when_the_timeline_says(self) -> None:
+        slots = self.one("apiome_job_pool_slots", pool="export")
+        raised = next(t for t, value in zip(slots["timestamps"], slots["values"]) if value == 4) / 1000
+        timeline = (ROOT / "apiome-db" / "seed" / "dev" / "012_ops_events.sql").read_text()
+        minutes = re.search(r"interval '(\d+) minutes', 'change'", timeline)
+        assert minutes
+        self.assertAlmostEqual(END - raised, int(minutes.group(1)) * 60, delta=INTERVAL)
+        self.assertEqual(slots["values"], sorted(slots["values"]), "raised once")
+        self.assertEqual(set(slots["values"]), {2, 4})
+
     def test_every_series_has_one_time_per_value_in_order(self) -> None:
         for line in self.lines:
             self.assertEqual(len(line["values"]), len(line["timestamps"]), line["metric"])

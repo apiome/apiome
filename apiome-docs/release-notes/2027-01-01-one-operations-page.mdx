@@ -1,0 +1,31 @@
+---
+slug: one-operations-page
+title: "Apiome 1.1: one operations page, and a recorded incident to learn it on"
+description: "The old page at /v1/ops/dashboard sends you to /monitor, the test stack records the design's incident, and the guide reads it section by section."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** There is now one operations page: the
+[Operations dashboard](/admin/operations-dashboard) of the monitor site, at `/monitor`. (#8182)
+
+{/* truncate */}
+
+### For operators
+
+- **The old page is retired.** `GET /v1/ops/dashboard` on the REST API now answers `307` to `/monitor`,
+  under `APIOME_UI_PUBLIC_URL`. Check that it is set to the address people reach Apiome at. The monitor site
+  needs `MONITOR_PASSWORD` and the metrics history.
+- **The JSON routes under `/v1/ops` are unchanged.** What the old cards showed is in them: the job queue and its
+  alerts in `GET /v1/ops/jobs`, and export health in `GET /v1/ops/import-export`.
+- **New in the guide:** [how to read an incident](/admin/operations-dashboard#read-an-incident), section by
+  section with the first thing to check, and the unit and source of every panel.
+
+### For people changing Apiome
+
+- `scripts/test-stack.sh up --with metrics` now records the design's incident whole: an export pool too small for
+  one bulk export, with the alert and the change on the timeline and its written lines. It also scores two seeded
+  versions, so the median quality score is there.
+- Browser tests of the Operations page run on every pull request: cursor, zoom, compare, legend, data table and
+  each failure state. They need no REST API and no PostgreSQL.
+
+apiome-ui 0.819.0, apiome-rest 1.1009.0 (OpenAPI 1.821.0), apiome-db 0.352.0, apiome-docs 0.772.0.

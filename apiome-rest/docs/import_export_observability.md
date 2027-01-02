@@ -102,9 +102,8 @@ So: `X-Request-ID` on the 202 == `correlation_id` on every subsequent poll == th
   `{import_export: {stages, jobs, failures}, documented_tags, scope}`.
 - `GET /v1/ops/metrics` and `GET /v1/ops/status` (platform-admin): carry the same snapshot
   under `import_export`, beside the request metrics.
-- `GET /v1/ops/dashboard` (platform-admin): two cards — *Import/Export jobs* (counts by
-  kind × outcome, byte totals) and *Import/Export failures* (top taxonomy codes) — polling
-  `/v1/ops/status` every 5 s.
+- The Operations page of the monitor site (`/monitor` on apiome-ui): imports by outcome and
+  failures by format and stage, over time.
 
 ## Export health (X8, #6229)
 
@@ -126,7 +125,6 @@ opens, fed from the same terminal-export seam (`_record_terminal_export_metrics`
   `APIOME_EXPORT_FAILURE_ALERT_WINDOW_SECONDS` (900); `no-data` below the minimum; `off` when the
   rate is `0` or less. Each change of state logs one `export.failure_rate_alert` line (`warning`
   when it fires, `info` when it clears) — the hook for a log-based pager.
-- `GET /v1/ops/dashboard` draws it as the **Export health** card.
 
 Same posture as everything above: per replica, reset on restart, no tenant, job or user tag.
 

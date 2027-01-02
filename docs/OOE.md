@@ -59,7 +59,7 @@ Done when every panel of [the design](mockups/ops-dashboard/index.html), on both
 | 23 | ✅ [#8199](https://github.com/apiome/apiome/issues/8199) | M | OPS1.24 · rest | Y | Adoption counts: retention first, then depth of use, sign-ups and time to first value. Active is something done on at least two different days of a week. Real numbers only, with the owner's own workspaces left out. After #8189. |
 | 24 | ✅ [#8200](https://github.com/apiome/apiome/issues/8200) | M | OPS1.25 · ui | N | Adoption dashboard: a second page, switched to from Operations, with the system's record beside the usage. After #8179, #8191, #8192, #8199. |
 | 25 | ✅ [#8195](https://github.com/apiome/apiome/issues/8195) | S | OPS1.22 · ui | N | Every panel names its source, and Cost of watching shows the metrics database's own processor, memory and disk against budgets. After #8179, #8175. |
-| 26 | ⬜ [#8182](https://github.com/apiome/apiome/issues/8182) | S | OPS1.11 · docs | N | Sample data, tests and docs for the whole page, and retire the old ops page. After every ticket above. |
+| 26 | ✅ [#8182](https://github.com/apiome/apiome/issues/8182) | S | OPS1.11 · docs | N | Sample data, tests and docs for the whole page, and retire the old ops page. After every ticket above. |
 
 > **Checkpoint:** Operations and Adoption match the design panel for panel, on real numbers, and its last section shows measured costs in place of the design's budgets.
 

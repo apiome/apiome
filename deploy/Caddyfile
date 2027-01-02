@@ -79,8 +79,8 @@
 # operations dashboard draws it (OPS-1.4, #8175). `handle_errors` sends the answer, with the headers any other
 # answer has. Nothing else in this file raises a 404.
 #
-# /v1/ops/* is public on purpose: every route checks for a platform administrator, and
-# administrators open /v1/ops/dashboard in a browser. To keep it to an office or VPN address, add
+# /v1/ops/* is public on purpose: every route that answers with data checks for a platform
+# administrator (/v1/ops/dashboard only redirects to the monitor site, OPS-1.11, #8182). To keep it to an office or VPN address, add
 # to the API site:  @ops { path /v1/ops/*
 #                          not remote_ip 203.0.113.0/24 }
 #                   respond @ops 404

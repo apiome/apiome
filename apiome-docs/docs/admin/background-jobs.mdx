@@ -472,8 +472,8 @@ were killed for memory or were handed back; see
 [Process roles](./operating-apiome.mdx#process-roles).
 
 The queue as a whole — jobs waiting and running per kind and tenant, the oldest wait, failures,
-run-time percentiles, lease expiries and each schedule's lag — is on the ops dashboard and
-`GET /v1/ops/jobs`, with alerts for every kind and schedule. See
+run-time percentiles, lease expiries and each schedule's lag — is in `GET /v1/ops/jobs` and, over
+time, on the [Operations dashboard](./operations-dashboard.mdx#jobs), with alerts for every kind and schedule. See
 [Watch and run the job queue](./watch-the-job-queue.mdx).
 
 ## On-demand jobs

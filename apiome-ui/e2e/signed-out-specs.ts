@@ -6,7 +6,8 @@
  * spec that is in none of them, so a new spec cannot silently run nowhere.
  *
  * - {@link SIGNED_OUT_SPEC_FILES} need no session, no REST API and no Postgres: they drive the
- *   `/design-system` galleries or fixture pages mounted into `GET /login`. CI runs them on every
+ *   `/design-system` galleries, fixture pages mounted into `GET /login`, or the monitor site with its
+ *   batch route answered in the browser. CI runs them on every
  *   pull request (`playwright.signed-out.config.ts`, `.github/workflows/apiome-ui-e2e.yml`).
  * - {@link NEEDS_BACKEND_SPEC_FILES} sign in or read data, so they need the full stack. Run them on
  *   demand with the default config (`yarn test:e2e e2e/<file>`) against a running stack.
@@ -39,6 +40,7 @@ export const SIGNED_OUT_SPEC_FILES: readonly string[] = [
   'hive-status-vocabulary.spec.ts',
   'hive-sunset-timeline.spec.ts',
   'hive-z-index-scale.spec.ts',
+  'monitor-operations.spec.ts',
   'ops-charts.spec.ts',
   'project-discussion.spec.ts',
   'rem-audit.spec.ts',

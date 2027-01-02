@@ -13,7 +13,9 @@
 #
 # The metrics database (`--with metrics`, OPS-1.6 #8177): the VictoriaMetrics production runs, with
 # 35 days of history written by scripts/test-stack/seed_metrics.py, so the monitor API has data to
-# answer from. It runs `victoria-metrics-prod` from VICTORIA_METRICS_BIN or the PATH; without one,
+# answer from. The history holds a recorded incident (its deploy, alert, change and written lines come with the
+# database's seed), and the two published Orders API versions are scored, so every panel of the monitor site
+# has something to show (OPS-1.11, #8182). It runs `victoria-metrics-prod` from VICTORIA_METRICS_BIN or the PATH; without one,
 # a Docker container on the host's network. It collects the stack's REST API every 15 seconds, and its
 # PostgreSQL through scripts/test-stack/postgres_exporter.py, which stands in for production's collector.
 #
@@ -659,6 +661,18 @@ start_probe() {
     --report-url "http://127.0.0.1:$REST_PORT/v1/admin/probe-readings" "${addresses[@]}"
 }
 
+# Open the quality report of the two published Orders API versions (010_test_stack.sql), which scores and
+# stores them as opening it in the app does. Without a score the hourly count has no median quality score, and
+# the Operations page says *No count* (OPS-1.11, #8182). A failure is worth a warning, not a stack.
+score_seeded_versions() {
+  local version
+  for version in 00000000-0000-4000-8000-000000000031 00000000-0000-4000-8000-000000000032; do
+    curl -fsS -o /dev/null --max-time 60 -H "X-API-Key: $SEED_API_KEY" \
+      "http://127.0.0.1:$REST_PORT/v1/versions/$SEED_TENANT_SLUG/00000000-0000-4000-8000-000000000030/$version/lint" ||
+      warn "no quality score for the seeded version $version: the Operations page shows no median until a report is opened."
+  done
+}
+
 # Prove the printed credentials work: sign in to the UI, and list projects with the API key.
 check_credentials() {
   local body
@@ -836,6 +850,8 @@ cmd_up() {
   if [[ ",$WITH," == *",metrics,"* ]]; then metrics_up; fi
   backups_up
   start_rest
+  # Before the first product-use count, a minute after REST starts.
+  if [[ ",$WITH," == *",metrics,"* ]]; then score_seeded_versions; fi
   if [[ ",$WITH," == *",worker,"* ]]; then start_worker; fi
   if [[ ",$WITH," == *",mock,"* ]]; then start_mock; fi
   if [[ ",$WITH," == *",mcp,"* ]]; then start_mcp; fi
