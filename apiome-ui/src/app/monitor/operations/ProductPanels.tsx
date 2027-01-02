@@ -27,7 +27,7 @@ import { countedWords, signUpLoss, signUpSteps, type CountBar, type FreePlanUse,
  * @param props.wide Names of more than a few words: they wrap rather than end in dots.
  * @returns The list.
  */
-function CountBars({
+export function CountBars({
   label,
   rows,
   wide = false,

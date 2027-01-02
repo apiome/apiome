@@ -46,9 +46,16 @@
  *   collected, and when the monitor API itself did not answer.
  *
  * Read-only: nothing here changes anything but the address and the session (sign out).
+ *
+ * **Two dashboards share this page** (OPS-1.25, #8200): {@link MonitorDashboard} draws whichever
+ * {@link DashboardPage} it is given, Operations here and Adoption in `../adoption`. A switch at the
+ * start of the bar goes from one to the other. The address says which one is open
+ * (`/monitor`, `/monitor/adoption`), and each keeps its own range: coming back to a dashboard opens
+ * the view it was left with.
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@lib/utils';
 import {
@@ -76,11 +83,9 @@ import {
   DATABASE_CHECK_MS,
   DATABASE_PANEL,
   DISK_ACT_BY,
-  FREE_PLAN_PANEL,
   KEY_FIGURES_PANEL,
-  METRICS_PANELS,
+  OPERATIONS,
   OPERATIONS_RANGES,
-  OPERATIONS_SECTIONS,
   RECORD_DAYS_PANEL,
   TIMELINE_PANEL,
   TRACK_RECORD_PANEL,
@@ -94,6 +99,7 @@ import {
   diskToForecast,
   eventMarks,
   freePlanUse,
+  onPage,
   healthRows,
   keyFigures,
   kitUnit,
@@ -113,6 +119,7 @@ import {
   refreshEvery,
   servicesNotCollected,
   viewSearch,
+  type Dashboard,
   type DatabaseState,
   type KeyFigure,
   type OperationsView,
@@ -120,6 +127,8 @@ import {
   type PanelSpec,
   type RangeId,
 } from './operationsModel';
+import { ADOPTION } from '../adoption/adoptionModel';
+import { ActiveDid, RetentionCohorts } from '../adoption/AdoptionPanels';
 import { FreeWorkspaces, SignUpSteps } from './ProductPanels';
 import { DaysOnTarget, DeploysPerWeek, Incidents } from './RecordPanels';
 import { BackupNights, CertificateDays } from './SafetyPanels';
@@ -170,11 +179,70 @@ const SLOT_CLASS: Readonly<Record<number, string>> = {
   12: 'ops-slot--w12',
 };
 
+/** The dashboards of the monitor site, in the switch's order. */
+const DASHBOARDS: readonly Dashboard[] = [OPERATIONS, ADOPTION];
+
+/**
+ * Where a dashboard's view is kept while the other one is open, so that each keeps its own range.
+ *
+ * @param id The dashboard's id.
+ * @returns The key in the tab's own storage.
+ */
+const keptViewKey = (id: string) => `apiome.monitor.view.${id}`;
+
+/** What a dashboard's figures are drawn from. */
+export interface FiguresProps {
+  /** Every answer the page holds. */
+  answers: Readonly<Record<string, PanelAnswer>>;
+  /** When the page last asked, in epoch milliseconds. */
+  now: number;
+  /** PostgreSQL does not answer. */
+  waiting: boolean;
+  /** IANA zone the times are written in (default the reader's own). */
+  timeZone?: string;
+}
+
+/** One dashboard as a page: its panels, its words, and what is its own. */
+export interface DashboardPage {
+  /** Its sections and panels, and what each is asked for with. */
+  dashboard: Dashboard;
+  /** The page's heading. */
+  title: string;
+  /** What the page is for, under the heading. */
+  lede: string;
+  /** The guide to this page, on the documentation site. */
+  guideHref: string;
+  /** The figures above the charts. */
+  figures: (props: FiguresProps) => React.ReactNode;
+  /**
+   * When PostgreSQL stops answering, show the last hour first. That is where an outage is read on
+   * Operations; Adoption's numbers move by the week, and its range stays.
+   */
+  lastHourOnOutage: boolean;
+  /** What the bar says of this page while PostgreSQL does not answer, after since when. */
+  outageWords: string;
+}
+
+/** The Operations dashboard as a page. */
+const OPERATIONS_PAGE: DashboardPage = {
+  dashboard: OPERATIONS,
+  title: 'Apiome operations',
+  lede: 'Whether users are being served well now, and when that changed. Point at any chart to read every chart at that moment. Drag across one to zoom. Read-only.',
+  guideHref: GUIDE_HREF,
+  figures: ({ answers }) => (
+    <FigureTiles
+      label="Key figures"
+      figures={keyFigures(answers[KEY_FIGURES_PANEL], answers[ALERTS_PANEL])}
+      testId="monitor-key-figures"
+    />
+  ),
+  lastHourOnOutage: true,
+  outageWords:
+    'These graphs come from the separate metrics database, so they keep working: the last hour is shown first, and the longer ranges still open. The panels PostgreSQL feeds stop at its last reading, and the track record and the product-use counts wait for it.',
+};
+
 /**
  * The Operations page.
- *
- * The view is read from the address once the page is in the browser: times are shown in the
- * reader's own time zone, which the server does not know.
  *
  * @param props.timeZone IANA zone the times are written in (default the reader's own). The page
  *   never sets it: it is for a drawing that must be the same on every machine, such as the docs
@@ -182,31 +250,43 @@ const SLOT_CLASS: Readonly<Record<number, string>> = {
  * @returns The page.
  */
 export default function OperationsDashboard({ timeZone }: { timeZone?: string } = {}) {
+  return <MonitorDashboard page={OPERATIONS_PAGE} timeZone={timeZone} />;
+}
+
+/**
+ * A dashboard of the monitor site.
+ *
+ * The view is read from the address once the page is in the browser: times are shown in the
+ * reader's own time zone, which the server does not know.
+ *
+ * @param props.page The dashboard to draw.
+ * @param props.timeZone IANA zone the times are written in (default the reader's own).
+ * @returns The page.
+ */
+export function MonitorDashboard({ page, timeZone }: { page: DashboardPage; timeZone?: string }) {
   const [opened, setOpened] = React.useState<{ view: OperationsView; at: number; named: boolean } | null>(null);
+  const opensOn = page.dashboard.opensOn;
   React.useEffect(() => {
     const at = Date.now();
     const address = new URLSearchParams(window.location.search);
-    const view = parseView(address, at);
+    const view = parseView(address, at, opensOn);
     setOpened({ view, at, named: address.has('range') || view.zoom !== null });
-  }, []);
+  }, [opensOn]);
 
   return (
-    <div className="ops-page" data-testid="monitor-site">
+    <div className="ops-page" data-testid="monitor-site" data-dashboard={page.dashboard.id}>
       <header className="ops-page__header">
         <div className="ops-page__heading">
-          <h1 className="ops-page__title">Apiome operations</h1>
-          <p className="ops-page__lede">
-            Whether users are being served well now, and when that changed. Point at any chart to read every chart at
-            that moment. Drag across one to zoom. Read-only.
-          </p>
+          <h1 className="ops-page__title">{page.title}</h1>
+          <p className="ops-page__lede">{page.lede}</p>
         </div>
-        <a className="ops-page__guide" href={GUIDE_HREF} target="_blank" rel="noreferrer">
+        <a className="ops-page__guide" href={page.guideHref} target="_blank" rel="noreferrer">
           How to read this page
         </a>
         <MonitorSignOutButton />
       </header>
       {opened ? (
-        <Operations opened={opened.view} openedAt={opened.at} named={opened.named} timeZone={timeZone} />
+        <Operations page={page} opened={opened.view} openedAt={opened.at} named={opened.named} timeZone={timeZone} />
       ) : (
         <p className="ops-page__opening" role="status" data-testid="monitor-opening">
           Opening the dashboard…
@@ -217,8 +297,53 @@ export default function OperationsDashboard({ timeZone }: { timeZone?: string } 
 }
 
 /**
+ * The switch between the dashboards: a link to each, the open one marked.
+ *
+ * A link to the other dashboard carries the view it was left with in this tab, so that each keeps
+ * its own range. Without one it is the plain address, and that dashboard opens on its own range.
+ *
+ * @param props.open The dashboard on screen.
+ * @returns The switch.
+ */
+function DashboardSwitch({ open }: { open: Dashboard }) {
+  const [kept, setKept] = React.useState<Readonly<Record<string, string>>>({});
+  React.useEffect(() => {
+    const found: Record<string, string> = {};
+    for (const each of DASHBOARDS) {
+      try {
+        const search = window.sessionStorage.getItem(keptViewKey(each.id));
+        // Only a query this page wrote: never an address from somewhere else.
+        if (search && search.startsWith('?')) found[each.id] = search;
+      } catch {
+        // No storage (a private window that refuses it): every dashboard opens on its own range.
+      }
+    }
+    setKept(found);
+  }, []);
+  return (
+    <div className="ops-page__views" role="group" aria-label="Dashboard" data-testid="monitor-dashboards">
+      {DASHBOARDS.map((each) => {
+        const here = each.id === open.id;
+        return (
+          <Button key={each.id} asChild size="sm" variant={here ? 'primary' : 'ghost'}>
+            <Link
+              href={here ? each.path : `${each.path}${kept[each.id] ?? ''}`}
+              aria-current={here ? 'page' : undefined}
+              data-dashboard={each.id}
+            >
+              {each.name}
+            </Link>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
  * The page once its view is known: the bar, the key figures and the sections.
  *
+ * @param props.page The dashboard to draw.
  * @param props.opened The view the address held.
  * @param props.openedAt When the page opened, in epoch milliseconds.
  * @param props.named The address named a range or a zoom: somebody asked for that time.
@@ -226,44 +351,54 @@ export default function OperationsDashboard({ timeZone }: { timeZone?: string } 
  * @returns Everything under the header.
  */
 function Operations({
+  page,
   opened,
   openedAt,
   named,
   timeZone,
 }: {
+  page: DashboardPage;
   opened: OperationsView;
   openedAt: number;
   named: boolean;
   timeZone?: string;
 }) {
   const router = useRouter();
+  const of = page.dashboard;
   const [view, setView] = React.useState(opened);
   const [now, setNow] = React.useState(openedAt);
   const [beat, setBeat] = React.useState(0);
   const [databaseBeat, setDatabaseBeat] = React.useState(0);
   const [inView, watch] = useInView();
   const bar = React.useRef<HTMLElement | null>(null);
-  const names = React.useMemo(() => panelsToAsk(inView), [inView]);
-  const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat, databaseBeat);
+  const names = React.useMemo(() => panelsToAsk(inView, of), [inView, of]);
+  const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat, databaseBeat, of);
 
-  // The address follows the view, without a history entry for every drag.
+  // The address follows the view, without a history entry for every drag. The view is kept for
+  // this tab as well: the switch comes back to it.
   React.useEffect(() => {
-    const address = `${window.location.pathname}${viewSearch(view)}${window.location.hash}`;
+    const search = viewSearch(view, of.opensOn);
+    const address = `${window.location.pathname}${search}${window.location.hash}`;
     if (address !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(window.history.state, '', address);
     }
-  }, [view]);
+    try {
+      window.sessionStorage.setItem(keptViewKey(of.id), search);
+    } catch {
+      // No storage: the other dashboard's link is the plain address.
+    }
+  }, [view, of]);
 
   // Back and forward open the view their address holds.
   React.useEffect(() => {
     const onPop = () => {
       const at = Date.now();
       setNow(at);
-      setView(parseView(new URLSearchParams(window.location.search), at));
+      setView(parseView(new URLSearchParams(window.location.search), at, of.opensOn));
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [of]);
 
   // Live refresh: a beat every so often while the tab is on screen, and one when it comes back.
   // Whether PostgreSQL answers is asked at every tick, in every view.
@@ -326,8 +461,10 @@ function Operations({
     if (state.answers === (before?.answers ?? true)) return;
     setNow(Date.now());
     setBeat((count) => count + 1);
-    if (!state.answers && (before || !named)) setView((current) => ({ ...current, range: '1h', zoom: null }));
-  }, [databaseAnswer, named]);
+    if (page.lastHourOnOutage && !state.answers && (before || !named)) {
+      setView((current) => ({ ...current, range: '1h', zoom: null }));
+    }
+  }, [databaseAnswer, named, page.lastHourOnOutage]);
   const postgresDown = database !== null && !database.answers;
 
   // The marks come from PostgreSQL: while it does not answer, those known before stay.
@@ -364,7 +501,7 @@ function Operations({
   }, []);
 
   const notCollected = servicesNotCollected(answers[COLLECTORS_PANEL]);
-  const databaseDown = metricsDatabaseDown(METRICS_PANELS.map((name) => answers[name]));
+  const databaseDown = metricsDatabaseDown(of.metricsPanels.map((name) => answers[name]));
   const clock = (t: number) => formatTime(t, 0, timeZone);
 
   return (
@@ -378,6 +515,7 @@ function Operations({
       timeZone={timeZone}
     >
       <nav ref={bar} className="ops-page__nav" aria-label="Dashboard controls">
+        <DashboardSwitch open={of} />
         <OpsTimeToolbar ranges={RANGE_CHOICES} selected={view.range} onRange={onRange} />
         <span className="ops-page__live" data-testid="monitor-live">
           {view.zoom
@@ -387,7 +525,7 @@ function Operations({
               : 'Live'}
         </span>
         <div className="ops-page__jump" role="group" aria-label="Go to section">
-          {OPERATIONS_SECTIONS.map((section) => (
+          {of.sections.map((section) => (
             <Button key={section.id} size="sm" variant="ghost" onClick={() => onJump(section.id)}>
               {section.title}
             </Button>
@@ -408,9 +546,7 @@ function Operations({
               Database unreachable
               {database.since === null ? '' : ` since ${formatTime(database.since, now - database.since, timeZone)}`}.
             </strong>{' '}
-            These graphs come from the separate metrics database, so they keep working: the last hour is shown first,
-            and the longer ranges still open. The panels PostgreSQL feeds stop at its last reading, and the
-            track record and the product-use counts wait for it.
+            {page.outageWords}
           </p>
         ) : null}
         {!databaseDown && notCollected.length > 0 ? (
@@ -428,15 +564,11 @@ function Operations({
       </nav>
 
       <main className="ops-page__main">
-        <Slot id={KEY_FIGURES_PANEL} watch={watch} busy={stale.has(KEY_FIGURES_PANEL)} bare>
-          <FigureTiles
-            label="Key figures"
-            figures={keyFigures(answers[KEY_FIGURES_PANEL], answers[ALERTS_PANEL])}
-            testId="monitor-key-figures"
-          />
+        <Slot id={of.figures} watch={watch} busy={stale.has(of.figures)} bare>
+          {page.figures({ answers, now, waiting: postgresDown, timeZone })}
         </Slot>
 
-        {OPERATIONS_SECTIONS.map((section) => (
+        {of.sections.map((section) => (
           <section
             key={section.id}
             aria-labelledby={sectionHeadingId(section.id)}
@@ -461,9 +593,9 @@ function Operations({
             ) : null}
             <div className="ops-grid">
               {section.panels.map((spec) =>
-                // Where the Free plan has no project limit the panel is not on the page at all, and
-                // it is not there before its answer says that there is one.
-                spec.id === FREE_PLAN_PANEL && !freePlanUse(answers[spec.id]) ? null : (
+                // Where the Free plan has no project limit, or no hosting bill is set, the panel is
+                // not on the page at all, and it is not there before its answer says otherwise.
+                !onPage(spec, answers[spec.id]) ? null : (
                   <Slot
                     key={spec.id}
                     id={spec.id}
@@ -536,7 +668,7 @@ function Slot({
  * @param props.testId `data-testid` of the tiles.
  * @returns The tiles.
  */
-function FigureTiles({ label, figures, testId }: { label: string; figures: readonly KeyFigure[]; testId: string }) {
+export function FigureTiles({ label, figures, testId }: { label: string; figures: readonly KeyFigure[]; testId: string }) {
   return (
     <dl className="ops-kpi" aria-label={label} data-testid={testId}>
       {figures.map((figure) => (
@@ -805,6 +937,10 @@ function Panel({
       return <CertificateDays title={spec.title} answer={answer} span={spec.span} testId={testId} />;
     case 'steps':
       return <SignUpSteps title={spec.title} answer={answer} now={now} span={spec.span} testId={testId} />;
+    case 'cohorts':
+      return <RetentionCohorts title={spec.title} answer={answer} now={now} span={spec.span} testId={testId} />;
+    case 'did':
+      return <ActiveDid title={spec.title} answer={answer} now={now} span={spec.span} testId={testId} />;
     case 'plan': {
       const use = freePlanUse(answer);
       return use ? (

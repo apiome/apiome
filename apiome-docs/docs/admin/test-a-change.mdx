@@ -277,7 +277,7 @@ stand-in proxy, and a real metrics database when `victoria-metrics-prod` is ther
 The metrics history has 35 days of seeded [product-use counts](./operating-apiome.mdx#product-use), of an installation
 with 1,120 workspaces. About a minute after the stack is up, the job `product_use` counts the stack's own workspaces, and its
 numbers take their place as the last count. The stack shows every number, however small
-(`APIOME_PRODUCT_USE_MIN_GROUP=1`).
+(`APIOME_PRODUCT_USE_MIN_GROUP=1`, unless you set another in the environment of `scripts/test-stack.sh up`).
 
 ```bash
 scripts/test-stack.sh up --with metrics
@@ -362,9 +362,57 @@ scripts/test-stack.sh up --with metrics
    WHERE action = 'mcp_question' AND day = (now() AT TIME ZONE 'UTC')::date;
    ```
 
-To see **too few to say**, start the stack with `APIOME_PRODUCT_USE_MIN_GROUP=3`. After the next count
+To see **too few to say**, start the stack with `APIOME_PRODUCT_USE_MIN_GROUP=3`:
+
+```bash
+scripts/test-stack.sh down
+APIOME_PRODUCT_USE_MIN_GROUP=3 scripts/test-stack.sh up --with metrics
+```
+
+After the next count
 `workspaces_by_last_active` has `"too_few": true` on all three series: two of them are of two workspaces, and the third
 could be worked out from the total. `active_workspaces_did` then has no `of`, and `"too_few": true` on every row.
+
+## The Adoption dashboard
+
+The [Adoption dashboard](./adoption-dashboard.mdx) draws those counts, at
+`http://localhost:3000/monitor/adoption`. The stack has a hosting bill of $189 a month
+(`APIOME_HOSTING_BILL_MONTHLY_USD=189`), so the cost panel is there.
+
+```bash
+scripts/test-stack.sh up --with metrics
+```
+
+1. Open `http://localhost:3000/monitor` and type the password `apiome-monitor-dev`. The Operations dashboard
+   opens, on **6h**.
+2. Click **Adoption** in the bar. The address is `http://localhost:3000/monitor/adoption`, the heading *Apiome
+   adoption*, and the range **30d**.
+3. Wait two minutes after the start of the stack, for its own count. The key figures then say **5** workspaces,
+   **1** active this week (*20% of all workspaces*), and *No number* for *Still active after 4 weeks*, with *no
+   workspace first imported 4 weeks ago* under it. The line under them says *Counted … ago*, and how many
+   workspaces are left out.
+4. Scroll to **The system behind it**. *Cost to run, per active workspace a month* ends at **$63.00**: $189 for
+   the three workspaces active in the last four weeks (Acme Corp, Globex Inc and Aurora Labs).
+5. **Each dashboard keeps its own range.** Click **7d**: the address is
+   `http://localhost:3000/monitor/adoption?range=7d`. Click **Operations**: it is on **6h**. Click **Adoption**:
+   it is on **7d** again. Open `http://localhost:3000/monitor/adoption?range=24h` in a second tab: it opens
+   Adoption on **24h**.
+
+To see the page **without the cost panel**, start the stack with no bill. The section then ends with *Response
+time people feel*:
+
+```bash
+scripts/test-stack.sh down
+APIOME_HOSTING_BILL_MONTHLY_USD=0 scripts/test-stack.sh up --with metrics
+```
+
+To see **Too few to say**, start it with `APIOME_PRODUCT_USE_MIN_GROUP=3`, as in
+[Adoption counts](#adoption-counts). After the stack's own count, *Active this week* says *Too few to say*, and so
+do the bars of *What active workspaces did in a week* and the legends of *Workspaces, by when they were last active*
+and of the cost panel.
+
+To see it **at 360 px**, narrow the window, or use the browser's device toolbar. The page has no sideways scroll;
+the table of *Still active, by weeks since a first import* scrolls inside its panel.
 
 ## Browser timings
 

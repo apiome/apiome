@@ -1036,6 +1036,14 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES", "product_use_excluded_workspaces"),
     )
 
+    #: What hosting this installation costs a month, in US dollars (OPS-1.25, #8200): the Adoption dashboard
+    #: divides it by the workspaces active in the last four weeks. Unset or `0`: the panel is not shown.
+    hosting_bill_monthly_usd: float = Field(
+        default=0.0,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_HOSTING_BILL_MONTHLY_USD", "hosting_bill_monthly_usd"),
+    )
+
     # Browser timings (OPS-1.15, #8188): the web app's and Browse's servers pass on what 1 page view in 10
     # measured to ``POST /v1/internal/browser-timings``. How many are sampled is each app's own setting
     # (``APIOME_BROWSER_TIMINGS_SAMPLE_RATE``).

@@ -751,6 +751,8 @@ Q_ADOPT_COHORT_ACTIVE = (
 )
 Q_ADOPT_DID = "max by (action) (last_over_time(apiome_product_use_adoption_did[$count]))"
 #: How many workspaces there were 30 days before the moment asked for.
+#: Whether the job already counted four weeks ago: before that, retention after four weeks is not shown.
+Q_USE_COUNTED_FOUR_WEEKS_AGO = "max(last_over_time(apiome_product_use_counted[7d] offset 28d))"
 Q_USE_WORKSPACES_MONTH_AGO = 'max(last_over_time(apiome_product_use_workspaces{plan="all"}[1d] offset 30d))'
 
 #: Whether PostgreSQL answers, as the two that read it on a schedule last found it: the scheduler
@@ -840,7 +842,8 @@ class Panel:
         title: The panel's title in the design.
         section: The dashboard section it belongs to.
         unit: The unit of its values, one the chart kit formats (``n``, ``ms``, ``s``, ``pct``,
-            ``perSec``, ``x``, ``mbs``, ``gb``) or ``level`` (0 healthy, 1 slow, 2 failing).
+            ``perSec``, ``x``, ``mbs``, ``gb``), ``usd`` (US dollars) or ``level`` (0 healthy, 1 slow,
+            2 failing).
         chart: How a ``series`` panel is drawn: ``line``, ``stack`` or ``strip``.
         source: ``metrics`` (the metrics database), ``postgres`` or ``backups`` (the backup directory).
         limit: A line to draw: its value and its label.
@@ -1649,17 +1652,23 @@ def _build_adoption_figures(
 
     groups, still = _cohort_numbers(ctx, last)
     group, stayed = groups.get("4"), still.get(("4", "4"))
+    # What a workspace did is on record by day only since the counts began (V526): with under four weeks
+    # of them the share would be of activity nobody recorded. No number then, and the row says why.
+    young = not ctx.written_at(Q_USE_COUNTED_FOUR_WEEKS_AGO, last.at)
+    without = "history" if young else None if group or held("adoption_cohort", "4") else "group"
     add(
         "retained_4_weeks",
         "Still active after 4 weeks",
-        _share(stayed, group),
-        held("adoption_cohort", "4"),
-        # Without a group there is no share to show: the page says why.
-        "no workspace first imported 4 weeks ago"
-        if not group
-        else f"{stayed or 0:,.0f} of the {group:,.0f} workspaces that first imported 4 weeks ago",
+        None if without else _share(stayed, group),
+        held("adoption_cohort", "4") and not young,
+        {
+            "history": "under four weeks of counts so far",
+            "group": "no workspace first imported 4 weeks ago",
+        }.get(without or "", f"{stayed or 0:,.0f} of the {group or 0:,.0f} workspaces that first imported 4 weeks ago"),
         unit="pct",
     )
+    if without:
+        rows[-1]["cells"]["without"] = without
 
     per_project = _last_numbers(ctx, last, Q_ADOPT_PER_PROJECT.replace("$count", "1s"), "part")
     median = per_project.get("median")
@@ -1691,6 +1700,55 @@ def _build_adoption_figures(
     left_out = _last_numbers(ctx, last, Q_USE_LAST_LEFT_OUT).get("")
     add("left_out", "Workspaces left out", left_out, note="the owner's own, in no count")
     return {"columns": _columns(panel, compare), "rows": rows, **last.head()}, True
+
+
+#: The one series of the cost panel.
+COST_SERIES = ("per_workspace", "Hosting bill ÷ workspaces active in the last 4 weeks")
+
+
+def _active_in_four_weeks(this_week: Optional[float], before: Optional[float]) -> Optional[float]:
+    """Workspaces active in the last four weeks: this week's and those of the three before. ``None`` without both."""
+    return None if this_week is None or before is None else this_week + before
+
+
+def _cost(bill: float, workspaces: Optional[float]) -> Optional[float]:
+    """The bill for each of ``workspaces``; ``None`` without them, or with none."""
+    return bill / workspaces if workspaces else None
+
+
+def _cost_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The monthly hosting bill for each workspace active in the four weeks before each time.
+
+    A time at which either count was not told (too few, or no count) is a gap: the bill is known, so the
+    cost would give the count away.
+    """
+    bill = settings.hosting_bill_monthly_usd
+    if not bill:
+        return []
+    found = _by_label(ctx.range(Q_ADOPT_LAST_ACTIVE, window), window, "when")
+    empty: Values = [None] * window.count
+    pairs = zip(found.get("week", empty), found.get("four_weeks", empty))
+    return [(*COST_SERIES, [_cost(bill, _active_in_four_weeks(week, before)) for week, before in pairs])]
+
+
+def _build_cost(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool) -> Tuple[Dict[str, Any], bool]:
+    """Cost to run for each active workspace. Without a hosting bill set, no series: not to be drawn."""
+    data, has_data = _build_series(ctx, panel, window, compare)
+    bill = settings.hosting_bill_monthly_usd
+    last = _last_count(ctx)
+    if last is None:
+        return data, has_data
+    if not bill:
+        return {**data, **last.head()}, True
+    (entry,) = data["series"]
+    if any(("adoption_workspaces_last_active", when) in last.too_few for when in ("week", "four_weeks")):
+        entry["too_few"] = True
+    else:
+        active = _last_numbers(ctx, last, Q_ADOPT_LAST_ACTIVE.replace("$count", "1s"), "when")
+        workspaces = _active_in_four_weeks(active.get("week"), active.get("four_weeks"))
+        entry["latest"] = _tidy(_cost(bill, workspaces))
+        entry["of"] = _tidy(workspaces)
+    return {**data, **last.head()}, True
 
 
 # ----- heatmap ------------------------------------------------------------------------------
@@ -2674,6 +2732,16 @@ _PANELS: Tuple[Panel, ...] = (
         legend=adoption.FIRST_VALUE,
         queries=(SeriesQuery(Q_ADOPT_SECONDS_TO, by="step"),),
         build=_build_counted_series,
+    ),
+    # The system behind it: what it costs to run
+    Panel(
+        id="cost_per_active_workspace",
+        kind="series",
+        title="Cost to run, per active workspace a month",
+        section="system",
+        unit="usd",
+        lines=_cost_lines,
+        build=_build_cost,
     ),
     # Jobs: worker, scheduler and queue
     Panel(
