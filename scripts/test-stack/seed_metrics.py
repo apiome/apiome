@@ -19,6 +19,8 @@ production collects), under the names and labels the services really publish
   disks' response time; and the version each service runs;
 * what the outside probe reported (OPS-1.14, #8187): each public address answered in time, slowly or not at
   all, once a minute, and where the time to a first byte went;
+* what visitors' browsers measured (OPS-1.15, #8188): page load and the delay after a click, of the web app and
+  of Browse, as REST counts them;
 * ``up`` for each of the seven services and the five collectors.
 
 It is the same history every time for a given end time (no randomness but a fixed seed), and it
@@ -29,6 +31,7 @@ has things to look at:
 * the mock stopped for 3 hours, 14 hours before the end (``up`` 0, its other series absent);
 * seen from outside: the app and the API slow and then failed in both incidents, the mock failed while it
   was stopped, and Browse failed for four minutes 6 days before the end;
+* in the browser: the web app's pages load slowly in both incidents, and Browse's hardly change;
 * the metrics database itself stopped for 8 hours, 11 days before the end: **a gap in everything**,
   long enough to show in the 30-day view, whose step is 3 hours;
 * the worker killed for memory once, in the last incident, and restarted once more 3 days before the end;
@@ -456,6 +459,7 @@ def series(history: History) -> Iterator[bytes]:
         )
 
     rest = h.holes("rest")
+    yield from browser_timings(h, labels, counter)
     # SQL statements per request (REST): about 19 at the 95th percentile, more in an incident.
     for upper in SQL_BUCKETS + (math.inf,):
         at_calm = log_normal_cdf(upper + 0.5, 7.0, 0.6) if upper != math.inf else 1.0
@@ -757,6 +761,52 @@ def infrastructure(h: History) -> Iterator[bytes]:
     for hostname, left in CERTIFICATES.items():
         ends = [h.end + left * DAY] * n
         yield line("apiome_certificate_expiry_timestamp_seconds", "certificates", ends, hostname=hostname)
+
+
+#: App -> page views reported a second at its busiest: 1 in 10 of its pages (OPS-1.15, #8188).
+BROWSER_REPORTS = {"ui": 1.15, "browse": 1.4}
+#: Seconds before the end with no report: what the panels' percentile looks back over (``quarter_window`` in
+#: ``app.monitor_panels``). The line still reaches the end, and a tester's few reports are not lost among
+#: a thousand seeded ones.
+BROWSER_QUIET = 900
+#: (the metric, REST's bucket bounds (``app.browser_timings``), app -> its median in seconds when calm and at an
+#: incident's worst). The 75th percentile is 1.4 times the median.
+BROWSER_TIMINGS = (
+    (
+        "apiome_browser_page_load_seconds",
+        (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 4, 5, 7.5, 10, 20, 60),
+        {"ui": (1.04, 2.2), "browse": (0.77, 0.85)},
+    ),
+    (
+        "apiome_browser_click_delay_seconds",
+        (0.016, 0.025, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1, 2, 5, 60),
+        {"ui": (0.08, 0.17), "browse": (0.049, 0.049)},
+    ),
+)
+
+
+def browser_timings(
+    h: History, labels: Callable[..., Dict[str, str]], counter: Callable[[str, float, float], List[int]]
+) -> Iterator[bytes]:
+    """What visitors' browsers measured, as REST counts it: two histograms for each app.
+
+    Args:
+        h: The history.
+        labels: Makes a series' labels from its name, its job and more labels.
+        counter: Makes a running total of a job, from its rate when calm and how much more in an incident.
+    """
+    holes = h.holes("rest")
+    last = max(0, h.count - 1 - BROWSER_QUIET // h.interval)
+    for name, bounds, medians in BROWSER_TIMINGS:
+        for app, (calm, hot) in medians.items():
+            reports = BROWSER_REPORTS[app]
+            for upper in (*bounds, math.inf):
+                at_calm = log_normal_cdf(upper, calm, 0.5) if upper != math.inf else 1.0
+                at_hot = log_normal_cdf(upper, hot, 0.5) if upper != math.inf else 1.0
+                le = "+Inf" if upper == math.inf else str(float(upper))
+                totals = counter("rest", reports * at_calm, reports * (at_hot - at_calm))
+                totals[last:] = [totals[last]] * (h.count - last)
+                yield h.line(labels(f"{name}_bucket", "rest", app=app, le=le), totals, holes)
 
 
 #: The public addresses the outside probe asks (OPS-1.14, #8187), as REST names them, and how much of the wait

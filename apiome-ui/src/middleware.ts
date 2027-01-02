@@ -28,10 +28,14 @@
  * And it keeps the monitor site read-only (`lib/auth/monitor-read-only.ts`, OPS-1.26, #8383): a write
  * other than signing in to or out of the monitor site is refused with `405` when it goes under
  * `/api/monitor` or carries a `monitor_session` cookie, on any path (server actions included).
+ *
+ * And it tells each page what share of page views report their timings (`lib/browser-timings/report.ts`,
+ * OPS-1.15, #8188), in a `Server-Timing` header: a page rendered when the app was built cannot know the setting.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { MONITOR_SESSION_COOKIE_NAME, refuseMonitorWrite } from '@lib/auth/monitor-read-only';
 import { refuseStateChange } from '@lib/auth/state-change-guard';
+import { sampleRate, serverTimingHeader } from '@lib/browser-timings/report';
 import { FEATURE_GITLIKE } from '@lib/feature-flags';
 import { isApiRouteDisabled } from '@lib/gitlike-route-guard';
 import { unreleasedApiFeature } from '@lib/unreleased-api-guard';
@@ -54,6 +58,8 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   }
 
   if (!pathname.startsWith('/api/')) {
+    const timings = serverTimingHeader(sampleRate(process.env));
+    if (timings) response.headers.set('Server-Timing', timings);
     return response;
   }
 

@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1004.0] - 2027-01-01
+
+### Added
+- **Browser timings** (OPS-1.15, #8188). OpenAPI 1.816.0. No migration.
+  - `POST /v1/internal/browser-timings`, for the servers of the web app and of Browse: an app, a page template and
+    one or both of `page_load_ms` and `click_delay_ms`. Any other field is a `422`. The public proxy answers `404`.
+  - A rate limit of its own by caller: `APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE` (600).
+  - Metrics `apiome_browser_page_load_seconds` and `apiome_browser_click_delay_seconds`, and a count and sum of
+    each by page template.
+  - Panels `browser_page_load` and `browser_click_delay`, the 75th percentile for the web app and for Browse.
+
 ## [1.1003.0] - 2027-01-01
 
 ### Added

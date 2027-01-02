@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { interSans, jetbrainsMono, manropeDisplay } from "./fonts";
 import "./globals.css";
+import BrowserTimings from "@/app/components/BrowserTimings";
 import SessionWrapper from "@/app/components/auth/SessionWrapper";
 import ThemeRegistry from "@/app/components/theme/ThemeRegistry";
 import { DialogProvider } from "@/app/components/providers/DialogProvider";
@@ -37,6 +38,8 @@ export default function RootLayout({
         <PreferencesScript />
       </head>
       <body className="antialiased">
+        {/* Page load and click delay of 1 page view in 10 (OPS-1.15, #8188). Draws nothing. */}
+        <BrowserTimings />
         <PreferencesProvider>
           <NextThemesProvider
             attribute="class"

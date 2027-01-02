@@ -164,6 +164,8 @@ services:
       # will not start. An address that took longer than the second setting "answered slowly". Runbook §4.12.
       APIOME_PROBE_TOKEN: ${APIOME_PROBE_TOKEN:-}
       APIOME_PROBE_SLOW_SECONDS: ${APIOME_PROBE_SLOW_SECONDS:-1}
+      # Browser timings (OPS-1.15, #8188): reports one app server may pass on a minute.
+      APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE: ${APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE:-600}
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:
@@ -278,6 +280,8 @@ services:
       # EID-1.2: public email domains no workspace may claim for single sign-on (comma-separated).
       # Blank keeps the built-in list (gmail.com, outlook.com, yahoo.com, …).
       APIOME_SSO_PUBLIC_DOMAINS: ${APIOME_SSO_PUBLIC_DOMAINS:-}
+      # OPS-1.15 (#8188): the share of page views whose browser reports page load and click delay, 0 to 1.
+      APIOME_BROWSER_TIMINGS_SAMPLE_RATE: ${APIOME_BROWSER_TIMINGS_SAMPLE_RATE:-0.1}
       # OPS-1.3 (#8174): request and sign-in metrics for the metrics database, on a port nothing publishes
       # or proxies (apiome-ui/lib/metrics/http-metrics.ts).
       APIOME_METRICS_PORT: "9464"
@@ -333,6 +337,8 @@ services:
       APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-}
       # Where visitors report a problem (runbook §3.4). Without it Browse has no report link.
       APIOME_CONTACT_EMAIL: ${APIOME_CONTACT_EMAIL:-}
+      # OPS-1.15 (#8188): the share of page views whose browser reports page load and click delay, 0 to 1.
+      APIOME_BROWSER_TIMINGS_SAMPLE_RATE: ${APIOME_BROWSER_TIMINGS_SAMPLE_RATE:-0.1}
       # OPS-1.3 (#8174): request metrics for the metrics database, on a port nothing publishes or proxies.
       APIOME_METRICS_PORT: "9464"
       # Limits and tuning: given to the container only when .env sets them (runbook §4.8).

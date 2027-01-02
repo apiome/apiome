@@ -30,6 +30,7 @@ on:
       - 'docs/runbooks/PRODUCTION_DEPLOY.md'
       - 'apiome-browse/lib/**'
       - 'apiome-browse/src/**'
+      - 'apiome-ui/lib/browser-timings/**'
       - 'apiome-rest/openapi.json'
       - 'apiome-rest/src/app/*routes.py'
       - 'apiome-rest/src/app/monitor_panels.py'

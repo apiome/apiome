@@ -51,6 +51,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .browser_timings import APPS as BROWSER_APPS
 from .config import settings
 from .logging_config import get_logger
 from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, SeriesData
@@ -156,6 +157,11 @@ class TimeWindow:
     def hour_window(self) -> int:
         """The window of a count "per hour": an hour, and never less than the step, so none is missed."""
         return max(self.step, 3600)
+
+    @property
+    def quarter_window(self) -> int:
+        """The window of a percentile of few readings: 15 minutes, and never less than the step."""
+        return max(self.step, 900)
 
     def times_ms(self) -> List[int]:
         """The grid's times, in epoch milliseconds."""
@@ -384,11 +390,12 @@ class PanelContext:
 
     @staticmethod
     def _render(expr: str, window: TimeWindow) -> str:
-        """Put the window into a query: ``$window`` for a rate, ``$hour`` for a count per hour and
-        ``$range`` for the whole range."""
+        """Put the window into a query: ``$window`` for a rate, ``$hour`` for a count per hour,
+        ``$quarter`` for a percentile of few readings and ``$range`` for the whole range."""
         return (
             expr.replace("$window", f"{window.rate_window}s")
             .replace("$hour", f"{window.hour_window}s")
+            .replace("$quarter", f"{window.quarter_window}s")
             .replace("$range", f"{window.span}s")
         )
 
@@ -680,6 +687,15 @@ Q_CERTIFICATE_DAYS = (
 #: answered. ``$probe`` is the probe's window (:data:`PROBE_WINDOW_SECONDS`), not the collectors'.
 Q_PROBE_LEVEL = "max by (address) (max_over_time(apiome_outside_probe_level[$probe]))"
 Q_PROBE_STEPS = "1000 * avg by (step) (avg_over_time(apiome_outside_probe_step_seconds[$probe]))"
+
+#: What visitors' browsers measured (OPS-1.15, #8188): the 75th percentile by app, in milliseconds. One page
+#: view in ten reports, so each time shows the quarter of an hour before it; without a report it is a gap.
+Q_BROWSER_PAGE_LOAD = (
+    "1000 * histogram_quantile(0.75, sum by (app, le) (rate(apiome_browser_page_load_seconds_bucket[$quarter])))"
+)
+Q_BROWSER_CLICK_DELAY = (
+    "1000 * histogram_quantile(0.75, sum by (app, le) (rate(apiome_browser_click_delay_seconds_bucket[$quarter])))"
+)
 
 #: Whether PostgreSQL answers, as the two that read it on a schedule last found it: the scheduler
 #: (``apiome_job_queue_read_ok``) and PostgreSQL's collector (``pg_up``). 1 when one of them reached it. A
@@ -2498,6 +2514,26 @@ _PANELS: Tuple[Panel, ...] = (
         queries=(SeriesQuery(Q_PROBE_STEPS, by="step"),),
         zero_where_read=True,
         lines=_probe_lines,
+    ),
+    Panel(
+        id="browser_page_load",
+        kind="series",
+        title="Page load in the browser, p75",
+        section="outside",
+        unit="ms",
+        limit=(2500.0, "Good under"),
+        legend=BROWSER_APPS,
+        queries=(SeriesQuery(Q_BROWSER_PAGE_LOAD, by="app"),),
+    ),
+    Panel(
+        id="browser_click_delay",
+        kind="series",
+        title="Delay after a click in the browser, p75",
+        section="outside",
+        unit="ms",
+        limit=(200.0, "Good under"),
+        legend=BROWSER_APPS,
+        queries=(SeriesQuery(Q_BROWSER_CLICK_DELAY, by="app"),),
     ),
     # Track record: the last 90 days
     Panel(
