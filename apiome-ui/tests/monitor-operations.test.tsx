@@ -17,6 +17,9 @@
  *     the containers with each restart and out-of-memory kill marked by an icon and a number;
  *   - Seen from outside, and Track record (OPS-1.18, #8191): the addresses in words, the six figures, how many
  *     days they cover, a bar a day, the deploys that needed a fix, and the incidents' lines, which nothing changes;
+ *   - Product use (OPS-1.19, #8192): five figures and how old the count is, its panels in the design's order, the
+ *     sign-up steps with the biggest loss named, free workspaces by projects used only where the plan has a limit,
+ *     a number too small to show in words, never a zero for want of a count, and no name anywhere;
  *   - **a copied address opens the same range and zoom**, and the address follows the view;
  *   - **panels out of view are not asked for**;
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
@@ -47,6 +50,7 @@ import type { PanelAnswer } from '../src/app/monitor/operations/operationsModel'
 import {
   ANSWERS_END,
   ANSWER_TIMES,
+  COUNTED_PANELS,
   MISSED_NIGHT,
   askedPanels,
   databaseRow,
@@ -250,6 +254,7 @@ describe('Jobs and Database', () => {
       'Traffic what users feel',
       'Seen from outside a probe on another machine, and the browser itself',
       'Track record the last 90 days',
+      'Product use what people do with Apiome',
       'Jobs worker, scheduler and queue',
       'Database PostgreSQL',
       'Machines and storage each container against its limit',
@@ -425,7 +430,7 @@ describe('Machines and storage, and Safety net', () => {
     expect(disk).toHaveTextContent('/, the first to fill of 2 disks');
     const thirtyDays = requests.map((url) => new URL(url, 'http://localhost').searchParams).filter((query) => query.get('range') === '30d');
     expect(thirtyDays.map((query) => query.getAll('panel'))).toEqual([
-      ['track_record', 'days_on_target', 'deploys_per_week', 'incidents', 'disk_used', 'backups'],
+      ['track_record', 'days_on_target', 'deploys_per_week', 'incidents', 'product_figures', 'sign_up_steps', 'free_plan_use', 'disk_used', 'backups'],
     ]);
 
     // Another range asks the view's panels again, and leaves the 30 days as they are.
@@ -665,6 +670,7 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
         'Traffic',
         'Seen from outside',
         'Track record',
+        'Product use',
         'Jobs',
         'Database',
         'Machines and storage',
@@ -677,7 +683,7 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
         expect(heading).toHaveFocus();
         expect(heading.style.scrollMarginTop).toBe('158px');
       }
-      expect(jumped).toHaveLength(7);
+      expect(jumped).toHaveLength(8);
       // The view, and the address that holds it, stay as they are.
       expect(window.location.search).toBe('?range=24h');
     } finally {
@@ -961,6 +967,231 @@ describe('Seen from outside, and Track record (#8191)', () => {
   });
 });
 
+describe('Product use (#8192)', () => {
+  const section = () => screen.getByTestId('monitor-product');
+  const panel = (name: string) => screen.getByTestId(`monitor-panel-${name}`);
+  const figures = () => within(screen.getByTestId('monitor-product-figures'));
+  const bars = (name: string) =>
+    [...panel(name).querySelectorAll('li')].map((row) => [...row.children].map((part) => part.textContent));
+
+  it('shows five figures, and under them how old the count is and how many workspaces it leaves out', async () => {
+    await open();
+    await settle();
+    expect(within(section()).getByRole('heading', { level: 2 })).toHaveTextContent('Product use what people do with Apiome');
+    expect(figures().getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'Workspaces',
+      'Projects in the library',
+      'Versions on record',
+      'Median quality score',
+      'Agents connected now',
+    ]);
+    expect(figures().getAllByRole('definition').map((item) => item.textContent)).toEqual([
+      '258',
+      '35 on a paid plan',
+      '1,387',
+      'one spec is one project',
+      '9,412',
+      '6.8 a project',
+      '81',
+      'of 100',
+      '64',
+      'over MCP',
+    ]);
+    expect(screen.getByTestId('monitor-product-counted')).toHaveTextContent(
+      /^Counted 23 min ago, at \d\d:\d\d\. 2 workspaces are left out of every count\.$/,
+    );
+  });
+
+  it('draws its panels in the design’s order, each count with its age beside the title', async () => {
+    await open();
+    await settle();
+    expect(within(section()).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Projects in the library, by format',
+      'Workspaces that did something',
+      'Quality score across all projects',
+      'Imports per hour by outcome',
+      'Questions answered over MCP, per minute',
+      'From sign-up to first value, last 30 days',
+      'Free workspaces, by projects used of 5',
+    ]);
+    for (const name of ['projects_by_format', 'active_workspaces', 'quality_scores', 'sign_up_steps', 'free_plan_use']) {
+      expect(panel(name).querySelector('.ops-panel__source')).toHaveTextContent(/^Counted 23 min ago$/);
+    }
+    // What the services count as it happens has no count to be old.
+    expect(panel('imports_by_outcome').querySelector('.ops-panel__source')).toBeNull();
+    expect(panel('mcp_questions').querySelector('.ops-panel__source')).toBeNull();
+    // Eight formats as a stack, with the smallest together as Other.
+    const legend = within(panel('projects_by_format')).getByRole('group', { name: 'Series in Projects in the library, by format' });
+    expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'OpenAPI',
+      'JSON Schema',
+      'AsyncAPI',
+      'Protobuf',
+      'GraphQL',
+      'Arazzo',
+      'Avro',
+      'Other',
+    ]);
+  });
+
+  it('names the step most people stop at, and gives a step too few took in words and without a bar', async () => {
+    await open();
+    await settle();
+    expect(bars('sign_up_steps')).toEqual([
+      ['Signed up', '', '312 · 100%'],
+      ['Imported a first spec', '', '221 · 71%'],
+      ['Saw its quality score', '', '199 · 64%'],
+      ['Imported a second version', '', '118 · 38%'],
+      ['Connected an agent over MCP', '', 'Too few to say'],
+    ]);
+    const drawn = [...panel('sign_up_steps').querySelectorAll('.ops-certs__bar')].map((bar) => bar.querySelector('i')?.style.width ?? null);
+    expect(drawn.slice(0, 2)).toEqual(['100%', `${(221 / 312) * 100}%`]);
+    expect(drawn[4]).toBeNull();
+    expect(within(panel('sign_up_steps')).getByRole('status')).toHaveTextContent(
+      'Most are lost between “Saw its quality score” and “Imported a second version”: 41% stop there. A step too few people took is not compared.',
+    );
+  });
+
+  it('draws free workspaces by projects used, the limit’s row named, with how many have used them all', async () => {
+    await open();
+    await settle();
+    expect(bars('free_plan_use')).toEqual([
+      ['0 of 5', '', '44'],
+      ['1 of 5', '', '61'],
+      ['2 of 5', '', '38'],
+      ['3 of 5', '', '27'],
+      ['4 of 5', '', '19'],
+      ['5 of 5, the limit', '', '34'],
+    ]);
+    expect(panel('free_plan_use').querySelectorAll('.ops-certs__row--limit')).toHaveLength(1);
+    expect(within(panel('free_plan_use')).getByRole('status')).toHaveTextContent(
+      '34 free workspaces have used all 5 projects. A paid plan is for them.',
+    );
+  });
+
+  it('has no free-plan panel where no project limit is set, before and after its answer', async () => {
+    delete world.free_plan_use.limit;
+    world.free_plan_use.rows = [];
+    await open();
+    expect(document.querySelector('[data-panel="free_plan_use"]')).toBeNull();
+    await settle();
+    // It is asked for with its neighbour: that is how the page learns that there is nothing to draw.
+    expect(asked()).toContain('free_plan_use');
+    expect(document.querySelector('[data-panel="free_plan_use"]')).toBeNull();
+    expect(within(section()).queryByText(/Free workspaces/)).not.toBeInTheDocument();
+    expect(within(section()).getAllByRole('heading', { level: 3 })).toHaveLength(6);
+  });
+
+  it('says of a count too small to show that it is, in the figures and in a chart’s legend', async () => {
+    world.product_figures.rows![0] = { id: 'workspaces', cells: { figure: 'Workspaces', value: null, note: null }, too_few: true };
+    const hour = world.active_workspaces.series![0];
+    Object.assign(hour, { too_few: true, latest: undefined, values: hour.values.map(() => null) });
+    await open();
+    await settle();
+    expect(figures().getAllByRole('definition')[0]).toHaveTextContent('Too few to say');
+    const legend = within(panel('active_workspaces')).getByRole('group', { name: /^Series in/ });
+    expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'In the last hour (too few to say)',
+      'In the last day',
+      'In the last 7 days',
+    ]);
+  });
+
+  it('keeps the last good count when a run failed, and says that it waits for a new one', async () => {
+    for (const name of COUNTED_PANELS) Object.assign(world[name], { counted_at: ANSWERS_END - 3.2 * HOUR, old: true });
+    await open();
+    await settle();
+    expect(screen.getByTestId('monitor-product-counted')).toHaveTextContent(
+      /^Counted 3\.2 h ago, at \d\d:\d\d\. Waiting for a new count: a run failed since, or the next one is late\. The numbers are still that count’s\. 2 workspaces/,
+    );
+    expect(figures().getByText('1,387')).toBeInTheDocument();
+    expect(panel('sign_up_steps').querySelector('.ops-panel__source')).toHaveTextContent(
+      'Counted 3.2 h ago, waiting for a new count',
+    );
+    expect(bars('sign_up_steps')[0]).toEqual(['Signed up', '', '312 · 100%']);
+  });
+
+  it('shows no zero while nothing has been counted: it says so', async () => {
+    const never = (panel: string, kind: string): PanelAnswer => ({ panel, kind, status: 'no_data', rows: [], series: [], times: [] });
+    for (const name of COUNTED_PANELS) world[name] = never(name, world[name].kind);
+    // The sessions open now are read, not counted: they are there all the same.
+    world.product_figures = { ...world.product_figures, status: 'ok', rows: [{ id: 'agents', cells: { value: 3, note: 'over MCP' } }] };
+    await open();
+    await settle();
+    expect(figures().getAllByRole('definition').map((item) => item.textContent)).toEqual([
+      'No count',
+      'No count',
+      'No count',
+      'No count',
+      '3',
+      'over MCP',
+    ]);
+    expect(screen.getByTestId('monitor-product-counted')).toHaveTextContent(
+      'Nothing has been counted yet. The worker counts once an hour.',
+    );
+    for (const name of ['projects_by_format', 'active_workspaces', 'quality_scores', 'sign_up_steps']) {
+      expect(panel(name)).toHaveAttribute('data-state', 'no-data');
+      expect(panel(name)).toHaveTextContent('Nothing has been counted yet. The worker counts once an hour.');
+    }
+    expect(document.querySelector('[data-panel="free_plan_use"]')).toBeNull();
+    // The two live charts have a zero on their axis; no figure and no count is one.
+    expect([...section().querySelectorAll('dd, b')].map((each) => each.textContent)).not.toContain('0');
+  });
+
+  it('waits while PostgreSQL does not answer, with no figure at all, and carries on when it does', async () => {
+    await open('?range=1h');
+    await settle();
+    stopPostgres(world, ANSWERS_END - 2 * 60_000);
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+    await settle();
+    expect(screen.queryByTestId('monitor-product-figures')).not.toBeInTheDocument();
+    expect(screen.getByTestId('monitor-product-waiting')).toHaveTextContent(
+      /^Waiting for the database\. These numbers are counted from Apiome’s own tables, which can’t be read right now\. The last count was made at \d\d:\d\d\.$/,
+    );
+    const waiting = [...section().querySelectorAll('[data-state="waiting"]')];
+    expect(waiting.map((each) => each.getAttribute('data-testid'))).toEqual([
+      'monitor-panel-projects_by_format',
+      'monitor-panel-active_workspaces',
+      'monitor-panel-quality_scores',
+      'monitor-panel-sign_up_steps',
+      'monitor-panel-free_plan_use',
+    ]);
+    for (const each of waiting) {
+      expect(each).toHaveTextContent(
+        'Waiting for the database. This is counted from Apiome’s own tables, which can’t be read right now.',
+      );
+    }
+    // What the services count themselves carries on.
+    expect(panel('imports_by_outcome').querySelector('svg')).not.toBeNull();
+    expect(panel('mcp_questions').querySelector('svg')).not.toBeNull();
+
+    world = monitorAnswers();
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+    await settle();
+    expect(screen.queryByTestId('monitor-product-waiting')).not.toBeInTheDocument();
+    expect(figures().getByText('9,412')).toBeInTheDocument();
+    expect(section().querySelectorAll('[data-state="waiting"]')).toHaveLength(0);
+  });
+
+  it('names no workspace, project or person, whatever else an answer holds', async () => {
+    const names = { workspace: 'acme-corp', project: 'orders-api', person: 'ada@example.com', tenant_slug: 'globex' };
+    for (const name of ['product_figures', 'sign_up_steps', 'free_plan_use']) {
+      world[name].rows!.forEach((row) => Object.assign(row.cells, names));
+    }
+    for (const name of ['projects_by_format', 'active_workspaces', 'quality_scores']) {
+      world[name].series!.forEach((each) => Object.assign(each, names));
+    }
+    await open();
+    await settle();
+    for (const name of Object.values(names)) expect(section()).not.toHaveTextContent(name);
+    expect(section().querySelectorAll('a, button:not(.ops-legend__item):not(.ops-panel__data)')).toHaveLength(0);
+  });
+});
+
 describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
@@ -969,12 +1200,16 @@ describe('what is asked for', () => {
     expect(requests).toHaveLength(5);
     expect(askedPanels(requests[0])).toEqual(['timeline', 'collectors', 'database']);
     const [always, charts, more, thirtyDays] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
-    // The track record, the disk forecast and the backups are the same whatever the page shows.
+    // The track record, the last count of product use, the disk forecast and the backups are the same
+    // whatever the page shows.
     expect(thirtyDays.getAll('panel')).toEqual([
       'track_record',
       'days_on_target',
       'deploys_per_week',
       'incidents',
+      'product_figures',
+      'sign_up_steps',
+      'free_plan_use',
       'disk_used',
       'backups',
     ]);
@@ -1005,6 +1240,11 @@ describe('what is asked for', () => {
       'outside_first_byte_steps',
       'browser_page_load',
       'browser_click_delay',
+      'projects_by_format',
+      'active_workspaces',
+      'quality_scores',
+      'imports_by_outcome',
+      'mcp_questions',
       'jobs_waiting',
       'jobs_oldest_waiting',
       'worker_slots_in_use',
@@ -1500,7 +1740,7 @@ describe('PostgreSQL unreachable', () => {
     expect(waiting[0]).toHaveTextContent('Unavailable. PostgreSQL did not answer.');
     expect(within(screen.getByTestId('monitor-record-figures')).getAllByText('Unavailable')).toHaveLength(6);
     expect(screen.queryByTestId('monitor-record-coverage')).not.toBeInTheDocument();
-    expect(banner()).toHaveTextContent('the track record waits for it');
+    expect(banner()).toHaveTextContent('the track record and the product-use counts wait for it');
   });
 
   it('keeps the deploys and changes known before, and says they are missing when none are', async () => {
@@ -1617,6 +1857,7 @@ describe('for the docs', () => {
     await settle();
     expect(screen.getByTestId('monitor-panel-slowest_routes').querySelectorAll('tbody tr')).toHaveLength(6);
     expect(screen.getByTestId('monitor-panel-service_health').querySelector('svg')).toHaveAttribute('width', '1374');
+    expect(screen.getByTestId('monitor-product-counted')).toHaveTextContent('Counted 23 min ago, at 11:37.');
     writeA11yFixture('monitor-operations', liveMarkup(document.body.firstElementChild as Element));
   });
 
@@ -1627,6 +1868,7 @@ describe('for the docs', () => {
     render(<OperationsDashboard timeZone="UTC" />);
     await settle();
     expect(screen.getByTestId('monitor-postgres-down')).toHaveTextContent('Database unreachable since 11:48.');
+    expect(screen.getByTestId('monitor-product-waiting')).toHaveTextContent('The last count was made at 11:37.');
     writeA11yFixture('monitor-operations-database-unreachable', liveMarkup(document.body.firstElementChild as Element));
   });
 });

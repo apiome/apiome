@@ -53304,12 +53304,14 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 
 .ops-panel__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
+/* The title keeps a readable width: a long source line goes under it rather than squeeze it. */
 .ops-panel__title {
-  flex: 1;
+  flex: 1 1 11rem;
   margin: 0;
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -53319,7 +53321,6 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 .ops-panel__source {
   font-size: var(--fs-xs);
   color: var(--fg-muted);
-  white-space: nowrap;
 }
 
 .ops-panel__data {
@@ -54081,6 +54082,46 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 
 .ops-certs__row--soon .ops-certs__bar i {
   background: var(--warn);
+}
+
+/* Product use: a name, a bar and a count. One grid for all the rows, so the bars
+   start and end together whatever each count's width; on a narrow screen the
+   name gives way and wraps, and the bar keeps a third of the row. */
+.ops-certs--counts {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(30%, 1fr) max-content;
+  column-gap: 10px;
+}
+
+/* Short names (`3 of 5`): as in the design, and the bars get the room. */
+.ops-certs--short-names {
+  grid-template-columns: minmax(0, 120px) minmax(30%, 1fr) max-content;
+}
+
+.ops-certs--counts .ops-certs__row {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.ops-certs--counts .ops-certs__days {
+  min-width: 0;
+}
+
+/* Product use: the row of the Free plan's limit (its name says so too). */
+.ops-certs__row--limit .ops-certs__bar i {
+  background: var(--orange);
+}
+
+/* A sign-up step's name is a few words: it wraps rather than end in dots. */
+.ops-certs__name--wrap {
+  overflow: visible;
+  white-space: normal;
+}
+
+/* A count that is held back or missing: words, and no bar. */
+.ops-certs__days--none {
+  color: var(--fg-muted);
+  font-weight: 400;
 }
 
 .ops-certs__days {

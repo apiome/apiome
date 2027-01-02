@@ -1824,6 +1824,36 @@
       ]
     },
     {
+      "id": "monitor-operations-product",
+      "route": "/monitor",
+      "viewport": {
+        "width": 1440,
+        "height": 1180
+      },
+      "waitFor": "[data-testid=\"monitor-panel-projects_by_format\"] svg",
+      "scrollTo": "[data-testid=\"monitor-product\"]",
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-operations-product-waiting",
+      "route": "/monitor",
+      "viewport": {
+        "width": 1440,
+        "height": 1180
+      },
+      "waitFor": "[data-testid=\"monitor-product-waiting\"]",
+      "scrollTo": "[data-testid=\"monitor-product\"]",
+      "data": "fixture:hive-a11y/monitor-operations-database-unreachable.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "monitor-operations-jobs",
       "route": "/monitor",
       "waitFor": "[data-testid=\"monitor-panel-jobs_waiting\"] svg",

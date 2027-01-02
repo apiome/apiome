@@ -2,7 +2,7 @@
  * Answers of the monitor API (`GET /v1/monitor/batch`) for the Operations page's tests
  * (OPS-1.8, #8179): one hour of a calm service with one slow stretch, on one grid. The disk
  * forecast and the backups (OPS-1.10, #8181) are of 30 days, as the page asks for them, and the
- * track record (OPS-1.18, #8191) of 90.
+ * track record (OPS-1.18, #8191) of 90. Product use (OPS-1.19, #8192) was counted at 11:37.
  */
 import type { PanelAnswer } from '../../src/app/monitor/operations/operationsModel';
 
@@ -581,6 +581,112 @@ function recordAnswers(): PanelAnswer[] {
   ];
 }
 
+/** When the worker last counted product use: 11:37, 23 minutes before {@link ANSWERS_END}. */
+export const COUNTED_AT = ANSWERS_END - 23 * MIN;
+
+/** The panels counted once an hour: `build=_build_counted_series` and the like in `monitor_panels.py`. */
+export const COUNTED_PANELS = [
+  'product_figures',
+  'projects_by_format',
+  'active_workspaces',
+  'quality_scores',
+  'sign_up_steps',
+  'free_plan_use',
+];
+
+/**
+ * Product use (#8192), in the design's numbers: eight formats, three spans of activity, five sign-up
+ * steps of which the fourth loses the most, and a Free plan of five projects. Too few people
+ * connected an agent to be told how many.
+ */
+function productAnswers(): PanelAnswer[] {
+  const count = { counted_at: COUNTED_AT, old: false };
+  /** A number that was `less` lower until the count of 11:37. */
+  const counted = (now: number, less: number) => ANSWER_TIMES.map((t) => (t < COUNTED_AT ? now - less : now));
+  const countedSeries = (panel: string, lines: [id: string, name: string, now: number, less: number][], more: Partial<PanelAnswer> = {}) => {
+    const answer = series(panel, 'n', lines.map(([id, name, now, less]) => [id, name, counted(now, less)]), more);
+    return { ...answer, ...count, series: answer.series.map((each, i) => ({ ...each, latest: lines[i][2] })) };
+  };
+  const formats: [id: string, name: string, now: number, less: number][] = [
+    ['openapi', 'OpenAPI', 742, 3],
+    ['json-schema', 'JSON Schema', 164, 1],
+    ['asyncapi', 'AsyncAPI', 131, 0],
+    ['protobuf', 'Protobuf', 118, 1],
+    ['graphql', 'GraphQL', 96, 0],
+    ['arazzo', 'Arazzo', 58, 0],
+    ['avro', 'Avro', 47, 0],
+    ['other', 'Other', 31, 0],
+  ];
+  const steps: [id: string, name: string, people: number | null][] = [
+    ['signed_up', 'Signed up', 312],
+    ['first_import', 'Imported a first spec', 221],
+    ['quality_score', 'Saw its quality score', 199],
+    ['second_version', 'Imported a second version', 118],
+    ['agent', 'Connected an agent over MCP', null],
+  ];
+  const used = [44, 61, 38, 27, 19, 34];
+  return [
+    {
+      ...head('product_figures', 'table'),
+      ...count,
+      columns: [],
+      rows: [
+        { id: 'workspaces', cells: { figure: 'Workspaces', value: 258, note: '35 on a paid plan' } },
+        { id: 'projects', cells: { figure: 'Projects in the library', value: 1387, note: null } },
+        { id: 'versions', cells: { figure: 'Versions on record', value: 9412, note: null } },
+        { id: 'quality_score', cells: { figure: 'Median quality score', value: 81.3, note: null } },
+        { id: 'left_out', cells: { figure: 'Workspaces left out', value: 2, note: 'the owner’s own, in no count' } },
+        { id: 'agents', cells: { figure: 'Agents connected now', value: 64, note: 'over MCP' } },
+      ],
+    },
+    countedSeries('projects_by_format', formats, { chart: 'stack' }),
+    countedSeries('active_workspaces', [
+      ['hour', 'In the last hour', 38, -4],
+      ['day', 'In the last day', 96, 1],
+      ['week', 'In the last 7 days', 151, 0],
+    ]),
+    countedSeries('quality_scores', [
+      ['median', 'Median', 81.3, 0.2],
+      ['lowest_tenth', 'Lowest tenth', 58, 0],
+    ]),
+    series(
+      'imports_by_outcome',
+      'n',
+      [
+        ['imported', 'Imported', wave(31, 22)],
+        ['imported_with_warnings', 'Imported with warnings', wave(6, 8)],
+        ['failed', 'Failed', wave(1.4, 6.4)],
+      ],
+      { chart: 'stack' },
+    ),
+    series(
+      'mcp_questions',
+      'n',
+      [
+        ['spec.describe_operation', 'spec.describe_operation', wave(14, 13)],
+        ['spec.search', 'spec.search', wave(9, 9)],
+        ['spec.describe', 'spec.describe', wave(6, 5)],
+        ['spec.list', 'spec.list', wave(4, 4)],
+        ['contract_check', 'contract_check', wave(2, 2)],
+      ],
+      { chart: 'stack' },
+    ),
+    {
+      ...head('sign_up_steps', 'table'),
+      ...count,
+      columns: [],
+      rows: steps.map(([id, step, people]) => ({ id, cells: { step, people }, ...(people === null ? { too_few: true } : {}) })),
+    },
+    {
+      ...head('free_plan_use', 'table'),
+      ...count,
+      columns: [],
+      limit: { value: 5, label: 'Free plan' },
+      rows: used.map((workspaces, n) => ({ id: String(n), cells: { used: `${n} of 5${n === 5 ? ', the limit' : ''}`, workspaces } })),
+    },
+  ];
+}
+
 /**
  * Every panel the page asks for, answered.
  *
@@ -715,6 +821,7 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
     },
     ...outsideAnswers(),
     ...recordAnswers(),
+    ...productAnswers(),
     ...jobsAnswers(),
     ...databaseAnswers(),
     ...machinesAnswers(),

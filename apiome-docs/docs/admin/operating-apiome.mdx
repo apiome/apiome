@@ -2136,8 +2136,9 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `incidents` | table | The [incidents](./incidents.mdx) of the last 90 days, newest first, with the three lines written on each. `ok` without rows when there was none |
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
-disks) returns the eight with the highest peaks; the container panels return every container. The dashboard does not draw
-`imports_by_outcome`, `mcp_questions` and the seven [product-use](#product-use) panels yet: the API answers them.
+disks) returns the eight with the highest peaks; the container panels return every container. The
+[Operations dashboard](./operations-dashboard.mdx#product-use) draws `imports_by_outcome`, `mcp_questions` and the
+[product-use](#product-use) panels in its Product use section. It does not draw `versions_imported`: the API answers it.
 
 The seven product-use panels are counted once an hour. Each answer has `counted_at` (epoch milliseconds) and `old`:
 `true` when a run failed since, or the next one is overdue. Each of their series has `latest`, its number at the last

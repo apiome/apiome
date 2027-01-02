@@ -293,6 +293,9 @@ scripts/test-stack.sh up --with metrics
 
    `workspaces` is `5`, `projects` `3` and `versions` `5`; `openapi` has `latest` `2` and `raml` has `1`. Those are
    Orders API and Inventory API, and Legacy Billing: the Pet Store sample is not counted. `old` is `false`.
+3. Or read them on the page: open `http://localhost:3000/monitor` and click **Product use** in the bar. The figures
+   say **5** workspaces, **3** projects and **5** versions, with *Counted … ago* under them
+   ([Read the Operations dashboard](./operations-dashboard.mdx#product-use)).
 
 To see **a failed run**, with the `psql` of the stack's database, take the role's rights away, run the job now, and give
 them back:
@@ -302,7 +305,8 @@ REVOKE SELECT ON ALL TABLES IN SCHEMA apiome FROM apiome_product_use;
 UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'product_use';
 ```
 
-Within a minute both panels answer `"old": true`, with the same numbers. To undo it, run the migration's script,
+Within a minute both panels answer `"old": true`, with the same numbers. The page keeps the numbers too, and says
+*waiting for a new count* under the figures and beside each counted panel's title. To undo it, run the migration's script,
 `apiome-db/scripts/V525__product_use_role_8189.sql`, and the `UPDATE` again.
 
 ## Browser timings
