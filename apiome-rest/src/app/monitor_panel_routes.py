@@ -176,7 +176,13 @@ class MonitorSeries(BaseModel):
     count: Optional[float] = Field(
         None, description="A share (`retention_after_first_import`): how many workspaces `latest` is, out of `of`."
     )
-    of: Optional[float] = Field(None, description="A share: how many workspaces it is a share of.")
+    of: Optional[float] = Field(
+        None,
+        description=(
+            "A share: how many workspaces it is a share of. `cost_per_active_workspace`: how many workspaces "
+            "the hosting bill is divided by."
+        ),
+    )
 
 
 class MonitorRow(BaseModel):

@@ -134,11 +134,12 @@ function searchValue(source: SearchSource, name: string): string | null {
  *
  * @param source The address's query.
  * @param now The current time, in epoch milliseconds.
+ * @param opensOn The range the dashboard opens with when the address names none.
  * @returns The view.
  */
-export function parseView(source: SearchSource, now: number): OperationsView {
+export function parseView(source: SearchSource, now: number, opensOn: RangeId = DEFAULT_RANGE): OperationsView {
   const asked = searchValue(source, 'range');
-  const range = OPERATIONS_RANGES.find((each) => each.id === asked)?.id ?? DEFAULT_RANGE;
+  const range = OPERATIONS_RANGES.find((each) => each.id === asked)?.id ?? opensOn;
   const from = Number(searchValue(source, 'from') ?? NaN);
   const to = Number(searchValue(source, 'to') ?? NaN);
   const zoom = Number.isFinite(from) && Number.isFinite(to) ? answerableZoom([from, to], now) : null;
@@ -149,11 +150,12 @@ export function parseView(source: SearchSource, now: number): OperationsView {
  * The query that holds a view, for the address.
  *
  * @param view The view.
+ * @param opensOn The range the dashboard opens with: it is left out of the address.
  * @returns `''` for the page as it opens, or `?range=…&from=…&to=…&compare=1`.
  */
-export function viewSearch(view: OperationsView): string {
+export function viewSearch(view: OperationsView, opensOn: RangeId = DEFAULT_RANGE): string {
   const query = new URLSearchParams();
-  if (view.range !== DEFAULT_RANGE) query.set('range', view.range);
+  if (view.range !== opensOn) query.set('range', view.range);
   if (view.zoom) {
     query.set('from', String(Math.round(view.zoom[0])));
     query.set('to', String(Math.round(view.zoom[1])));
@@ -214,6 +216,10 @@ export interface AnswerSeries {
   latest?: number | null;
   /** A product-use count: the last one covers too few workspaces to be shown. */
   too_few?: boolean;
+  /** A share: how many workspaces `latest` is. */
+  count?: number | null;
+  /** A share: how many workspaces it is a share of. The cost to run: how many the bill is divided by. */
+  of?: number | null;
 }
 
 /** One row of a `table` panel. */
@@ -224,6 +230,8 @@ export interface AnswerRow {
   trend?: Reading[];
   /** A product-use count: it covers too few workspaces, or people, to be shown. Its cell is `null`. */
   too_few?: boolean;
+  /** Behind each share in `cells`, by column: how many workspaces it is. */
+  counts?: Record<string, number | null | undefined>;
 }
 
 /** One event of the timeline. */
@@ -263,6 +271,8 @@ export interface PanelAnswer {
   columns?: { id: string; name: string; unit: string }[];
   rows?: AnswerRow[];
   events?: AnswerEvent[];
+  /** `active_workspaces_did`: how many workspaces were active, which each share is of. */
+  of?: number | null;
   /** `backups`: the last practised restore. */
   restore?: { backup_id?: string | null; practised_at: string; result?: string | null };
 }
@@ -337,7 +347,9 @@ export interface PanelSpec {
     | 'deploys'
     | 'incidents'
     | 'steps'
-    | 'plan';
+    | 'plan'
+    | 'cohorts'
+    | 'did';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
@@ -356,6 +368,13 @@ export interface PanelSpec {
   alwaysCompare?: boolean;
   /** Other panels it draws from, asked for with it. */
   needs?: readonly string[];
+  /** Draw only these series, in this order, under these names. */
+  only?: readonly (readonly [id: string, name: string])[];
+  /**
+   * It is on the page only once its answer says that there is something to draw: a Free plan with a
+   * project limit (`limit`), or a hosting bill to divide (`series`).
+   */
+  onlyWith?: 'limit' | 'series';
   /**
    * Counted once an hour from Apiome's own tables (OPS-1.16, #8189): it says how old its count is,
    * and waits while PostgreSQL does not answer.
@@ -536,7 +555,7 @@ export const RECORD_PANELS: readonly PanelSpec[] = [
 ];
 
 /** What a count says while the worker has never counted. */
-const NO_COUNT_YET = 'Nothing has been counted yet. The worker counts once an hour.';
+export const NO_COUNT_YET = 'Nothing has been counted yet. The worker counts once an hour.';
 
 /**
  * The Product use section (OPS-1.19, #8192): what people do with Apiome. Counts only: no workspace,
@@ -607,6 +626,7 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
     room: 150,
     counted: true,
     fixedRange: '30d',
+    onlyWith: 'limit',
     empty: NO_COUNT_YET,
   },
 ];
@@ -895,43 +915,117 @@ export const SECTION_PANELS: readonly PanelSpec[] = OPERATIONS_SECTIONS.flatMap(
 const OTHER_SOURCES: ReadonlySet<PanelSpec['draw']> = new Set(['backups', 'alerts', 'days', 'deploys', 'incidents']);
 
 /**
- * The panels the metrics database answers: when every one of them is unavailable, it is down. The
- * backups are read from the backup directory, and the track record and the alert rules of a past
- * zoom from what PostgreSQL recorded: none of them says anything of it either way.
+ * One dashboard of the monitor site, as far as asking for its panels goes: Operations, or Adoption
+ * (OPS-1.25, #8200).
  */
-export const METRICS_PANELS: readonly string[] = [
-  KEY_FIGURES_PANEL,
-  COLLECTORS_PANEL,
-  ...SECTION_PANELS.filter((panel) => !OTHER_SOURCES.has(panel.draw)).map((panel) => panel.id),
-];
+export interface Dashboard {
+  /** Names it in the page: `operations`, `adoption`. */
+  id: string;
+  /** Its address. */
+  path: string;
+  /** What the switch calls it. */
+  name: string;
+  /** The range it opens with when its address names none. */
+  opensOn: RangeId;
+  /** The panel of the figures above its charts. */
+  figures: string;
+  /** Its sections, in the design's order. */
+  sections: readonly SectionSpec[];
+  /** Every panel of every section. */
+  panels: readonly PanelSpec[];
+  /**
+   * The panels the metrics database answers: when every one of them is unavailable, it is down. The
+   * backups are read from the backup directory, and the track record and the alert rules of a past
+   * zoom from what PostgreSQL recorded: none of them says anything of it either way.
+   */
+  metricsPanels: readonly string[];
+  /** Panels whose answer always carries the period before, whatever the compare switch says. */
+  alwaysCompared: ReadonlySet<string>;
+  /** The panels asked for over a range of their own, whatever the page shows. */
+  fixedRanges: ReadonlyMap<string, RangeId>;
+  /** What is asked for with a panel that is not one of a section: the figures draw from others. */
+  needs: ReadonlyMap<string, readonly string[]>;
+}
 
-/** Panels whose answer always carries the period before, whatever the compare switch says. */
-export const ALWAYS_COMPARED: ReadonlySet<string> = new Set([
-  KEY_FIGURES_PANEL,
-  ...SECTION_PANELS.filter((panel) => panel.alwaysCompare).map((panel) => panel.id),
-]);
+/**
+ * A dashboard, from its sections.
+ *
+ * @param spec Its id, address, name, opening range, figures panel and sections.
+ * @param more.compared The figures always carry the period before.
+ * @param more.fixed Panels outside the sections that have a range of their own.
+ * @param more.needs What is asked for with the figures, by panel.
+ * @returns The dashboard.
+ */
+export function dashboard(
+  spec: Pick<Dashboard, 'id' | 'path' | 'name' | 'opensOn' | 'figures' | 'sections'>,
+  more: { compared?: boolean; fixed?: Readonly<Record<string, RangeId>>; needs?: Readonly<Record<string, readonly string[]>> } = {},
+): Dashboard {
+  const panels = spec.sections.flatMap((section) => section.panels);
+  return {
+    ...spec,
+    panels,
+    metricsPanels: [
+      spec.figures,
+      COLLECTORS_PANEL,
+      ...panels.filter((panel) => !OTHER_SOURCES.has(panel.draw)).map((panel) => panel.id),
+    ],
+    alwaysCompared: new Set([
+      ...(more.compared ? [spec.figures] : []),
+      ...panels.filter((panel) => panel.alwaysCompare).map((panel) => panel.id),
+    ]),
+    fixedRanges: new Map([
+      ...Object.entries(more.fixed ?? {}),
+      ...panels.flatMap((panel) => (panel.fixedRange ? [[panel.id, panel.fixedRange] as const] : [])),
+    ]),
+    needs: new Map(Object.entries(more.needs ?? {})),
+  };
+}
 
-/** The panels asked for over a range of their own, whatever the page shows. */
-const FIXED_RANGES: ReadonlyMap<string, RangeId> = new Map([
-  // Asked for with the rest of the track record, so that they arrive together.
-  [TRACK_RECORD_PANEL, '30d'] as const,
-  // The last good count, and the sessions open now: the same in every view.
-  [PRODUCT_FIGURES_PANEL, '30d'] as const,
-  ...SECTION_PANELS.flatMap((panel) => (panel.fixedRange ? [[panel.id, panel.fixedRange] as const] : [])),
-]);
+/** The Operations dashboard: whether users are being served well now. */
+export const OPERATIONS: Dashboard = dashboard(
+  {
+    id: 'operations',
+    path: '/monitor',
+    name: 'Operations',
+    opensOn: DEFAULT_RANGE,
+    figures: KEY_FIGURES_PANEL,
+    sections: OPERATIONS_SECTIONS,
+  },
+  {
+    compared: true,
+    fixed: {
+      // Asked for with the rest of the track record, so that they arrive together.
+      [TRACK_RECORD_PANEL]: '30d',
+      // The last good count, and the sessions open now: the same in every view.
+      [PRODUCT_FIGURES_PANEL]: '30d',
+    },
+    needs: { [KEY_FIGURES_PANEL]: [ALERTS_PANEL], [TRACK_RECORD_PANEL]: [RECORD_DAYS_PANEL] },
+  },
+);
+
+/** The panels of Operations that the metrics database answers. */
+export const METRICS_PANELS: readonly string[] = OPERATIONS.metricsPanels;
+
+/** Panels of Operations whose answer always carries the period before. */
+export const ALWAYS_COMPARED: ReadonlySet<string> = OPERATIONS.alwaysCompared;
 
 /**
  * What one panel is asked for with.
  *
  * @param view The view on screen.
  * @param name The panel.
+ * @param of The dashboard on screen.
  * @returns The time range as the monitor API takes it, and whether the period before is wanted. A
  *   panel with a range of its own has that range and no period before, in every view.
  */
-export function panelQuery(view: OperationsView, name: string): { time: Record<string, string>; compare: boolean } {
-  const fixed = FIXED_RANGES.get(name);
+export function panelQuery(
+  view: OperationsView,
+  name: string,
+  of: Dashboard = OPERATIONS,
+): { time: Record<string, string>; compare: boolean } {
+  const fixed = of.fixedRanges.get(name);
   if (fixed) return { time: { range: fixed }, compare: false };
-  return { time: viewQuery(view), compare: ALWAYS_COMPARED.has(name) || view.compare };
+  return { time: viewQuery(view), compare: of.alwaysCompared.has(name) || view.compare };
 }
 
 /** The most panels the monitor API answers in one request. */
@@ -953,17 +1047,32 @@ export function inRequests(names: readonly string[]): string[][] {
  * The panels to ask for, given the slots in view.
  *
  * @param inView The ids of the slots on screen, or near it.
+ * @param of The dashboard on screen.
  * @returns Those panels and the ones they draw from, with the page's own, without repeats.
  */
-export function panelsToAsk(inView: Iterable<string>): string[] {
+export function panelsToAsk(inView: Iterable<string>, of: Dashboard = OPERATIONS): string[] {
   const names = new Set<string>(PAGE_PANELS);
   for (const id of inView) {
     names.add(id);
-    if (id === KEY_FIGURES_PANEL) names.add(ALERTS_PANEL);
-    if (id === TRACK_RECORD_PANEL) names.add(RECORD_DAYS_PANEL);
-    SECTION_PANELS.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
+    of.needs.get(id)?.forEach((name) => names.add(name));
+    of.panels.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
   }
   return [...names];
+}
+
+/**
+ * Whether a panel has its place on the page.
+ *
+ * @param spec The panel.
+ * @param answer Its answer, or `undefined` before it arrives.
+ * @returns `false` for a panel that is there only with something to draw
+ *   ({@link PanelSpec.onlyWith}) while its answer has not said that there is: a Free plan without a
+ *   project limit, or no hosting bill to divide. Such a panel is not on the page before its answer.
+ */
+export function onPage(spec: PanelSpec, answer: PanelAnswer | undefined): boolean {
+  if (spec.onlyWith === 'limit') return freePlanUse(answer) !== null;
+  if (spec.onlyWith === 'series') return (answer?.series?.length ?? 0) > 0;
+  return true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -971,7 +1080,7 @@ export function panelsToAsk(inView: Iterable<string>): string[] {
 // ---------------------------------------------------------------------------------------------
 
 /** What a tile says before its answer arrives. */
-const LOADING = 'Loading…';
+export const LOADING = 'Loading…';
 
 /** One tile above the charts. */
 export interface KeyFigure {
@@ -1020,7 +1129,7 @@ export function againstPrevious(current: Reading | undefined, previous: Reading 
 }
 
 /** A cell that holds a number, or `null`. */
-function numberCell(row: AnswerRow | undefined, column: string): number | null {
+export function numberCell(row: AnswerRow | undefined, column: string): number | null {
   const cell = row?.cells[column];
   return typeof cell === 'number' && Number.isFinite(cell) ? cell : null;
 }
@@ -1099,7 +1208,7 @@ export function keyFigures(answer: PanelAnswer | undefined, alerts: PanelAnswer 
 // ---------------------------------------------------------------------------------------------
 
 /** The units the chart kit formats; anything else is a plain number. */
-const KIT_UNITS: ReadonlySet<string> = new Set(['n', 'ms', 's', 'pct', 'mbs', 'gb', 'mb', 'x', 'perSec']);
+const KIT_UNITS: ReadonlySet<string> = new Set(['n', 'ms', 's', 'pct', 'mbs', 'gb', 'mb', 'x', 'perSec', 'usd']);
 
 /**
  * A panel's unit as the chart kit knows it.
@@ -1118,11 +1227,21 @@ export function kitUnit(unit: string | undefined): OpsUnit {
  * @param answer Its answer.
  * @returns The series, each with its colour. A count that covers too few workspaces to be shown
  *   says so in its name: its line is a gap, and the legend must not leave the reader guessing why.
+ *   A share names the counts behind its last number (`4 weeks later: 16 of 39`). A panel that draws
+ *   only some series ({@link PanelSpec.only}) has those, in its order, under its names.
  */
 export function chartSeries(spec: PanelSpec, answer: PanelAnswer): TimeSeries[] {
-  return (answer.series ?? []).map((series) => ({
+  const all = answer.series ?? [];
+  const drawn = spec.only
+    ? spec.only.flatMap(([id, name]) => all.filter((series) => series.id === id).map((series) => ({ ...series, name })))
+    : all;
+  return drawn.map((series) => ({
     id: series.id,
-    name: series.too_few ? `${series.name} (too few to say)` : series.name,
+    name: series.too_few
+      ? `${series.name} (too few to say)`
+      : isReading(series.count) && isReading(series.of)
+        ? `${series.name}: ${wholeNumber(series.count)} of ${wholeNumber(series.of)}`
+        : series.name,
     values: series.values,
     previous: series.previous,
     tone: spec.tones?.[series.id],
@@ -1646,7 +1765,7 @@ export const RECORD_FIGURES: readonly { id: string; label: string }[] = [
 ];
 
 /** A share with two decimals, rounded down: a minute off target in 90 days is not `100.00%`. */
-function shareRoundedDown(value: number): string {
+export function shareRoundedDown(value: number): string {
   return `${(Math.floor(value * 100 + 1e-6) / 100).toFixed(2)}%`;
 }
 
@@ -1837,7 +1956,7 @@ export const PRODUCT_FIGURES: readonly { id: string; label: string }[] = [
 ];
 
 /** A count as it is printed: whole, with its thousands apart (`9,412`). */
-function wholeNumber(value: number): string {
+export function wholeNumber(value: number): string {
   return Math.round(value).toLocaleString('en-US');
 }
 
@@ -1975,7 +2094,7 @@ export interface CountBar {
 }
 
 /** A row's count: `null` when it is held back or missing. */
-function barCount(row: AnswerRow, column: string): Pick<CountBar, 'count' | 'tooFew'> {
+export function barCount(row: AnswerRow, column: string): Pick<CountBar, 'count' | 'tooFew'> {
   const tooFew = row.too_few === true;
   return { count: tooFew ? null : numberCell(row, column), tooFew };
 }

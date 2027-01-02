@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1007.0] - 2027-01-01
+
+### Added
+- **Adoption dashboard** (OPS-1.25, #8200). OpenAPI 1.819.0.
+  - Panel `cost_per_active_workspace`: the monthly hosting bill divided by the workspaces active in the last four
+    weeks, in US dollars, with that number of workspaces as `of`. The bill is the new setting
+    `APIOME_HOSTING_BILL_MONTHLY_USD` (default `0`, which is none). With none set the answer has no series, and
+    the dashboard leaves the panel out. Where either count of workspaces is too small to show, so is the cost.
+  - `adoption_figures`: the row `retained_4_weeks` has `without` in its cells when it has no number: `history`
+    while the job has counted for under four weeks, `group` when no workspace first imported four weeks ago.
+
 ## [1.1006.0] - 2027-01-01
 
 ### Added

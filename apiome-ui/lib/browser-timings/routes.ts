@@ -5,7 +5,7 @@
  * token in it never is. `tests/browser-timings-report.test.ts` compares the list with `src/app`: add a
  * page here when you add one there.
  *
- * `/monitor` is left out on purpose: the monitor site only reads (#8383), and its reader is the operator.
+ * `/monitor` and the pages under it are left out on purpose: the monitor site only reads (#8383), and its reader is the operator.
  */
 export const UI_PAGES: readonly string[] = [
   '/',

@@ -1931,6 +1931,65 @@
       ]
     },
     {
+      "id": "monitor-adoption",
+      "route": "/monitor/adoption",
+      "viewport": {
+        "width": 1440,
+        "height": 1180
+      },
+      "waitFor": "[data-testid=\"monitor-panel-retention_after_first_import\"] svg",
+      "data": "fixture:hive-a11y/monitor-adoption.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-adoption-depth",
+      "route": "/monitor/adoption",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "waitFor": "[data-testid=\"monitor-panel-versions_imported_per_week\"] svg",
+      "scrollTo": "[data-testid=\"monitor-depth\"]",
+      "data": "fixture:hive-a11y/monitor-adoption.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-adoption-growth",
+      "route": "/monitor/adoption",
+      "viewport": {
+        "width": 1440,
+        "height": 1180
+      },
+      "waitFor": "[data-testid=\"monitor-panel-sign_ups_per_week\"] svg",
+      "scrollTo": "[data-testid=\"monitor-growth\"]",
+      "data": "fixture:hive-a11y/monitor-adoption.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
+      "id": "monitor-adoption-system",
+      "route": "/monitor/adoption",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "waitFor": "[data-testid=\"monitor-panel-cost_per_active_workspace\"] svg",
+      "scrollTo": "[data-testid=\"monitor-system\"]",
+      "data": "fixture:hive-a11y/monitor-adoption.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "admin-overview",
       "route": "/admin/dashboard",
       "waitFor": "[data-testid=\"admin-console\"]",

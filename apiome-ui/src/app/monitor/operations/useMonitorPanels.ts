@@ -19,7 +19,16 @@
  */
 
 import * as React from 'react';
-import { DATABASE_PANEL, inRequests, isPanelAnswer, panelQuery, type OperationsView, type PanelAnswer } from './operationsModel';
+import {
+  DATABASE_PANEL,
+  OPERATIONS,
+  inRequests,
+  isPanelAnswer,
+  panelQuery,
+  type Dashboard,
+  type OperationsView,
+  type PanelAnswer,
+} from './operationsModel';
 
 /** How far outside the screen a slot already counts as in view, as in the design. */
 const VIEW_MARGIN = '300px 0px';
@@ -110,15 +119,15 @@ export interface MonitorPanels {
 }
 
 /** The request a panel goes in: one for each time range and comparison. */
-function requestKey(view: OperationsView, name: string): string {
-  const { time, compare } = panelQuery(view, name);
+function requestKey(view: OperationsView, name: string, of: Dashboard): string {
+  const { time, compare } = panelQuery(view, name, of);
   return `${JSON.stringify(time)}|${compare ? 1 : 0}`;
 }
 
 /** What identifies the view a panel was asked for: its time range, and whether it compares. */
-function viewKey(view: OperationsView, name: string): string {
+function viewKey(view: OperationsView, name: string, of: Dashboard): string {
   // Whether PostgreSQL answers is about now: no view changes it.
-  return name === DATABASE_PANEL ? 'now' : requestKey(view, name);
+  return name === DATABASE_PANEL ? 'now' : requestKey(view, name, of);
 }
 
 /**
@@ -128,6 +137,7 @@ function viewKey(view: OperationsView, name: string): string {
  * @param names The panels to hold: those in view and what they draw from.
  * @param beat A number that changes when the view is to be asked for again.
  * @param databaseBeat A number that changes when `database` is to be asked for again.
+ * @param of The dashboard on screen: it says which panels have a range of their own.
  * @returns The answers, which of them are behind the view, and what went wrong.
  */
 export function useMonitorPanels(
@@ -135,6 +145,7 @@ export function useMonitorPanels(
   names: readonly string[],
   beat: number,
   databaseBeat: number,
+  of: Dashboard = OPERATIONS,
 ): MonitorPanels {
   const [answers, setAnswers] = React.useState<Readonly<Record<string, PanelAnswer>>>({});
   const [answeredFor, setAnsweredFor] = React.useState<Readonly<Record<string, string>>>({});
@@ -166,13 +177,13 @@ export function useMonitorPanels(
 
   const namesKey = names.join(',');
   React.useEffect(() => {
-    const stampOf = (name: string) => `${viewKey(view, name)}|${name === DATABASE_PANEL ? databaseBeat : beat}`;
+    const stampOf = (name: string) => `${viewKey(view, name, of)}|${name === DATABASE_PANEL ? databaseBeat : beat}`;
     const need = namesKey.split(',').filter((name) => name && asked.current.get(name) !== stampOf(name));
     if (need.length === 0) return;
     need.forEach((name) => asked.current.set(name, stampOf(name)));
 
     const ask = async (group: string[]) => {
-      const { time, compare } = panelQuery(view, group[0]);
+      const { time, compare } = panelQuery(view, group[0], of);
       const query = new URLSearchParams(time);
       group.forEach((name) => query.append('panel', name));
       if (compare) query.set('compare', 'true');
@@ -198,7 +209,7 @@ export function useMonitorPanels(
           // An answer for a view the reader has left since is dropped: the newer request has it.
           if (!isPanelAnswer(answer) || asked.current.get(answer.panel) !== stamps.get(answer.panel)) continue;
           fresh[answer.panel] = answer;
-          freshFor[answer.panel] = viewKey(view, answer.panel);
+          freshFor[answer.panel] = viewKey(view, answer.panel, of);
         }
         setAnswers((current) => ({ ...current, ...fresh }));
         setAnsweredFor((current) => ({ ...current, ...freshFor }));
@@ -228,22 +239,22 @@ export function useMonitorPanels(
     // before (for the panels that always carry it), and a range of a panel's own.
     const groups = new Map<string, string[]>();
     for (const name of need) {
-      const key = requestKey(view, name);
+      const key = requestKey(view, name, of);
       groups.set(key, [...(groups.get(key) ?? []), name]);
     }
     groups.forEach((group) => inRequests(group).forEach((part) => void ask(part)));
     // `view` is covered by the stamps: the effect runs again whenever one of them changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [namesKey, beat, databaseBeat, retry, view.range, view.zoom?.[0], view.zoom?.[1], view.compare]);
+  }, [namesKey, beat, databaseBeat, retry, view.range, view.zoom?.[0], view.zoom?.[1], view.compare, of]);
 
   const stale = React.useMemo(() => {
     const behind = new Set<string>();
     for (const name of namesKey.split(',')) {
-      if (name && answeredFor[name] !== viewKey(view, name)) behind.add(name);
+      if (name && answeredFor[name] !== viewKey(view, name, of)) behind.add(name);
     }
     return behind;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [namesKey, answeredFor, view.range, view.zoom?.[0], view.zoom?.[1], view.compare]);
+  }, [namesKey, answeredFor, view.range, view.zoom?.[0], view.zoom?.[1], view.compare, of]);
 
   return { answers, stale, problem, answeredAt };
 }

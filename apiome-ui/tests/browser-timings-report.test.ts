@@ -84,7 +84,7 @@ describe('the middleware', () => {
 
 describe('the list of pages', () => {
   it('holds every page of the app but the monitor site', () => {
-    expect([...UI_PAGES].sort()).toEqual(pages().filter((route) => route !== '/monitor').sort());
+    expect([...UI_PAGES].sort()).toEqual(pages().filter((route) => route !== '/monitor' && !route.startsWith('/monitor/')).sort());
   });
 
   it('holds only templates REST accepts', () => {
@@ -106,7 +106,7 @@ describe('routeTemplate', () => {
     expect(routeTemplate(path, UI_PAGES)).toBe(template);
   });
 
-  it.each(['/acme-corp', '/login/ada@example.com', '/monitor', '/ade/reviews'])('%s is no page that reports', (path) => {
+  it.each(['/acme-corp', '/login/ada@example.com', '/monitor', '/monitor/adoption', '/ade/reviews'])('%s is no page that reports', (path) => {
     expect(routeTemplate(path, UI_PAGES)).toBeNull();
   });
 

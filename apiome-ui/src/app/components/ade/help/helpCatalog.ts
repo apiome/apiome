@@ -2851,6 +2851,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['/monitor', 'service health', 'traffic', 'p99', 'heatmap', 'error budget', 'slowest routes', 'zoom', 'compare', 'jobs', 'worker', 'queue', 'database', 'connections', 'disk', 'forecast', 'containers', 'backups', 'restore', 'certificates', 'sign-ins'],
   },
   {
+    id: 'adoption-dashboard',
+    title: 'Read the Adoption dashboard',
+    summary: 'Retention, depth of use, growth and the system behind it on the monitor site, with what each number means.',
+    page: 'apiome-docs/docs/admin/adoption-dashboard.mdx',
+    section: 'reference',
+    keywords: ['/monitor/adoption', 'retention', 'active', 'workspaces', 'cohort', 'sign-ups', 'first value', 'too few to say', 'versions per project', 'mcp', 'cost to run', 'hosting bill'],
+  },
+  {
     id: 'incidents',
     title: 'Write down an incident',
     summary: 'Write what people saw, the cause and what changed on a time an alert rule fired, in the admin console.',

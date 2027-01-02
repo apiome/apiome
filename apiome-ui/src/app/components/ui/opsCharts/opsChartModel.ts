@@ -23,7 +23,7 @@ export type Reading = number | null;
 export type TimeSpan = readonly [number, number];
 
 /** The units a chart's values can be in; each has a formatter in {@link OPS_FORMAT}. */
-export type OpsUnit = 'n' | 'ms' | 's' | 'pct' | 'mbs' | 'gb' | 'mb' | 'x' | 'perSec';
+export type OpsUnit = 'n' | 'ms' | 's' | 'pct' | 'mbs' | 'gb' | 'mb' | 'x' | 'perSec' | 'usd';
 
 /** Is this reading a real number (not a gap)? */
 export function isReading(value: Reading | undefined): value is number {
@@ -631,6 +631,8 @@ export const OPS_FORMAT: Readonly<Record<OpsUnit, (value: number) => string>> = 
   gb: (v) => `${+v.toFixed(v < 10 ? 1 : 0)} GB`,
   mb: (v) => (v >= 1024 ? `${(v / 1024).toFixed(1)} GB` : `${Math.round(v)} MB`),
   x: (v) => `${+v.toFixed(1)}×`,
+  // US dollars: cents under a hundred, whole dollars from there.
+  usd: (v) => (Math.abs(v) >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`),
 };
 
 /** The words for a missing reading, wherever a number would be. */

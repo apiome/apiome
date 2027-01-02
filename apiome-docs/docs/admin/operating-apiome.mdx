@@ -2011,6 +2011,20 @@ group of nobody is stored as 0, and has no percentage. A plain number of workspa
 the small one could be worked out. When the number of workspaces active this week is held back, so is every share of
 *What active workspaces did*. Medians are not stored when they are of fewer workspaces, or people, than the minimum.
 
+#### The cost to run
+
+The Adoption dashboard can show what Apiome costs to run for each active workspace a month. It needs to know the
+bill:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `APIOME_HOSTING_BILL_MONTHLY_USD` | `0` | What the machines, storage and network cost a month, in US dollars. `0` is none: the panel is not on the dashboard |
+
+It is read by REST. Restart it after a change. The monitor API divides the bill by the workspaces active in week 0
+and those active in week 1, 2 or 3 but not in week 0, at each hourly count. Nothing is stored: the line is worked out
+from the counts when it is asked for, with the bill as it is set then. The bill is not written to the metrics history, and only a monitor session
+can ask for the panel.
+
 The Adoption counts are six statements. On the scale-test database (200 workspaces, 200,000 imported versions, 13
 weeks of activity for every workspace on every day) the slowest took about 0.3 seconds. A nightly check fails when
 one takes a second.
@@ -2152,7 +2166,7 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `versions_imported` | series | First and second versions imported in the 7 days before each count |
 | `sign_up_steps` | table | The accounts of the last 30 days, by the steps they took. One row a step, in order |
 | `free_plan_use` | table | Free workspaces by projects used, one row for each number up to the limit. `ok` without rows, and without `limit`, when the Free plan has no project limit: then there is nothing to draw |
-| `adoption_figures` | table | [Adoption](#adoption) in numbers, by the last good count. One row a figure, each with its `unit`: workspaces (`note`: against 30 days ago), active this week (`note`: the share of all workspaces), still active after 4 weeks (`pct`; `note`: the two counts, or that no workspace first imported 4 weeks ago, and then no value), versions per project (the average; `note`: the median), questions over MCP (the median; `note`: how many workspaces ask), workspaces on a paid plan, and the workspaces left out |
+| `adoption_figures` | table | [Adoption](#adoption) in numbers, by the last good count. One row a figure, each with its `unit`: workspaces (`note`: against 30 days ago), active this week (`note`: the share of all workspaces), still active after 4 weeks (`pct`; `note`: the two counts. Without a value its cell `without` says why: `history` while the job has counted for under four weeks, `group` when no workspace first imported 4 weeks ago, and the `note` says it in words), versions per project (the average; `note`: the median), questions over MCP (the median; `note`: how many workspaces ask), workspaces on a paid plan, and the workspaces left out |
 | `retention_by_first_import` | table | Still active, by weeks since a first import. One row for each of the weeks 7 to 0, oldest first: `week_of` (the week's first midnight, in epoch milliseconds), `workspaces`, and `week_0` to `week_7` in percent. The row's `counts` has the number of workspaces behind each percentage. A week that has not come yet has no cell |
 | `retention_after_first_import` | series | The share still active 1, 4 and 8 weeks after a first import, in percent. Each series has `latest` with `count` and `of`: the workspaces behind it. A time with a group of nobody is `null` |
 | `workspaces_by_last_active` | series | Workspaces by when they were last active, as a stack: this week, in the last 4 weeks, quiet for longer |
@@ -2163,6 +2177,7 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `mcp_questions_per_workspace` | series | Questions over MCP in the week, per workspace that asks: the median and the top tenth |
 | `sign_ups_per_week` | series | Accounts made in the week |
 | `time_to_first_value` | series | The median time from sign-up to a first import and to a first quality score, in seconds |
+| `cost_per_active_workspace` | series | The [monthly hosting bill](#the-cost-to-run) divided by the workspaces active in the last four weeks, in US dollars (`usd`). Its series has `latest`, and `of`: that number of workspaces. `ok` without a series when no bill is set: then there is nothing to draw. `too_few` when either count of workspaces is held back |
 | `jobs_waiting` | series | Jobs due and waiting, by kind |
 | `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind. The limit is `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` |
 | `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent, of the workers that answer. `null` as soon as none does |
@@ -2214,10 +2229,10 @@ disks) returns the eight with the highest peaks; the container panels return eve
 [Operations dashboard](./operations-dashboard.mdx#product-use) draws `imports_by_outcome`, `mcp_questions` and the
 [product-use](#product-use) panels in its Product use section. It does not draw `versions_imported`: the API answers it.
 
-The Operations dashboard draws none of the eleven [Adoption](#adoption) panels, `adoption_figures` to
-`time_to_first_value`: they are for the Adoption dashboard.
+The Operations dashboard draws none of the twelve [Adoption](#adoption) panels, `adoption_figures` to
+`cost_per_active_workspace`: the [Adoption dashboard](./adoption-dashboard.mdx) draws them.
 
-The seven product-use panels and the eleven Adoption panels are counted once an hour. Each answer has `counted_at` (epoch milliseconds) and `old`:
+The seven product-use panels and the twelve Adoption panels are counted once an hour. Each answer has `counted_at` (epoch milliseconds) and `old`:
 `true` when a run failed since, or the next one is overdue. Each of their series has `latest`, its number at the last
 good count, whatever range is asked for. `too_few: true` on a series or a row says that the number covers too few
 workspaces to be shown. In a line, a time shows the last count of the 2 hours before it, and `null` when there was none.

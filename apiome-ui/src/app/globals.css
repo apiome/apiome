@@ -54143,6 +54143,43 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   color: var(--fg);
 }
 
+/* The switch between the monitor site's dashboards: two links, side by side,
+   the open one filled. It keeps its place at the start of the bar. */
+.ops-page__views {
+  display: flex;
+  gap: 2px;
+}
+
+/* Adoption: still active, by weeks since a first import. Each cell has its
+   share, and under it the number of workspaces that is. The tint is the matrix
+   chart's; the share is printed, so it is never told by colour alone. */
+.ops-cohorts th,
+.ops-cohorts td {
+  vertical-align: top;
+}
+
+.ops-cohorts td.ops-cohorts__cell {
+  min-width: 52px;
+  line-height: 1.25;
+}
+
+.ops-cohorts__share {
+  display: block;
+  font-weight: 500;
+}
+
+.ops-cohorts__count {
+  display: block;
+  color: var(--fg);
+  font-size: 0.6875rem;
+}
+
+/* A week whose workspaces are too few to be shown: words across the row. */
+.ops-cohorts td.ops-cohorts__held {
+  color: var(--fg-muted);
+  text-align: left;
+}
+
 /* The toolbar every chart answers to. */
 .ops-toolbar {
   display: flex;

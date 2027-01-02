@@ -663,6 +663,11 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
   `apiome_product_use` read it. Apply it before the new REST and MCP start. Until then each logs a warning every 15
   seconds and keeps its counts in memory; nothing else changes. Nothing to set. What each count is:
   `operating-apiome.mdx`, *Adoption*.
+- **What it costs to run** (OPS-1.25, #8200). The Adoption dashboard, at `/monitor/adoption`, can show the hosting
+  bill for each active workspace a month. Set `APIOME_HOSTING_BILL_MONTHLY_USD` in the root `.env` to what the
+  machines, storage and network cost a month, in US dollars, and start `rest` again. Unset or `0`, the panel is not
+  on the page. Whoever has the monitor password can work the bill out from the panel. How to read the page:
+  `adoption-dashboard.mdx`.
 - **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
 - **Who reads it.** REST, for the monitor site only (OPS-1.6, #8177): `APIOME_METRICS_URL` in `docker-compose.prod.yml`
   names it, and `/v1/monitor` answers the dashboard's named panels from it for a monitor session (§3.5). The browser

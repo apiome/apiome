@@ -2680,12 +2680,81 @@ def test_without_four_weeks_of_first_imports_the_figure_says_so_and_has_no_numbe
         "figure": "Still active after 4 weeks",
         "value": None,
         "note": "no workspace first imported 4 weeks ago",
+        "without": "group",
     }
     # Too few first imported then: no number, and nothing that gives one away.
     fake = FakeStore()
     _count(fake, too_few=_held("adoption_cohort/4", "adoption_cohort_active/4:4"))
     row = {row["id"]: row for row in _answer(fake, "adoption_figures")["rows"]}["retained_4_weeks"]
     assert row["too_few"] is True and row["cells"]["value"] is None and row["cells"]["note"] is None
+
+
+def test_with_under_four_weeks_of_counts_the_figure_says_so_and_has_no_number():
+    fake = FakeStore()
+    # Asked before the counts themselves: nothing was counted four weeks ago.
+    fake.samples["offset 28d"] = []
+    _count(
+        fake,
+        workspaces=_by("plan", all=214),
+        adoption_cohort=_by("cohort", **{"4": 39}),
+        adoption_cohort_active=_active_later(w4_4=16),
+    )
+    row = {row["id"]: row for row in _answer(fake, "adoption_figures")["rows"]}["retained_4_weeks"]
+    assert row["cells"] == {
+        "figure": "Still active after 4 weeks",
+        "value": None,
+        "note": "under four weeks of counts so far",
+        "without": "history",
+    }
+    assert "too_few" not in row
+    # The same while the group is too small to tell: the history comes first.
+    fake = FakeStore()
+    fake.samples["offset 28d"] = []
+    _count(fake, too_few=_held("adoption_cohort/4", "adoption_cohort_active/4:4"))
+    row = {row["id"]: row for row in _answer(fake, "adoption_figures")["rows"]}["retained_4_weeks"]
+    assert row["cells"]["without"] == "history" and row["cells"]["value"] is None and "too_few" not in row
+
+
+def test_the_cost_to_run_is_the_bill_for_each_workspace_active_in_four_weeks(monkeypatch):
+    monkeypatch.setattr(settings, "hosting_bill_monthly_usd", 189.0)
+    fake = FakeStore()
+    fake.data["apiome_product_use_adoption_workspaces_last_active"] = _both(
+        _flat({"when": "week"}, 150.0), _flat({"when": "four_weeks"}, 39.0, skip=range(2))
+    )
+    _count(fake, adoption_workspaces_last_active=_by("when", week=151, four_weeks=38, longer=25))
+    answer = _answer(fake, "cost_per_active_workspace")
+    assert (answer["status"], answer["unit"]) == ("ok", "usd")
+    (series,) = answer["series"]
+    assert (series["id"], series["name"]) == ("per_workspace", "Hosting bill ÷ workspaces active in the last 4 weeks")
+    # A time without both counts is a gap, never the bill for fewer workspaces.
+    assert series["values"][:3] == [None, None, 1.0]
+    assert (series["latest"], series["of"]) == (1.0, 189.0)
+    assert "counted_at" in answer
+
+
+def test_the_cost_to_run_gives_no_count_away(monkeypatch):
+    monkeypatch.setattr(settings, "hosting_bill_monthly_usd", 189.0)
+    fake = FakeStore()
+    _count(
+        fake,
+        adoption_workspaces_last_active=_by("when", week=151),
+        too_few=_held("adoption_workspaces_last_active/four_weeks"),
+    )
+    (series,) = _answer(fake, "cost_per_active_workspace")["series"]
+    assert series["too_few"] is True and "latest" not in series and "of" not in series
+    # Nobody active in four weeks: no cost, rather than a division by nothing.
+    fake = FakeStore()
+    _count(fake, adoption_workspaces_last_active=_by("when", week=0, four_weeks=0))
+    (series,) = _answer(fake, "cost_per_active_workspace")["series"]
+    assert series["latest"] is None
+
+
+def test_without_a_hosting_bill_the_cost_panel_has_nothing_to_draw(monkeypatch):
+    monkeypatch.setattr(settings, "hosting_bill_monthly_usd", 0.0)
+    fake = FakeStore()
+    _count(fake, adoption_workspaces_last_active=_by("when", week=151, four_weeks=38))
+    answer = _answer(fake, "cost_per_active_workspace")
+    assert (answer["status"], answer["series"]) == ("ok", [])
 
 
 def test_the_routes_answer_with_the_counts_behind_every_share(store):

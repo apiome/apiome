@@ -1,0 +1,54 @@
+---
+slug: adoption-dashboard
+title: "Apiome 1.1: the Adoption dashboard"
+description: "A second page of the monitor site: who uses Apiome, whether they come back, how deeply they use it, and the system's record and cost beside it. Every percentage with its count."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The monitor site has a second dashboard. **Adoption** shows who uses Apiome, whether they
+come back and how deeply they use it, with the system's record beside it. (#8200)
+
+{/* truncate */}
+
+### For operators
+
+- **Open it from Operations.** The bar of the monitor site starts with **Operations** and **Adoption**. Adoption is at
+  `/monitor/adoption`, behind the same monitor password. It is not in the admin console.
+- **Each dashboard keeps its own range.** Adoption opens on 30 days, Operations on 6 hours, and each is on the range
+  you left it with when you switch back. A copied address opens the same dashboard and range.
+- **Seven key figures:** workspaces, active this week, still active after 4 weeks, versions per project, questions
+  over MCP, workspaces on a paid plan, and the time on target in 90 days.
+- **Retention:** the workspaces of each week's first import, and the share still active in every week after; the
+  share 1, 4 and 8 weeks later; workspaces by when they were last active; those gained, back and gone quiet.
+- **Depth of use:** versions imported per week, versions per project, what active workspaces did, and questions
+  over MCP.
+- **Growth:** projects by format, sign-ups per week, quality scores, the time from sign-up to first value, the
+  sign-up steps and the Free plan's use.
+- **The system behind it:** the 90-day track record, deploys per week, the response time people feel, and the cost
+  to run for each active workspace a month.
+- **The page says what active means:** something done on at least two different days of a week. It also says how
+  many workspaces are left out of every count.
+- **Every percentage shows its count.** *41%* has *16 of the 39 workspaces* under it. A group that is too small says
+  *Too few to say*.
+- **Under four weeks of counts, the 4-week figure shows no number.** It says *Not yet*.
+- **Counts only.** No workspace, project or person is named anywhere.
+- How to read each number: [Read the Adoption dashboard](/admin/adoption-dashboard).
+
+### One new setting
+
+**The cost panel needs your hosting bill.** Set `APIOME_HOSTING_BILL_MONTHLY_USD` in the environment of apiome-rest
+to what hosting costs a month, in US dollars, and restart REST. Without it the panel is not on the page. Nothing else
+to set, and no migration.
+
+### For people building on the API
+
+OpenAPI 1.819.0, apiome-rest 1.1007.0, apiome-ui 0.817.0. One new panel in the
+[monitor API](/admin/operating-apiome#the-panels): `cost_per_active_workspace`, in the new unit `usd`. The row
+`retained_4_weeks` of `adoption_figures` has `without` when it has no value: `history` or `group`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` has the page at `http://localhost:3000/monitor/adoption`, with a bill of
+$189 a month ([Test a change](/admin/test-a-change#the-adoption-dashboard)). The script now takes
+`APIOME_PRODUCT_USE_MIN_GROUP` from its environment: before, it always set `1`, so the documented way to see *Too few
+to say* did nothing.

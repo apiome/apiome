@@ -170,6 +170,9 @@ services:
       # every count, by slug, and the fewest workspaces a shown number may cover. Runbook §4.10.
       APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES: ${APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES:-apiome}
       APIOME_PRODUCT_USE_MIN_GROUP: ${APIOME_PRODUCT_USE_MIN_GROUP:-10}
+      # Adoption dashboard (OPS-1.25, #8200): what hosting costs a month, in US dollars. The dashboard divides
+      # it by the workspaces active in the last four weeks. 0: the panel is not shown.
+      APIOME_HOSTING_BILL_MONTHLY_USD: ${APIOME_HOSTING_BILL_MONTHLY_USD:-0}
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:

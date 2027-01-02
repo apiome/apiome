@@ -1,0 +1,228 @@
+---
+title: Read the Adoption dashboard
+description: Retention, depth of use, growth and the system behind it. What each number means.
+sidebar_position: 3.65
+tags: [admin, operations]
+---
+
+<Route path="/monitor/adoption" />
+
+The **Adoption** dashboard answers four questions: who uses Apiome, do they come back, how deeply do they
+use it, and is the system behind them holding up. It is the second page of
+[the monitor site](./monitor-site.mdx), at **`/monitor/adoption`**, behind the monitor password. It is
+read-only.
+
+<Screenshot id="monitor-adoption" alt="The Adoption dashboard over 30 days: the switch between Operations and Adoption, the range buttons, seven key figures with 258 workspaces and 41% still active after 4 weeks, the line Counted 23 min ago, and the Retention section with a table of shares by week of first import, each with its number of workspaces" />
+
+**These are counts only.** No workspace, project or person is named anywhere on the page, and a number that
+covers too few workspaces is not shown.
+
+The numbers are real. The worker counts them once an hour from Apiome's own tables, and
+[Adoption](./operating-apiome.mdx#adoption) says exactly what each one counts. The page shows nothing until
+[the metrics history](./operating-apiome.mdx#metrics-history) is collected.
+
+## Open it
+
+1. **Browse to `/monitor`** and sign in with the monitor password ([Sign in](./monitor-site.mdx#sign-in)).
+2. **Click “Adoption”** in the bar. **Operations** beside it goes back.
+
+The two names are the first thing in the bar of both dashboards. The one that is open is filled in.
+
+- **The address says which dashboard is open:** `/monitor` is Operations, `/monitor/adoption` is Adoption.
+- **Each dashboard keeps its own range.** Adoption opens on **30 days**, Operations on 6 hours. Choose 7 days
+  here, switch to Operations and back: Adoption is on 7 days still, and Operations on its own range. This is
+  kept for the browser tab, until you close it.
+- **The address holds the view**, as on Operations: `/monitor/adoption?range=7d`. Copy it to show someone the
+  same dashboard, range and zoom. They need the monitor password too.
+
+Zoom, **Compare with previous period**, **Data** and the keyboard work as on the Operations page
+([The time range, zoom and compare](./operations-dashboard.mdx#the-time-range-zoom-and-compare)). The bar
+has a button to each section: **Retention**, **Depth of use**, **Growth** and **The system behind it**.
+
+## What "active" means
+
+A workspace is **active** in a week when it **did something on at least two different days of that week**,
+in the app, over MCP or with an API key. One busy day is not active. The page says so beside the heading of
+Retention.
+
+*Something* is one of seven things: a version imported, a quality score looked at, the library browsed, a
+question asked over MCP, an export, a mock run or a contract test run. **Signing in is not one of them.**
+[Adoption](./operating-apiome.mdx#adoption) has how Apiome knows each.
+
+**A week is seven full UTC days.** *This week* is the seven days that ended at the last midnight, so the
+numbers change once a day.
+
+## The workspaces left out
+
+The line under the key figures says when the worker last counted, and how many workspaces are in no count:
+*Counted 23 min ago, at 11:37. 2 workspaces are left out of every count.*
+
+Those are your own: the ones listed in
+[`APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES`](./operating-apiome.mdx#product-use). List your test and example
+workspaces there, or they count as customers.
+
+## The seven key figures
+
+| Figure | What it is | Under it |
+| --- | --- | --- |
+| **Workspaces** | Workspaces that are not deleted or turned off | How many more, or fewer, than 30 days ago |
+| **Active this week** | Workspaces that were active in the last seven full days | Their share of all workspaces |
+| **Still active after 4 weeks** | Of the workspaces that first imported four weeks ago, the share that was active this week | The two counts: *16 of the 39 workspaces that first imported 4 weeks ago* |
+| **Versions per project** | The average number of versions of a project that has any | The median: *half have 4 or more* |
+| **Questions over MCP** | The median number of questions a week, over the workspaces that asked any | How many workspaces ask |
+| **On a paid plan** | Workspaces on a plan that is not Free | Their share of all workspaces |
+| **Time on target, 90 days** | The share of the last 90 days in which Apiome was on target, as in the [Track record](./operations-dashboard.mdx#track-record) | The incidents in those days |
+
+The figures are of the last count, whatever range is chosen. The last one is read from the track record.
+
+**With under four weeks of counts, *Still active after 4 weeks* shows no number.** It says *Not yet*, and
+under it *under four weeks of counts so far*. Retention after four weeks cannot be known in the first four
+weeks after the upgrade that started the counts. When no workspace first imported four weeks ago, it says
+*No number* and says that.
+
+## Every percentage has its count
+
+A percentage of a small group misleads. So **every percentage on the page shows the number of workspaces
+it is**:
+
+- **A key figure** has the two counts under it.
+- **A cell of the retention table** has the number of workspaces under the share.
+- **The legend of *Still active after a first import*** has them beside each line: *4 weeks later: 16 of 39*.
+- **A bar of *What active workspaces did*** has both: *84% · 127*.
+
+**A group that is too small says *Too few to say*.** A share of a group with fewer than
+`APIOME_PRODUCT_USE_MIN_GROUP` workspaces (10 by default) is not stored, neither how many nor out of how
+many, so it cannot be shown: a figure says *Too few to say*, a week of the retention table says it across
+its row, a bar is not drawn, and a line's legend says it beside the name.
+
+## Retention
+
+Who comes back.
+
+| Panel | How to read it |
+| --- | --- |
+| **Still active, by weeks since a first import** | One row for each of the last eight weeks, oldest first: the workspaces whose first import ever was in that week. **Read across** for the share of them that was active in that week (*Week 0*) and in each week after. **Read down** a column to see whether newer workspaces stay better than older ones. A darker cell is a larger share. A week that has not come yet has no cell |
+| **Still active after a first import** | The share still active 1, 4 and 8 weeks after a first import, at each count in the range. The legend has the counts behind the last one |
+| **Workspaces, by when they were last active** | Every workspace, stacked in three groups: active this week; not this week, but in the three weeks before; and quiet for longer, which includes those that never were active |
+| **Workspaces gained and gone quiet, per week** | *New*: active this week and in none of the 12 weeks before. *Came back*: active this week, not last week, but before that. *Went quiet*: active last week and not this week |
+
+The table is always of the last count. It does not follow the range.
+
+**Retention looks lower for the weeks before the upgrade than it was.** Until Apiome 1.1 nothing said on which day a
+quality score was looked at, the library browsed or a question asked, so for those weeks a workspace is
+active by its imports, exports, mock and contract runs only.
+
+## Depth of use
+
+How much of Apiome a workspace uses.
+
+<Screenshot id="monitor-adoption-depth" alt="The Depth of use section: versions imported per week as a stack of first and later versions, versions per project as a median and a top tenth, what active workspaces did as seven bars each with a share and a count, and questions over MCP per workspace that asks" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Versions imported per week** | Stacked: the first version ever imported into a project, and every later one. Later versions are people coming back to a project they have. A version made by hand in Apiome is no import |
+| **Versions per project** | The median and the top tenth: a tenth of the projects have more versions than that line |
+| **What active workspaces did in a week** | Of the workspaces active this week, how many did each of the seven things, as a share and a count. A workspace counts once for each thing it did, so the bars add up to more than 100%. The line under the bars says how many workspaces the shares are of |
+| **Questions over MCP in a week, per workspace that asks** | The median and the top tenth, over the workspaces that asked at least one question |
+
+## Growth
+
+The library, and the people coming into it.
+
+<Screenshot id="monitor-adoption-growth" alt="The Growth section: projects in the library by format as a stack, sign-ups per week, the quality score across all projects, the median time from sign-up to a first import and to a first quality score, the sign-up steps as bars, and free workspaces by projects used" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Projects in the library, by format** | Stacked: the seven formats with the most projects, and the rest as *Other* |
+| **Sign-ups per week** | Accounts made in the last seven full days, at each count. People who belong only to workspaces you left out are no sign-ups |
+| **Quality score across all projects** | The median and the lowest tenth: a tenth of the projects score under that line |
+| **From sign-up to first value, median** | Over the accounts made in the last 30 days: the median time from the account to a first import, and to a first import that got a quality score. Only people who got there are in the median |
+| **From sign-up to first value, last 30 days** | The same accounts, by the steps they took. The line under the bars names the step where most people stop |
+| **Free workspaces, by projects used** | Free workspaces by how many projects they have. The last row is the plan's limit. It is there only where the Free plan has a project limit |
+
+Four of these are also on the Operations page, and read the same
+([Product use](./operations-dashboard.mdx#product-use)).
+
+## The system behind it
+
+Whether Apiome is holding up, and what it costs to run.
+
+<Screenshot id="monitor-adoption-system" alt="The system behind it: six figures of the 90-day track record with 99.89% of the time on target and 3 incidents, a bar for each of the last 90 days, deploys per week with two that needed a fix, the response time people feel as two lines, and the cost to run for each active workspace a month at 93 cents" />
+
+| Panel | How to read it |
+| --- | --- |
+| **The six figures** | The [track record](./operations-dashboard.mdx#track-record) of the last 90 days: time on target, incidents, how long until one was noticed and until things were back to normal, deploys, and deploys that needed a fix |
+| **On target, day by day** | One bar a day for 90 days. A tall bar is a day with an incident: red when it ran over 30 minutes, yellow when under |
+| **Deploys per week** | This week and the 12 before it. Those that needed a fix are marked |
+| **Response time people feel** | Two lines for REST: *Half of requests under* (the p50) and *95 in 100 under* (the p95), in milliseconds |
+| **Cost to run, per active workspace a month** | The monthly hosting bill divided by the workspaces active in the last four weeks, in US dollars |
+
+The track record's panels are always of the last 90 days, whatever range is chosen. What they count, and
+how an incident is written down: [Write down an incident](./incidents.mdx).
+
+### The cost to run
+
+**The panel is there only when you have set the monthly hosting bill.** Without one it is not on the page.
+
+1. Set `APIOME_HOSTING_BILL_MONTHLY_USD` in the environment of apiome-rest, to what the machines, storage
+   and network cost a month, in US dollars: `189`, or `189.50`.
+2. Restart REST.
+
+The panel divides the bill by the workspaces that were active in any of the last four weeks: those active
+this week, and those active in the three weeks before. So it falls when more workspaces are active, and
+rises when the bill does. The line moves with each hourly count, and uses the bill as it is set now: a
+change to the setting moves the whole line.
+
+When either of those two numbers of workspaces is too small to show, so is the cost: the legend says
+*too few to say*. Otherwise the cost would give the number away.
+
+## What the page can say
+
+| The page says | It means | What to do |
+| --- | --- | --- |
+| *Too few to say* | The number covers too few workspaces to be shown | Nothing. `APIOME_PRODUCT_USE_MIN_GROUP` sets how few |
+| *Not yet* | Under four weeks of counts so far | Wait. It shows a number four weeks after the first count |
+| *No number* | No workspace first imported four weeks ago | Nothing |
+| *waiting for a new count* | A run failed after the last good count, or the next one is late. The numbers stay those of the last good count. **They never turn into zero** | The job `product_use` on the [Jobs page](./background-jobs.mdx) has the error |
+| *No count* | The last count does not hold that number | After an upgrade, wait for the next count: it is made within the hour |
+| *Nothing has been counted yet.* | The worker has not counted since the metrics history began | Wait for the hour, or check that the worker runs |
+| *Waiting for the database.* | PostgreSQL does not answer | See below |
+| *Unavailable* | The monitor API, or what the panel reads, did not answer | [When something is missing](./operations-dashboard.mdx#when-something-is-missing) |
+
+## When the database cannot be reached
+
+The counts are made from PostgreSQL, and the track record is kept in it. While it does not answer:
+
+- **A red bar says so**: *Database unreachable since 11:48*.
+- **The seven figures give way to one line**, *Waiting for the database*, with the time of the last count.
+  Each counted panel says the same. No number is shown as zero.
+- **The range stays.** These numbers move by the week, so the page does not go to the last hour as
+  Operations does.
+- ***Response time people feel* carries on**: it is read from the metrics database.
+
+When PostgreSQL answers again the bar goes and the numbers come back, without a reload.
+
+## Who may open it
+
+Anyone with the monitor password, and nobody else. It is not in the admin console, the admin password does
+not open it, and no account of the app does ([Separate from the admin console](./monitor-site.mdx#separate-from-the-admin-console)).
+Give the password to the people who may see how many customers there are and what the hosting costs.
+
+## Try it on the test stack
+
+```bash
+scripts/test-stack.sh up --with metrics
+```
+
+Open `http://localhost:3000/monitor/adoption` with the password `apiome-monitor-dev`. At first the page
+shows the seeded counts of a larger installation. About a minute after the start the stack counts its own
+five workspaces: **1** active this week, *No number* for the four weeks, and a cost of **$63.00**, which
+is the stack's bill of $189 for three workspaces. [Test a change](./test-a-change.mdx#the-adoption-dashboard)
+has the steps, and how to see the page without the cost panel and with *Too few to say*.
+
+## Related
+
+- [Read the Operations dashboard](./operations-dashboard.mdx)
+- [The monitor site](./monitor-site.mdx)
+- [Adoption: what each count is](./operating-apiome.mdx#adoption)
+- [The monitor API](./operating-apiome.mdx#the-monitor-api)
