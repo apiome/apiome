@@ -1923,9 +1923,12 @@ job is [`product_use`](./background-jobs.mdx).
 - The Pet Store sample each new workspace gets.
 
 **A number too small to share is not shown.** One that covers fewer than `APIOME_PRODUCT_USE_MIN_GROUP` workspaces
-(people, for the sign-up steps) is not stored. The dashboard says *too few to say* instead. When only one plan, or
-only one number of projects used, is that small, the next smallest is held back too, or it could be worked out from the
-total. Zero is shown: it is about nobody.
+(people, for the sign-up steps) is not stored. The dashboard says *too few to say* instead. Zero is shown: it is about
+nobody. A larger number is held back too when a small one could be worked out from it:
+
+- **Plans, and numbers of projects used:** the next smallest go with the small ones until those held back cover enough
+  workspaces together. When the count of the Free plan is held back, so is every number of projects used.
+- **Sign-up steps:** a step is held back when fewer people than the minimum stopped between it and the last step shown.
 
 | Setting | Default | What it does |
 | --- | --- | --- |

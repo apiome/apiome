@@ -350,14 +350,13 @@ def withhold(parts: Mapping[str, int], least: int) -> Set[str]:
         least: The fewest a told number may cover.
 
     Returns:
-        The parts that cover someone, but fewer than ``least``. When that is one part only, the whole less
-        the others would give it away, so the smallest of the others that covers someone goes with it.
+        The parts that cover someone, but fewer than ``least``. The whole less the others gives away what
+        these cover together, so the smallest of the others go with them until that is ``least`` too.
     """
     held = {key for key, size in parts.items() if 0 < size < least}
-    if len(held) == 1:
-        others = [key for key, size in parts.items() if size > 0 and key not in held]
-        if others:
-            held.add(min(others, key=lambda key: (parts[key], key)))
+    others = sorted((key for key, size in parts.items() if size >= least), key=lambda key: (parts[key], key))
+    while held and others and sum(parts[key] for key in held) < least:
+        held.add(others.pop(0))
     return held
 
 
@@ -519,9 +518,25 @@ def count(db: Any, now: datetime) -> Counts:
     for before, (order, _) in enumerate(IMPORT_ORDER):
         row = by_order.get(before, {"n": 0, "workspaces": 0})
         counts.add("versions_imported", int(row["n"]), covers=int(row["workspaces"]), label="order", of=order)
-    for step, _ in SIGN_UP_STEPS:
-        counts.add("sign_ups", int(people[step]), label="step", of=step)
+    _count_sign_ups(counts, people)
     return counts
+
+
+def _count_sign_ups(counts: Counts, people: Mapping[str, Any]) -> None:
+    """The sign-up steps. Each holds those of the next, so two told steps also tell how many stopped between them.
+
+    Args:
+        people: How many took each step and every one before it. A step that fewer than the minimum stopped
+            short of, since the last step told, is withheld.
+    """
+    before: Optional[int] = None  # the last step told
+    for step, _ in SIGN_UP_STEPS:
+        reached = int(people[step])
+        if 0 < reached < counts.least or (before is not None and 0 < before - reached < counts.least):
+            counts.hold("sign_ups", step)
+        else:
+            counts.told.append(("sign_ups", "step", step, float(reached)))
+            before = reached
 
 
 def _count_workspaces(counts: Counts, rows: Sequence[Mapping[str, Any]], allowed: int) -> None:
@@ -541,7 +556,12 @@ def _count_workspaces(counts: Counts, rows: Sequence[Mapping[str, Any]], allowed
     counts.add("workspaces", sum(plans.values()), label="plan", of="all")
     counts.add_parts("workspaces", "plan", plans)
     counts.told.append(("free_project_limit", "", "", float(max(0, allowed))))
-    counts.add_parts("free_workspaces", "projects", used)
+    if "free" in withhold(plans, counts.least):
+        # These add up to the Free plan's count, which is withheld.
+        for of in used:
+            counts.hold("free_workspaces", of)
+    else:
+        counts.add_parts("free_workspaces", "projects", used)
 
 
 def process_product_use(

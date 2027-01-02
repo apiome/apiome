@@ -132,9 +132,11 @@ def test_a_format_is_told_by_its_family_and_a_key_that_is_no_label_is_other(key,
     assert format_family(key) == family
 
 
-def test_a_lone_small_part_takes_the_smallest_other_with_it():
+def test_small_parts_take_the_smallest_others_with_them_until_they_cover_enough():
     assert withhold({"free": 40, "paid": 3, "sponsor": 20}, 10) == {"paid", "sponsor"}
-    assert withhold({"free": 40, "paid": 3, "sponsor": 2}, 10) == {"paid", "sponsor"}
+    # The whole less 40 would say that the two are 5 together.
+    assert withhold({"free": 40, "paid": 3, "sponsor": 2}, 10) == {"free", "paid", "sponsor"}
+    assert withhold({"free": 40, "paid": 6, "sponsor": 4}, 10) == {"paid", "sponsor"}
     assert withhold({"free": 40, "paid": 30, "sponsor": 0}, 10) == set()
     # Nobody else to hide behind, and nothing to work it out from.
     assert withhold({"free": 3, "paid": 0}, 10) == {"free"}
@@ -204,6 +206,25 @@ def test_a_number_that_covers_too_few_is_marked_and_not_written():
     assert found['sign_ups{step="agent"}'] == "0"
 
 
+def test_a_step_that_few_stopped_short_of_is_withheld():
+    steps = {"signed_up": 214, "first_import": 213, "quality_score": 205, "second_version": 204, "agent": 190}
+    found = _run(Q_SIGN_UPS=[steps])
+    # Each against the last step told: 214 less 205 is 9, and 214 less 204 is 10.
+    told = {name: value for name, value in found.items() if name.startswith("sign_ups")}
+    assert told == {
+        'sign_ups{step="signed_up"}': "214",
+        'sign_ups{step="second_version"}': "204",
+        'sign_ups{step="agent"}': "190",
+    }
+    assert found['too_few{count="sign_ups",of="first_import"}'] == "1"
+    assert found['too_few{count="sign_ups",of="quality_score"}'] == "1"
+
+
+def test_steps_that_nobody_stopped_between_are_told():
+    found = _run(Q_SIGN_UPS=[dict.fromkeys((step for step, _ in product_use.SIGN_UP_STEPS), 30)])
+    assert [found[f'sign_ups{{step="{step}"}}'] for step, _ in product_use.SIGN_UP_STEPS] == ["30"] * 5
+
+
 def test_a_score_of_few_workspaces_is_withheld_and_none_at_all_is_absent():
     few = _run(Q_QUALITY=[{"median": 78.0, "lowest_tenth": 41.0, "workspaces": 9}])
     assert not [name for name in few if name.startswith("quality_score")]
@@ -217,6 +238,22 @@ def test_a_workspace_over_the_limit_counts_as_at_it():
     assert found["free_project_limit"] == "5"
     assert found['free_workspaces{projects="0"}'] == "12"
     assert found['free_workspaces{projects="5"}'] == "13"
+
+
+def test_free_workspaces_by_projects_are_withheld_with_the_free_plans_count():
+    found = _run(
+        Q_WORKSPACES=[
+            {"plan": "free", "used": 0, "n": 30},
+            {"plan": "free", "used": 1, "n": 20},
+            {"plan": "paid", "used": 9, "n": 3},
+        ]
+    )
+    # 53 less the 30 and the 20 would say that 3 pay.
+    assert found['workspaces{plan="all"}'] == "53"
+    assert 'workspaces{plan="free"}' not in found and 'workspaces{plan="paid"}' not in found
+    assert not [name for name in found if name.startswith("free_workspaces")]
+    assert found['too_few{count="free_workspaces",of="0"}'] == "1"
+    assert found['too_few{count="free_workspaces",of="1"}'] == "1"
 
 
 def test_without_a_project_limit_no_free_workspace_is_counted_by_projects():
