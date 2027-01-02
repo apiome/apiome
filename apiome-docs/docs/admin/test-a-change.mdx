@@ -97,6 +97,20 @@ their newest numbers are real. So are those of Browse, the mock and the MCP serv
 certificates have the seeded history only. PostgreSQL is read by
 `scripts/test-stack/postgres_exporter.py`, which runs production's queries.
 
+The metrics database reads itself too, so the last section of the Operations dashboard,
+[Cost of watching](./operations-dashboard.mdx#cost-of-watching), is real from the first minute:
+
+```bash
+curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/table/watching_cost?range=1h'
+curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/table/number_sources?range=1h'
+```
+
+The first has the numbers kept, the history on disk and the database's processor and memory, each with its
+budget (2% of one core, 256 MB and 2,048 MB). For the first five minutes the processor is over its budget: it
+holds the writing of the history. The second has a row for each source; its `numbers` add up to `numbers_kept`.
+To see a budget passed, start with `APIOME_MONITOR_BUDGET_MEMORY_MB=64 scripts/test-stack.sh up --with metrics`:
+the figure says *over its budget of 64 MB*.
+
 The history is the same each time, and has things to look at:
 
 | When, before `up` | What |

@@ -2223,6 +2223,11 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `days_on_target` | table | Today and the 89 days before it (UTC), one row a day: `state` is `on_target`, `off_target` or `none` (nothing read), with the minutes off target, the incidents and the longest one's minutes |
 | `deploys_per_week` | table | This week and the 12 before it, from Monday (UTC): deploys, and how many needed a fix |
 | `incidents` | table | The [incidents](./incidents.mdx) of the last 90 days, newest first, with the three lines written on each. `ok` without rows when there was none |
+| `watching_cost` | table | What watching costs now, one row a figure: `numbers_kept` (the series the metrics database is keeping), `readings_per_minute` (written, over the last five minutes), `history_kept_days` (`APIOME_METRICS_RETENTION`), and `history_on_disk` (MB), `metrics_database_processor` (percent of one core, over the last five minutes) and `metrics_database_memory` (MB), each with its `budget` when one is set. A row without `value` could not be read |
+| `number_sources` | table | How many numbers are kept of each source, one row a source: `services` (what the services count themselves), `postgres`, `statements` (`pg_stat_statements`), `containers`, `machine`, `proxy` (with its certificates), `probe`, `counts` (the hourly counts), `browser` and `self` (the metrics database). `numbers` is the series kept now, `every` the seconds between two reads (`null` for `browser`: each page view). The rows add up to `numbers_kept` |
+| `metrics_database_processor` | series | The processor the metrics database uses, in percent of one core. The limit is `APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT` |
+| `metrics_database_memory` | series | Its memory, in MB. The limit is `APIOME_MONITOR_BUDGET_MEMORY_MB` |
+| `history_on_disk` | series | The size of its files, in MB: the most in each step. The limit is `APIOME_MONITOR_BUDGET_DISK_MB` |
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the container panels return every container. The
@@ -2237,7 +2242,14 @@ The seven product-use panels and the twelve Adoption panels are counted once an 
 good count, whatever range is asked for. `too_few: true` on a series or a row says that the number covers too few
 workspaces to be shown. In a line, a time shows the last count of the 2 hours before it, and `null` when there was none.
 
-The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
+The last five, of the section `cost`, read what the metrics database collects of itself every 15 seconds (the job
+`victoria-metrics`): `process_cpu_seconds_total`, `process_resident_memory_bytes`, `vm_data_size_bytes` and
+`vm_rows_added_to_storage_total`. `watching_cost` and `number_sources` are about now, whatever range is asked for,
+and REST keeps their counts for a minute. A number counts as kept when it was read in the last five minutes; an hourly
+count when it was written in the last two hours. The [Operations dashboard](./operations-dashboard.mdx#cost-of-watching)
+draws them in its last section, and counts the panels of each source itself.
+
+`track_record`, `days_on_target`, `deploys_per_week` and `incidents` are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
 without it they are `unavailable`. `alerts_firing` works without it, for the last 24 hours of the range.
 When the rules were last recorded more than 24 hours ago, `alerts_firing` shows what was recorded and the last
 24 hours, and `null` in between.
@@ -2294,6 +2306,9 @@ when an incident started in the hour after it, or when the next deploy went back
 | `APIOME_MONITOR_QUERY_TIMEOUT_SECONDS` | `4` | The time limit of one query, 0.5 to 30 seconds |
 | `APIOME_MONITOR_QUERY_CONCURRENCY` | `4` | Panels of one batch answered at the same time, 1 to 16 |
 | `APIOME_MONITOR_LONG_TRANSACTION_SECONDS` | `120` | The limit line of `longest_transaction`, in seconds. `0` draws none |
+| `APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT` | `2` | The budget of `metrics_database_processor`, in percent of one core. It limits nothing. `0` is no budget |
+| `APIOME_MONITOR_BUDGET_MEMORY_MB` | `256` | The budget of `metrics_database_memory`, in MB. `0` is no budget |
+| `APIOME_MONITOR_BUDGET_DISK_MB` | `2048` | The budget of `history_on_disk`, in MB. `0` is no budget |
 
 **How long the 30-day view takes.** Measured on the test stack's seeded history (35 days, a reading
 every 15 seconds, about 1,000 series at the time) with the metrics database held to one processor and its own

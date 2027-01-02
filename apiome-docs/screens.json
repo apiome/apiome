@@ -1931,6 +1931,21 @@
       ]
     },
     {
+      "id": "monitor-operations-cost",
+      "route": "/monitor",
+      "waitFor": "[data-testid=\"monitor-panel-number_sources\"] table",
+      "scrollTo": "[data-testid=\"monitor-cost\"]",
+      "viewport": {
+        "width": 1440,
+        "height": 1040
+      },
+      "data": "fixture:hive-a11y/monitor-operations.html",
+      "sources": [
+        "apiome-ui/src/app/monitor",
+        "apiome-ui/src/app/components/ui/opsCharts"
+      ]
+    },
+    {
       "id": "monitor-adoption",
       "route": "/monitor/adoption",
       "viewport": {

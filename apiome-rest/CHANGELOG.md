@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1008.0] - 2027-01-01
+
+### Added
+- **Cost of watching** (OPS-1.22, #8195). OpenAPI 1.820.0. Five panels in a new section, `cost`, all read from
+  what the metrics database collects of itself every 15 seconds (job `victoria-metrics`):
+  - `metrics_database_processor` (percent of one core), `metrics_database_memory` (MB) and `history_on_disk`
+    (MB), each with its budget as the limit line. The budgets are the new settings
+    `APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT` (`2`), `APIOME_MONITOR_BUDGET_MEMORY_MB` (`256`) and
+    `APIOME_MONITOR_BUDGET_DISK_MB` (`2048`); `0` is no budget and no line. They limit nothing.
+  - `watching_cost`: the numbers kept over time, the readings written a minute, the days of history kept, and
+    the three readings above as they are now, each with its `budget`.
+  - `number_sources`: how many numbers are kept of each source of the dashboard (the services' counters,
+    PostgreSQL's views, `pg_stat_statements`, the containers, the machine, the proxy, the outside probe, the
+    hourly counts, the browsers and the metrics database itself), and the seconds between two reads. The rows
+    add up to all that is kept. Both tables are about now, whatever range is asked for, and are kept a minute.
+  - The unit `mb` (megabytes).
+
 ## [1.1007.0] - 2027-01-01
 
 ### Added

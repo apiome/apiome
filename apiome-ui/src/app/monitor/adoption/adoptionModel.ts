@@ -69,7 +69,18 @@ function productPanel(id: string): PanelSpec {
 
 /** A chart of hourly counts, half the page wide. */
 function countedChart(id: string, title: string, more: Partial<PanelSpec> = {}): PanelSpec {
-  return { id, title, draw: 'chart', span: 6, height: 190, room: 212, counted: true, empty: NO_COUNT_YET, ...more };
+  return {
+    id,
+    title,
+    source: 'counts',
+    draw: 'chart',
+    span: 6,
+    height: 190,
+    room: 212,
+    counted: true,
+    empty: NO_COUNT_YET,
+    ...more,
+  };
 }
 
 /** Retention: who comes back. */
@@ -77,6 +88,7 @@ export const RETENTION_PANELS: readonly PanelSpec[] = [
   {
     id: COHORTS_PANEL,
     title: 'Still active, by weeks since a first import',
+    source: 'counts',
     draw: 'cohorts',
     span: 8,
     room: 270,
@@ -108,6 +120,7 @@ export const DEPTH_PANELS: readonly PanelSpec[] = [
   {
     id: ACTIVE_DID_PANEL,
     title: 'What active workspaces did in a week',
+    source: 'counts',
     draw: 'did',
     span: 6,
     room: 210,
@@ -148,6 +161,7 @@ export const SYSTEM_PANELS: readonly PanelSpec[] = [
   {
     id: 'latency_percentiles',
     title: 'Response time people feel',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -163,6 +177,7 @@ export const SYSTEM_PANELS: readonly PanelSpec[] = [
   {
     id: COST_PANEL,
     title: 'Cost to run, per active workspace a month',
+    source: 'history',
     draw: 'chart',
     span: 6,
     room: 172,

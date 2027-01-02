@@ -319,6 +319,124 @@ export const PRODUCT_FIGURES_PANEL = 'product_figures';
 /** Free workspaces by projects used: on the page only where the Free plan has a project limit. */
 export const FREE_PLAN_PANEL = 'free_plan_use';
 
+/** What watching costs, in figures: above the last section's charts (OPS-1.22, #8195). */
+export const WATCHING_COST_PANEL = 'watching_cost';
+/** How many numbers are kept of each source, and how often each is read: the table of sources. */
+export const NUMBER_SOURCES_PANEL = 'number_sources';
+
+/**
+ * Where a panel's numbers come from (OPS-1.22, #8195). The monitor API counts what is kept of each
+ * under the same id (`number_sources`); `history` collects nothing, so it has no count there.
+ */
+export type SourceId =
+  | 'services'
+  | 'postgres'
+  | 'statements'
+  | 'containers'
+  | 'machine'
+  | 'proxy'
+  | 'probe'
+  | 'counts'
+  | 'browser'
+  | 'history'
+  | 'self';
+
+/** One source, in the page's words. */
+export interface SourceSpec {
+  /** Its id, as a panel names it and as the monitor API counts it. */
+  id: SourceId;
+  /** Its name in a panel's header. */
+  name: string;
+  /** What it is. */
+  what: string;
+  /** What reading it adds to the machine. */
+  adds: string;
+  /** How often it is read, where that is not a number of seconds the monitor API answers. */
+  every?: string;
+}
+
+/** The sources, in the design's order: what each is, and what reading it adds to the machine. */
+export const SOURCES: readonly SourceSpec[] = [
+  {
+    id: 'services',
+    name: 'App counters',
+    what: 'Counters each service keeps in memory and publishes on a private page',
+    adds: 'A few numbers in memory per service; nothing new to run',
+  },
+  {
+    id: 'postgres',
+    name: 'PostgreSQL views',
+    what: 'The statistics views PostgreSQL keeps anyway: activity, database, tables, input and output',
+    adds: 'A few read-only queries by one small collector; no table of yours is scanned',
+  },
+  {
+    id: 'statements',
+    name: 'pg_stat_statements',
+    what: 'Comes with PostgreSQL; needs one setting and a restart',
+    adds: 'PostgreSQL times every statement as it runs: a small, steady cost, and the one source here that is not free',
+  },
+  {
+    id: 'containers',
+    name: 'cgroup files',
+    what: 'Files the kernel already keeps for every container',
+    adds: 'One small collector reading a few small files per container; no agent inside any of them',
+  },
+  {
+    id: 'machine',
+    name: 'Host files',
+    what: 'Disk and pressure readings under /proc on the machine',
+    adds: 'One small collector reading a few small files',
+  },
+  {
+    id: 'proxy',
+    name: 'Caddy',
+    what: 'Its own metrics page, and the certificates it holds',
+    adds: 'One local read of counters Caddy keeps, and of the dates in its certificates',
+  },
+  {
+    id: 'probe',
+    name: 'Outside probe',
+    what: 'A script on another machine that requests each public address',
+    adds: 'One request a minute per address',
+  },
+  {
+    id: 'counts',
+    name: 'Hourly count',
+    what: 'A grouped count over tables Apiome already has',
+    adds: 'A handful of counts an hour',
+  },
+  {
+    id: 'browser',
+    name: 'Browser beacon',
+    what: 'The visitor’s browser reports its own timings, for 1 page view in 10 unless that is changed',
+    adds: 'Nothing on the server but one small request to accept',
+    every: 'each page view',
+  },
+  {
+    id: 'self',
+    name: 'Metrics database',
+    what: 'What the metrics database reads of itself: its processor time, its memory and its files',
+    adds: 'One read of its own counters; nothing outside it is asked',
+  },
+  {
+    id: 'history',
+    name: 'Stored history',
+    what: 'Worked out from numbers already kept, and from Apiome’s own record of alerts, deploys, incidents and backups',
+    adds: 'Arithmetic; nothing is collected',
+    every: 'never',
+  },
+];
+
+/**
+ * A source, by its id.
+ *
+ * @param id The source a panel names.
+ * @returns Its name and what it is.
+ */
+export function sourceOf(id: SourceId): SourceSpec {
+  return SOURCES.find((source) => source.id === id) ?? SOURCES[0];
+}
+
 /** Asked for with the page, whatever is in view: the marks and the banners are on every screen. */
 export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL, DATABASE_PANEL];
 
@@ -328,6 +446,8 @@ export interface PanelSpec {
   id: string;
   /** Its title in the design. */
   title: string;
+  /** Where its numbers come from: named in its header, and counted in the table of sources. */
+  source: SourceId;
   /** What draws it. */
   draw:
     | 'strip'
@@ -349,7 +469,8 @@ export interface PanelSpec {
     | 'steps'
     | 'plan'
     | 'cohorts'
-    | 'did';
+    | 'did'
+    | 'sources';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
@@ -393,6 +514,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'service_health',
     title: 'Service health',
+    source: 'services',
     draw: 'strip',
     span: 12,
     room: 7 * 20 + 22,
@@ -401,25 +523,28 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'response_time_heatmap',
     title: 'Response time distribution, REST',
+    source: 'services',
     draw: 'heatmap',
     span: 8,
     height: 270,
     room: 270,
     needs: ['latency_percentiles'],
   },
-  { id: 'latency_percentiles', title: 'Latency percentiles', draw: 'chart', span: 4, height: 248, room: 270 },
+  { id: 'latency_percentiles', title: 'Latency percentiles', source: 'services', draw: 'chart', span: 4, height: 248, room: 270 },
   {
     id: 'requests_by_result',
     title: 'Requests per second by result',
+    source: 'services',
     draw: 'chart',
     span: 4,
     room: 172,
     tones: { ok: 'blue', '4xx': 'amber', '5xx': 'red' },
   },
-  { id: 'error_rate', title: 'Error rate (5xx)', draw: 'chart', span: 4, room: 150, tones: { '5xx': 'red' } },
+  { id: 'error_rate', title: 'Error rate (5xx)', source: 'services', draw: 'chart', span: 4, room: 150, tones: { '5xx': 'red' } },
   {
     id: 'requests_by_client',
     title: 'Requests per second by client',
+    source: 'services',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -428,6 +553,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'error_budget',
     title: 'Error budget left, 30 days at 99.9%',
+    source: 'history',
     draw: 'chart',
     span: 4,
     room: 150,
@@ -437,6 +563,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'error_budget_burn',
     title: 'How fast the budget is burning',
+    source: 'history',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -445,6 +572,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'requests_in_flight',
     title: 'Requests in flight by service',
+    source: 'services',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -453,6 +581,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'sql_statements_per_request',
     title: 'SQL statements per request, p95',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 150,
@@ -461,6 +590,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'open_streams',
     title: 'Open streams',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -469,6 +599,7 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
   {
     id: 'slowest_routes',
     title: 'Slowest routes in this range',
+    source: 'services',
     draw: 'routes',
     span: 12,
     room: 260,
@@ -486,6 +617,7 @@ export const OUTSIDE_PANELS: readonly PanelSpec[] = [
   {
     id: 'outside_reachable',
     title: 'Reachable from outside, by address',
+    source: 'probe',
     draw: 'reachable',
     span: 6,
     room: 6 * 20 + 22,
@@ -494,6 +626,7 @@ export const OUTSIDE_PANELS: readonly PanelSpec[] = [
   {
     id: 'outside_first_byte_steps',
     title: 'Time to first byte from outside, by step',
+    source: 'probe',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -503,6 +636,7 @@ export const OUTSIDE_PANELS: readonly PanelSpec[] = [
   {
     id: 'browser_page_load',
     title: 'Page load in the browser, p75',
+    source: 'browser',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -512,6 +646,7 @@ export const OUTSIDE_PANELS: readonly PanelSpec[] = [
   {
     id: 'browser_click_delay',
     title: 'Delay after a click in the browser, p75',
+    source: 'browser',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -528,6 +663,7 @@ export const RECORD_PANELS: readonly PanelSpec[] = [
   {
     id: RECORD_DAYS_PANEL,
     title: 'On target, day by day',
+    source: 'history',
     draw: 'days',
     span: 8,
     room: 120,
@@ -537,6 +673,7 @@ export const RECORD_PANELS: readonly PanelSpec[] = [
   {
     id: 'deploys_per_week',
     title: 'Deploys per week',
+    source: 'history',
     draw: 'deploys',
     span: 4,
     room: 154,
@@ -546,6 +683,7 @@ export const RECORD_PANELS: readonly PanelSpec[] = [
   {
     id: 'incidents',
     title: 'Incidents',
+    source: 'history',
     draw: 'incidents',
     span: 12,
     room: 110,
@@ -565,6 +703,7 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
   {
     id: 'projects_by_format',
     title: 'Projects in the library, by format',
+    source: 'counts',
     draw: 'chart',
     span: 6,
     height: 190,
@@ -576,6 +715,7 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
   {
     id: 'active_workspaces',
     title: 'Workspaces that did something',
+    source: 'counts',
     draw: 'chart',
     span: 6,
     height: 190,
@@ -587,6 +727,7 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
   {
     id: 'quality_scores',
     title: 'Quality score across all projects',
+    source: 'counts',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -599,15 +740,17 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
   {
     id: 'imports_by_outcome',
     title: 'Imports per hour by outcome',
+    source: 'services',
     draw: 'chart',
     span: 4,
     room: 172,
     tones: { imported: 'blue', imported_with_warnings: 'amber', failed: 'red' },
   },
-  { id: 'mcp_questions', title: 'Questions answered over MCP, per minute', draw: 'chart', span: 4, room: 172 },
+  { id: 'mcp_questions', title: 'Questions answered over MCP, per minute', source: 'services', draw: 'chart', span: 4, room: 172 },
   {
     id: 'sign_up_steps',
     title: 'From sign-up to first value, last 30 days',
+    source: 'counts',
     draw: 'steps',
     span: 6,
     room: 150,
@@ -621,6 +764,7 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
   {
     id: FREE_PLAN_PANEL,
     title: 'Free workspaces, by projects used',
+    source: 'counts',
     draw: 'plan',
     span: 6,
     room: 150,
@@ -633,13 +777,14 @@ export const PRODUCT_PANELS: readonly PanelSpec[] = [
 
 /** The Jobs section: the worker, the scheduler and the queue. */
 export const JOBS_PANELS: readonly PanelSpec[] = [
-  { id: 'jobs_waiting', title: 'Waiting jobs by type', draw: 'chart', span: 6, height: 190, room: 212 },
-  { id: 'jobs_oldest_waiting', title: 'Oldest waiting job by type', draw: 'chart', span: 6, height: 190, room: 212 },
-  { id: 'worker_slots_in_use', title: 'Worker slots in use', draw: 'chart', span: 4, room: 172, max: 100 },
-  { id: 'job_run_time', title: 'Run time by type, p95', draw: 'chart', span: 4, room: 172 },
+  { id: 'jobs_waiting', title: 'Waiting jobs by type', source: 'services', draw: 'chart', span: 6, height: 190, room: 212 },
+  { id: 'jobs_oldest_waiting', title: 'Oldest waiting job by type', source: 'services', draw: 'chart', span: 6, height: 190, room: 212 },
+  { id: 'worker_slots_in_use', title: 'Worker slots in use', source: 'services', draw: 'chart', span: 4, room: 172, max: 100 },
+  { id: 'job_run_time', title: 'Run time by type, p95', source: 'services', draw: 'chart', span: 4, room: 172 },
   {
     id: 'jobs_finished',
     title: 'Finished per minute by outcome',
+    source: 'services',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -655,16 +800,18 @@ export const JOBS_PANELS: readonly PanelSpec[] = [
   {
     id: 'scheduler_lag',
     title: 'Scheduler lag',
+    source: 'services',
     draw: 'chart',
     span: 4,
     height: 225,
     room: 225,
     tones: { lag: 'violet' },
   },
-  { id: 'failures_by_stage', title: 'Failures by format and stage', draw: 'matrix', span: 8, room: 225 },
+  { id: 'failures_by_stage', title: 'Failures by format and stage', source: 'services', draw: 'matrix', span: 8, room: 225 },
   {
     id: 'webhook_deliveries',
     title: 'Webhook deliveries per minute by outcome',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -673,6 +820,7 @@ export const JOBS_PANELS: readonly PanelSpec[] = [
   {
     id: 'job_lease_expiries',
     title: 'Jobs whose lease ran out, per hour',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -685,6 +833,7 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   {
     id: 'connections_by_service',
     title: 'Connections by service',
+    source: 'postgres',
     draw: 'chart',
     span: 6,
     height: 190,
@@ -701,11 +850,12 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
       other: 'neutral',
     },
   },
-  { id: 'statement_time', title: 'Time spent by statement', draw: 'chart', span: 6, height: 190, room: 212 },
-  { id: 'lock_waits', title: 'Sessions waiting on a lock', draw: 'chart', span: 4, room: 150, tones: { waiting: 'red' } },
+  { id: 'statement_time', title: 'Time spent by statement', source: 'statements', draw: 'chart', span: 6, height: 190, room: 212 },
+  { id: 'lock_waits', title: 'Sessions waiting on a lock', source: 'postgres', draw: 'chart', span: 4, room: 150, tones: { waiting: 'red' } },
   {
     id: 'cache_hit_ratio',
     title: 'Cache hit ratio',
+    source: 'postgres',
     draw: 'chart',
     span: 4,
     room: 150,
@@ -716,17 +866,19 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   {
     id: 'longest_transaction',
     title: 'Longest open transaction',
+    source: 'postgres',
     draw: 'chart',
     span: 4,
     room: 150,
     tones: { longest: 'orange' },
   },
-  { id: 'write_ahead_log', title: 'Write-ahead log', draw: 'chart', span: 4, room: 150, tones: { wal: 'emerald' } },
-  { id: 'dead_rows', title: 'Dead rows by table', draw: 'chart', span: 4, room: 172 },
-  { id: 'table_sizes', title: 'Size by table', draw: 'chart', span: 4, room: 172, tones: { other: 'neutral' } },
+  { id: 'write_ahead_log', title: 'Write-ahead log', source: 'postgres', draw: 'chart', span: 4, room: 150, tones: { wal: 'emerald' } },
+  { id: 'dead_rows', title: 'Dead rows by table', source: 'postgres', draw: 'chart', span: 4, room: 172 },
+  { id: 'table_sizes', title: 'Size by table', source: 'postgres', draw: 'chart', span: 4, room: 172, tones: { other: 'neutral' } },
   {
     id: 'transactions',
     title: 'Transactions per second',
+    source: 'postgres',
     draw: 'chart',
     span: 3,
     room: 172,
@@ -735,6 +887,7 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   {
     id: 'checkpoints',
     title: 'Checkpoints per hour',
+    source: 'postgres',
     draw: 'chart',
     span: 3,
     room: 172,
@@ -743,6 +896,7 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   {
     id: 'temporary_files',
     title: 'Temporary files written',
+    source: 'postgres',
     draw: 'chart',
     span: 3,
     room: 150,
@@ -751,6 +905,7 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   {
     id: 'rows_read',
     title: 'Rows read per second, by how',
+    source: 'postgres',
     draw: 'chart',
     span: 3,
     room: 172,
@@ -759,6 +914,7 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
   {
     id: 'top_statements',
     title: 'Statements that take the most database time',
+    source: 'statements',
     draw: 'statements',
     span: 12,
     room: 250,
@@ -768,11 +924,12 @@ export const DATABASE_PANELS: readonly PanelSpec[] = [
 
 /** The Machines and storage section: each container against its limit, the disks and the network. */
 export const MACHINES_PANELS: readonly PanelSpec[] = [
-  { id: 'container_cpu', title: 'Processor by container, % of its limit', draw: 'multiples', span: 12, room: 190 },
-  { id: 'container_memory', title: 'Memory by container, % of its limit', draw: 'multiples', span: 12, room: 190 },
+  { id: 'container_cpu', title: 'Processor by container, % of its limit', source: 'containers', draw: 'multiples', span: 12, room: 190 },
+  { id: 'container_memory', title: 'Memory by container, % of its limit', source: 'containers', draw: 'multiples', span: 12, room: 190 },
   {
     id: 'disk_used',
     title: 'Disk used, with 30-day forecast',
+    source: 'machine',
     draw: 'forecast',
     span: 8,
     height: 190,
@@ -782,6 +939,7 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
   {
     id: 'proxy_network',
     title: 'Network at the proxy',
+    source: 'containers',
     draw: 'chart',
     span: 4,
     height: 168,
@@ -791,6 +949,7 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
   {
     id: 'held_back',
     title: 'Held back at its processor limit',
+    source: 'containers',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -808,6 +967,7 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
   {
     id: 'time_waiting',
     title: 'Time work stood waiting, whole machine',
+    source: 'machine',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -816,6 +976,7 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
   {
     id: 'disk_response_time',
     title: 'Disk response time',
+    source: 'machine',
     draw: 'chart',
     span: 4,
     room: 172,
@@ -824,6 +985,7 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
   {
     id: 'event_loop_delay',
     title: 'Event loop delay, p99',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -832,23 +994,25 @@ export const MACHINES_PANELS: readonly PanelSpec[] = [
   {
     id: 'rest_threads_busy',
     title: 'REST worker threads busy',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
     max: 100,
     tones: { busy: 'emerald' },
   },
-  { id: 'containers', title: 'Containers', draw: 'containers', span: 12, room: 320 },
+  { id: 'containers', title: 'Containers', source: 'containers', draw: 'containers', span: 12, room: 320 },
 ];
 
 /** The Safety net section: what fails quietly, weeks before anybody feels it. */
 export const SAFETY_PANELS: readonly PanelSpec[] = [
-  { id: ALERTS_PANEL, title: 'Alerts firing', draw: 'alerts', span: 12, room: 10 * 20 + 22 },
-  { id: 'backups', title: 'Backups, last 30 nights', draw: 'backups', span: 6, room: 150, fixedRange: '30d' },
-  { id: 'certificates', title: 'Certificate days left', draw: 'certificates', span: 6, room: 150 },
+  { id: ALERTS_PANEL, title: 'Alerts firing', source: 'history', draw: 'alerts', span: 12, room: 10 * 20 + 22 },
+  { id: 'backups', title: 'Backups, last 30 nights', source: 'history', draw: 'backups', span: 6, room: 150, fixedRange: '30d' },
+  { id: 'certificates', title: 'Certificate days left', source: 'proxy', draw: 'certificates', span: 6, room: 150 },
   {
     id: 'proxy_refusals',
     title: 'Refused at the proxy, per minute',
+    source: 'proxy',
     draw: 'chart',
     span: 6,
     room: 172,
@@ -858,10 +1022,64 @@ export const SAFETY_PANELS: readonly PanelSpec[] = [
   {
     id: 'sign_ins',
     title: 'Sign-ins per minute',
+    source: 'services',
     draw: 'chart',
     span: 6,
     room: 172,
     tones: { succeeded: 'blue', failed: 'red' },
+  },
+];
+
+/** What the metrics database's own charts say before it has read itself. */
+const NO_SELF_READING = 'No reading in this range yet. The metrics database reads itself every 15 seconds.';
+
+/**
+ * The Cost of watching section (OPS-1.22, #8195): where every number comes from, and what the metrics
+ * database itself uses, each against its budget. The budget is the limit line of the answer: a setting.
+ */
+export const COST_PANELS: readonly PanelSpec[] = [
+  {
+    id: NUMBER_SOURCES_PANEL,
+    title: 'Where every number comes from',
+    source: 'history',
+    draw: 'sources',
+    span: 12,
+    room: 440,
+    // What is kept now: the same in every view, so it is asked for with the others that are.
+    fixedRange: '30d',
+  },
+  {
+    id: 'metrics_database_processor',
+    title: 'Metrics database processor, % of one core',
+    source: 'self',
+    draw: 'chart',
+    span: 4,
+    room: 150,
+    min: 0,
+    tones: { metrics_database: 'blue' },
+    empty: NO_SELF_READING,
+  },
+  {
+    id: 'metrics_database_memory',
+    title: 'Metrics database memory',
+    source: 'self',
+    draw: 'chart',
+    span: 4,
+    room: 150,
+    min: 0,
+    tones: { metrics_database: 'blue' },
+    empty: NO_SELF_READING,
+  },
+  {
+    id: 'history_on_disk',
+    title: 'History on disk',
+    source: 'self',
+    draw: 'chart',
+    span: 4,
+    room: 150,
+    min: 0,
+    tones: { history: 'blue' },
+    empty: NO_SELF_READING,
   },
 ];
 
@@ -906,6 +1124,13 @@ export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
   { id: 'database', title: 'Database', about: 'PostgreSQL', panels: DATABASE_PANELS },
   { id: 'machines', title: 'Machines and storage', about: 'each container against its limit', panels: MACHINES_PANELS },
   { id: 'safety', title: 'Safety net', about: 'alerts, backups, certificates and the public edge', panels: SAFETY_PANELS },
+  {
+    id: 'cost',
+    title: 'Cost of watching',
+    about: 'budgets for the metrics database, and this page timing itself',
+    figures: WATCHING_COST_PANEL,
+    panels: COST_PANELS,
+  },
 ];
 
 /** Every panel of every section. */
@@ -998,6 +1223,8 @@ export const OPERATIONS: Dashboard = dashboard(
       [TRACK_RECORD_PANEL]: '30d',
       // The last good count, and the sessions open now: the same in every view.
       [PRODUCT_FIGURES_PANEL]: '30d',
+      // What watching costs now: the same in every view.
+      [WATCHING_COST_PANEL]: '30d',
     },
     needs: { [KEY_FIGURES_PANEL]: [ALERTS_PANEL], [TRACK_RECORD_PANEL]: [RECORD_DAYS_PANEL] },
   },

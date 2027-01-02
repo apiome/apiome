@@ -124,6 +124,9 @@ STEPS: Tuple[int, ...] = (15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 1080
 #: How long the answer to "does PostgreSQL answer" is reused, in seconds.
 STATE_CACHE_SECONDS = 5
 
+#: How long a count of what the metrics database keeps is held: counting must not cost more than it tells.
+KEPT_CACHE_SECONDS = 60
+
 STATUS_OK = "ok"
 STATUS_NO_DATA = "no_data"
 STATUS_UNAVAILABLE = "unavailable"
@@ -434,6 +437,15 @@ class PanelContext:
         return self.cache.get(
             ("latest", expr),
             STATE_CACHE_SECONDS,
+            lambda: self.store.query(expr, int(time.time()), fresh=True),
+            self.store.timeout_seconds + 1,
+        )
+
+    def kept(self, expr: str) -> List[Sample]:
+        """``expr`` once, now, for what the metrics database keeps and uses (:data:`KEPT_CACHE_SECONDS`)."""
+        return self.cache.get(
+            ("kept", expr),
+            KEPT_CACHE_SECONDS,
             lambda: self.store.query(expr, int(time.time()), fresh=True),
             self.store.timeout_seconds + 1,
         )
@@ -793,6 +805,58 @@ SERVICES: Tuple[Tuple[str, str], ...] = (
     ("apiome-scheduler", "Scheduler"),
 )
 
+# ----- cost of watching (OPS-1.22, #8195) ----------------------------------------------------
+# The metrics database reads itself every 15 seconds (``-selfScrapeInterval``), as job
+# ``victoria-metrics``: its processor time, its memory and the size of its files are its own readings.
+
+#: The metrics database's job, in what it reads of itself.
+METRICS_JOB = "victoria-metrics"
+
+#: Its processor use, in percent of one core.
+Q_WATCH_PROCESSOR = 'sum(rate(process_cpu_seconds_total{job="victoria-metrics"}[$window])) * 100'
+#: Its memory, in MB.
+Q_WATCH_MEMORY = 'sum(avg_over_time(process_resident_memory_bytes{job="victoria-metrics"}[$window])) / 1048576'
+#: The history on disk, in MB: every part of its data and its index.
+Q_WATCH_DISK = 'sum(max_over_time(vm_data_size_bytes{job="victoria-metrics"}[$window])) / 1048576'
+#: The same three now, and the readings it writes a minute (over the last five).
+Q_WATCH_PROCESSOR_NOW = 'sum(rate(process_cpu_seconds_total{job="victoria-metrics"}[5m])) * 100'
+Q_WATCH_MEMORY_NOW = 'sum(process_resident_memory_bytes{job="victoria-metrics"}) / 1048576'
+Q_WATCH_DISK_NOW = 'sum(vm_data_size_bytes{job="victoria-metrics"}) / 1048576'
+Q_WATCH_READINGS = 'sum(rate(vm_rows_added_to_storage_total{job="victoria-metrics"}[5m])) * 60'
+
+# How many numbers the metrics database keeps over time now, in all and for each source. A source is told
+# by the job that collects it (``deploy/metrics/scrape.yml``), or by the names of what REST and the worker
+# write themselves. What is left over is the services' own counters. A number counts when it was read in
+# the last five minutes; the hourly counts are written once an hour, so they count for two hours
+# (``Q_NUMBERS_COUNTS``), and ``Q_NUMBERS_COUNTS_NOW`` is how many of them the count of all already holds.
+Q_NUMBERS_ALL = 'count({__name__!=""})'
+Q_NUMBERS_POSTGRES = 'count({job="postgres",__name__!~"apiome_pg_statements_.+"})'
+Q_NUMBERS_STATEMENTS = 'count({job="postgres",__name__=~"apiome_pg_statements_.+"})'
+Q_NUMBERS_CONTAINERS = 'count({job="cadvisor"})'
+Q_NUMBERS_MACHINE = 'count({job="node"})'
+Q_NUMBERS_PROXY = 'count({job=~"caddy|certificates"})'
+Q_NUMBERS_PROBE = 'count({__name__=~"apiome_outside_probe_.+"})'
+Q_NUMBERS_COUNTS = 'count(last_over_time({__name__=~"apiome_product_use_.+"}[2h]))'
+Q_NUMBERS_COUNTS_NOW = 'count({__name__=~"apiome_product_use_.+"})'
+Q_NUMBERS_BROWSER = 'count({__name__=~"apiome_browser_.+"})'
+Q_NUMBERS_SELF = 'count({job="victoria-metrics"})'
+
+#: Each source of the dashboard's numbers, as the page names it: its id, the query that counts what is
+#: kept of it, and the seconds between two reads (``None``: it is not read on a clock). ``services`` has no
+#: query: it is what the others leave of the total.
+NUMBER_SOURCES: Tuple[Tuple[str, Optional[str], Optional[int]], ...] = (
+    ("services", None, SCRAPE_INTERVAL_SECONDS),
+    ("postgres", Q_NUMBERS_POSTGRES, 30),
+    ("statements", Q_NUMBERS_STATEMENTS, 30),
+    ("containers", Q_NUMBERS_CONTAINERS, SCRAPE_INTERVAL_SECONDS),
+    ("machine", Q_NUMBERS_MACHINE, SCRAPE_INTERVAL_SECONDS),
+    ("proxy", Q_NUMBERS_PROXY, SCRAPE_INTERVAL_SECONDS),
+    ("probe", Q_NUMBERS_PROBE, 60),
+    ("counts", Q_NUMBERS_COUNTS, COUNT_INTERVAL_SECONDS),
+    ("browser", Q_NUMBERS_BROWSER, None),
+    ("self", Q_NUMBERS_SELF, SCRAPE_INTERVAL_SECONDS),
+)
+
 #: The job whose requests the Traffic panels draw.
 REST_JOB = "rest"
 
@@ -842,7 +906,7 @@ class Panel:
         title: The panel's title in the design.
         section: The dashboard section it belongs to.
         unit: The unit of its values, one the chart kit formats (``n``, ``ms``, ``s``, ``pct``,
-            ``perSec``, ``x``, ``mbs``, ``gb``), ``usd`` (US dollars) or ``level`` (0 healthy, 1 slow,
+            ``perSec``, ``x``, ``mbs``, ``mb``, ``gb``), ``usd`` (US dollars) or ``level`` (0 healthy, 1 slow,
             2 failing).
         chart: How a ``series`` panel is drawn: ``line``, ``stack`` or ``strip``.
         source: ``metrics`` (the metrics database), ``postgres`` or ``backups`` (the backup directory).
@@ -2165,6 +2229,90 @@ def _build_certificates(
     return {"columns": _columns(panel, compare), "rows": rows}, bool(rows)
 
 
+def _one(ctx: PanelContext, expr: str) -> Optional[float]:
+    """The one number ``expr`` has now; ``None`` without a reading."""
+    found = ctx.kept(expr)
+    return found[0].value if found else None
+
+
+def _numbers_kept(ctx: PanelContext) -> Optional[float]:
+    """Every number kept over time now, the hourly counts included; ``None`` when nothing could be counted."""
+    total = _one(ctx, Q_NUMBERS_ALL)
+    hourly = _one(ctx, Q_NUMBERS_COUNTS)
+    if total is None and hourly is None:
+        return None
+    return (total or 0.0) - (_one(ctx, Q_NUMBERS_COUNTS_NOW) or 0.0) + (hourly or 0.0)
+
+
+def _budget(attribute: str) -> Optional[float]:
+    """A budget of :data:`app.config.settings`; ``None`` when it is off (``0``)."""
+    value = float(getattr(settings, attribute))
+    return value if value > 0 else None
+
+
+#: The readings of the metrics database itself: row id, name, unit, query, and the setting of its budget.
+_WATCHING: Tuple[Tuple[str, str, str, str, str], ...] = (
+    ("history_on_disk", "History on disk", "mb", Q_WATCH_DISK_NOW, "monitor_budget_disk_mb"),
+    (
+        "metrics_database_processor",
+        "Metrics database processor",
+        "pct",
+        Q_WATCH_PROCESSOR_NOW,
+        "monitor_budget_processor_percent",
+    ),
+    ("metrics_database_memory", "Metrics database memory", "mb", Q_WATCH_MEMORY_NOW, "monitor_budget_memory_mb"),
+)
+
+
+def _build_watching_cost(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """What watching costs now, whatever range is asked for: numbers kept, readings a minute, the history kept, and
+    the metrics database's own disk, processor and memory, each beside its budget."""
+    kept = _numbers_kept(ctx)
+    rows: List[Dict[str, Any]] = [
+        {"id": "numbers_kept", "unit": "n", "cells": {"figure": "Numbers kept over time", "value": _tidy(kept)}},
+        {
+            "id": "readings_per_minute",
+            "unit": "n",
+            "cells": {"figure": "Readings a minute", "value": _tidy(_one(ctx, Q_WATCH_READINGS))},
+        },
+        {
+            "id": "history_kept_days",
+            "unit": "n",
+            "cells": {"figure": "History kept for", "value": parse_retention(settings.metrics_retention) // 86400},
+        },
+    ]
+    read = kept is not None
+    for key, name, unit, expr, setting in _WATCHING:
+        value = _one(ctx, expr)
+        read = read or value is not None
+        rows.append({"id": key, "unit": unit, "cells": {"figure": name, "value": _tidy(value), "budget": _budget(setting)}})
+    return {"columns": _columns(panel, compare), "rows": rows}, read
+
+
+def _build_number_sources(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """How many numbers are kept of each source now, whatever range is asked for, and how often each is read.
+
+    The services' own counters have no query: they are what the other sources leave of the total, so
+    the rows always add up to it.
+    """
+    total = _numbers_kept(ctx)
+    counted = {key: _one(ctx, expr) or 0.0 for key, expr, _ in NUMBER_SOURCES if expr}
+    rows = []
+    for key, expr, every in NUMBER_SOURCES:
+        if total is None:
+            numbers: Optional[float] = None
+        elif expr:
+            numbers = counted[key]
+        else:
+            numbers = max(0.0, total - sum(counted.values()))
+        rows.append({"id": key, "cells": {"source": key, "numbers": numbers, "every": every}})
+    return {"columns": _columns(panel, compare), "rows": rows}, total is not None
+
+
 #: How many nights the backups panel shows: today and the 29 before it.
 BACKUP_NIGHTS = 30
 
@@ -3189,6 +3337,50 @@ _PANELS: Tuple[Panel, ...] = (
         chart="strip",
         legend=tuple((rule.id, rule_name(rule.id)) for rule in RULES),
         lines=_alert_lines,
+    ),
+    # Cost of watching: the metrics database's own readings of itself, against budgets
+    Panel(
+        id="watching_cost",
+        kind="table",
+        title="Cost of watching",
+        section="cost",
+        build=_build_watching_cost,
+        columns=(("figure", "Figure", "text"), ("value", "Now", "n"), ("budget", "Budget", "n")),
+    ),
+    Panel(
+        id="number_sources",
+        kind="table",
+        title="Where every number comes from",
+        section="cost",
+        build=_build_number_sources,
+        columns=(("source", "Source", "text"), ("numbers", "Numbers kept", "n"), ("every", "Read every", "s")),
+    ),
+    Panel(
+        id="metrics_database_processor",
+        kind="series",
+        title="Metrics database processor, % of one core",
+        section="cost",
+        unit="pct",
+        limit_setting=("monitor_budget_processor_percent", "Budget"),
+        queries=(SeriesQuery(Q_WATCH_PROCESSOR, id="metrics_database", name="Metrics database"),),
+    ),
+    Panel(
+        id="metrics_database_memory",
+        kind="series",
+        title="Metrics database memory",
+        section="cost",
+        unit="mb",
+        limit_setting=("monitor_budget_memory_mb", "Budget"),
+        queries=(SeriesQuery(Q_WATCH_MEMORY, id="metrics_database", name="Metrics database"),),
+    ),
+    Panel(
+        id="history_on_disk",
+        kind="series",
+        title="History on disk",
+        section="cost",
+        unit="mb",
+        limit_setting=("monitor_budget_disk_mb", "Budget"),
+        queries=(SeriesQuery(Q_WATCH_DISK, id="history", name="History"),),
     ),
     # Seen from outside: the probe on another machine
     Panel(

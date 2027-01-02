@@ -24,6 +24,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 import httpx
@@ -409,10 +410,27 @@ _COUNTED = {
 }
 
 
+#: What the metrics database reads of itself (#8195).
+_SELF = {
+    "process_cpu_seconds_total",
+    "process_resident_memory_bytes",
+    "vm_data_size_bytes",
+    "vm_rows_added_to_storage_total",
+}
+
+
+def _counts_numbers(expr: str) -> bool:
+    """A query that counts the numbers kept of a source: it names a job or a family of names, no metric."""
+    selector = r'\{(job|__name__)(=|=~|!=)"[a-z_|.+-]*"(,__name__(=~|!~)"[a-z_.+]+")?\}'
+    return re.fullmatch(rf"count\(({selector}|last_over_time\({selector}\[2h\]\))\)", expr) is not None
+
+
 def test_every_query_reads_only_metrics_the_services_publish():
-    for expr in _held_queries():
+    counting = {value for name, value in vars(monitor_panels).items() if name.startswith("Q_NUMBERS_")}
+    assert counting and all(_counts_numbers(expr) for expr in counting), counting
+    for expr in _held_queries() - counting:
         names = set(re.findall(r"\b[a-z][a-z0-9_]*(?=[\[{])", expr))
-        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED | _BROWSER | _COUNTED, expr
+        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED | _BROWSER | _COUNTED | _SELF, expr
         # A zero filled in by the query would hide a gap.
         assert "vector(" not in expr and " default " not in expr, expr
 
@@ -2784,3 +2802,155 @@ def test_the_routes_answer_with_the_counts_behind_every_share(store):
         "name": "First import in the week of",
         "unit": "date",
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# Cost of watching (OPS-1.22, #8195)
+# ---------------------------------------------------------------------------------------------
+
+
+def _one_sample(value: float) -> List[Sample]:
+    return [Sample(labels={}, value=value)]
+
+
+def test_the_cost_section_has_its_five_panels():
+    assert {name for name, panel in PANELS.items() if panel.section == "cost"} == {
+        "watching_cost",
+        "number_sources",
+        "metrics_database_processor",
+        "metrics_database_memory",
+        "history_on_disk",
+    }
+
+
+@pytest.mark.parametrize(
+    "name, metric, setting, budget",
+    [
+        ("metrics_database_processor", "process_cpu_seconds_total", "monitor_budget_processor_percent", 2.0),
+        ("metrics_database_memory", "process_resident_memory_bytes", "monitor_budget_memory_mb", 256.0),
+        ("history_on_disk", "vm_data_size_bytes", "monitor_budget_disk_mb", 2048.0),
+    ],
+)
+def test_the_metrics_database_is_drawn_from_its_own_readings_against_its_budget(monkeypatch, name, metric, setting, budget):
+    fake = FakeStore()
+    fake.data[metric] = _flat({}, 140.0)
+    answer = _answer(fake, name)
+    assert answer["status"] == "ok"
+    assert answer["series"][0]["values"][-1] == 140.0
+    assert answer["limit"] == {"value": budget, "label": "Budget"}
+    # Only what the metrics database reads of itself is asked for.
+    assert all('job="victoria-metrics"' in expr for expr in fake.asked)
+    # The budget is a setting; at 0 there is no line.
+    monkeypatch.setattr(settings, setting, 0.0)
+    assert "limit" not in _answer(fake, name)
+
+
+def test_a_metrics_database_that_does_not_read_itself_has_no_reading_and_is_never_zero():
+    answer = _answer(FakeStore(), "metrics_database_memory")
+    assert answer["status"] == "no_data"
+    assert not any(value is not None for line in answer.get("series", []) for value in line["values"])
+
+
+def test_the_cost_of_watching_is_what_was_read_beside_each_budget(monkeypatch):
+    monkeypatch.setattr(settings, "metrics_retention", "100d")
+    monkeypatch.setattr(settings, "monitor_budget_memory_mb", 300.0)
+    monkeypatch.setattr(settings, "monitor_budget_processor_percent", 0.0)
+    fake = FakeStore()
+    fake.samples['__name__!=""'] = _one_sample(1840)
+    fake.samples["vm_rows_added_to_storage_total"] = _one_sample(7360.4)
+    fake.samples["vm_data_size_bytes"] = _one_sample(410.26)
+    fake.samples["process_cpu_seconds_total"] = _one_sample(0.61)
+    fake.samples["process_resident_memory_bytes"] = _one_sample(141.7)
+    answer = _answer(fake, "watching_cost")
+    assert answer["status"] == "ok"
+    rows = {row["id"]: row for row in answer["rows"]}
+    assert list(rows) == [
+        "numbers_kept",
+        "readings_per_minute",
+        "history_kept_days",
+        "history_on_disk",
+        "metrics_database_processor",
+        "metrics_database_memory",
+    ]
+    assert rows["numbers_kept"]["cells"]["value"] == 1840
+    assert rows["readings_per_minute"]["cells"]["value"] == pytest.approx(7360.4)
+    assert rows["history_kept_days"]["cells"]["value"] == 100
+    assert rows["history_on_disk"]["cells"] == {"figure": "History on disk", "value": pytest.approx(410.26), "budget": 2048.0}
+    assert rows["history_on_disk"]["unit"] == "mb"
+    assert rows["metrics_database_memory"]["cells"]["budget"] == 300.0
+    # A budget that is off is no budget, not a budget of nothing.
+    assert rows["metrics_database_processor"]["cells"]["budget"] is None
+    assert rows["metrics_database_processor"]["unit"] == "pct"
+
+
+def test_the_cost_of_watching_without_a_reading_has_the_settings_and_no_number():
+    answer = _answer(FakeStore(), "watching_cost")
+    assert answer["status"] == "no_data"
+    rows = {row["id"]: row["cells"] for row in answer["rows"]}
+    assert rows["numbers_kept"]["value"] is None and rows["metrics_database_memory"]["value"] is None
+    assert rows["history_kept_days"]["value"] == 60
+
+
+def test_the_numbers_kept_of_each_source_add_up_to_all_that_is_kept():
+    fake = FakeStore()
+    fake.samples['__name__!=""'] = _one_sample(1910)
+    fake.samples['job="postgres",__name__!~'] = _one_sample(120)
+    fake.samples['job="postgres",__name__=~'] = _one_sample(40)
+    fake.samples['job="cadvisor"'] = _one_sample(300)
+    fake.samples['job="node"'] = _one_sample(20)
+    fake.samples['job=~"caddy|certificates"'] = _one_sample(16)
+    fake.samples["apiome_outside_probe_"] = _one_sample(30)
+    # The hourly counts were written 40 minutes ago: none of them is among what was read in the last five.
+    fake.samples['last_over_time({__name__=~"apiome_product_use_'] = _one_sample(90)
+    fake.samples['job="victoria-metrics"'] = _one_sample(950)
+    answer = _answer(fake, "number_sources")
+    assert answer["status"] == "ok"
+    rows = {row["id"]: row["cells"] for row in answer["rows"]}
+    assert [row["id"] for row in answer["rows"]] == [key for key, _, _ in monitor_panels.NUMBER_SOURCES]
+    assert rows["containers"] == {"source": "containers", "numbers": 300, "every": 15}
+    assert rows["postgres"]["every"] == 30 and rows["probe"]["every"] == 60 and rows["counts"]["every"] == 3600
+    # No browser has reported: none is kept, and it is not read on a clock.
+    assert rows["browser"] == {"source": "browser", "numbers": 0, "every": None}
+    # The services' own counters are what the other sources leave.
+    assert rows["services"]["numbers"] == 2000 - (120 + 40 + 300 + 20 + 16 + 30 + 90 + 950)
+    assert rows["counts"]["numbers"] == 90
+    assert sum(cells["numbers"] for cells in rows.values()) == 2000
+    # The figure above the table is the same total.
+    kept = {row["id"]: row["cells"]["value"] for row in _answer(fake, "watching_cost")["rows"]}
+    assert kept["numbers_kept"] == 2000
+
+
+def test_hourly_counts_written_in_the_last_minutes_are_not_counted_twice():
+    fake = FakeStore()
+    fake.samples['__name__!=""'] = _one_sample(2000)
+    fake.samples['last_over_time({__name__=~"apiome_product_use_'] = _one_sample(90)
+    fake.samples['count({__name__=~"apiome_product_use_'] = _one_sample(90)
+    rows = {row["id"]: row["cells"] for row in _answer(fake, "number_sources")["rows"]}
+    assert rows["counts"]["numbers"] == 90 and rows["services"]["numbers"] == 1910
+    assert sum(cells["numbers"] for cells in rows.values()) == 2000
+
+
+def test_the_sources_are_unavailable_with_the_metrics_database_and_have_no_number_without_a_count():
+    fake = FakeStore()
+    assert _answer(fake, "number_sources")["status"] == "no_data"
+    assert all(row["cells"]["numbers"] is None for row in _answer(fake, "number_sources")["rows"])
+    fake.down = True
+    assert _answer(fake, "number_sources")["status"] == "unavailable"
+    assert _answer(fake, "watching_cost")["status"] == "unavailable"
+
+
+def test_each_source_is_read_as_often_as_the_collection_says():
+    import yaml
+
+    scrape = yaml.safe_load((Path(__file__).resolve().parents[2] / "deploy" / "metrics" / "scrape.yml").read_text())
+    every = {job["job_name"]: job.get("scrape_interval", scrape["global"]["scrape_interval"]) for job in scrape["scrape_configs"]}
+    sources = {key: seconds for key, _, seconds in monitor_panels.NUMBER_SOURCES}
+    for source, jobs in {
+        "services": ("rest", "apiome-worker", "apiome-scheduler", "mcp", "mock", "studio", "browse"),
+        "postgres": ("postgres",),
+        "statements": ("postgres",),
+        "containers": ("cadvisor",),
+        "machine": ("node",),
+        "proxy": ("caddy", "certificates"),
+    }.items():
+        assert {every[job] for job in jobs} == {f"{sources[source]}s"}, source

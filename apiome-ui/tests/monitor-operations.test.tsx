@@ -46,7 +46,8 @@ jest.mock('next/navigation', () => ({
 
 import OperationsDashboard from '../src/app/monitor/operations/OperationsDashboard';
 import { RETRY_AFTER_MS } from '../src/app/monitor/operations/useMonitorPanels';
-import type { PanelAnswer } from '../src/app/monitor/operations/operationsModel';
+import { ADOPTION } from '../src/app/monitor/adoption/adoptionModel';
+import { OPERATIONS, SOURCES, sourceOf, type PanelAnswer } from '../src/app/monitor/operations/operationsModel';
 import {
   ANSWERS_END,
   ANSWER_TIMES,
@@ -259,6 +260,7 @@ describe('Jobs and Database', () => {
       'Database PostgreSQL',
       'Machines and storage each container against its limit',
       'Safety net alerts, backups, certificates and the public edge',
+      'Cost of watching budgets for the metrics database, and this page timing itself',
     ]);
     expect(headings('monitor-jobs')).toEqual([
       'Waiting jobs by type',
@@ -430,7 +432,19 @@ describe('Machines and storage, and Safety net', () => {
     expect(disk).toHaveTextContent('/, the first to fill of 2 disks');
     const thirtyDays = requests.map((url) => new URL(url, 'http://localhost').searchParams).filter((query) => query.get('range') === '30d');
     expect(thirtyDays.map((query) => query.getAll('panel'))).toEqual([
-      ['track_record', 'days_on_target', 'deploys_per_week', 'incidents', 'product_figures', 'sign_up_steps', 'free_plan_use', 'disk_used', 'backups'],
+      [
+        'track_record',
+        'days_on_target',
+        'deploys_per_week',
+        'incidents',
+        'product_figures',
+        'sign_up_steps',
+        'free_plan_use',
+        'disk_used',
+        'backups',
+        'watching_cost',
+        'number_sources',
+      ],
     ]);
 
     // Another range asks the view's panels again, and leaves the 30 days as they are.
@@ -675,6 +689,7 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
         'Database',
         'Machines and storage',
         'Safety net',
+        'Cost of watching',
       ]);
       for (const button of buttons) {
         fireEvent.click(button);
@@ -683,7 +698,7 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
         expect(heading).toHaveFocus();
         expect(heading.style.scrollMarginTop).toBe('158px');
       }
-      expect(jumped).toHaveLength(8);
+      expect(jumped).toHaveLength(9);
       // The view, and the address that holds it, stay as they are.
       expect(window.location.search).toBe('?range=24h');
     } finally {
@@ -1015,11 +1030,11 @@ describe('Product use (#8192)', () => {
       'Free workspaces, by projects used of 5',
     ]);
     for (const name of ['projects_by_format', 'active_workspaces', 'quality_scores', 'sign_up_steps', 'free_plan_use']) {
-      expect(panel(name).querySelector('.ops-panel__source')).toHaveTextContent(/^Counted 23 min ago$/);
+      expect(panel(name).querySelector('.ops-panel__source:not(.ops-panel__source--named)')).toHaveTextContent(/^Counted 23 min ago$/);
     }
     // What the services count as it happens has no count to be old.
-    expect(panel('imports_by_outcome').querySelector('.ops-panel__source')).toBeNull();
-    expect(panel('mcp_questions').querySelector('.ops-panel__source')).toBeNull();
+    expect(panel('imports_by_outcome').querySelector('.ops-panel__source:not(.ops-panel__source--named)')).toBeNull();
+    expect(panel('mcp_questions').querySelector('.ops-panel__source:not(.ops-panel__source--named)')).toBeNull();
     // Eight formats as a stack, with the smallest together as Other.
     const legend = within(panel('projects_by_format')).getByRole('group', { name: 'Series in Projects in the library, by format' });
     expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual([
@@ -1105,7 +1120,7 @@ describe('Product use (#8192)', () => {
       /^Counted 3\.2 h ago, at \d\d:\d\d\. Waiting for a new count: a run failed since, or the next one is late\. The numbers are still that count’s\. 2 workspaces/,
     );
     expect(figures().getByText('1,387')).toBeInTheDocument();
-    expect(panel('sign_up_steps').querySelector('.ops-panel__source')).toHaveTextContent(
+    expect(panel('sign_up_steps').querySelector('.ops-panel__source:not(.ops-panel__source--named)')).toHaveTextContent(
       'Counted 3.2 h ago, waiting for a new count',
     );
     expect(bars('sign_up_steps')[0]).toEqual(['Signed up', '', '312 · 100%']);
@@ -1212,6 +1227,8 @@ describe('what is asked for', () => {
       'free_plan_use',
       'disk_used',
       'backups',
+      'watching_cost',
+      'number_sources',
     ]);
     expect(thirtyDays.get('range')).toBe('30d');
     expect(thirtyDays.get('compare')).toBeNull();
@@ -1278,6 +1295,9 @@ describe('what is asked for', () => {
       'certificates',
       'proxy_refusals',
       'sign_ins',
+      'metrics_database_processor',
+      'metrics_database_memory',
+      'history_on_disk',
     ]);
   });
 
@@ -1870,5 +1890,189 @@ describe('for the docs', () => {
     expect(screen.getByTestId('monitor-postgres-down')).toHaveTextContent('Database unreachable since 11:48.');
     expect(screen.getByTestId('monitor-product-waiting')).toHaveTextContent('The last count was made at 11:37.');
     writeA11yFixture('monitor-operations-database-unreachable', liveMarkup(document.body.firstElementChild as Element));
+  });
+});
+
+describe('every panel names its source, and Cost of watching (#8195)', () => {
+  const panelsOnPage = () => Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="monitor-panel-"]'));
+  const named = (panel: Element) => panel.querySelector('.ops-panel__source--named');
+
+  it('names the source in the header of every panel, drawn or not', async () => {
+    await open();
+    await settle();
+    const panels = panelsOnPage();
+    expect(panels).toHaveLength(OPERATIONS.panels.length);
+    for (const panel of panels) {
+      const spec = OPERATIONS.panels.find((each) => `monitor-panel-${each.id}` === panel.dataset.testid)!;
+      const source = sourceOf(spec.source);
+      expect([spec.id, named(panel)?.textContent]).toEqual([spec.id, source.name]);
+      expect(named(panel)).toHaveAttribute('title', source.what);
+      expect(named(panel)).toHaveAttribute('data-source', spec.source);
+      // In the header, beside the title.
+      expect(named(panel)?.parentElement).toBe(panel.querySelector('.ops-panel__header'));
+    }
+    expect(named(screen.getByTestId('monitor-panel-cache_hit_ratio'))).toHaveTextContent('PostgreSQL views');
+    expect(named(screen.getByTestId('monitor-panel-top_statements'))).toHaveTextContent('pg_stat_statements');
+    expect(named(screen.getByTestId('monitor-panel-backups'))).toHaveTextContent('Stored history');
+    // A count's age stands after the name, not instead of it.
+    const counted = screen.getByTestId('monitor-panel-projects_by_format');
+    expect(Array.from(counted.querySelectorAll('.ops-panel__source')).map((each) => each.textContent)).toEqual([
+      'Hourly count',
+      'Counted 23 min ago',
+    ]);
+  });
+
+  it('names the source of a panel that has only words', async () => {
+    world.error_rate = { panel: 'error_rate', kind: 'series', status: 'unavailable', detail: 'The metrics database did not answer.' };
+    world.browser_page_load = { ...world.browser_page_load, status: 'no_data', times: [], series: [] };
+    await open();
+    await settle();
+    expect(screen.getByTestId('monitor-panel-error_rate')).toHaveAttribute('data-state', 'unavailable');
+    expect(named(screen.getByTestId('monitor-panel-error_rate'))).toHaveTextContent('App counters');
+    expect(named(screen.getByTestId('monitor-panel-browser_page_load'))).toHaveTextContent('Browser beacon');
+  });
+
+  it('draws the last section as in the design: seven figures, the table of sources, three charts', async () => {
+    await open();
+    await settle();
+    const section = within(screen.getByTestId('monitor-cost'));
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Cost of watching budgets for the metrics database, and this page timing itself',
+    );
+    expect(section.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Where every number comes from',
+      'Metrics database processor, % of one core',
+      'Metrics database memory',
+      'History on disk',
+    ]);
+    const tiles = within(screen.getByTestId('monitor-cost-figures'));
+    expect(tiles.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'Numbers kept over time',
+      'Readings a minute',
+      'History kept for',
+      'History on disk',
+      'Metrics database processor',
+      'Metrics database memory',
+      'This page',
+    ]);
+    const all = OPERATIONS.panels.length + ADOPTION.panels.length;
+    expect(tiles.getByText('1,840')).toBeInTheDocument();
+    expect(tiles.getByText(`for ${all} panels on both dashboards`)).toBeInTheDocument();
+    expect(tiles.getByText('60 days')).toBeInTheDocument();
+    expect(tiles.getByText('410 MB')).toBeInTheDocument();
+    expect(tiles.getByText('budget 2.0 GB')).toBeInTheDocument();
+    expect(tiles.getByText('of one core; budget 2%')).toBeInTheDocument();
+    expect(tiles.getByText('budget 256 MB')).toBeInTheDocument();
+    // The budget is the line of each chart, as the monitor API answered it. As on every chart, a line
+    // the readings are far under is left out, so that they can still be read: the figure has it.
+    expect(within(screen.getByTestId('monitor-panel-metrics_database_memory')).getByText('Budget 256 MB')).toBeInTheDocument();
+    expect(within(screen.getByTestId('monitor-panel-history_on_disk')).queryByText('Budget 2.0 GB')).toBeNull();
+    world.history_on_disk = {
+      ...world.history_on_disk,
+      series: [{ id: 'history', name: 'History', values: world.history_on_disk.times!.map(() => 1900) }],
+    };
+    fireEvent.click(screen.getByRole('button', { name: '24h' }));
+    await settle();
+    expect(within(screen.getByTestId('monitor-panel-history_on_disk')).getByText('Budget 2.0 GB')).toBeInTheDocument();
+    expect(named(screen.getByTestId('monitor-panel-history_on_disk'))).toHaveTextContent('Metrics database');
+  });
+
+  it('counts the panels of each source from the page’s own panels, beside what the monitor API counted', async () => {
+    await open();
+    await settle();
+    const table = within(screen.getByTestId('monitor-panel-number_sources'));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Source',
+      'What it is',
+      'Panels',
+      'Numbers kept',
+      'Read every',
+      'What it adds to the machine',
+    ]);
+    const rows = table.getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(SOURCES.map((source) => source.name));
+    const both = [...OPERATIONS.panels, ...ADOPTION.panels];
+    for (const row of rows) {
+      const source = SOURCES.find((each) => each.id === row.getAttribute('data-source'))!;
+      const cells = within(row).getAllByRole('cell').map((cell) => cell.textContent);
+      expect([source.id, cells[1]]).toEqual([source.id, String(both.filter((panel) => panel.source === source.id).length)]);
+      expect(cells[0]).toBe(source.what);
+      expect(cells[4]).toBe(source.adds);
+    }
+    const cells = (id: string) =>
+      within(rows.find((row) => row.getAttribute('data-source') === id)!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(cells('self').slice(2, 4)).toEqual(['952', '15 s']);
+    expect(cells('counts').slice(2, 4)).toEqual(['58', '60 min']);
+    expect(cells('browser').slice(2, 4)).toEqual(['5', 'each page view']);
+    expect(cells('history').slice(2, 4)).toEqual(['none', 'never']);
+  });
+
+  it('still says what each source is when nothing could be counted', async () => {
+    world.number_sources = { panel: 'number_sources', kind: 'table', status: 'unavailable', detail: 'The metrics database did not answer.' };
+    world.watching_cost = { panel: 'watching_cost', kind: 'table', status: 'unavailable', detail: 'The metrics database did not answer.' };
+    await open();
+    await settle();
+    const table = within(screen.getByTestId('monitor-panel-number_sources'));
+    expect(table.getAllByRole('row')).toHaveLength(SOURCES.length + 1);
+    const containers = within(table.getByRole('rowheader', { name: 'cgroup files' }).closest('tr')!).getAllByRole('cell');
+    expect(containers[2]).toHaveTextContent('No reading');
+    const tiles = within(screen.getByTestId('monitor-cost-figures'));
+    expect(tiles.getAllByText('Unavailable')).toHaveLength(6);
+    // The page still times itself.
+    expect(tiles.getByText(/ of \d+ panels$/)).toBeInTheDocument();
+  });
+
+  it('says how many panels it drew once all of them were in view', async () => {
+    await open();
+    await settle();
+    const tiles = within(screen.getByTestId('monitor-cost-figures'));
+    const onPage = OPERATIONS.panels.length;
+    expect(tiles.getByText(`${onPage} of ${onPage} panels`)).toBeInTheDocument();
+    expect(tiles.getByText(/^drawn in (under )?[\d,.]+ ms, as each came into view$/)).toBeInTheDocument();
+  });
+
+  it('draws only the panels in view, and says how many', async () => {
+    let report: (entries: { target: Element; isIntersecting: boolean }[]) => void = () => undefined;
+    const watched: Element[] = [];
+    (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = class {
+      constructor(callback: typeof report) {
+        report = callback;
+      }
+      observe(node: Element) {
+        watched.push(node);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    await open();
+    await settle();
+    // Free workspaces by projects used has no place before its answer says that there is a limit.
+    const onPage = OPERATIONS.panels.length - 1;
+    const tiles = within(screen.getByTestId('monitor-cost-figures'));
+    expect(tiles.getByText(`0 of ${onPage} panels`)).toBeInTheDocument();
+    expect(tiles.getByText('none drawn yet')).toBeInTheDocument();
+    expect(onPage).toBeGreaterThan(60);
+
+    // The health strip comes into view. It draws from two other panels, which are asked for with it
+    // and are not drawn: they are still out of view.
+    const slot = (name: string) => watched.find((node) => node.getAttribute('data-panel') === name)!;
+    act(() => report([{ target: slot('service_health'), isIntersecting: true }]));
+    await settle();
+    expect(asked().slice(3)).toEqual(['service_health', 'error_rate', 'latency_percentiles']);
+    expect(screen.getByTestId('monitor-panel-service_health')).not.toHaveAttribute('data-state');
+    expect(screen.getByTestId('monitor-panel-error_rate')).toHaveAttribute('data-state', 'loading');
+    expect(screen.getByTestId('monitor-panel-latency_percentiles')).toHaveAttribute('data-state', 'loading');
+    expect(tiles.getByText(`1 of ${onPage} panels`)).toBeInTheDocument();
+    expect(tiles.getByText(/^drawn in (under )?[\d,.]+ ms; the rest wait off screen$/)).toBeInTheDocument();
+
+    // Scrolled on: the next panel is drawn from the answer the page already holds, and the one that
+    // left the screen stays drawn.
+    act(() => report([{ target: slot('service_health'), isIntersecting: false }, { target: slot('error_rate'), isIntersecting: true }]));
+    await settle();
+    expect(screen.getByTestId('monitor-panel-error_rate')).not.toHaveAttribute('data-state');
+    expect(screen.getByTestId('monitor-panel-service_health')).not.toHaveAttribute('data-state');
+    expect(tiles.getByText(`2 of ${onPage} panels`)).toBeInTheDocument();
   });
 });

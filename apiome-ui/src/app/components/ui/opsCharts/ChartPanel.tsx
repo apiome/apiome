@@ -43,7 +43,10 @@ export interface ChartTable {
 export interface ChartPanelProps {
   /** The chart's title. */
   title: string;
-  /** Where the number comes from (`"Postgres views"`), printed small beside the title. */
+  /**
+   * A line on the numbers' state, printed small beside the title (`"Counted 12 min ago"`). The
+   * source itself is named by {@link PanelSourceContext}, and printed before it.
+   */
   source?: string;
   /** A longer note on the source, shown as its tooltip. */
   sourceNote?: string;
@@ -67,6 +70,39 @@ export interface ChartPanelProps {
   className?: string;
   /** `data-testid` of the panel. */
   testId?: string;
+}
+
+/** Where a panel's numbers come from: a short name, and a sentence on what that is. */
+export interface PanelSourceName {
+  /** Names the source in the page's own data (`data-source`). */
+  id: string;
+  /** The name printed in the header (`"PostgreSQL views"`). */
+  name: string;
+  /** What it is, as the name's tooltip. */
+  note?: string;
+}
+
+/**
+ * The source of the panel drawn inside it (OPS-1.22, #8195).
+ *
+ * Whoever places a panel names its source here; every panel's header then prints it
+ * ({@link PanelSource}), whatever draws the panel.
+ */
+export const PanelSourceContext = React.createContext<PanelSourceName | null>(null);
+
+/**
+ * The source's name in a panel's header, or nothing where none was named.
+ *
+ * @returns The name, with what it is as its tooltip.
+ */
+export function PanelSource() {
+  const from = React.useContext(PanelSourceContext);
+  if (!from) return null;
+  return (
+    <span className="ops-panel__source ops-panel__source--named" title={from.note} data-source={from.id}>
+      {from.name}
+    </span>
+  );
 }
 
 /** The grid class for each span. */
@@ -147,6 +183,7 @@ export function ChartPanel({
         <h3 id={headingId} className="ops-panel__title">
           {title}
         </h3>
+        <PanelSource />
         {source ? (
           <span className="ops-panel__source" title={sourceNote}>
             {source}

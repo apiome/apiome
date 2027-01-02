@@ -128,12 +128,13 @@ class MonitorPanelInfo(BaseModel):
     section: str = Field(
         ...,
         description="The dashboard section: `overview`, `traffic`, `product`, `jobs`, `database`, `machines`, "
-        "`safety`, `record`.",
+        "`safety`, `record`, `cost`.",
     )
     unit: str = Field(
         ...,
         description=(
-            "`n`, `ms`, `s`, `pct`, `perSec`, `x` (times), `mbs` (megabytes a second), `gb` (gigabytes), "
+            "`n`, `ms`, `s`, `pct`, `perSec`, `x` (times), `mbs` (megabytes a second), `mb` (megabytes), "
+            "`gb` (gigabytes), "
             "or `level` (0 healthy, 1 slow, 2 failing)."
         ),
     )

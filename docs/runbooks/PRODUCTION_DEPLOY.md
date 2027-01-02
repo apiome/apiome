@@ -680,6 +680,19 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
 - **What it may use.** `APIOME_METRICS_MEMORY_LIMIT` (`512m`) and `APIOME_METRICS_CPUS` (`0.5`). It stops writing when
   less than `APIOME_METRICS_MIN_FREE_DISK` (`5GB`) is free on the disk, which it shares with PostgreSQL; it starts again
   once there is room.
+- **What it is expected to use** (OPS-1.22, #8195). Three budgets, which limit nothing: the Operations page draws
+  each as a line on what the metrics database really uses, in its last section, **Cost of watching**, and says when
+  one is passed. Set them in the root `.env` and start `rest` again; `0` is no budget.
+
+  | Setting | Default | What it is |
+  | --- | --- | --- |
+  | `APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT` | `2` | Percent of one core |
+  | `APIOME_MONITOR_BUDGET_MEMORY_MB` | `256` | MB of memory |
+  | `APIOME_MONITOR_BUDGET_DISK_MB` | `2048` | MB of history on disk |
+
+  Keep the memory budget under `APIOME_METRICS_MEMORY_LIMIT`, and the processor budget under `APIOME_METRICS_CPUS`
+  (`0.5` is 50% of one core): a budget is where you want to hear of it, the limit is where the container is held.
+  What was measured is below, under *What watching costs*.
 - **Not backed up.** The backups hold the database only. Losing the volume loses the graphs before that day, never
   product data. To keep a copy anyway, see VictoriaMetrics's `/snapshot/create`.
 - **Stopped, it costs nothing.** No service waits for it or calls it to serve a user: sign-in, import, export and MCP
@@ -705,6 +718,33 @@ dc exec victoriametrics du -sh /storage
 ```
 
 Multiply the series by 190 KB for a month.
+
+**What watching costs** (OPS-1.22, #8195). The section reads the metrics database's own counters, which it collects
+of itself every 15 seconds: nothing was added to collect them. Measured with VictoriaMetrics 1.159.0 on a development
+machine, holding the test stack's history (1,536 series, 35 days at 15 seconds) and collecting only itself:
+
+| What | Measured | Budget (default) |
+| --- | --- | --- |
+| Numbers it keeps of itself | 1,160 | none |
+| Readings written a minute | 4,400 | none |
+| Processor, settled | 0.54% of one core | 2% |
+| Processor, while 35 days of history were written in 39 seconds | 113% of one core | 2% |
+| Memory, settled | 139 MB | 256 MB |
+| Memory, at its peak while that history was written | 669 MB | 256 MB |
+| History on disk: 1,536 series, 35 days | 58 MB | 2,048 MB |
+
+The history of that stack is generated, and packs smaller than real readings: for the disk, count with the 190 KB a
+series a month of the table above, not with this row. At 10,000 series the default retention takes 3.8 GB, which is
+over the default budget of 2 GB: raise `APIOME_MONITOR_BUDGET_DISK_MB` to what the disk can give, or keep less. These
+are not production's figures. Read your own from the page after a day of running, and write them here.
+
+What each other source adds to the machine is in the table of the section itself, and was not measured apart: the
+services keep their counters in memory; PostgreSQL's views are read by one session every 30 seconds;
+`pg_stat_statements` makes PostgreSQL time every statement, the one cost that every request pays.
+
+The page also times itself: under **This page** it says how many of its panels the browser drew and how long that
+took. Measured in Chromium against the same history: 11 of 66 panels at opening, drawn in 66 ms, in four requests;
+20 of 66 after a jump to the last section, 94 ms in all. A panel off screen is neither asked for nor drawn.
 
 **Check it.** The seven services, the metrics database itself and five collections of §4.10's second half (`postgres`,
 `cadvisor`, `node`, `caddy`, `certificates`) are listed, with `up` 1 for each that answers, and the last error for each

@@ -688,6 +688,62 @@ function productAnswers(): PanelAnswer[] {
 }
 
 /**
+ * Cost of watching (#8195): the metrics database under each of its budgets, and 1,840 numbers kept,
+ * most of them its own.
+ */
+function costAnswers(): PanelAnswer[] {
+  const budget = (value: number) => ({ limit: { value, label: 'Budget' } });
+  const sources: [id: string, numbers: number, every: number | null][] = [
+    ['services', 412, 15],
+    ['postgres', 96, 30],
+    ['statements', 40, 30],
+    ['containers', 208, 15],
+    ['machine', 18, 15],
+    ['proxy', 21, 15],
+    ['probe', 30, 60],
+    ['counts', 58, 3600],
+    ['browser', 5, null],
+    ['self', 952, 15],
+  ];
+  return [
+    {
+      ...head('watching_cost', 'table'),
+      columns: [],
+      rows: [
+        { id: 'numbers_kept', unit: 'n', cells: { figure: 'Numbers kept over time', value: 1840 } },
+        { id: 'readings_per_minute', unit: 'n', cells: { figure: 'Readings a minute', value: 7204.6 } },
+        { id: 'history_kept_days', unit: 'n', cells: { figure: 'History kept for', value: 60 } },
+        { id: 'history_on_disk', unit: 'mb', cells: { figure: 'History on disk', value: 410.2, budget: 2048 } },
+        {
+          id: 'metrics_database_processor',
+          unit: 'pct',
+          cells: { figure: 'Metrics database processor', value: 0.62, budget: 2 },
+        },
+        { id: 'metrics_database_memory', unit: 'mb', cells: { figure: 'Metrics database memory', value: 141.3, budget: 256 } },
+      ],
+    },
+    {
+      ...head('number_sources', 'table'),
+      columns: [],
+      rows: sources.map(([id, numbers, every]) => ({ id, cells: { source: id, numbers, every } })),
+    },
+    series(
+      'metrics_database_processor',
+      'pct',
+      [['metrics_database', 'Metrics database', ANSWER_TIMES.map((_, i) => 0.5 + 0.2 * heat(i))]],
+      budget(2),
+    ),
+    series(
+      'metrics_database_memory',
+      'mb',
+      [['metrics_database', 'Metrics database', ANSWER_TIMES.map((_, i) => 138 + (i % 7))]],
+      budget(256),
+    ),
+    series('history_on_disk', 'mb', [['history', 'History', ANSWER_TIMES.map((_, i) => 406 + i * 0.07)]], budget(2048)),
+  ];
+}
+
+/**
  * Every panel the page asks for, answered.
  *
  * @param drawn How the slow stretch is drawn (default `square`).
@@ -826,6 +882,7 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
     ...databaseAnswers(),
     ...machinesAnswers(),
     ...safetyAnswers(),
+    ...costAnswers(),
   ];
   return Object.fromEntries(answers.map((answer) => [answer.panel, answer]));
 }

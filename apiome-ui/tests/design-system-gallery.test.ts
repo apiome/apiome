@@ -65,6 +65,8 @@ const GALLERY_EXEMPT: Readonly<Record<string, string>> = {
   ChartFrame: 'The accessible frame every MCP chart draws; see the MCP charts specimens.',
   ChartPanel: 'The panel every operations chart draws itself in; see /design-system/ops-charts.',
   ChartDataTable: 'The table behind every operations chart’s Data button; see /design-system/ops-charts.',
+  PanelSource: 'The name of its source that ChartPanel draws in its header, once a dashboard gives one.',
+  PanelSourceContext: 'A context, not a component: how a dashboard gives a panel the name of its source.',
   TimePlot: 'The pointable, focusable plot every operations time chart draws; see /design-system/ops-charts.',
   CursorLine: 'The shared cursor line TimePlot draws on every operations time chart.',
   ValueAxis: 'The value axis TimeChart and ForecastChart draw; see /design-system/ops-charts.',
