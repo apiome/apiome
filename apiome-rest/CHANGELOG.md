@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1005.0] - 2027-01-01
+
+### Added
+- **Product-use counts, once an hour** (OPS-1.16, #8189). OpenAPI 1.817.0. Needs migration V525.
+  - Scheduled job `product_use` on the worker: projects by format, active workspaces, quality scores, first and
+    second imports, sign-up steps, free workspaces by projects used. Counts only, read as the read-only role
+    `apiome_product_use`, written to the metrics database.
+  - A number that covers fewer than `APIOME_PRODUCT_USE_MIN_GROUP` (10) workspaces is not written, only that there
+    were too few. The workspaces in `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES` (`apiome`) are in no count.
+  - A failed run leaves the last good count, marked as old.
+  - Panels `product_figures`, `projects_by_format`, `active_workspaces`, `quality_scores`, `versions_imported`,
+    `sign_up_steps` and `free_plan_use`; answers may hold `counted_at`, `old`, `latest` and `too_few`.
+
 ## [1.1004.0] - 2027-01-01
 
 ### Added

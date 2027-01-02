@@ -105,6 +105,8 @@ sign-up limits. The monitor site's — `MONITOR_PASSWORD` and `MONITOR_SESSION_S
 [The monitor API](#the-monitor-api). The outside probe's, `APIOME_PROBE_TOKEN` and
 `APIOME_PROBE_SLOW_SECONDS`, are under [The outside probe](#the-outside-probe). How many page views
 report their timings, `APIOME_BROWSER_TIMINGS_SAMPLE_RATE`, is under [Browser timings](#browser-timings).
+Which workspaces the product-use counts leave out, `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES`, is under
+[Product use](#product-use).
 
 ### Database connections
 
@@ -1895,6 +1897,61 @@ Firefox and Safari report what they can measure; an older one may leave a timing
 
 What it adds: about 80 series on each REST replica, and up to 4 for each page template that has reported.
 
+### Product use
+
+Once an hour the worker counts what people do with Apiome and writes the numbers to the metrics history. **They are
+counts only.** No name of a workspace, project or person is read, and no page a user opens waits for it. The scheduled
+job is [`product_use`](./background-jobs.mdx).
+
+| Count | Exactly what it counts |
+| --- | --- |
+| **Projects by format** | Projects and API Library items that are not deleted, one each. The format is that of the project's newest version that has one, without its version number: `openapi-3.1` and `swagger-2.0` are both OpenAPI. *No source format* is a project that was made in Apiome. *Other* holds the formats too few workspaces use |
+| **Projects, versions** | The same projects, and their versions that are not deleted |
+| **Workspaces** | Workspaces that are not deleted or turned off: all, and by plan (free, paid, sponsor) |
+| **Workspaces that did something** | Workspaces where, in the last hour, day or 7 days, somebody made or imported a version, changed a version's state, scored, exported or ran a contract check, or an API key or MCP key was used, or the mock was asked. **Signing in and looking at a page do not count**: Apiome does not record them for each workspace. An automatic import counts, as it makes a version. The mock counts its requests by UTC day, so they count from midnight |
+| **Quality score, median and lowest tenth** | One score for each project: that of its newest version with a score. Half the projects are under the median, and a tenth are under the lowest tenth. A project without a score is in neither |
+| **First and second versions imported** | Versions imported in the last 7 days that were the first, and the second, ever imported into their project. A version made by hand in Apiome is no import |
+| **Sign-up steps** | The accounts made in the last 30 days, and how many of them took each step **and every step before it**: signed up, imported a first spec, saw its quality score, imported a second version into the same project, connected an agent over MCP (a key they made was used). Each step counts the person who did it, not the workspace |
+| **Free workspaces by projects used** | Workspaces on a Free licence by how many projects they have, library items not counted. One over the limit counts as at the limit. Counted only where the Free plan has a project limit |
+
+**"Saw its quality score" means that an imported version got a score.** Apiome does not record who opened the page.
+
+**What is left out of every count:**
+
+- The workspaces listed in `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES`: list your own, your tests and your examples. People
+  who belong to those only are no sign-ups. How many workspaces were left out is a count of its own.
+- The Pet Store sample each new workspace gets.
+
+**A number too small to share is not shown.** One that covers fewer than `APIOME_PRODUCT_USE_MIN_GROUP` workspaces
+(people, for the sign-up steps) is not stored. The dashboard says *too few to say* instead. Zero is shown: it is about
+nobody. A larger number is held back too when a small one could be worked out from it:
+
+- **Plans, and numbers of projects used:** the next smallest go with the small ones until those held back cover enough
+  workspaces together. When the count of the Free plan is held back, so is every number of projects used.
+- **Sign-up steps:** a step is held back when fewer people than the minimum stopped between it and the last step shown.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES` | `apiome` | Workspaces to leave out, by slug, with commas between them. `apiome` is the one the first migration creates |
+| `APIOME_PRODUCT_USE_MIN_GROUP` | `10` | The fewest workspaces a shown number may cover. `1` shows every number: only where nobody shares the installation |
+
+Both are read by the worker. Restart it after a change.
+
+**When a run fails,** the last good count stays and is marked as old. Nothing becomes zero. A count is also old when
+the next one is half an hour late: the worker, the scheduler or PostgreSQL is down. The job's error is on the
+[Jobs page](./background-jobs.mdx). When it says *permission denied to set role "apiome_product_use"*, run this as the
+database's administrator, with the role in the worker's `DATABASE_URL`:
+
+```sql
+GRANT apiome_product_use TO <role>;
+```
+
+The job reads PostgreSQL as that role, which migration V525 creates. It cannot sign in, writes nothing, and may read only
+the columns the counts need. Each count is one statement with a limit of 10 seconds. On a database of 200,000 versions
+with 600,000 stored scores the slowest took about half a second.
+
+**It needs** `APIOME_METRICS_URL` on the worker; without it the job does nothing. The counts add about 50 series.
+
 ### How much disk it takes
 
 Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
@@ -1985,6 +2042,7 @@ The monitor site and this API answer from the metrics database alone. What works
 | Panels from the services, the containers, the disks and the proxy | Carry on |
 | Panels from PostgreSQL and the job queue | Stop at the last reading: `null` after it, and `stopped_at` says when it was |
 | The timeline, the track record and the incidents | `unavailable` |
+| The [product-use](#product-use) counts | The last good count stays, marked `old` |
 | The alert rules | Worked out from the metrics database, for the last 24 hours of the range |
 | The app, the REST API, MCP, imports, exports, the admin console | Do not work until PostgreSQL answers |
 
@@ -2024,6 +2082,13 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `slowest_routes` | table | The ten REST routes with the highest p99 in the range, with requests, p50, p95, the share of `5xx` and the mean number of SQL statements a request sends. Each row has a `trend`: its p99 at up to 24 times across the range, `null` where it was not called |
 | `imports_by_outcome` | series | Imports in the hour before each time: imported, imported with warnings, failed |
 | `mcp_questions` | series | Questions answered over MCP per minute, by tool |
+| `product_figures` | table | [Product use](#product-use) in numbers, by the last good count: workspaces (`note`: how many are on a paid plan), projects, versions, the median quality score, and the workspaces left out. And the MCP sessions open now |
+| `projects_by_format` | series | Projects by format, as a stack: the seven with the most, and the rest as `Other` |
+| `active_workspaces` | series | Workspaces that did something in the hour, the day and the 7 days before each count |
+| `quality_scores` | series | The median and the lowest-tenth quality score across all projects |
+| `versions_imported` | series | First and second versions imported in the 7 days before each count |
+| `sign_up_steps` | table | The accounts of the last 30 days, by the steps they took. One row a step, in order |
+| `free_plan_use` | table | Free workspaces by projects used, one row for each number up to the limit. `ok` without rows, and without `limit`, when the Free plan has no project limit: then there is nothing to draw |
 | `jobs_waiting` | series | Jobs due and waiting, by kind |
 | `jobs_oldest_waiting` | series | How long the oldest due job has waited, by kind. The limit is `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` |
 | `worker_slots_in_use` | series | Share of each pool's slots running a job, in percent, of the workers that answer. `null` as soon as none does |
@@ -2072,7 +2137,12 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the container panels return every container. The dashboard does not draw
-`imports_by_outcome` and `mcp_questions` yet: the API answers them.
+`imports_by_outcome`, `mcp_questions` and the seven [product-use](#product-use) panels yet: the API answers them.
+
+The seven product-use panels are counted once an hour. Each answer has `counted_at` (epoch milliseconds) and `old`:
+`true` when a run failed since, or the next one is overdue. Each of their series has `latest`, its number at the last
+good count, whatever range is asked for. `too_few: true` on a series or a row says that the number covers too few
+workspaces to be shown. In a line, a time shows the last count of the 2 hours before it, and `null` when there was none.
 
 The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:
 without it they are `unavailable`. `alerts_firing` works without it, for the last 24 hours of the range.

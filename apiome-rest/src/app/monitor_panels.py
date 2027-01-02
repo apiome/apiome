@@ -58,6 +58,8 @@ from .monitor_metrics import MetricsStore, MetricsUnavailableError, Sample, Seri
 from .ops_rules import MINUTE, NOT_READ, RULES, Period, advance, evaluate_rules, levels, rule_name
 from .probe_readings import ADDRESSES as PROBE_ADDRESSES
 from .probe_readings import STEPS as PROBE_STEPS
+from .product_use import ACTIVE_WITHIN, FORMAT_NONE, FORMAT_OTHER, IMPORT_ORDER, SIGN_UP_STEPS
+from .product_use import INTERVAL_SECONDS as COUNT_INTERVAL_SECONDS
 
 __all__ = [
     "MAX_POINTS",
@@ -162,6 +164,11 @@ class TimeWindow:
     def quarter_window(self) -> int:
         """The window of a percentile of few readings: 15 minutes, and never less than the step."""
         return max(self.step, 900)
+
+    @property
+    def count_window(self) -> int:
+        """The window of a number counted once an hour: two of its runs, and never less than the step."""
+        return max(self.step, 2 * COUNT_INTERVAL_SECONDS)
 
     def times_ms(self) -> List[int]:
         """The grid's times, in epoch milliseconds."""
@@ -391,11 +398,13 @@ class PanelContext:
     @staticmethod
     def _render(expr: str, window: TimeWindow) -> str:
         """Put the window into a query: ``$window`` for a rate, ``$hour`` for a count per hour,
-        ``$quarter`` for a percentile of few readings and ``$range`` for the whole range."""
+        ``$quarter`` for a percentile of few readings, ``$count`` for a number counted once an hour and
+        ``$range`` for the whole range."""
         return (
             expr.replace("$window", f"{window.rate_window}s")
             .replace("$hour", f"{window.hour_window}s")
             .replace("$quarter", f"{window.quarter_window}s")
+            .replace("$count", f"{window.count_window}s")
             .replace("$range", f"{window.span}s")
         )
 
@@ -425,6 +434,15 @@ class PanelContext:
             ("latest", expr),
             STATE_CACHE_SECONDS,
             lambda: self.store.query(expr, int(time.time()), fresh=True),
+            self.store.timeout_seconds + 1,
+        )
+
+    def written_at(self, expr: str, moment: int) -> List[Sample]:
+        """``expr`` once, at ``moment`` (epoch seconds), when what it reads was written."""
+        return self.cache.get(
+            ("written", expr, moment),
+            cache_seconds(COUNT_INTERVAL_SECONDS),
+            lambda: self.store.query(expr, moment, fresh=True),
             self.store.timeout_seconds + 1,
         )
 
@@ -696,6 +714,26 @@ Q_BROWSER_PAGE_LOAD = (
 Q_BROWSER_CLICK_DELAY = (
     "1000 * histogram_quantile(0.75, sum by (app, le) (rate(apiome_browser_click_delay_seconds_bucket[$quarter])))"
 )
+
+#: What the hourly job counted (OPS-1.16, #8189), by the last count in ``$count``: a time shows the count that
+#: was good then, and one missed run is no gap. The job writes each run's numbers at one moment.
+Q_USE_PROJECTS = "max by (format) (last_over_time(apiome_product_use_projects[$count]))"
+Q_USE_ACTIVE = "max by (within) (last_over_time(apiome_product_use_workspaces_active[$count]))"
+Q_USE_QUALITY = "max by (part) (last_over_time(apiome_product_use_quality_score[$count]))"
+Q_USE_IMPORTED = "max by (order) (last_over_time(apiome_product_use_versions_imported[$count]))"
+#: When the job last counted, and when it last failed to, in epoch seconds.
+Q_USE_COUNTED_AT = "max(tlast_over_time(apiome_product_use_counted[30d]))"
+Q_USE_FAILED_AT = "max(tlast_over_time(apiome_product_use_failed[30d]))"
+#: The numbers of one run, asked for at the moment it wrote them: a second, so that no run before it is read.
+Q_USE_LAST_TOO_FEW = "max by (count, of) (last_over_time(apiome_product_use_too_few[1s]))"
+Q_USE_LAST_SIGN_UPS = "max by (step) (last_over_time(apiome_product_use_sign_ups[1s]))"
+Q_USE_LAST_FREE = "max by (projects) (last_over_time(apiome_product_use_free_workspaces[1s]))"
+Q_USE_LAST_FREE_LIMIT = "max(last_over_time(apiome_product_use_free_project_limit[1s]))"
+Q_USE_LAST_WORKSPACES = "max by (plan) (last_over_time(apiome_product_use_workspaces[1s]))"
+Q_USE_LAST_PROJECT_COUNT = "max(last_over_time(apiome_product_use_all_projects[1s]))"
+Q_USE_LAST_VERSION_COUNT = "max(last_over_time(apiome_product_use_all_versions[1s]))"
+Q_USE_LAST_LEFT_OUT = "max(last_over_time(apiome_product_use_workspaces_left_out[1s]))"
+Q_USE_AGENTS = "sum(last_over_time(apiome_mcp_sessions_open[1m]))"
 
 #: Whether PostgreSQL answers, as the two that read it on a schedule last found it: the scheduler
 #: (``apiome_job_queue_read_ok``) and PostgreSQL's collector (``pg_up``). 1 when one of them reached it. A
@@ -1236,6 +1274,201 @@ def _build_series(ctx: PanelContext, panel: Panel, window: TimeWindow, compare: 
         if readings:
             data["limit"] = {"value": _tidy(readings[-1]), "label": label}
     return data, any(value is not None for _, _, values in lines for value in values)
+
+
+# ----- product use: what the hourly job counted ------------------------------------------------
+
+#: A count older than this is old: a run and half of the next one's time.
+COUNT_OLD_AFTER_SECONDS = COUNT_INTERVAL_SECONDS * 3 // 2
+
+#: How a family is called on the dashboard, where the adapter's own label holds two names.
+_FORMAT_NAMES: Mapping[str, str] = {
+    "openapi": "OpenAPI",
+    "protobuf": "Protobuf",
+    FORMAT_NONE: "No source format",
+    FORMAT_OTHER: "Other",
+}
+
+#: The most free-plan rows a panel fills in; with a higher limit it lists only the numbers in use.
+MAX_FREE_PROJECT_ROWS = 20
+
+
+def _format_name(family: str) -> str:
+    """A format family's name on the dashboard."""
+    from .browse_facets import format_label
+
+    return _FORMAT_NAMES.get(family) or format_label(family)
+
+
+@dataclass(frozen=True)
+class _LastCount:
+    """The last run that counted: when, whether it is old, and what it said only that it was too few of."""
+
+    at: int
+    old: bool
+    too_few: frozenset
+
+    def head(self) -> Dict[str, Any]:
+        """What each product-use answer says about its count."""
+        return {"counted_at": self.at * 1000, "old": self.old}
+
+
+def _last_count(ctx: PanelContext) -> Optional[_LastCount]:
+    """The last good count, whatever range is on screen; ``None`` when there is none in 30 days.
+
+    It is old when a run has failed since, or when the next one is overdue: the worker, the scheduler or
+    PostgreSQL is down.
+    """
+    counted = ctx.latest(Q_USE_COUNTED_AT)
+    if not counted:
+        return None
+    at = int(counted[0].value)
+    failed = ctx.latest(Q_USE_FAILED_AT)
+    old = bool(failed and failed[0].value > at) or time.time() - at > COUNT_OLD_AFTER_SECONDS
+    held = ctx.written_at(Q_USE_LAST_TOO_FEW, at)
+    return _LastCount(at, old, frozenset((s.labels.get("count", ""), s.labels.get("of", "")) for s in held))
+
+
+def _last_numbers(ctx: PanelContext, last: _LastCount, expr: str, label: str = "") -> Dict[str, float]:
+    """The numbers ``expr`` had at the last good count, by the value of ``label``."""
+    return {s.labels.get(label, ""): s.value for s in ctx.written_at(expr, last.at)}
+
+
+def _build_counted_series(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """A ``series`` panel of hourly counts: its lines, and the last good count of each.
+
+    Each series has ``latest``, whatever range is asked for; ``too_few`` instead when the last run said
+    only that. So a run that failed leaves the number there, with ``counted_at`` and ``old``, and never a
+    zero. A format that is too few to tell has no series of its own: it is in ``Other``.
+    """
+    (query,) = panel.queries
+    data, has_data = _build_series(ctx, panel, window, compare)
+    last = _last_count(ctx)
+    if last is None:
+        return data, has_data
+    metric = re.search(r"apiome_product_use_(\w+)\[", query.expr)
+    numbers = _last_numbers(ctx, last, query.expr.replace("$count", "1s"), query.by or "")
+    shown = {entry["id"] for entry in data["series"]}
+    if query.expr == Q_USE_PROJECTS and FORMAT_OTHER in shown:
+        # Formats past the most a stack draws are in `Other`, here as in the lines.
+        numbers[FORMAT_OTHER] = sum(number for key, number in numbers.items() if key not in shown - {FORMAT_OTHER})
+    for entry in data["series"]:
+        if metric and (metric.group(1), entry["id"]) in last.too_few:
+            entry["too_few"] = True
+        else:
+            entry["latest"] = _tidy(numbers.get(entry["id"]))
+    return {**data, **last.head()}, True
+
+
+def _format_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """Projects by format: the seven with the most, and every other together as ``Other``.
+
+    They are ranked by the last good count, so a format keeps its place whatever range is drawn.
+    A format a run did not tell is a gap there, never a zero: too few may use it now, and it is in ``Other``.
+    """
+    (query,) = panel.queries
+    found = _by_label(ctx.range(query.expr, window), window, "format")
+    last = _last_count(ctx)
+    now = _last_numbers(ctx, last, query.expr.replace("$count", "1s"), "format") if last else {}
+    empty: Values = [None] * window.count
+    families = (set(found) | set(now)) - {FORMAT_OTHER}
+    ranked = sorted(
+        families, key=lambda key: (-now.get(key, 0.0), -max(_finite(found.get(key, empty)), default=0.0), key)
+    )
+    told, rest = ranked[: MAX_DYNAMIC_SERIES - 1], ranked[MAX_DYNAMIC_SERIES - 1 :]
+    lines = [(key, _format_name(key), found.get(key, empty)) for key in told]
+    other = found.get(FORMAT_OTHER, empty)
+    for key in rest:
+        other = _add(other, found.get(key, empty))
+    held = last is not None and ("projects", FORMAT_OTHER) in last.too_few
+    if rest or held or FORMAT_OTHER in now or _finite(other):
+        lines.append((FORMAT_OTHER, _format_name(FORMAT_OTHER), other))
+    return lines
+
+
+def _count_row(key: str, cells: Dict[str, Any], field_name: str, value: Optional[float], held: bool) -> Dict[str, Any]:
+    """A row with one counted number; marked when it covers too few to be told."""
+    row: Dict[str, Any] = {"id": key, "cells": {**cells, field_name: None if held else _tidy(value)}}
+    if held:
+        row["too_few"] = True
+    return row
+
+
+def _build_sign_up_steps(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The accounts of the 30 days before the last good count, by how far each came."""
+    last = _last_count(ctx)
+    if last is None:
+        return {"columns": _columns(panel, compare), "rows": []}, False
+    people = _last_numbers(ctx, last, Q_USE_LAST_SIGN_UPS, "step")
+    rows = [
+        _count_row(step, {"step": name}, "people", people.get(step), ("sign_ups", step) in last.too_few)
+        for step, name in SIGN_UP_STEPS
+    ]
+    return {"columns": _columns(panel, compare), "rows": rows, **last.head()}, True
+
+
+def _build_free_plan_use(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """Free workspaces by projects used. Without a project limit, no rows and no ``limit``: not to be drawn."""
+    last = _last_count(ctx)
+    if last is None:
+        return {"columns": _columns(panel, compare), "rows": []}, False
+    data: Dict[str, Any] = {"columns": _columns(panel, compare), "rows": [], **last.head()}
+    found = ctx.written_at(Q_USE_LAST_FREE_LIMIT, last.at)
+    limit = int(found[0].value) if found else 0
+    if limit <= 0:
+        return data, True
+    workspaces = _last_numbers(ctx, last, Q_USE_LAST_FREE, "projects")
+    held = {of for metric, of in last.too_few if metric == "free_workspaces"}
+    filled = range(limit + 1) if limit <= MAX_FREE_PROJECT_ROWS else map(int, set(workspaces) | held | {str(limit)})
+    for used in sorted(filled):
+        name = f"{used} of {limit}{', the limit' if used == limit else ''}"
+        row = _count_row(
+            str(used), {"used": name}, "workspaces", workspaces.get(str(used), 0.0), str(used) in held
+        )
+        data["rows"].append(row)
+    data["limit"] = {"value": limit, "label": "Free plan"}
+    return data, True
+
+
+def _build_product_figures(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The five figures above the product-use charts, by the last good count; agents connected, by now."""
+    last = _last_count(ctx)
+    rows: List[Dict[str, Any]] = []
+
+    def add(key: str, name: str, value: Optional[float], held: bool = False, note: Optional[str] = None) -> None:
+        rows.append(_count_row(key, {"figure": name, "note": note}, "value", value, held))
+
+    if last is not None:
+        plans = _last_numbers(ctx, last, Q_USE_LAST_WORKSPACES, "plan")
+        paid = plans.get("paid")
+        add(
+            "workspaces",
+            "Workspaces",
+            plans.get("all"),
+            ("workspaces", "all") in last.too_few,
+            None if paid is None else f"{paid:,.0f} on a paid plan",
+        )
+        for key, name, metric, expr in (
+            ("projects", "Projects in the library", "all_projects", Q_USE_LAST_PROJECT_COUNT),
+            ("versions", "Versions on record", "all_versions", Q_USE_LAST_VERSION_COUNT),
+        ):
+            add(key, name, _last_numbers(ctx, last, expr).get(""), (metric, "") in last.too_few)
+        scores = _last_numbers(ctx, last, Q_USE_QUALITY.replace("$count", "1s"), "part")
+        add("quality_score", "Median quality score", scores.get("median"), ("quality_score", "median") in last.too_few)
+        left_out = _last_numbers(ctx, last, Q_USE_LAST_LEFT_OUT).get("")
+        add("left_out", "Workspaces left out", left_out, note="the owner's own, in no count")
+    agents = ctx.latest(Q_USE_AGENTS)
+    if agents:
+        add("agents", "Agents connected now", agents[0].value, note="over MCP")
+    return {"columns": _columns(panel, compare), "rows": rows, **(last.head() if last else {})}, bool(rows)
 
 
 # ----- heatmap ------------------------------------------------------------------------------
@@ -2043,6 +2276,68 @@ _PANELS: Tuple[Panel, ...] = (
         chart="stack",
         zero_where_read=True,
         queries=(SeriesQuery("60 * sum by (tool) (rate(apiome_mcp_questions_total[$window]))", by="tool"),),
+    ),
+    # Counted once an hour (OPS-1.16, #8189)
+    Panel(
+        id="product_figures",
+        kind="table",
+        title="Product use, in numbers",
+        section="product",
+        build=_build_product_figures,
+        columns=(("figure", "Figure", "text"), ("value", "Now", "n"), ("note", "Note", "text")),
+    ),
+    Panel(
+        id="projects_by_format",
+        kind="series",
+        title="Projects in the library, by format",
+        section="product",
+        chart="stack",
+        queries=(SeriesQuery(Q_USE_PROJECTS, by="format"),),
+        lines=_format_lines,
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="active_workspaces",
+        kind="series",
+        title="Workspaces that did something",
+        section="product",
+        legend=tuple((key, name) for key, name, _ in ACTIVE_WITHIN),
+        queries=(SeriesQuery(Q_USE_ACTIVE, by="within"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="quality_scores",
+        kind="series",
+        title="Quality score across all projects",
+        section="product",
+        legend=(("median", "Median"), ("lowest_tenth", "Lowest tenth")),
+        queries=(SeriesQuery(Q_USE_QUALITY, by="part"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="versions_imported",
+        kind="series",
+        title="First and second versions imported, last 7 days",
+        section="product",
+        legend=IMPORT_ORDER,
+        queries=(SeriesQuery(Q_USE_IMPORTED, by="order"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="sign_up_steps",
+        kind="table",
+        title="From sign-up to first value, last 30 days",
+        section="product",
+        build=_build_sign_up_steps,
+        columns=(("step", "Step", "text"), ("people", "People", "n")),
+    ),
+    Panel(
+        id="free_plan_use",
+        kind="table",
+        title="Free workspaces, by projects used",
+        section="product",
+        build=_build_free_plan_use,
+        columns=(("used", "Projects used", "text"), ("workspaces", "Workspaces", "n")),
     ),
     # Jobs: worker, scheduler and queue
     Panel(

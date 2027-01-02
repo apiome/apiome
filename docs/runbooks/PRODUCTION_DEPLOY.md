@@ -648,6 +648,15 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
   `REST_API_BASE_URL` on a separately hosted apiome-ui, `APIOME_REST_INTERNAL_BASE_URL` on Browse when it runs on its
   own. Set `APIOME_BROWSER_TIMINGS_SAMPLE_RATE` (default `0.1`, `0` is off) in the environment of each. What is sent and
   what is not: `operating-apiome.mdx`, *Browser timings*.
+- **What people do with Apiome** (OPS-1.16, #8189). Once an hour the worker counts projects, workspaces, quality scores
+  and sign-up steps in PostgreSQL, as the role `apiome_product_use`, which migration V525 creates: it cannot sign in, has
+  no password, and may read only the columns the counts need. List your own, test and example workspaces in
+  `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES` (slugs, with commas; default `apiome`): they are in no count. A number that
+  covers fewer than `APIOME_PRODUCT_USE_MIN_GROUP` workspaces (default `10`) is reported as too few to say. When
+  `migrate` warns that *the worker cannot read the product-use counts*, or `DATABASE_URL` of the worker names another
+  role than the one that migrates, run as the database's administrator:
+  `GRANT apiome_product_use TO <the role in the worker's DATABASE_URL>;`. Until then the job `product_use` fails each
+  hour; nothing else changes. What each count is: `operating-apiome.mdx`, *Product use*.
 - **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
 - **Who reads it.** REST, for the monitor site only (OPS-1.6, #8177): `APIOME_METRICS_URL` in `docker-compose.prod.yml`
   names it, and `/v1/monitor` answers the dashboard's named panels from it for a monitor session (§3.5). The browser

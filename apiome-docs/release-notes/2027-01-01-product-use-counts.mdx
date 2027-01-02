@@ -1,0 +1,47 @@
+---
+slug: product-use-counts
+title: "Apiome 1.1: what people do with Apiome, counted once an hour"
+description: "Projects by format, active workspaces, quality scores, imports and sign-up steps, for the operator. Counts only, never a name, and never a number small enough to point at one workspace."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** Whether Apiome is up says nothing about whether it is used. Once an hour the worker now
+counts what people do with it, and keeps the numbers in the metrics history. (#8189)
+
+{/* truncate */}
+
+### For operators
+
+- **Seven counts:** projects by format; workspaces that did something in the last hour, day and 7 days; the median and
+  the lowest-tenth quality score; first and second versions imported; workspaces by plan; how far the sign-ups of the
+  last 30 days came; and free workspaces by projects used, where the Free plan has a limit.
+- **Counts only, never a name.** A number that covers fewer than 10 workspaces is reported as *too few to say*, and
+  cannot be worked out from the numbers beside it. `APIOME_PRODUCT_USE_MIN_GROUP` changes the 10.
+- **Your own workspaces are left out** of every count once you list them in `APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES`. How
+  many were left out is shown.
+- **Never a false zero.** When a run fails, the last good count stays and is marked as old.
+- **Off every page's path.** The worker reads PostgreSQL once an hour, as a role that can read only the columns it needs
+  and write nothing. On 200,000 versions the slowest count took about half a second.
+- What each number counts, exactly: [Operating Apiome](/admin/operating-apiome#product-use).
+
+The Operations dashboard does not draw these yet. The monitor API answers them.
+
+### Upgrade
+
+Migration V525 creates the role `apiome_product_use`. Run it before the new REST starts. List your own workspaces in
+`APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES` (slugs, with commas) for the worker. When the worker signs in to PostgreSQL as
+another role than the one that migrates, grant it the new one:
+`GRANT apiome_product_use TO <role>;` (the production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10). A restore
+on a new server needs the role too: `docs/runbooks/BACKUP_AND_DR.md`.
+
+### For people building on the API
+
+OpenAPI 1.817.0, apiome-rest 1.1005.0, apiome-db 0.350.0. New panels in the
+[monitor API](/admin/operating-apiome#the-panels): `product_figures`, `projects_by_format`, `active_workspaces`,
+`quality_scores`, `versions_imported`, `sign_up_steps` and `free_plan_use`. A panel's answer may hold `counted_at` and
+`old`, a series `latest` and `too_few`, and a row `too_few`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` has 35 days of seeded counts, and the stack's own numbers about a minute after the
+start ([Test a change](/admin/test-a-change#product-use-counts)).

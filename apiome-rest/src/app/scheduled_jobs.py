@@ -393,6 +393,13 @@ def _alert_rules(db: Any) -> Any:
     return process_alert_rules(db)
 
 
+def _product_use(db: Any) -> Any:
+    """Count what people do with Apiome and write the counts to the metrics database (OPS-1.16, #8189)."""
+    from .product_use import process_product_use
+
+    return process_product_use(db)
+
+
 # ── Retention (#7787) ────────────────────────────────────────────────────────────────────────────
 
 #: Most batches one run of the job-table retention takes (each up to the batch size).
@@ -749,6 +756,15 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         _alert_rules,
         _fixed(60),
         "Work out the alert rules from the metrics history; record incidents",
+    ),
+    ScheduledJob(
+        "product_use",
+        "sweep.product_use",
+        _product_use,
+        _fixed(3600),
+        "Count projects, active workspaces, quality scores and sign-up steps for the dashboard",
+        # A new installation has its first counts soon, not after an hour.
+        first_delay=_fixed(60),
     ),
     ScheduledJob(
         "retention_jobs",
