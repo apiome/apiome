@@ -374,12 +374,32 @@ _COLLECTED = {
 _REPORTED = {"apiome_outside_probe_level", "apiome_outside_probe_step_seconds"}
 #: What REST counts of the browsers' reports (#8188).
 _BROWSER = {"apiome_browser_page_load_seconds_bucket", "apiome_browser_click_delay_seconds_bucket"}
+#: What the hourly job writes (#8189).
+_COUNTED = {
+    f"apiome_product_use_{name}"
+    for name in (
+        "counted",
+        "failed",
+        "too_few",
+        "workspaces_left_out",
+        "workspaces",
+        "free_project_limit",
+        "free_workspaces",
+        "workspaces_active",
+        "projects",
+        "all_projects",
+        "all_versions",
+        "quality_score",
+        "versions_imported",
+        "sign_ups",
+    )
+}
 
 
 def test_every_query_reads_only_metrics_the_services_publish():
     for expr in _held_queries():
         names = set(re.findall(r"\b[a-z][a-z0-9_]*(?=[\[{])", expr))
-        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED | _BROWSER, expr
+        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED | _BROWSER | _COUNTED, expr
         # A zero filled in by the query would hide a gap.
         assert "vector(" not in expr and " default " not in expr, expr
 
@@ -1434,7 +1454,17 @@ def test_every_panel_of_database_and_machines_is_there():
         "disk_response_time",
         "containers",
     }
-    assert sections["product"] == {"imports_by_outcome", "mcp_questions"}
+    assert sections["product"] == {
+        "imports_by_outcome",
+        "mcp_questions",
+        "product_figures",
+        "projects_by_format",
+        "active_workspaces",
+        "quality_scores",
+        "versions_imported",
+        "sign_up_steps",
+        "free_plan_use",
+    }
     assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins", "alerts_firing"}
     assert sections["record"] == {"track_record", "days_on_target", "deploys_per_week", "incidents"}
     assert sections["outside"] == {
@@ -2236,3 +2266,209 @@ def test_a_percentile_of_few_reports_is_taken_over_a_quarter_of_an_hour():
     _answer(fake, "browser_page_load", _window(30 * 86400, 7200))
     assert "_bucket[900s]" in fake.asked[0]
     assert "_bucket[7200s]" in fake.asked[1]
+
+
+# ---------------------------------------------------------------------------------------------
+# What the hourly job counted (OPS-1.16, #8189)
+# ---------------------------------------------------------------------------------------------
+
+
+def _count(fake: FakeStore, age: float = 600, failed_age: Optional[float] = None, **numbers: List[Sample]) -> int:
+    """The job counted ``age`` seconds ago and wrote ``numbers``; it failed ``failed_age`` seconds ago."""
+    at = int(time.time() - age)
+    fake.samples["(apiome_product_use_counted"] = [Sample({}, float(at))]
+    if failed_age is not None:
+        fake.samples["(apiome_product_use_failed"] = [Sample({}, time.time() - failed_age)]
+    for name, samples in numbers.items():
+        fake.samples[f"(apiome_product_use_{name}["] = samples
+    return at * 1000
+
+
+def _by(label: str, **numbers: float) -> List[Sample]:
+    return [Sample({label: key}, value) for key, value in numbers.items()]
+
+
+def _held(*numbers: str) -> List[Sample]:
+    """Numbers, as ``metric/label value``, the run said only that they cover too few of."""
+    return [Sample({"count": n.split("/")[0], "of": n.split("/")[1]}, 1.0) for n in numbers]
+
+
+_PRODUCT_COUNTS = [
+    "product_figures",
+    "projects_by_format",
+    "active_workspaces",
+    "quality_scores",
+    "versions_imported",
+    "sign_up_steps",
+    "free_plan_use",
+]
+
+
+def test_the_job_writes_every_metric_these_panels_read():
+    import inspect
+
+    from app import product_use
+
+    source = inspect.getsource(product_use)
+    for name in _COUNTED:
+        assert f'"{name.removeprefix(product_use.PREFIX)}"' in source, name
+
+
+@pytest.mark.parametrize("name", _PRODUCT_COUNTS)
+def test_before_the_first_count_there_is_no_data(name):
+    answer = _answer(FakeStore(), name)
+    assert answer["status"] == "no_data"
+    assert "counted_at" not in answer
+
+
+@pytest.mark.parametrize("name", _PRODUCT_COUNTS)
+@pytest.mark.parametrize(
+    "age, failed_age, old",
+    [(600, None, False), (600, 4200, False), (4000, 400, True), (2 * 3600, None, True)],
+    ids=["counted", "counted-after-a-failure", "failed-since", "overdue"],
+)
+def test_a_count_is_old_after_a_failed_run_or_when_the_next_is_overdue(name, age, failed_age, old):
+    fake = FakeStore()
+    at = _count(fake, age, failed_age)
+    answer = _answer(fake, name)
+    assert (answer["status"], answer["counted_at"], answer["old"]) == ("ok", at, old)
+
+
+def test_after_a_failed_run_the_last_good_count_stays_and_is_never_zero():
+    fake = FakeStore()
+    _count(fake, 5 * 3600, 300, workspaces_active=_by("within", hour=12, day=40, week=77))
+    # The line ends where its counts do; the numbers themselves stay.
+    fake.data["apiome_product_use_workspaces_active"] = _both(
+        *(_flat({"within": key}, value, skip=range(20, 61)) for key, value in (("hour", 12.0), ("week", 77.0)))
+    )
+    answer = _answer(fake, "active_workspaces")
+    series = _series_of(answer)
+    assert answer["old"] is True
+    assert [series[key]["latest"] for key in ("hour", "day", "week")] == [12.0, 40.0, 77.0]
+    assert series["week"]["values"][:20] == [77.0] * 20 and series["week"]["values"][20:] == [None] * 41
+
+
+def test_a_number_that_covers_too_few_is_marked_and_has_no_value():
+    fake = FakeStore()
+    _count(
+        fake,
+        workspaces_active=_by("within", day=14, week=22),
+        sign_ups=_by("step", signed_up=30, first_import=20, agent=0),
+        too_few=_held("workspaces_active/hour", "sign_ups/quality_score", "sign_ups/second_version"),
+    )
+    series = _series_of(_answer(fake, "active_workspaces"))
+    assert series["hour"]["too_few"] is True and "latest" not in series["hour"]
+    assert series["day"]["latest"] == 14.0 and "too_few" not in series["day"]
+    rows = _answer(fake, "sign_up_steps")["rows"]
+    assert [(row["id"], row["cells"]["people"], row.get("too_few", False)) for row in rows] == [
+        ("signed_up", 30.0, False),
+        ("first_import", 20.0, False),
+        ("quality_score", None, True),
+        ("second_version", None, True),
+        ("agent", 0.0, False),
+    ]
+
+
+def test_formats_are_ranked_by_the_last_count_and_the_rest_are_other():
+    fake = FakeStore()
+    numbers = {"openapi": 90.0, "graphql": 30.0, "raml": 20.0, "wsdl": 9.0, "avro": 8.0, "none": 7.0, "odata": 6.0}
+    numbers.update({"smithy": 5.0, "cddl": 4.0, "other": 3.0})
+    _count(fake, projects=_by("format", **numbers))
+    fake.data["apiome_product_use_projects"] = _both(*(_flat({"format": key}, n) for key, n in numbers.items()))
+    answer = _answer(fake, "projects_by_format")
+    assert answer["chart"] == "stack"
+    assert [series["name"] for series in answer["series"]][0] == "OpenAPI"
+    series = _series_of(answer)
+    assert list(series) == ["openapi", "graphql", "raml", "wsdl", "avro", "none", "odata", "other"]
+    assert series["none"]["name"] == "No source format"
+    assert series["other"]["values"][-1] == series["other"]["latest"] == 12.0
+    assert sum(entry["latest"] for entry in answer["series"]) == sum(numbers.values())
+
+
+def test_a_format_the_last_run_did_not_tell_is_a_gap_and_never_zero():
+    fake = FakeStore()
+    _count(fake, projects=_by("format", openapi=30), too_few=_held("projects/other"))
+    fake.data["apiome_product_use_projects"] = _both(
+        _flat({"format": "openapi"}, 30.0), _flat({"format": "raml"}, 12.0, skip=range(40, 61))
+    )
+    series = _series_of(_answer(fake, "projects_by_format"))
+    assert series["raml"]["values"][39:42] == [12.0, None, None]
+    assert series["raml"]["latest"] is None
+    assert series["other"]["too_few"] is True
+    assert set(series["other"]["values"]) == {None}
+
+
+def test_the_free_plan_panel_lists_every_number_up_to_the_limit():
+    fake = FakeStore()
+    _count(
+        fake,
+        free_project_limit=[Sample({}, 3.0)],
+        free_workspaces=_by("projects", **{"0": 40, "3": 12}),
+        too_few=_held("free_workspaces/2"),
+    )
+    answer = _answer(fake, "free_plan_use")
+    assert answer["limit"] == {"value": 3, "label": "Free plan"}
+    assert [(row["cells"]["used"], row["cells"]["workspaces"]) for row in answer["rows"]] == [
+        ("0 of 3", 40.0),
+        ("1 of 3", 0.0),
+        ("2 of 3", None),
+        ("3 of 3, the limit", 12.0),
+    ]
+    assert answer["rows"][2]["too_few"] is True
+
+
+def test_a_large_free_plan_limit_lists_only_the_numbers_in_use():
+    fake = FakeStore()
+    _count(fake, free_project_limit=[Sample({}, 500.0)], free_workspaces=_by("projects", **{"0": 40, "12": 11}))
+    assert [row["id"] for row in _answer(fake, "free_plan_use")["rows"]] == ["0", "12", "500"]
+
+
+def test_without_a_project_limit_the_free_plan_panel_has_nothing_to_draw():
+    fake = FakeStore()
+    _count(fake, free_project_limit=[Sample({}, 0.0)])
+    answer = _answer(fake, "free_plan_use")
+    assert (answer["status"], answer["rows"]) == ("ok", [])
+    assert "limit" not in answer
+
+
+def test_the_figures_are_the_last_counts_and_the_agents_connected_now():
+    fake = FakeStore()
+    _count(
+        fake,
+        workspaces=_by("plan", all=1120, paid=64),
+        all_projects=[Sample({}, 10234.0)],
+        all_versions=[Sample({}, 48120.0)],
+        quality_score=_by("part", median=78.5, lowest_tenth=41),
+        workspaces_left_out=[Sample({}, 1.0)],
+    )
+    fake.samples["apiome_mcp_sessions_open"] = [Sample({}, 7.0)]
+    cells = {row["id"]: row["cells"] for row in _answer(fake, "product_figures")["rows"]}
+    assert {key: cell["value"] for key, cell in cells.items()} == {
+        "workspaces": 1120.0,
+        "projects": 10234.0,
+        "versions": 48120.0,
+        "quality_score": 78.5,
+        "left_out": 1.0,
+        "agents": 7.0,
+    }
+    assert cells["workspaces"]["note"] == "64 on a paid plan"
+
+
+def test_the_numbers_are_those_of_one_run_however_old():
+    fake = FakeStore()
+    asked_at = []
+    query = fake.query
+    fake.query = lambda expr, at, fresh=False: asked_at.append((expr, at)) or query(expr, at, fresh)  # type: ignore
+    at = _count(fake, 3 * 86400, sign_ups=_by("step", signed_up=30))
+    answer = _answer(fake, "sign_up_steps")
+    assert answer["old"] is True and answer["rows"][0]["cells"]["people"] == 30.0
+    assert {moment * 1000 for expr, moment in asked_at if "[1s]" in expr} == {at}
+
+
+def test_the_route_answers_with_the_age_of_the_count(store):
+    at = _count(store, 4000, 100, sign_ups=_by("step", signed_up=30), too_few=_held("sign_ups/agent"))
+    body = client.get(f"{MONITOR_PREFIX}/table/sign_up_steps", headers=_session()).json()
+    assert (body["counted_at"], body["old"]) == (at, True)
+    assert body["rows"][4]["too_few"] is True and "too_few" not in body["rows"][0]
+    body = client.get(f"{MONITOR_PREFIX}/table/key_figures", headers=_session()).json()
+    assert "counted_at" not in body and "old" not in body

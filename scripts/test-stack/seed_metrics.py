@@ -648,6 +648,7 @@ def series(history: History) -> Iterator[bytes]:
         )
     yield from infrastructure(h)
     yield from outside_probe(h)
+    yield from product_use(h)
 
 
 def infrastructure(h: History) -> Iterator[bytes]:
@@ -866,6 +867,81 @@ def outside_probe(h: History) -> Iterator[bytes]:
                 (i, round((calm * (1 + 0.15 * wobble[i]) + hot * h.incident[i]) * factor / 1000, 6)) for i in answered
             ]
             yield line({"__name__": "apiome_outside_probe_step_seconds", "address": address, "step": step}, points)
+
+
+#: What the hourly job counted (OPS-1.16, #8189), as the worker writes it: a metric and its label -> its number
+#: now and how much less it was 30 days before. The names and labels are those of app/product_use.py.
+PRODUCT_COUNTS: Tuple[Tuple[str, Dict[str, str], float, float], ...] = (
+    ("workspaces_left_out", {}, 1, 0),
+    ("workspaces", {"plan": "all"}, 1120, 160),
+    ("workspaces", {"plan": "free"}, 1012, 140),
+    ("workspaces", {"plan": "paid"}, 86, 16),
+    ("workspaces", {"plan": "sponsor"}, 22, 4),
+    ("free_project_limit", {}, 5, 0),
+    ("free_workspaces", {"projects": "0"}, 248, 40),
+    ("free_workspaces", {"projects": "1"}, 334, 46),
+    ("free_workspaces", {"projects": "2"}, 190, 24),
+    ("free_workspaces", {"projects": "3"}, 112, 14),
+    ("free_workspaces", {"projects": "4"}, 52, 6),
+    ("free_workspaces", {"projects": "5"}, 76, 10),
+    ("projects", {"format": "openapi"}, 5210, 620),
+    ("projects", {"format": "graphql"}, 1180, 190),
+    ("projects", {"format": "asyncapi"}, 940, 150),
+    ("projects", {"format": "protobuf"}, 760, 90),
+    ("projects", {"format": "json-schema"}, 610, 60),
+    ("projects", {"format": "raml"}, 240, 8),
+    ("projects", {"format": "none"}, 890, 110),
+    ("projects", {"format": "other"}, 404, 32),
+    ("all_projects", {}, 10234, 1260),
+    ("all_versions", {}, 48120, 7400),
+    ("quality_score", {"part": "median"}, 78, 3),
+    ("quality_score", {"part": "lowest_tenth"}, 52, 5),
+    ("versions_imported", {"order": "first"}, 318, 36),
+    ("versions_imported", {"order": "second"}, 164, 28),
+    ("sign_ups", {"step": "signed_up"}, 214, 22),
+    ("sign_ups", {"step": "first_import"}, 138, 20),
+    ("sign_ups", {"step": "quality_score"}, 121, 18),
+    ("sign_ups", {"step": "second_version"}, 47, 9),
+)
+#: Workspaces that did something at the busiest hour of the day, in a day and in 7 days.
+PRODUCT_ACTIVE = (("hour", 64, 6), ("day", 292, 34), ("week", 618, 70))
+
+
+def product_use(h: History) -> Iterator[bytes]:
+    """What the worker counted once an hour. No ``job`` and no ``instance``: nothing collects these.
+
+    The runs of four hours, 3 days before the end, failed: they wrote that, and no count. Fewer than ten of the
+    people who signed up connected an agent, so each run says only that there were too few.
+    """
+    every = max(1, HOUR // h.interval)
+    dark_first, dark_last = h.dark
+    runs = [i for i in range((h.count - 1) % every, h.count, every) if not dark_first <= i < dark_last]
+    first, last = h._span(3 * DAY, 4 * HOUR)
+    failed = [i for i in runs if first <= i < last]
+    counted = [i for i in runs if not first <= i < last]
+
+    def line(name: str, labels: Dict[str, str], at: List[int], value: Callable[[int], float]) -> bytes:
+        record = {
+            "metric": {"__name__": f"apiome_product_use_{name}", **labels},
+            "values": [value(i) for i in at],
+            "timestamps": [(h.start + i * h.interval) * 1000 for i in at],
+        }
+        return (json.dumps(record, separators=(",", ":")) + "\n").encode()
+
+    def grown(now: float, less: float) -> Callable[[int], float]:
+        """A number that grew by ``less`` in the 30 days before the end."""
+        return lambda i: max(0, round(now - less * (h.count - 1 - i) * h.interval / (30 * DAY)))
+
+    yield line("counted", {}, counted, lambda i: 1)
+    if failed:
+        yield line("failed", {}, failed, lambda i: 1)
+    yield line("too_few", {"count": "sign_ups", "of": "agent"}, counted, lambda i: 1)
+    for name, labels, now, less in PRODUCT_COUNTS:
+        yield line(name, labels, counted, grown(now, less))
+    for within, now, less in PRODUCT_ACTIVE:
+        level = grown(now, less)
+        busy = (lambda i: round(level(i) * max(0.15, h.day[i]))) if within == "hour" else level
+        yield line("workspaces_active", {"within": within}, counted, busy)
 
 
 def lifetimes(h: History, service: str) -> Tuple[List[int], List[int], List[int]]:

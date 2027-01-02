@@ -1021,6 +1021,21 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_PROBE_SLOW_SECONDS", "probe_slow_seconds"),
     )
 
+    # Product use (OPS-1.16, #8189): the hourly counts of :mod:`app.product_use`.
+    #: The fewest workspaces (people, for the sign-up steps) a number may cover. One that covers fewer is
+    #: "too few to say". `1` tells every number: for an installation nobody else shares.
+    product_use_min_group: int = Field(
+        default=10,
+        ge=1,
+        validation_alias=AliasChoices("APIOME_PRODUCT_USE_MIN_GROUP", "product_use_min_group"),
+    )
+    #: Slugs of the workspaces left out of every count, separated by commas: the owner's own, for tests and
+    #: for operating Apiome. `apiome` is the one the first migration creates.
+    product_use_excluded_workspaces: str = Field(
+        default="apiome",
+        validation_alias=AliasChoices("APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES", "product_use_excluded_workspaces"),
+    )
+
     # Browser timings (OPS-1.15, #8188): the web app's and Browse's servers pass on what 1 page view in 10
     # measured to ``POST /v1/internal/browser-timings``. How many are sampled is each app's own setting
     # (``APIOME_BROWSER_TIMINGS_SAMPLE_RATE``).

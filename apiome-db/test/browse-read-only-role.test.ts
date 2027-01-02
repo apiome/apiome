@@ -37,8 +37,12 @@ describe.skipIf(!SCHEMA_TEST_URL)("V510 on a migrated database", () => {
     const { rows } = await client.query(
       `SELECT c.relname || '.' || coalesce(a.attname, '*') || ':' || x.privilege_type AS g
          FROM pg_class c
-         LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND a.attacl IS NOT NULL
-        CROSS JOIN LATERAL aclexplode(coalesce(a.attacl, c.relacl)) x
+        CROSS JOIN LATERAL (
+          SELECT NULL AS attname, c.relacl AS acl
+          UNION ALL
+          SELECT attname, attacl FROM pg_attribute WHERE attrelid = c.oid AND attnum > 0
+        ) a
+        CROSS JOIN LATERAL aclexplode(a.acl) x
         WHERE c.relnamespace = 'apiome'::regnamespace AND x.grantee = 'apiome_browse_ro'::regrole
         ORDER BY 1`,
     );

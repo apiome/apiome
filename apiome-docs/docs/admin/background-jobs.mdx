@@ -333,6 +333,11 @@ New in 1.1: `alert_rules` (`sweep.alert_rules`, every 60 s) works out the
 history, and records the incidents. It needs `APIOME_METRICS_URL` and `APIOME_BACKUP_DIR` on the worker; without
 the first it does nothing.
 
+Also new in 1.1: `product_use` (`sweep.product_use`, every hour; first run a minute after the row is created) counts
+[what people do with Apiome](./operating-apiome.mdx#product-use) and writes the numbers to the metrics history. It reads
+PostgreSQL as the read-only role `apiome_product_use`. It needs `APIOME_METRICS_URL` on the worker; without it, it
+does nothing. A run that fails leaves the last good numbers, marked as old.
+
 A scheduled kind has **one attempt** and background priority (`200`): a job that fails, or whose
 worker dies, ends as `failed`, and the schedule's next slot is the retry.
 

@@ -166,6 +166,10 @@ services:
       APIOME_PROBE_SLOW_SECONDS: ${APIOME_PROBE_SLOW_SECONDS:-1}
       # Browser timings (OPS-1.15, #8188): reports one app server may pass on a minute.
       APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE: ${APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE:-600}
+      # Product-use counts (OPS-1.16, #8189): the worker counts once an hour. The workspaces to leave out of
+      # every count, by slug, and the fewest workspaces a shown number may cover. Runbook §4.10.
+      APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES: ${APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES:-apiome}
+      APIOME_PRODUCT_USE_MIN_GROUP: ${APIOME_PRODUCT_USE_MIN_GROUP:-10}
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:

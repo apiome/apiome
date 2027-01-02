@@ -88,7 +88,7 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,420
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,450
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
 2 to 3 GB of memory. The stack's REST API, its app and its PostgreSQL are then collected every 15 seconds, so
 their newest numbers are real. So are those of Browse, the mock and the MCP server when
@@ -271,6 +271,39 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H 
 
 `deploy/tests/test_outside_probe.py` runs the same things without a stack: stub addresses behind the
 stand-in proxy, and a real metrics database when `victoria-metrics-prod` is there.
+
+## Product-use counts
+
+The metrics history has 35 days of seeded [product-use counts](./operating-apiome.mdx#product-use), of an installation
+with 1,120 workspaces. About a minute after the stack is up, the job `product_use` counts the stack's own workspaces, and its
+numbers take their place as the last count. The stack shows every number, however small
+(`APIOME_PRODUCT_USE_MIN_GROUP=1`).
+
+```bash
+scripts/test-stack.sh up --with metrics
+```
+
+1. Sign in to the monitor site ([The metrics database](#the-metrics-database)) and wait two minutes.
+2. Ask for two of the panels:
+
+   ```bash
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/table/product_figures?range=24h'
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/series/projects_by_format?range=24h'
+   ```
+
+   `workspaces` is `5`, `projects` `3` and `versions` `5`; `openapi` has `latest` `2` and `raml` has `1`. Those are
+   Orders API and Inventory API, and Legacy Billing: the Pet Store sample is not counted. `old` is `false`.
+
+To see **a failed run**, with the `psql` of the stack's database, take the role's rights away, run the job now, and give
+them back:
+
+```sql
+REVOKE SELECT ON ALL TABLES IN SCHEMA apiome FROM apiome_product_use;
+UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'product_use';
+```
+
+Within a minute both panels answer `"old": true`, with the same numbers. To undo it, run the migration's script,
+`apiome-db/scripts/V525__product_use_role_8189.sql`, and the `UPDATE` again.
 
 ## Browser timings
 

@@ -167,6 +167,12 @@ class MonitorSeries(BaseModel):
     previous: Optional[List[Optional[float]]] = Field(
         None, description="With `compare`: the period before, at the same offsets."
     )
+    latest: Optional[float] = Field(
+        None, description="A product-use count: the last good one, whatever range is asked for."
+    )
+    too_few: Optional[bool] = Field(
+        None, description="A product-use count: the last one covers too few workspaces to say."
+    )
 
 
 class MonitorRow(BaseModel):
@@ -181,6 +187,9 @@ class MonitorRow(BaseModel):
             "`slowest_routes`: the row's p99 over the range; `top_statements`: its database time per second. "
             "About 24 evenly spaced values; `null` is a gap."
         ),
+    )
+    too_few: Optional[bool] = Field(
+        None, description="A product-use count: it covers too few workspaces, or people, to say. Its cell is `null`."
     )
 
 
@@ -232,6 +241,16 @@ class MonitorPanelAnswer(BaseModel):
         description=(
             "`series` fed by PostgreSQL, while PostgreSQL cannot be reached: its last reading, in epoch "
             "milliseconds. Every value after it is `null`."
+        ),
+    )
+    counted_at: Optional[int] = Field(
+        None, description="Product use, counted once an hour: when the last good count was made, in epoch milliseconds."
+    )
+    old: Optional[bool] = Field(
+        None,
+        description=(
+            "Product use: a run has failed since the last good count, or the next one is overdue. The numbers are "
+            "still that count's."
         ),
     )
     times: Optional[List[int]] = Field(None, description="`series`, `heatmap`: the times, in epoch milliseconds.")

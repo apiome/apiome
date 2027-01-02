@@ -74,7 +74,8 @@ class SeedMetricsTest(unittest.TestCase):
         for line in self.lines:
             self.assertEqual(len(line["values"]), len(line["timestamps"]), line["metric"])
             self.assertEqual(line["timestamps"], sorted(set(line["timestamps"])), line["metric"])
-            self.assertEqual(line["timestamps"][-1], END * 1000)
+            if line["metric"]["__name__"] != "apiome_product_use_failed":  # the runs of four hours only
+                self.assertEqual(line["timestamps"][-1], END * 1000)
 
     def test_counters_only_go_up_but_for_rests_restart(self) -> None:
         for name, lines in self.by_name.items():
@@ -153,6 +154,34 @@ class SeedMetricsTest(unittest.TestCase):
         for line in steps:
             self.assertFalse(failed & set(line["timestamps"]), line["metric"])
             self.assertTrue(all(0 < value < 5 for value in line["values"]), "seconds, not milliseconds")
+
+    def test_the_product_use_counts_are_hourly_and_add_up(self) -> None:
+        counted = self.one("apiome_product_use_counted")["timestamps"]
+        gaps = {b - a for a, b in zip(counted, counted[1:])}
+        # An hour apart, but for the four runs that failed and the 8 hours the metrics database was stopped.
+        self.assertEqual(gaps, {3600_000, 5 * 3600_000, 9 * 3600_000})
+        failed = self.one("apiome_product_use_failed")["timestamps"]
+        self.assertEqual(len(failed), 4)
+        for name, lines in self.by_name.items():
+            if not name.startswith("apiome_product_use_") or name.endswith("_failed"):
+                continue
+            for line in lines:
+                self.assertEqual(line["timestamps"], counted, "a failed run wrote a count")
+                # As the worker writes them: never a job a collector would add.
+                self.assertFalse({"job", "instance"} & set(line["metric"]))
+
+        def last(name: str, **labels: str) -> float:
+            return self.one(f"apiome_product_use_{name}", **labels)["values"][-1]
+
+        def parts(name: str, label: str, without: str = "") -> float:
+            lines = self.by_name[f"apiome_product_use_{name}"]
+            return sum(line["values"][-1] for line in lines if line["metric"][label] != without)
+
+        self.assertEqual(parts("projects", "format"), last("all_projects"))
+        self.assertEqual(parts("workspaces", "plan", without="all"), last("workspaces", plan="all"))
+        self.assertEqual(parts("free_workspaces", "projects"), last("workspaces", plan="free"))
+        people = [last("sign_ups", step=step) for step in ("signed_up", "first_import", "quality_score", "second_version")]
+        self.assertEqual(people, sorted(people, reverse=True))
 
     def test_the_browsers_timings_are_histograms_with_rests_own_bounds(self) -> None:
         source = (ROOT / "apiome-rest" / "src" / "app" / "browser_timings.py").read_text()
