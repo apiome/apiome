@@ -11,7 +11,7 @@
  * - {@link useMonitorPanels}: the answers. It asks `GET /api/monitor/batch` for the panels in view
  *   that it has no answer for at this view and this beat, in one request (one more when some panels
  *   always carry the period before, and one more for those with a range of their own: the disk
- *   forecast and the backups are of 30 days in every view). More panels than the monitor API answers
+ *   forecast, the backups and the track record are the same in every view). More panels than the monitor API answers
  *   at once go in several. An answer is **kept until the next one arrives**: a refresh
  *   never blanks a chart, and neither does a change of range. An answer that arrives for a view
  *   the reader has already left is dropped. Whether PostgreSQL answers (`database`) is asked at a

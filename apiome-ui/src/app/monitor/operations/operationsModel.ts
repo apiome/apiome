@@ -18,6 +18,9 @@
  *   ({@link alertsFigure});
  * - **the tables** (OPS-1.21, #8194): the slowest routes, the statements that take the most database
  *   time, and the containers ({@link routeRows}, {@link statementRows}, {@link containerRows});
+ * - **the track record** (OPS-1.18, #8191): its figures, its 90 days and how many of them are
+ *   recorded, the deploys of each week and the incidents ({@link recordFigures}, {@link recordDays},
+ *   {@link recordCoverage}, {@link deployWeeks}, {@link incidentRows});
  * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
  *   that is not being collected, no worker answering ({@link metricsDatabaseDown},
  *   {@link databaseState}, {@link servicesNotCollected}, {@link noWorkerSince}).
@@ -283,6 +286,11 @@ export const DATABASE_PANEL = 'database';
 /** Each alert rule over time: the strip in the Safety net, and the **Alerts firing** figure. */
 export const ALERTS_PANEL = 'alerts_firing';
 
+/** The track record's figures, above its charts. */
+export const TRACK_RECORD_PANEL = 'track_record';
+/** The track record's days: a chart, and what its figures say how many days they cover by. */
+export const RECORD_DAYS_PANEL = 'days_on_target';
+
 /** Asked for with the page, whatever is in view: the marks and the banners are on every screen. */
 export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL, DATABASE_PANEL];
 
@@ -296,6 +304,7 @@ export interface PanelSpec {
   draw:
     | 'strip'
     | 'alerts'
+    | 'reachable'
     | 'heatmap'
     | 'chart'
     | 'routes'
@@ -305,13 +314,18 @@ export interface PanelSpec {
     | 'multiples'
     | 'forecast'
     | 'backups'
-    | 'certificates';
+    | 'certificates'
+    | 'days'
+    | 'deploys'
+    | 'incidents';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
   height?: number;
   /** Room kept before it is drawn, so the page does not jump when it is. */
   room: number;
+  /** What it says when its answer holds no reading, where the usual words would mislead. */
+  empty?: string;
   /** Start the value axis here, unless a reading is lower. */
   min?: number;
   /** Pin the top of the value axis. */
@@ -324,7 +338,8 @@ export interface PanelSpec {
   needs?: readonly string[];
   /**
    * It is always asked for over this range, ending now, whatever the page shows: a forecast needs
-   * its 30 days of history in a one-hour view too, and the backups are of the last 30 nights.
+   * its 30 days of history in a one-hour view too, the backups are of the last 30 nights, and the
+   * track record is of 90 days whatever range it is asked for with.
    */
   fixedRange?: RangeId;
 }
@@ -414,6 +429,84 @@ export const TRAFFIC_PANELS: readonly PanelSpec[] = [
     span: 12,
     room: 260,
     alwaysCompare: true,
+  },
+];
+
+/** What the probe's panels say without a reading: nothing else on the page runs on another machine. */
+const NO_PROBE = 'No reading of the outside probe in this range. It runs on another machine, once it is set up there.';
+/** What the browsers' panels say without a reading. */
+const NO_TIMINGS = 'No page view was timed in this range. Browsers report 1 page view in 10, unless that is turned off.';
+
+/** The Seen from outside section: a probe on another machine, and the visitors' browsers. */
+export const OUTSIDE_PANELS: readonly PanelSpec[] = [
+  {
+    id: 'outside_reachable',
+    title: 'Reachable from outside, by address',
+    draw: 'reachable',
+    span: 6,
+    room: 6 * 20 + 22,
+    empty: NO_PROBE,
+  },
+  {
+    id: 'outside_first_byte_steps',
+    title: 'Time to first byte from outside, by step',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { lookup: 'violet', connect: 'orange', handshake: 'amber', wait: 'blue' },
+    empty: NO_PROBE,
+  },
+  {
+    id: 'browser_page_load',
+    title: 'Page load in the browser, p75',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { ui: 'blue', browse: 'orange' },
+    empty: NO_TIMINGS,
+  },
+  {
+    id: 'browser_click_delay',
+    title: 'Delay after a click in the browser, p75',
+    draw: 'chart',
+    span: 6,
+    room: 172,
+    tones: { ui: 'blue', browse: 'orange' },
+    empty: NO_TIMINGS,
+  },
+];
+
+/** What the track record says while no day of it was recorded. */
+const NO_RECORD = 'Nothing is recorded yet. The record starts once the alert rules have been worked out for the first time.';
+
+/** The Track record section: the last 90 days, whatever range is on screen. */
+export const RECORD_PANELS: readonly PanelSpec[] = [
+  {
+    id: RECORD_DAYS_PANEL,
+    title: 'On target, day by day',
+    draw: 'days',
+    span: 8,
+    room: 120,
+    fixedRange: '30d',
+    empty: NO_RECORD,
+  },
+  {
+    id: 'deploys_per_week',
+    title: 'Deploys per week',
+    draw: 'deploys',
+    span: 4,
+    room: 154,
+    fixedRange: '30d',
+    empty: 'No deploy in the last 13 weeks.',
+  },
+  {
+    id: 'incidents',
+    title: 'Incidents',
+    draw: 'incidents',
+    span: 12,
+    room: 110,
+    fixedRange: '30d',
+    empty: NO_RECORD,
   },
 ];
 
@@ -659,6 +752,8 @@ export interface SectionSpec {
   title: string;
   /** What it is about, beside the heading. */
   about: string;
+  /** The panel of its own key figures, drawn above its panels. */
+  figures?: string;
   /** Its panels, in the design's order. */
   panels: readonly PanelSpec[];
 }
@@ -666,6 +761,19 @@ export interface SectionSpec {
 /** The page's sections, in the design's order. */
 export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
   { id: 'traffic', title: 'Traffic', about: 'what users feel', panels: TRAFFIC_PANELS },
+  {
+    id: 'outside',
+    title: 'Seen from outside',
+    about: 'a probe on another machine, and the browser itself',
+    panels: OUTSIDE_PANELS,
+  },
+  {
+    id: 'record',
+    title: 'Track record',
+    about: 'the last 90 days',
+    figures: TRACK_RECORD_PANEL,
+    panels: RECORD_PANELS,
+  },
   { id: 'jobs', title: 'Jobs', about: 'worker, scheduler and queue', panels: JOBS_PANELS },
   { id: 'database', title: 'Database', about: 'PostgreSQL', panels: DATABASE_PANELS },
   { id: 'machines', title: 'Machines and storage', about: 'each container against its limit', panels: MACHINES_PANELS },
@@ -675,15 +783,18 @@ export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
 /** Every panel of every section. */
 export const SECTION_PANELS: readonly PanelSpec[] = OPERATIONS_SECTIONS.flatMap((section) => section.panels);
 
+/** The drawings of panels that something else than the metrics database answers. */
+const OTHER_SOURCES: ReadonlySet<PanelSpec['draw']> = new Set(['backups', 'alerts', 'days', 'deploys', 'incidents']);
+
 /**
  * The panels the metrics database answers: when every one of them is unavailable, it is down. The
- * backups are read from the backup directory, and the alert rules of a past zoom from what
- * PostgreSQL recorded: neither says anything of it either way.
+ * backups are read from the backup directory, and the track record and the alert rules of a past
+ * zoom from what PostgreSQL recorded: none of them says anything of it either way.
  */
 export const METRICS_PANELS: readonly string[] = [
   KEY_FIGURES_PANEL,
   COLLECTORS_PANEL,
-  ...SECTION_PANELS.filter((panel) => panel.draw !== 'backups' && panel.draw !== 'alerts').map((panel) => panel.id),
+  ...SECTION_PANELS.filter((panel) => !OTHER_SOURCES.has(panel.draw)).map((panel) => panel.id),
 ];
 
 /** Panels whose answer always carries the period before, whatever the compare switch says. */
@@ -693,9 +804,11 @@ export const ALWAYS_COMPARED: ReadonlySet<string> = new Set([
 ]);
 
 /** The panels asked for over a range of their own, whatever the page shows. */
-const FIXED_RANGES: ReadonlyMap<string, RangeId> = new Map(
-  SECTION_PANELS.flatMap((panel) => (panel.fixedRange ? [[panel.id, panel.fixedRange] as const] : [])),
-);
+const FIXED_RANGES: ReadonlyMap<string, RangeId> = new Map([
+  // Asked for with the rest of the track record, so that they arrive together.
+  [TRACK_RECORD_PANEL, '30d'] as const,
+  ...SECTION_PANELS.flatMap((panel) => (panel.fixedRange ? [[panel.id, panel.fixedRange] as const] : [])),
+]);
 
 /**
  * What one panel is asked for with.
@@ -737,6 +850,7 @@ export function panelsToAsk(inView: Iterable<string>): string[] {
   for (const id of inView) {
     names.add(id);
     if (id === KEY_FIGURES_PANEL) names.add(ALERTS_PANEL);
+    if (id === TRACK_RECORD_PANEL) names.add(RECORD_DAYS_PANEL);
     SECTION_PANELS.find((panel) => panel.id === id)?.needs?.forEach((name) => names.add(name));
   }
   return [...names];
@@ -946,11 +1060,11 @@ export function matrixCounts(answer: PanelAnswer): MatrixCounts {
 }
 
 /**
- * A strip's rows: the services' health, or the alert rules.
+ * A strip's rows: the services' health, the alert rules, or the addresses seen from outside.
  *
- * @param answer The `service_health` or `alerts_firing` panel's answer.
- * @returns One row per series, whatever it reads: 0 healthy (quiet), 1 slow (warning), 2 failing
- *   (firing), `null` not read.
+ * @param answer The `service_health`, `alerts_firing` or `outside_reachable` panel's answer.
+ * @returns One row per series, whatever it reads: 0 healthy (quiet, in time), 1 slow (warning), 2
+ *   failing (firing), `null` not read.
  */
 export function healthRows(answer: PanelAnswer): HealthRow[] {
   return (answer.series ?? []).map((series) => ({
@@ -1079,7 +1193,18 @@ export interface BackupNight {
   words: string;
 }
 
-const NIGHT_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const UTC_DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/**
+ * A UTC day as it is printed.
+ *
+ * @param day The day, `2026-12-24`.
+ * @returns `24 Dec`, or the text itself when it is not a day.
+ */
+function utcDayText(day: string): string {
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(at) ? UTC_DAY_FORMAT.format(at) : day;
+}
 
 /**
  * The nights of the backups panel, oldest first.
@@ -1090,8 +1215,7 @@ const NIGHT_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: '
 export function backupNights(answer: PanelAnswer): BackupNight[] {
   return (answer.rows ?? []).map((row) => {
     const night = String(row.cells.night ?? row.id);
-    const at = Date.parse(`${night}T00:00:00Z`);
-    const day = Number.isFinite(at) ? NIGHT_FORMAT.format(at) : night;
+    const day = utcDayText(night);
     const state = row.cells.state === 'taken' ? 'taken' : row.cells.state === 'missed' ? 'missed' : 'none';
     const bytes = numberCell(row, 'size_bytes');
     const megabytes = state === 'taken' && bytes !== null ? bytes / 1_048_576 : null;
@@ -1394,6 +1518,192 @@ export function sparkPath(values: readonly Reading[], width: number, height: num
     open = true;
   });
   return d;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Track record
+// ---------------------------------------------------------------------------------------------
+
+/** The six figures of the track record, in the design's order. */
+export const RECORD_FIGURES: readonly { id: string; label: string }[] = [
+  { id: 'time_on_target', label: 'Time on target' },
+  { id: 'incidents', label: 'Incidents' },
+  { id: 'noticed_after', label: 'Noticed after' },
+  { id: 'back_after', label: 'Back to normal after' },
+  { id: 'deploys', label: 'Deploys' },
+  { id: 'deploys_needing_fix', label: 'Deploys that needed a fix' },
+];
+
+/** A share with two decimals, rounded down: a minute off target in 90 days is not `100.00%`. */
+function shareRoundedDown(value: number): string {
+  return `${(Math.floor(value * 100 + 1e-6) / 100).toFixed(2)}%`;
+}
+
+/**
+ * The six tiles of the track record.
+ *
+ * @param answer The `track_record` panel's answer, or `undefined` before it arrives.
+ * @returns One tile per figure, always six. Without an incident there is no time until one was
+ *   noticed, and the tile says that rather than that a reading is missing.
+ */
+export function recordFigures(answer: PanelAnswer | undefined): KeyFigure[] {
+  const rows = new Map((answer?.rows ?? []).map((row) => [row.id, row]));
+  const incidents = numberCell(rows.get('incidents'), 'value');
+  return RECORD_FIGURES.map(({ id, label }) => {
+    if (!answer) return { id, label, value: LOADING, note: '' };
+    if (answer.status === 'unavailable') return { id, label, value: 'Unavailable', note: '' };
+    const row = rows.get(id);
+    const value = numberCell(row, 'value');
+    const note = typeof row?.cells.note === 'string' ? row.cells.note : '';
+    const median = id === 'noticed_after' || id === 'back_after';
+    if (value === null) {
+      if (median && incidents === 0) return { id, label, value: 'No incident', note: '' };
+      if (id === 'back_after' && incidents) return { id, label, value: 'Not yet', note: '' };
+      return { id, label, value: NO_READING, note: '' };
+    }
+    if (id === 'time_on_target') return { id, label, value: shareRoundedDown(value), note };
+    return { id, label, value: median ? OPS_FORMAT.s(value) : OPS_FORMAT.n(value), note };
+  });
+}
+
+/** An incident that ran longer than this, in minutes, marks its day as a bad one. */
+export const LONG_INCIDENT_MINUTES = 30;
+
+/** One day of the track record. A day is a UTC day. */
+export interface RecordDay {
+  /** The day, `2026-12-24`. */
+  id: string;
+  /** The day as it is printed, `24 Dec`. */
+  day: string;
+  /** No incident, a short one, one over {@link LONG_INCIDENT_MINUTES}, or nothing was read. */
+  state: 'on_target' | 'short' | 'long' | 'none';
+  /** Its minutes off target, or `null` when nothing was read. */
+  minutesOff: number | null;
+  /** The day in words: `24 Dec: 44 minutes off target`. */
+  words: string;
+}
+
+/** A count with its noun: `1 minute`, `3 minutes`. */
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * The days of the track record, oldest first.
+ *
+ * @param answer The `days_on_target` panel's answer.
+ * @returns One entry per day the monitor API sent: today and the 89 before it.
+ */
+export function recordDays(answer: PanelAnswer): RecordDay[] {
+  return (answer.rows ?? []).map((row) => {
+    const id = String(row.cells.day ?? row.id);
+    const day = utcDayText(id);
+    const minutesOff = numberCell(row, 'minutes_off');
+    if (row.cells.state === 'off_target') {
+      const state = (numberCell(row, 'longest') ?? 0) > LONG_INCIDENT_MINUTES ? 'long' : 'short';
+      return { id, day, state, minutesOff, words: `${day}: ${counted(minutesOff ?? 0, 'minute')} off target` };
+    }
+    if (row.cells.state === 'on_target') return { id, day, state: 'on_target', minutesOff, words: `${day}: on target` };
+    return { id, day, state: 'none', minutesOff: null, words: `${day}: nothing read` };
+  });
+}
+
+/**
+ * How many days the track record covers, when that is not all of them.
+ *
+ * @param answer The `days_on_target` panel's answer, or `undefined` before it arrives.
+ * @returns `"Covers 36 of the 90 days, from 19 Nov: nothing was read on the others."`; `''` when it
+ *   covers every day, or when nobody can tell.
+ */
+export function recordCoverage(answer: PanelAnswer | undefined): string {
+  if (!answer || answer.status === 'unavailable') return '';
+  const days = recordDays(answer);
+  const read = days.filter((day) => day.state !== 'none');
+  if (read.length === 0) return 'Covers no day yet.';
+  if (read.length === days.length) return '';
+  return `Covers ${read.length} of the ${days.length} days, from ${read[0].day}: nothing was read on the others.`;
+}
+
+/** One week of deploys. */
+export interface DeployWeek {
+  /** Its Monday, `2026-12-21`. */
+  id: string;
+  /** Its Monday as it is printed, `21 Dec`. */
+  day: string;
+  deploys: number;
+  /** How many of them needed a fix. */
+  fixed: number;
+  /** The week in words: `Week of 21 Dec: 4 deploys, 1 needed a fix`. */
+  words: string;
+}
+
+/**
+ * The deploys of each week, oldest first.
+ *
+ * @param answer The `deploys_per_week` panel's answer.
+ * @returns One entry per week the monitor API sent: this one and the 12 before it.
+ */
+export function deployWeeks(answer: PanelAnswer): DeployWeek[] {
+  return (answer.rows ?? []).map((row) => {
+    const id = String(row.cells.week ?? row.id);
+    const day = utcDayText(id);
+    const deploys = numberCell(row, 'deploys') ?? 0;
+    const fixed = Math.min(deploys, numberCell(row, 'needed_fix') ?? 0);
+    const words = `Week of ${day}: ${counted(deploys, 'deploy')}${fixed > 0 ? `, ${fixed} needed a fix` : ''}`;
+    return { id, day, deploys, fixed, words };
+  });
+}
+
+/** What a line of an incident says until somebody writes it in the admin console. */
+export const NOT_WRITTEN = 'Not written yet';
+
+/** One line somebody writes about an incident. */
+export interface IncidentLine {
+  text: string;
+  /** Somebody wrote it; otherwise the text is {@link NOT_WRITTEN}. */
+  written: boolean;
+}
+
+/** One row of the table of incidents, as text. */
+export interface IncidentRow {
+  id: string;
+  /** The UTC day it started, as on the chart of days: `Today`, `1 Dec`. */
+  day: string;
+  saw: IncidentLine;
+  noticed: string;
+  back: string;
+  cause: IncidentLine;
+  changed: IncidentLine;
+}
+
+/**
+ * The incidents, as the table prints them.
+ *
+ * @param answer The `incidents` panel's answer.
+ * @param now The current time, in epoch milliseconds.
+ * @returns One row per incident, newest first as the monitor API gives them.
+ */
+export function incidentRows(answer: PanelAnswer, now: number): IncidentRow[] {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const line = (row: AnswerRow, column: string): IncidentLine => {
+    const cell = row.cells[column];
+    const text = typeof cell === 'string' ? cell.trim() : '';
+    return text ? { text, written: true } : { text: NOT_WRITTEN, written: false };
+  };
+  return (answer.rows ?? []).map((row) => {
+    const at = typeof row.cells.started === 'string' ? Date.parse(row.cells.started) : NaN;
+    const started = Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : '';
+    const back = numberCell(row, 'back_after');
+    return {
+      id: row.id,
+      day: !started ? 'Not known' : started === today ? 'Today' : utcDayText(started),
+      saw: line(row, 'saw'),
+      noticed: cellText('s', numberCell(row, 'noticed_after')),
+      back: back === null ? 'Not yet' : OPS_FORMAT.s(back),
+      cause: line(row, 'cause'),
+      changed: line(row, 'changed'),
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -15,6 +15,8 @@
  *     alert rules with a quiet row for one that never fired, and the buttons that jump to a section;
  *   - the added panels of Database and Machines (OPS-1.21, #8194): the statements without a parameter value, and
  *     the containers with each restart and out-of-memory kill marked by an icon and a number;
+ *   - Seen from outside, and Track record (OPS-1.18, #8191): the addresses in words, the six figures, how many
+ *     days they cover, a bar a day, the deploys that needed a fix, and the incidents' lines, which nothing changes;
  *   - **a copied address opens the same range and zoom**, and the address follows the view;
  *   - **panels out of view are not asked for**;
  *   - **live refresh keeps the previous drawing** until the new one is ready, and **stops while
@@ -241,11 +243,13 @@ describe('Jobs and Database', () => {
   const headings = (section: string) =>
     within(screen.getByTestId(section)).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
 
-  it('draws both sections after Traffic, in the design’s order', async () => {
+  it('draws both sections in the design’s order, among all the page has', async () => {
     await open();
     await settle();
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Traffic what users feel',
+      'Seen from outside a probe on another machine, and the browser itself',
+      'Track record the last 90 days',
       'Jobs worker, scheduler and queue',
       'Database PostgreSQL',
       'Machines and storage each container against its limit',
@@ -420,7 +424,9 @@ describe('Machines and storage, and Safety net', () => {
     // Two disks are read: the panel says which one it draws, and why.
     expect(disk).toHaveTextContent('/, the first to fill of 2 disks');
     const thirtyDays = requests.map((url) => new URL(url, 'http://localhost').searchParams).filter((query) => query.get('range') === '30d');
-    expect(thirtyDays.map((query) => query.getAll('panel'))).toEqual([['disk_used', 'backups']]);
+    expect(thirtyDays.map((query) => query.getAll('panel'))).toEqual([
+      ['track_record', 'days_on_target', 'deploys_per_week', 'incidents', 'disk_used', 'backups'],
+    ]);
 
     // Another range asks the view's panels again, and leaves the 30 days as they are.
     const before = requests.length;
@@ -655,7 +661,15 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
       await open('?range=24h');
       await settle();
       const buttons = within(screen.getByRole('group', { name: 'Go to section' })).getAllByRole('button');
-      expect(buttons.map((button) => button.textContent)).toEqual(['Traffic', 'Jobs', 'Database', 'Machines and storage', 'Safety net']);
+      expect(buttons.map((button) => button.textContent)).toEqual([
+        'Traffic',
+        'Seen from outside',
+        'Track record',
+        'Jobs',
+        'Database',
+        'Machines and storage',
+        'Safety net',
+      ]);
       for (const button of buttons) {
         fireEvent.click(button);
         const heading = screen.getByRole('heading', { level: 2, name: new RegExp(`^${button.textContent} `) });
@@ -663,7 +677,7 @@ describe('the added panels of Traffic, Jobs and Safety net (#8193)', () => {
         expect(heading).toHaveFocus();
         expect(heading.style.scrollMarginTop).toBe('158px');
       }
-      expect(jumped).toHaveLength(5);
+      expect(jumped).toHaveLength(7);
       // The view, and the address that holds it, stay as they are.
       expect(window.location.search).toBe('?range=24h');
     } finally {
@@ -760,6 +774,193 @@ describe('the added panels of Database and Machines (#8194)', () => {
   });
 });
 
+describe('Seen from outside, and Track record (#8191)', () => {
+  const panel = (name: string) => screen.getByTestId(`monitor-panel-${name}`);
+  const legend = (name: string) =>
+    within(within(panel(name)).getByRole('group', { name: /^Series in/ }))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+  const headings = (section: string) =>
+    within(screen.getByTestId(section)).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+  const bars = (kind: string) => panel('days_on_target').querySelectorAll(`.ops-strip__block--${kind}`);
+
+  it('draws both sections’ panels in the design’s order', async () => {
+    await open();
+    await settle();
+    expect(headings('monitor-outside')).toEqual([
+      'Reachable from outside, by address',
+      'Time to first byte from outside, by step',
+      'Page load in the browser, p75',
+      'Delay after a click in the browser, p75',
+    ]);
+    expect(headings('monitor-record')).toEqual(['On target, day by day', 'Deploys per week', 'Incidents']);
+  });
+
+  it('shows each address as blocks with words for their shapes, and the steps stacked', async () => {
+    await open('?range=1h');
+    await settle();
+    const strip = panel('outside_reachable');
+    expect([...strip.querySelectorAll('.ops-strip__name')].map((name) => name.textContent)).toEqual([
+      'app',
+      'browse',
+      'api',
+      'mcp',
+      'mock',
+      'docs',
+    ]);
+    expect(strip).toHaveTextContent('Full block: answered in timeThin block: answered slowlyTall block: failed');
+    expect(strip.querySelectorAll('.ops-strip__block--fail').length).toBeGreaterThan(0);
+    // The events are listed once, under the health strip.
+    expect(within(strip).queryAllByRole('definition')).toHaveLength(0);
+    expect(legend('outside_first_byte_steps')).toEqual(['Name lookup', 'Connect', 'Secure handshake', 'Waiting for Apiome']);
+    expect(panel('outside_first_byte_steps').querySelectorAll('.ops-legend__swatch--box')).toHaveLength(4);
+    expect(within(panel('browser_page_load')).getByText('Good under 2.5 s')).toBeInTheDocument();
+    expect(within(panel('browser_click_delay')).getByText('Good under 200 ms')).toBeInTheDocument();
+    expect(legend('browser_page_load')).toEqual(['Web app', 'Browse']);
+  });
+
+  it('says where the readings come from when there are none', async () => {
+    for (const name of ['outside_reachable', 'browser_page_load']) {
+      world[name] = { panel: name, kind: 'series', status: 'no_data', times: ANSWER_TIMES, series: [] };
+    }
+    await open();
+    await settle();
+    expect(panel('outside_reachable')).toHaveTextContent('No reading of the outside probe in this range.');
+    expect(panel('browser_page_load')).toHaveTextContent('No page view was timed in this range.');
+  });
+
+  it('shows six figures of the 90 days, and says nothing of days when it covers them all', async () => {
+    await open();
+    await settle();
+    const tiles = [...screen.getByTestId('monitor-record-figures').children].map((tile) =>
+      [...tile.children].map((part) => part.textContent),
+    );
+    expect(tiles).toEqual([
+      ['Time on target', '99.89%', '133 minutes off'],
+      ['Incidents', '3'],
+      ['Noticed after', '8 min', 'median'],
+      ['Back to normal after', '44 min', 'median'],
+      ['Deploys', '45', '3.5 a week'],
+      ['Deploys that needed a fix', '2', '4% of them'],
+    ]);
+    expect(screen.queryByTestId('monitor-record-coverage')).not.toBeInTheDocument();
+  });
+
+  it('says how many days it covers with under 90 days of history, and outlines the others', async () => {
+    world.days_on_target.rows!.slice(0, 54).forEach((row) => Object.assign(row.cells, { state: 'none', minutes_off: null, longest: 0 }));
+    await open();
+    await settle();
+    expect(screen.getByTestId('monitor-record-coverage')).toHaveTextContent(
+      'Covers 36 of the 90 days, from 19 Nov: nothing was read on the others.',
+    );
+    expect(bars('gap')).toHaveLength(54);
+    expect(panel('days_on_target')).toHaveTextContent('An outline is a day nothing was read.');
+  });
+
+  it('says so when nothing is recorded yet', async () => {
+    world.days_on_target.rows!.forEach((row) => Object.assign(row.cells, { state: 'none', minutes_off: null, longest: 0 }));
+    world.days_on_target.status = 'no_data';
+    world.incidents = { panel: 'incidents', kind: 'table', status: 'no_data', rows: [] };
+    world.deploys_per_week = { panel: 'deploys_per_week', kind: 'table', status: 'no_data', rows: [] };
+    world.track_record = { panel: 'track_record', kind: 'table', status: 'no_data', rows: [] };
+    await open();
+    await settle();
+    expect(screen.getByTestId('monitor-record-coverage')).toHaveTextContent('Covers no day yet.');
+    expect(panel('days_on_target')).toHaveTextContent('Nothing is recorded yet.');
+    expect(panel('incidents')).toHaveTextContent('Nothing is recorded yet.');
+    expect(panel('deploys_per_week')).toHaveTextContent('No deploy in the last 13 weeks.');
+    expect(within(screen.getByTestId('monitor-record-figures')).getAllByText('No reading')).toHaveLength(6);
+  });
+
+  it('draws one bar a day, a tall one for a day with an incident', async () => {
+    await open();
+    await settle();
+    const height = (kind: string) => [...bars(kind)].map((bar) => Number(bar.getAttribute('height')));
+    expect(height('ok')).toEqual(Array(87).fill(44));
+    expect(height('fail')).toEqual([68, 68]);
+    expect(height('warn')).toEqual([68]);
+    expect([...bars('fail')].map((bar) => bar.textContent)).toEqual([
+      '24 Oct: 71 minutes off target',
+      '24 Dec: 44 minutes off target',
+    ]);
+    expect(panel('days_on_target')).toHaveTextContent('90 days agoToday');
+    expect(panel('days_on_target').querySelector('svg')).toHaveAttribute(
+      'aria-label',
+      'On target, day by day: 3 of 90 days with an incident',
+    );
+    // The colour's meaning in words, for each day.
+    fireEvent.click(screen.getByRole('button', { name: 'Data for On target, day by day' }));
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(91);
+    expect(rows[90]).toHaveTextContent('24 DecIncident, over 30 minutes44');
+    expect(rows[67]).toHaveTextContent('1 DecIncident, 30 minutes or less18');
+  });
+
+  it('marks the weeks with a deploy that needed a fix with an icon as well as a colour', async () => {
+    await open();
+    await settle();
+    const deploys = panel('deploys_per_week');
+    expect(deploys.querySelectorAll('[data-week]')).toHaveLength(13);
+    const marked = [...deploys.querySelectorAll('.ops-deploys__mark')].map((mark) => mark.closest('g')!.querySelector('title')!.textContent);
+    expect(marked).toEqual(['Week of 26 Oct: 3 deploys, 1 needed a fix', 'Week of 30 Nov: 4 deploys, 1 needed a fix']);
+    expect([...deploys.querySelectorAll('.ops-axis .ops-axis__label')].map((label) => label.textContent)).toEqual(['0', '2', '4', '6']);
+    expect(deploys).toHaveTextContent('Went out cleanNeeded a fix');
+  });
+
+  it('shows the lines written in the admin console, and has no control that changes them', async () => {
+    Object.assign(world.incidents.rows![1].cells, { cause: null, changed: '  ' });
+    await open();
+    await settle();
+    const table = within(panel('incidents'));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Day',
+      'What people saw',
+      'Noticed after',
+      'Back to normal after',
+      'Cause',
+      'What changed',
+    ]);
+    const rows = () => table.getAllByRole('row').slice(1).map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows()[0]).toEqual([
+      'Today',
+      'Exports queued and REST slow',
+      '8 min',
+      '44 min',
+      'Export pool too small for one bulk export',
+      'Pool raised from 2 to 4',
+    ]);
+    expect(rows()[1]).toEqual(['1 Dec', 'Sign-in failed for some people', '3 min', '18 min', 'Not written yet', 'Not written yet']);
+
+    // Written in the admin console meanwhile: the next reading shows it.
+    world.incidents.rows![1].cells.cause = 'A deploy carried a wrong setting';
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await settle();
+    expect(rows()[1][4]).toBe('A deploy carried a wrong setting');
+    expect(panel('incidents').querySelectorAll('button, a, input, textarea, select, [contenteditable]')).toHaveLength(0);
+  });
+
+  it('says so when there was no incident', async () => {
+    world.incidents.rows = [];
+    await open();
+    await settle();
+    expect(panel('incidents')).toHaveAttribute('data-state', 'nothing');
+    expect(panel('incidents')).toHaveTextContent('No incident in the last 90 days.');
+  });
+
+  it('stays as it is when the range changes', async () => {
+    await open();
+    await settle();
+    const before = requests.length;
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    await settle();
+    const after = requests.slice(before).flatMap(askedPanels);
+    expect(after).toContain('outside_reachable');
+    for (const name of ['track_record', 'days_on_target', 'deploys_per_week', 'incidents']) expect(after).not.toContain(name);
+  });
+});
+
 describe('what is asked for', () => {
   it('asks for the panels in view in one request, and for those that always compare in another', async () => {
     await open();
@@ -768,8 +969,15 @@ describe('what is asked for', () => {
     expect(requests).toHaveLength(5);
     expect(askedPanels(requests[0])).toEqual(['timeline', 'collectors', 'database']);
     const [always, charts, more, thirtyDays] = requests.slice(1).map((url) => new URL(url, 'http://localhost').searchParams);
-    // The disk forecast and the backups are of 30 days, whatever the page shows.
-    expect(thirtyDays.getAll('panel')).toEqual(['disk_used', 'backups']);
+    // The track record, the disk forecast and the backups are the same whatever the page shows.
+    expect(thirtyDays.getAll('panel')).toEqual([
+      'track_record',
+      'days_on_target',
+      'deploys_per_week',
+      'incidents',
+      'disk_used',
+      'backups',
+    ]);
     expect(thirtyDays.get('range')).toBe('30d');
     expect(thirtyDays.get('compare')).toBeNull();
     expect(always.getAll('panel')).toEqual(['key_figures', 'slowest_routes', 'top_statements']);
@@ -793,6 +1001,10 @@ describe('what is asked for', () => {
       'requests_in_flight',
       'sql_statements_per_request',
       'open_streams',
+      'outside_reachable',
+      'outside_first_byte_steps',
+      'browser_page_load',
+      'browser_click_delay',
       'jobs_waiting',
       'jobs_oldest_waiting',
       'worker_slots_in_use',
@@ -1278,7 +1490,17 @@ describe('PostgreSQL unreachable', () => {
     expect(fed.getByRole('img').getAttribute('aria-label')).toMatch(/no readings since \d\d:\d\d: PostgreSQL did not answer/);
     expect(within(screen.getByTestId('monitor-panel-error_rate')).queryByText('No readings')).not.toBeInTheDocument();
     expect(screen.getAllByText('No readings')).toHaveLength(17);
-    expect(document.querySelectorAll('[data-state="unavailable"], [data-state="no-data"]')).toHaveLength(0);
+    // The track record is read from PostgreSQL: it waits, and says so.
+    const waiting = [...document.querySelectorAll('[data-state="unavailable"], [data-state="no-data"]')];
+    expect(waiting.map((panel) => panel.getAttribute('data-testid'))).toEqual([
+      'monitor-panel-days_on_target',
+      'monitor-panel-deploys_per_week',
+      'monitor-panel-incidents',
+    ]);
+    expect(waiting[0]).toHaveTextContent('Unavailable. PostgreSQL did not answer.');
+    expect(within(screen.getByTestId('monitor-record-figures')).getAllByText('Unavailable')).toHaveLength(6);
+    expect(screen.queryByTestId('monitor-record-coverage')).not.toBeInTheDocument();
+    expect(banner()).toHaveTextContent('the track record waits for it');
   });
 
   it('keeps the deploys and changes known before, and says they are missing when none are', async () => {

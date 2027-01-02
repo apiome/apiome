@@ -18,7 +18,11 @@
  * alert rules with its key figure; and (OPS-1.21, #8194) transactions, checkpoints, temporary files,
  * rows read and the costliest statements to Database, and to Machines and storage what each container
  * was held back, what work waited for, the disks' response time, event loops, REST's threads and the
- * table of containers. A limit line is the value the
+ * table of containers. After Traffic come (OPS-1.18, #8191) **Seen from outside**: each public
+ * address as a probe on another machine finds it, the time to first byte by step, and page load and
+ * the delay after a click in the visitors' browsers; and **Track record**: the last 90 days in six
+ * figures, a bar a day, the deploys of each week and the incidents, whose lines are written in the
+ * admin console and only shown here. A limit line is the value the
  * monitor API answers with the panel, which reads it from the installation's own settings.
  *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
@@ -72,6 +76,7 @@ import {
   METRICS_PANELS,
   OPERATIONS_RANGES,
   OPERATIONS_SECTIONS,
+  RECORD_DAYS_PANEL,
   TIMELINE_PANEL,
   alignedSeries,
   answerableZoom,
@@ -91,15 +96,19 @@ import {
   panelsToAsk,
   parseView,
   rangeMs,
+  recordCoverage,
+  recordFigures,
   refreshEvery,
   servicesNotCollected,
   viewSearch,
   type DatabaseState,
+  type KeyFigure,
   type OperationsView,
   type PanelAnswer,
   type PanelSpec,
   type RangeId,
 } from './operationsModel';
+import { DaysOnTarget, DeploysPerWeek, Incidents } from './RecordPanels';
 import { BackupNights, CertificateDays } from './SafetyPanels';
 import { Containers, CostliestStatements, SlowestRoutes } from './TablePanels';
 import { useInView, useMonitorPanels, type WatchSlot } from './useMonitorPanels';
@@ -118,6 +127,12 @@ const ALERT_WORDS = ['quiet', 'warning', 'firing'] as const;
 
 /** Room for the alert rules' names, as in the design. */
 const ALERT_NAMES_WIDTH = 176;
+
+/** What the outside probe found, by level: the monitor API's 0, 1 and 2. */
+const REACHED_WORDS = ['answered in time', 'answered slowly', 'failed'] as const;
+
+/** Room for the addresses' names, as in the design. */
+const ADDRESS_NAMES_WIDTH = 70;
 
 /** What the disk forecast says when the machine has reported no disk. */
 const NO_DISK = 'No disk has been read in the last 30 days.';
@@ -381,7 +396,8 @@ function Operations({
               {database.since === null ? '' : ` since ${formatTime(database.since, now - database.since, timeZone)}`}.
             </strong>{' '}
             These graphs come from the separate metrics database, so they keep working: the last hour is shown first,
-            and the longer ranges still open. The panels PostgreSQL feeds stop at its last reading.
+            and the longer ranges still open. The panels PostgreSQL feeds stop at its last reading, and the
+            track record waits for it.
           </p>
         ) : null}
         {!databaseDown && notCollected.length > 0 ? (
@@ -400,7 +416,11 @@ function Operations({
 
       <main className="ops-page__main">
         <Slot id={KEY_FIGURES_PANEL} watch={watch} busy={stale.has(KEY_FIGURES_PANEL)} bare>
-          <KeyFigures answer={answers[KEY_FIGURES_PANEL]} alerts={answers[ALERTS_PANEL]} />
+          <FigureTiles
+            label="Key figures"
+            figures={keyFigures(answers[KEY_FIGURES_PANEL], answers[ALERTS_PANEL])}
+            testId="monitor-key-figures"
+          />
         </Slot>
 
         {OPERATIONS_SECTIONS.map((section) => (
@@ -412,6 +432,11 @@ function Operations({
             <h2 id={sectionHeadingId(section.id)} className="ops-page__section" tabIndex={-1}>
               {section.title} <small>{section.about}</small>
             </h2>
+            {section.figures ? (
+              <Slot id={section.figures} watch={watch} busy={stale.has(section.figures)} bare>
+                <RecordFigures answer={answers[section.figures]} days={answers[RECORD_DAYS_PANEL]} />
+              </Slot>
+            ) : null}
             <div className="ops-grid">
               {section.panels.map((spec) => (
                 <Slot
@@ -478,16 +503,17 @@ function Slot({
 }
 
 /**
- * The seven figures above the charts.
+ * Figures as tiles: the seven above the charts, and the track record's six.
  *
- * @param props.answer The `key_figures` panel's answer, or `undefined` before it arrives.
- * @param props.alerts The `alerts_firing` panel's answer, or `undefined` before it arrives.
+ * @param props.label What the figures are, for a reader who cannot see where they stand.
+ * @param props.figures The figures.
+ * @param props.testId `data-testid` of the tiles.
  * @returns The tiles.
  */
-function KeyFigures({ answer, alerts }: { answer: PanelAnswer | undefined; alerts: PanelAnswer | undefined }) {
+function FigureTiles({ label, figures, testId }: { label: string; figures: readonly KeyFigure[]; testId: string }) {
   return (
-    <dl className="ops-kpi" aria-label="Key figures" data-testid="monitor-key-figures">
-      {keyFigures(answer, alerts).map((figure) => (
+    <dl className="ops-kpi" aria-label={label} data-testid={testId}>
+      {figures.map((figure) => (
         <div key={figure.id} className="ops-kpi__tile" data-figure={figure.id}>
           <dt className="ops-kpi__label">{figure.label}</dt>
           <dd className="ops-kpi__value">{figure.value}</dd>
@@ -495,6 +521,27 @@ function KeyFigures({ answer, alerts }: { answer: PanelAnswer | undefined; alert
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * The track record's figures, and how many days they cover while that is not all 90.
+ *
+ * @param props.answer The `track_record` panel's answer, or `undefined` before it arrives.
+ * @param props.days The `days_on_target` panel's answer, or `undefined` before it arrives.
+ * @returns The tiles and the line under them.
+ */
+function RecordFigures({ answer, days }: { answer: PanelAnswer | undefined; days: PanelAnswer | undefined }) {
+  const coverage = recordCoverage(days);
+  return (
+    <>
+      <FigureTiles label="Track record figures" figures={recordFigures(answer)} testId="monitor-record-figures" />
+      {coverage ? (
+        <p className="ops-kpi__coverage" data-testid="monitor-record-coverage">
+          {coverage}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -564,13 +611,14 @@ function Panel({
   if (answer.status === 'no_data' && !stopped) {
     return (
       <PanelWords spec={spec} state="no-data" testId={testId}>
-        {spec.draw === 'backups'
-          ? 'No backup yet. The nights appear here once the first backup is taken.'
-          : spec.draw === 'certificates'
-            ? 'No certificate is being read. They appear here once the proxy holds one.'
-            : spec.draw === 'forecast'
-              ? NO_DISK
-              : 'No readings in this range yet. They appear here once the services have been collected.'}
+        {spec.empty ??
+          (spec.draw === 'backups'
+            ? 'No backup yet. The nights appear here once the first backup is taken.'
+            : spec.draw === 'certificates'
+              ? 'No certificate is being read. They appear here once the proxy holds one.'
+              : spec.draw === 'forecast'
+                ? NO_DISK
+                : 'No readings in this range yet. They appear here once the services have been collected.')}
       </PanelWords>
     );
   }
@@ -590,6 +638,19 @@ function Panel({
           calm
           labelWidth={ALERT_NAMES_WIDTH}
           listEvents={false}
+          testId={testId}
+        />
+      );
+    case 'reachable':
+      return (
+        <HealthStrip
+          title={spec.title}
+          times={times}
+          rows={healthRows(answer)}
+          words={REACHED_WORDS}
+          labelWidth={ADDRESS_NAMES_WIDTH}
+          listEvents={false}
+          span={spec.span}
           testId={testId}
         />
       );
@@ -647,6 +708,18 @@ function Panel({
     }
     case 'backups':
       return <BackupNights title={spec.title} answer={answer} now={now} span={spec.span} testId={testId} />;
+    case 'days':
+      return <DaysOnTarget title={spec.title} answer={answer} span={spec.span} testId={testId} />;
+    case 'deploys':
+      return <DeploysPerWeek title={spec.title} answer={answer} span={spec.span} testId={testId} />;
+    case 'incidents':
+      return answer.rows?.length ? (
+        <Incidents title={spec.title} answer={answer} now={now} testId={testId} />
+      ) : (
+        <PanelWords spec={spec} state="nothing" testId={testId}>
+          No incident in the last 90 days.
+        </PanelWords>
+      );
     case 'certificates':
       return <CertificateDays title={spec.title} answer={answer} span={spec.span} testId={testId} />;
     default: {

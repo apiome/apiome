@@ -15,6 +15,8 @@ import {
   MACHINES_PANELS,
   MAX_PANELS_PER_REQUEST,
   METRICS_PANELS,
+  OUTSIDE_PANELS,
+  RECORD_PANELS,
   SAFETY_PANELS,
   backupNights,
   backupSummary,
@@ -38,9 +40,11 @@ import {
   chartSeries,
   containerRows,
   databaseState,
+  deployWeeks,
   eventMarks,
   healthRows,
   inRequests,
+  incidentRows,
   isPanelAnswer,
   keyFigures,
   kitUnit,
@@ -51,6 +55,9 @@ import {
   panelsToAsk,
   parseView,
   rangeMs,
+  recordCoverage,
+  recordDays,
+  recordFigures,
   refreshEvery,
   routeRows,
   servicesNotCollected,
@@ -518,8 +525,14 @@ describe('Jobs and Database', () => {
     series: [{ id: 'a', name: 'A', values, previous }],
   });
 
-  it('come after Traffic, and no panel is on the page twice', () => {
-    expect(OPERATIONS_SECTIONS.map((section) => section.title).slice(0, 3)).toEqual(['Traffic', 'Jobs', 'Database']);
+  it('come in the design’s order, and no panel is on the page twice', () => {
+    expect(OPERATIONS_SECTIONS.map((section) => section.title).slice(0, 5)).toEqual([
+      'Traffic',
+      'Seen from outside',
+      'Track record',
+      'Jobs',
+      'Database',
+    ]);
     expect(new Set(SECTION_PANELS.map((panel) => panel.id)).size).toBe(SECTION_PANELS.length);
     expect(panelsToAsk(['dead_rows'])).toEqual(['timeline', 'collectors', 'database', 'dead_rows']);
   });
@@ -617,7 +630,7 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
   const view = { range: '1h', zoom: null, compare: true } as const;
 
   it('come last, in the design’s order', () => {
-    expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(3)).toEqual([
+    expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(5)).toEqual([
       ['machines', 'Machines and storage', 'each container against its limit'],
       ['safety', 'Safety net', 'alerts, backups, certificates and the public edge'],
     ]);
@@ -795,5 +808,119 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
     ]);
     expect(rows.map((row) => Math.round(row.share))).toEqual([0, 0, 2, 33, 33, 100]);
     expect(certificateSummary(rows)).toBe('Under 30 days left: h4, h3, h2 and h1. The proxy should have renewed them by now.');
+  });
+});
+
+describe('Seen from outside, and Track record (OPS-1.18, #8191)', () => {
+  const table = (rows: Record<string, number | string | null>[]): PanelAnswer => ({
+    panel: 'p',
+    kind: 'table',
+    status: 'ok',
+    rows: rows.map((cells, i) => ({ id: String(cells.id ?? i), cells })),
+  });
+  const figure = (answer: PanelAnswer, id: string) => recordFigures(answer).find((each) => each.id === id)!;
+
+  it('has the design’s panels in the design’s order', () => {
+    expect(OUTSIDE_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
+      ['outside_reachable', 'reachable', 6],
+      ['outside_first_byte_steps', 'chart', 6],
+      ['browser_page_load', 'chart', 6],
+      ['browser_click_delay', 'chart', 6],
+    ]);
+    expect(RECORD_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
+      ['days_on_target', 'days', 8],
+      ['deploys_per_week', 'deploys', 4],
+      ['incidents', 'incidents', 12],
+    ]);
+  });
+
+  it('asks for the track record alike in every view, with the days its figures cover', () => {
+    for (const name of ['track_record', ...RECORD_PANELS.map((panel) => panel.id)]) {
+      expect(panelQuery({ range: '1h', zoom: null, compare: true }, name)).toEqual({ time: { range: '30d' }, compare: false });
+      // PostgreSQL's: it says nothing of the metrics database.
+      expect(METRICS_PANELS).not.toContain(name);
+    }
+    expect(METRICS_PANELS).toContain('outside_reachable');
+    expect(panelsToAsk(['track_record'])).toEqual(['timeline', 'collectors', 'database', 'track_record', 'days_on_target']);
+  });
+
+  it('never rounds the time on target up', () => {
+    const at = (value: number) => figure(table([{ id: 'time_on_target', value, note: '1 minutes off' }]), 'time_on_target').value;
+    expect([100, 99.9992, 99.9662, 99.57, 99.29].map(at)).toEqual(['100.00%', '99.99%', '99.96%', '99.57%', '99.29%']);
+  });
+
+  it('tells no incident, one that goes on, and no reading apart', () => {
+    const none = table([{ id: 'incidents', value: 0 }, { id: 'noticed_after', value: null }, { id: 'back_after', value: null }]);
+    expect([figure(none, 'incidents').value, figure(none, 'noticed_after').value, figure(none, 'back_after').value]).toEqual([
+      '0',
+      'No incident',
+      'No incident',
+    ]);
+    const open = table([{ id: 'incidents', value: 1 }, { id: 'noticed_after', value: 180 }, { id: 'back_after', value: null }]);
+    expect([figure(open, 'noticed_after').value, figure(open, 'back_after').value]).toEqual(['3 min', 'Not yet']);
+    const unread = table([{ id: 'incidents', value: null }, { id: 'noticed_after', value: null }]);
+    expect(recordFigures(unread).map((each) => each.value)).toEqual(Array(6).fill('No reading'));
+    expect(recordFigures(undefined).map((each) => each.value)).toEqual(Array(6).fill('Loading…'));
+    expect(recordFigures({ ...none, status: 'unavailable' }).map((each) => each.value)).toEqual(Array(6).fill('Unavailable'));
+  });
+
+  it('calls a day bad when an incident ran over 30 minutes, not at 30', () => {
+    const days = recordDays(
+      table([
+        { day: '2026-12-20', state: 'none', minutes_off: null, longest: 0 },
+        { day: '2026-12-21', state: 'on_target', minutes_off: 0, longest: 0 },
+        { day: '2026-12-22', state: 'off_target', minutes_off: 1, longest: 30 },
+        { day: '2026-12-23', state: 'off_target', minutes_off: 31, longest: 31 },
+      ]),
+    );
+    expect(days.map((day) => [day.state, day.words])).toEqual([
+      ['none', '20 Dec: nothing read'],
+      ['on_target', '21 Dec: on target'],
+      ['short', '22 Dec: 1 minute off target'],
+      ['long', '23 Dec: 31 minutes off target'],
+    ]);
+  });
+
+  it('says how many days it covers only when that is not all of them', () => {
+    const { days_on_target: full } = monitorAnswers();
+    expect(recordCoverage(full)).toBe('');
+    expect(recordCoverage(undefined)).toBe('');
+    expect(recordCoverage({ ...full, status: 'unavailable', rows: [] })).toBe('');
+    // A day in the middle that nothing was read is not covered either.
+    full.rows![40].cells.state = 'none';
+    expect(recordCoverage(full)).toMatch(/^Covers 89 of the 90 days, from 26 Sept?: nothing was read on the others\.$/);
+    full.rows!.forEach((row) => (row.cells.state = 'none'));
+    expect(recordCoverage({ ...full, status: 'no_data' })).toBe('Covers no day yet.');
+  });
+
+  it('puts a week’s deploys in words', () => {
+    const weeks = deployWeeks(
+      table([
+        { week: '2026-12-14', deploys: 1, needed_fix: 0 },
+        { week: '2026-12-21', deploys: 4, needed_fix: 2 },
+      ]),
+    );
+    expect(weeks.map((week) => week.words)).toEqual(['Week of 14 Dec: 1 deploy', 'Week of 21 Dec: 4 deploys, 2 needed a fix']);
+  });
+
+  it('gives an incident the UTC day it started, and says when it goes on', () => {
+    const rows = incidentRows(
+      table([
+        { started: '2026-12-24T00:10:00+00:00', noticed_after: 180, back_after: null, saw: 'Slow', cause: null, changed: '' },
+        { started: '2026-12-23T23:50:00+00:00', noticed_after: 480, back_after: 2640 },
+        { started: null, noticed_after: null, back_after: 60 },
+      ]),
+      ANSWERS_END,
+    );
+    expect(rows.map((row) => [row.day, row.noticed, row.back])).toEqual([
+      ['Today', '3 min', 'Not yet'],
+      ['23 Dec', '8 min', '44 min'],
+      ['Not known', 'No reading', '60 s'],
+    ]);
+    expect([rows[0].saw, rows[0].cause, rows[0].changed]).toEqual([
+      { text: 'Slow', written: true },
+      { text: 'Not written yet', written: false },
+      { text: 'Not written yet', written: false },
+    ]);
   });
 });
