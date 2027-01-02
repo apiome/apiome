@@ -1,6 +1,6 @@
 ---
 title: Read the Operations dashboard
-description: Service health, Traffic, the track record, Jobs, Database, machines and the safety net.
+description: Service health, Traffic, the track record, product use, Jobs, Database, machines and safety net.
 sidebar_position: 3.6
 tags: [admin, operations]
 ---
@@ -26,7 +26,7 @@ The bar stays at the top while you scroll. Beside the range it says which span i
 the page last read it.
 
 **To go to a section, click its name in the bar**: **Traffic**, **Seen from outside**, **Track record**,
-**Jobs**, **Database**, **Machines and storage** or **Safety net**. The range and the zoom stay as they are.
+**Product use**, **Jobs**, **Database**, **Machines and storage** or **Safety net**. The range and the zoom stay as they are.
 
 ## The time range, zoom and compare
 
@@ -62,7 +62,8 @@ is ready:
 - **While the tab is hidden** it asks nothing. It reads again at once when you come back.
 - **Panels out of view are not asked for.** A panel is first read when you scroll near it.
 - **Some panels do not follow the range**: the disk forecast and the backups always show the last 30
-  days, and the whole [Track record](#track-record) the last 90.
+  days, and the whole [Track record](#track-record) the last 90. The figures, the sign-up steps and the free
+  workspaces of [Product use](#product-use) are those of the last count.
 
 ## The seven key figures
 
@@ -191,6 +192,50 @@ history starts when its database is set up, so the record fills up day by day.
 **The lines of an incident are written in the admin console**, on its [Incidents](./incidents.mdx) page, and only
 shown here. *Not written yet* is a line nobody has written. A line you save there is in the table the next time the page
 reads.
+
+## Product use
+
+What people do with Apiome. Most of it is **counted once an hour** by the worker, from Apiome's own tables.
+[Product use](./operating-apiome.mdx#product-use) says exactly what each number counts.
+
+**These are counts only.** No workspace, project or person is named anywhere in the section.
+
+<Screenshot id="monitor-operations-product" alt="The Product use section of the Operations page: five figures with 258 workspaces and 1,387 projects; the line Counted 23 min ago, at 11:37; projects by format as a stack; workspaces that did something in the last hour, day and 7 days; quality scores; imports by outcome; questions over MCP; the sign-up steps as bars, the last one saying Too few to say; and free workspaces by projects used of 5" />
+
+| Figure | What it is |
+| --- | --- |
+| **Workspaces** | Workspaces that are not deleted or turned off, and how many of them are on a paid plan |
+| **Projects in the library** | Projects and API Library items, one each |
+| **Versions on record** | Their versions, and how many that is for each project |
+| **Median quality score** | Half the projects score under it. Of 100 |
+| **Agents connected now** | MCP sessions open at this moment. It is read now, not counted once an hour |
+
+**Each count says how old it is.** The line under the figures says when the worker last counted: *Counted 23 min ago, at
+11:37*. It also says how many workspaces are left out of every count: your own, listed in
+`APIOME_PRODUCT_USE_EXCLUDED_WORKSPACES`. Each counted panel has *Counted 23 min ago* beside its title.
+
+| Panel | How to read it |
+| --- | --- |
+| **Projects in the library, by format** | Stacked: the seven formats with the most projects, and the rest as *Other*. *No source format* is a project that was made in Apiome |
+| **Workspaces that did something** | In the last hour, the last day and the last 7 days, at each count. Signing in and looking at a page do not count |
+| **Quality score across all projects** | The median and the lowest tenth: a tenth of the projects score under that line. The axis starts at 40, unless a score is lower |
+| **Imports per hour by outcome** | Imported, imported with warnings and failed, stacked. The worker counts these as they happen, so the panel has no count to be old |
+| **Questions answered over MCP, per minute** | By tool, stacked. Counted as they happen too |
+| **From sign-up to first value, last 30 days** | The accounts made in the last 30 days, and how many of them took each step and every step before it. Each bar is a share of those who signed up. The line under the bars names the step where most people stop |
+| **Free workspaces, by projects used of 5** | Free workspaces by how many projects they have, and the plan's limit in the title. The last row is the limit; the line under the bars says how many workspaces have used every project |
+
+**The free-plan panel is there only where the Free plan has a project limit.** Without a limit it is not on the page.
+
+The three charts of counts show each count at its hour, so their lines move in steps. Imports and questions follow
+the range like every other chart.
+
+| The section says | It means |
+| --- | --- |
+| *Too few to say* | The number covers fewer workspaces than `APIOME_PRODUCT_USE_MIN_GROUP` (people, for a sign-up step). It is not stored, so it cannot be shown. Such a row has no bar, and a chart's legend says it beside the name. A step that is held back is left out when the biggest loss is named |
+| *waiting for a new count* | A run failed after the last good count, or the next one is over half an hour late. **The numbers stay those of the last good count. They never turn into zero.** The job `product_use` on the [Jobs page](./background-jobs.mdx) has the error |
+| *No count* | The last count does not hold that number |
+| *Nothing has been counted yet.* | The worker has not counted since the metrics history began. It counts once an hour |
+| *Waiting for the database.* | PostgreSQL does not answer: [When the database cannot be reached](#when-the-database-cannot-be-reached) |
 
 ## Jobs
 
@@ -423,11 +468,16 @@ stay signed in, and a new sign-in works too.
   readings* on it. It is never drawn as zero. These are the charts of the Database section and,
   of Jobs, the waiting jobs, the run time, the scheduler lag and the jobs whose lease ran out.
 - **The track record waits for it.** It is kept in PostgreSQL, so its figures and panels say *Unavailable* until then.
+- **The product-use counts wait for it.** They are counted from Apiome's own tables. The five figures give way to one
+  line, *Waiting for the database*, with the time of the last count, and each counted panel says the same. No number is
+  shown as zero. Imports by outcome and questions over MCP carry on.
 - **Everything else carries on**: the key figures, Traffic, Seen from outside, Machines and storage, and what the worker itself counts. The
   table of statements shows what was read in the range before the stop.
 - **Deploys and changes** known before stay marked. A page opened while PostgreSQL is down has none, and says so.
 
 <Screenshot id="monitor-operations-database-stopped" alt="The Database section while PostgreSQL is stopped: each chart is drawn up to 11:48 and shaded after it, with the words No readings" />
+
+<Screenshot id="monitor-operations-product-waiting" alt="The Product use section while PostgreSQL is stopped: instead of the five figures, the line Waiting for the database with the time of the last count; the three charts of counts, the sign-up steps and the free workspaces each say Waiting for the database; imports by outcome and questions over MCP are drawn as usual" />
 
 When PostgreSQL answers again the bar goes and the panels go on, without a reload. The range stays where
 it is. What to do about the database: the runbook `docs/runbooks/BACKUP_AND_DR.md`.
@@ -446,6 +496,9 @@ out, and then nobody can tell.
 | *No reading of the outside probe in this range.* | The probe is not set up, or has stopped | Set it up, or look at its last runs ([The outside probe](./operating-apiome.mdx#the-outside-probe)) |
 | *No page view was timed in this range.* | Nobody opened a page, or the timings are turned off | Check `APIOME_BROWSER_TIMINGS_SAMPLE_RATE` ([Browser timings](./operating-apiome.mdx#browser-timings)) |
 | *Nothing is recorded yet.* in the track record | The alert rules have not been worked out yet | Wait a few minutes. The worker does it once a minute, from the metrics history |
+| *Nothing has been counted yet.* in Product use | The worker has not counted product use yet | Wait for the next hour, or look at the job `product_use` ([Background jobs](./background-jobs.mdx)) |
+| *Counted … ago, waiting for a new count* | A count failed, or is late. The numbers are the last good count's | Read the job's error ([Product use](./operating-apiome.mdx#product-use)) |
+| *Too few to say* | A number that covers too few workspaces to be shown | Nothing. `APIOME_PRODUCT_USE_MIN_GROUP` sets how few |
 | *No disk has been read in the last 30 days.* | The machine's collector has sent no disk reading | Check the `node` collector ([Metrics history](./operating-apiome.mdx#metrics-history)) |
 | *No forecast yet: … days of readings, and it takes 7* | The disk has under a week of history | Wait. The forecast appears by itself |
 | *Unavailable. No backup directory is set for this installation.* | `APIOME_BACKUP_DIR` is not set for apiome-rest | Set it to the directory the backup tooling writes to |
@@ -464,7 +517,8 @@ again.
 
 ## What is not on the page yet
 
-Later parts of 1.1 add what people do with Apiome. A job type does not link to its jobs yet.
+The Adoption dashboard, a second page of the monitor site, comes in a later part of 1.1. A job type does not link to
+its jobs yet.
 
 ## Try it on the test stack
 
@@ -480,6 +534,9 @@ the track record covers about 35 of its 90 days and shows both. Their lines are 
 It also writes 30 nights of backups with one night missed 12 nights ago and a restore practised 19 days
 ago ([Test a change](./test-a-change.mdx#the-backups)). The history holds a disk at 71% that gains 0.42
 points a day, and a certificate for `docs.customer.example` with 18 days left.
+**Product use** shows the seeded counts of an installation with 1,120 workspaces at first. About a minute after the
+start the stack counts its own: 5 workspaces, 3 projects and 5 versions
+([Test a change](./test-a-change.mdx#product-use-counts), which also says how to make a count fail).
 To stop a worker and watch it arrive, start the stack [with a worker of its own](./test-a-change.mdx#a-worker-of-its-own).
 [Test a change](./test-a-change.mdx#the-metrics-database) lists what else the history holds, and how to
 write a slow route into it while the page is open.

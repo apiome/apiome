@@ -57,8 +57,17 @@ import {
   rangeMs,
   recordCoverage,
   recordDays,
+  PRODUCT_PANELS,
+  countAge,
+  countedWords,
+  freePlanUse,
+  productCountLine,
+  productFigures,
+  productWaitingLine,
   recordFigures,
   refreshEvery,
+  signUpLoss,
+  signUpSteps,
   routeRows,
   servicesNotCollected,
   sparkPath,
@@ -67,7 +76,16 @@ import {
   viewSearch,
   type PanelAnswer,
 } from '../src/app/monitor/operations/operationsModel';
-import { ANSWERS_END, ANSWER_TIMES, BACKUP_NIGHTS, DISK_TIMES, MISSED_NIGHT, databaseRow, monitorAnswers } from './helpers/monitor-answers';
+import {
+  ANSWERS_END,
+  ANSWER_TIMES,
+  BACKUP_NIGHTS,
+  COUNTED_AT,
+  DISK_TIMES,
+  MISSED_NIGHT,
+  databaseRow,
+  monitorAnswers,
+} from './helpers/monitor-answers';
 
 const NOW = ANSWERS_END;
 const HOUR = 3_600_000;
@@ -526,10 +544,11 @@ describe('Jobs and Database', () => {
   });
 
   it('come in the design’s order, and no panel is on the page twice', () => {
-    expect(OPERATIONS_SECTIONS.map((section) => section.title).slice(0, 5)).toEqual([
+    expect(OPERATIONS_SECTIONS.map((section) => section.title).slice(0, 6)).toEqual([
       'Traffic',
       'Seen from outside',
       'Track record',
+      'Product use',
       'Jobs',
       'Database',
     ]);
@@ -630,7 +649,7 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
   const view = { range: '1h', zoom: null, compare: true } as const;
 
   it('come last, in the design’s order', () => {
-    expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(5)).toEqual([
+    expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(6)).toEqual([
       ['machines', 'Machines and storage', 'each container against its limit'],
       ['safety', 'Safety net', 'alerts, backups, certificates and the public edge'],
     ]);
@@ -921,6 +940,204 @@ describe('Seen from outside, and Track record (OPS-1.18, #8191)', () => {
       { text: 'Slow', written: true },
       { text: 'Not written yet', written: false },
       { text: 'Not written yet', written: false },
+    ]);
+  });
+});
+
+describe('Product use (OPS-1.19, #8192)', () => {
+  const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
+  const view = { range: '1h', zoom: null, compare: true } as const;
+  /** A table of steps: `null` is a step too few people took. */
+  const steps = (...people: (number | null)[]): PanelAnswer => ({
+    panel: 'sign_up_steps',
+    kind: 'table',
+    status: 'ok',
+    rows: people.map((count, i) => ({ id: `s${i}`, cells: { step: `Step ${i + 1}`, people: count }, ...(count === null ? { too_few: true } : {}) })),
+  });
+  /** Free workspaces by projects used, of a limit. */
+  const plan = (limit: number | undefined, ...used: (number | null)[]): PanelAnswer => ({
+    panel: 'free_plan_use',
+    kind: 'table',
+    status: 'ok',
+    ...(limit === undefined ? {} : { limit: { value: limit, label: 'Free plan' } }),
+    rows: used.map((count, n) => ({ id: String(n), cells: { used: `${n} of ${limit}`, workspaces: count }, ...(count === null ? { too_few: true } : {}) })),
+  });
+
+  it('comes after the track record, with the design’s panels in the design’s order', () => {
+    const section = OPERATIONS_SECTIONS[3];
+    expect([section.id, section.title, section.about, section.figures]).toEqual([
+      'product',
+      'Product use',
+      'what people do with Apiome',
+      'product_figures',
+    ]);
+    expect(section.panels).toBe(PRODUCT_PANELS);
+    expect(PRODUCT_PANELS.map((panel) => [panel.id, panel.draw, panel.span, panel.counted ?? false])).toEqual([
+      ['projects_by_format', 'chart', 6, true],
+      ['active_workspaces', 'chart', 6, true],
+      ['quality_scores', 'chart', 4, true],
+      ['imports_by_outcome', 'chart', 4, false],
+      ['mcp_questions', 'chart', 4, false],
+      ['sign_up_steps', 'steps', 6, true],
+      ['free_plan_use', 'plan', 6, true],
+    ]);
+  });
+
+  it('asks for the last count alike in every view, and for the free plan with the sign-up steps', () => {
+    for (const name of ['product_figures', 'sign_up_steps', 'free_plan_use']) {
+      expect(panelQuery(view, name)).toEqual({ time: { range: '30d' }, compare: false });
+    }
+    expect(panelQuery(view, 'projects_by_format')).toEqual({ time: { range: '1h' }, compare: true });
+    expect(panelsToAsk(['sign_up_steps'])).toEqual(['timeline', 'collectors', 'database', 'sign_up_steps', 'free_plan_use']);
+    // The metrics database answers them: with every one unavailable, it is what is down.
+    for (const panel of PRODUCT_PANELS) expect(METRICS_PANELS).toContain(panel.id);
+  });
+
+  it('prints five figures, with versions a project worked out from the two counts', () => {
+    const figures = productFigures(monitorAnswers().product_figures);
+    expect(figures.map((figure) => [figure.label, figure.value, figure.note])).toEqual([
+      ['Workspaces', '258', '35 on a paid plan'],
+      ['Projects in the library', '1,387', 'one spec is one project'],
+      ['Versions on record', '9,412', '6.8 a project'],
+      ['Median quality score', '81', 'of 100'],
+      ['Agents connected now', '64', 'over MCP'],
+    ]);
+  });
+
+  it('never makes a zero of a figure that is held back, missing, loading or unavailable', () => {
+    const answer = monitorAnswers().product_figures;
+    answer.rows = [
+      { id: 'workspaces', cells: { value: null }, too_few: true },
+      { id: 'versions', cells: { value: 40 } },
+    ];
+    expect(productFigures(answer).map((figure) => [figure.value, figure.note])).toEqual([
+      ['Too few to say', ''],
+      ['No count', ''],
+      // Without the projects there is nothing to divide by.
+      ['40', ''],
+      ['No count', ''],
+      ['No reading', ''],
+    ]);
+    expect(productFigures(undefined).every((figure) => figure.value === 'Loading…')).toBe(true);
+    expect(productFigures({ ...answer, status: 'unavailable' }).every((figure) => figure.value === 'Unavailable')).toBe(true);
+    // A count of nobody is a count: zero is shown when it was counted.
+    answer.rows = [{ id: 'projects', cells: { value: 0 } }, { id: 'versions', cells: { value: 0 } }];
+    expect(productFigures(answer).slice(1, 3).map((figure) => [figure.value, figure.note])).toEqual([
+      ['0', 'one spec is one project'],
+      ['0', ''],
+    ]);
+  });
+
+  it('says how old a count is, and that it waits for a new one when it is old', () => {
+    const answer = monitorAnswers().projects_by_format;
+    expect(countAge(answer, NOW)).toEqual({ at: COUNTED_AT, seconds: 23 * 60, old: false });
+    expect(countedWords(answer, NOW)).toBe('Counted 23 min ago');
+    expect(countedWords(answer, COUNTED_AT + 20_000)).toBe('Counted under a minute ago');
+    // A clock that is behind the server's makes no count of the future.
+    expect(countAge(answer, COUNTED_AT - 5000)?.seconds).toBe(0);
+    expect(countedWords({ ...answer, counted_at: NOW - 3.2 * HOUR, old: true }, NOW)).toBe(
+      'Counted 3.2 h ago, waiting for a new count',
+    );
+    expect(countAge({ ...answer, counted_at: undefined }, NOW)).toBeNull();
+    expect(countedWords(undefined, NOW)).toBe('');
+  });
+
+  it('writes the line under the figures: the age, the time, and the workspaces left out', () => {
+    const answer = monitorAnswers().product_figures;
+    expect(productCountLine(answer, NOW, clock)).toBe('Counted 23 min ago, at 11:37. 2 workspaces are left out of every count.');
+    answer.rows!.find((row) => row.id === 'left_out')!.cells.value = 1;
+    expect(productCountLine(answer, NOW, clock)).toBe('Counted 23 min ago, at 11:37. 1 workspace is left out of every count.');
+    answer.rows!.find((row) => row.id === 'left_out')!.cells.value = 0;
+    expect(productCountLine({ ...answer, old: true }, NOW, clock)).toBe(
+      'Counted 23 min ago, at 11:37. Waiting for a new count: a run failed since, or the next one is late. The numbers are still that count’s.',
+    );
+    expect(productCountLine({ ...answer, counted_at: undefined }, NOW, clock)).toBe(
+      'Nothing has been counted yet. The worker counts once an hour.',
+    );
+    expect(productCountLine(undefined, NOW, clock)).toBe('');
+    expect(productCountLine({ ...answer, status: 'unavailable' }, NOW, clock)).toBe('');
+    expect(productWaitingLine(answer, clock)).toMatch(/can’t be read right now\. The last count was made at 11:37\.$/);
+    expect(productWaitingLine(undefined, clock)).toMatch(/can’t be read right now\.$/);
+  });
+
+  it('gives each sign-up step its share of those who signed up, and names the biggest loss', () => {
+    const rows = signUpSteps(monitorAnswers().sign_up_steps);
+    expect(rows.map((row) => [row.name, row.text, Math.round(row.share)])).toEqual([
+      ['Signed up', '312 · 100%', 100],
+      ['Imported a first spec', '221 · 71%', 71],
+      ['Saw its quality score', '199 · 64%', 64],
+      ['Imported a second version', '118 · 38%', 38],
+      ['Connected an agent over MCP', 'Too few to say', 0],
+    ]);
+    expect(rows[4]).toMatchObject({ count: null, tooFew: true });
+    expect(signUpLoss(rows)).toBe(
+      'Most are lost between “Saw its quality score” and “Imported a second version”: 41% stop there. A step too few people took is not compared.',
+    );
+    expect(signUpLoss(signUpSteps(steps(200, 100, 90)))).toBe('Most are lost between “Step 1” and “Step 2”: 50% stop there.');
+  });
+
+  it('works nothing out across a step that is held back, and says when no loss can be named', () => {
+    // The loss from step 1 to step 3 is not laid at a step nobody may know the number of.
+    const held = signUpSteps(steps(200, null, 40, 30));
+    expect(signUpLoss(held)).toBe('Most are lost between “Step 3” and “Step 4”: 25% stop there. A step too few people took is not compared.');
+    expect(signUpLoss(signUpSteps(steps(200, null, 40)))).toBe(
+      'No two steps next to each other are counted. A step too few people took is not compared.',
+    );
+    expect(signUpLoss(signUpSteps(steps(50, 50, 50)))).toBe('Nobody stopped between the steps that are counted.');
+    expect(signUpLoss(signUpSteps(steps(0, 0)))).toBe('Nobody signed up in these 30 days.');
+    expect(signUpLoss([])).toBe('');
+    // Without the first step there is no share to name: the bars compare what is shown.
+    const headless = signUpSteps(steps(null, 80, 40));
+    expect(headless.map((row) => [row.text, row.share])).toEqual([
+      ['Too few to say', 0],
+      ['80', 100],
+      ['40', 50],
+    ]);
+    // A step the count does not hold is no zero either.
+    const missing = steps(10, 5);
+    missing.rows![1].cells.people = undefined;
+    expect(signUpSteps(missing)[1]).toMatchObject({ count: null, tooFew: false, text: 'No count', share: 0 });
+  });
+
+  it('draws free workspaces only where the Free plan has a project limit', () => {
+    const use = freePlanUse(monitorAnswers().free_plan_use)!;
+    expect(use.limit).toBe(5);
+    expect(use.rows.map((row) => [row.name, row.text, row.atLimit])).toEqual([
+      ['0 of 5', '44', false],
+      ['1 of 5', '61', false],
+      ['2 of 5', '38', false],
+      ['3 of 5', '27', false],
+      ['4 of 5', '19', false],
+      ['5 of 5, the limit', '34', true],
+    ]);
+    expect(use.rows[1].share).toBe(100);
+    expect(use.note).toBe('34 free workspaces have used all 5 projects. A paid plan is for them.');
+    // No limit named, nothing counted, not known, not arrived: no panel.
+    expect(freePlanUse(plan(undefined))).toBeNull();
+    expect(freePlanUse({ ...plan(5, 1, 2), status: 'no_data' })).toBeNull();
+    expect(freePlanUse({ ...plan(5, 1, 2), status: 'unavailable' })).toBeNull();
+    expect(freePlanUse({ ...plan(5), limit: { value: 0, label: 'Free plan' } })).toBeNull();
+    expect(freePlanUse(undefined)).toBeNull();
+  });
+
+  it('puts the workspaces at the limit in words, whether many, one, none or too few', () => {
+    expect(freePlanUse(plan(2, 30, 20, 1))!.note).toBe('1 free workspace has used all 2 projects. A paid plan is for it.');
+    expect(freePlanUse(plan(2, 30, 20, 0))!.note).toBe('No free workspace has used all 2 projects.');
+    expect(freePlanUse(plan(1, 30, 1200))!.note).toBe('1,200 free workspaces have used the one project. A paid plan is for them.');
+    const held = freePlanUse(plan(2, 30, 20, null))!;
+    expect(held.note).toBe('Too few free workspaces have used all 2 projects to say how many.');
+    expect(held.rows[2]).toMatchObject({ count: null, tooFew: true, text: 'Too few to say', share: 0 });
+    // With a high limit the monitor API lists only the numbers in use: the limit's row may be missing.
+    expect(freePlanUse({ ...plan(50, 3, 4), limit: { value: 50, label: 'Free plan' } })!.note).toBe('');
+  });
+
+  it('says in a series’ name when its count is too small to show', () => {
+    const answer = monitorAnswers().active_workspaces;
+    answer.series![0].too_few = true;
+    expect(chartSeries(PRODUCT_PANELS[1], answer).map((series) => [series.name, series.tone])).toEqual([
+      ['In the last hour (too few to say)', 'blue'],
+      ['In the last day', 'emerald'],
+      ['In the last 7 days', 'violet'],
     ]);
   });
 });

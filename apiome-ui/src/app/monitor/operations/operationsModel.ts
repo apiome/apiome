@@ -21,6 +21,9 @@
  * - **the track record** (OPS-1.18, #8191): its figures, its 90 days and how many of them are
  *   recorded, the deploys of each week and the incidents ({@link recordFigures}, {@link recordDays},
  *   {@link recordCoverage}, {@link deployWeeks}, {@link incidentRows});
+ * - **product use** (OPS-1.19, #8192): its five figures, how old the count is, the sign-up steps with
+ *   the biggest loss named, and free workspaces by projects used ({@link productFigures},
+ *   {@link countAge}, {@link productCountLine}, {@link signUpSteps}, {@link freePlanUse});
  * - **the states**: a metrics database that is down, a PostgreSQL that does not answer, a service
  *   that is not being collected, no worker answering ({@link metricsDatabaseDown},
  *   {@link databaseState}, {@link servicesNotCollected}, {@link noWorkerSince}).
@@ -207,6 +210,10 @@ export interface AnswerSeries {
   name: string;
   values: Reading[];
   previous?: Reading[];
+  /** A product-use count: its number at the last good count, whatever range is asked for. */
+  latest?: number | null;
+  /** A product-use count: the last one covers too few workspaces to be shown. */
+  too_few?: boolean;
 }
 
 /** One row of a `table` panel. */
@@ -215,6 +222,8 @@ export interface AnswerRow {
   unit?: string;
   cells: Record<string, number | string | null | undefined>;
   trend?: Reading[];
+  /** A product-use count: it covers too few workspaces, or people, to be shown. Its cell is `null`. */
+  too_few?: boolean;
 }
 
 /** One event of the timeline. */
@@ -241,6 +250,10 @@ export interface PanelAnswer {
   step?: number;
   /** PostgreSQL's last reading, in epoch milliseconds: set while it does not answer, on its panels. */
   stopped_at?: number;
+  /** Product use, counted once an hour: when the last good count was made, in epoch milliseconds. */
+  counted_at?: number;
+  /** Product use: a run has failed since that count, or the next one is overdue. */
+  old?: boolean;
   chart?: string;
   limit?: { value: number; label: string };
   times?: number[];
@@ -291,6 +304,11 @@ export const TRACK_RECORD_PANEL = 'track_record';
 /** The track record's days: a chart, and what its figures say how many days they cover by. */
 export const RECORD_DAYS_PANEL = 'days_on_target';
 
+/** Product use in five figures, above its charts. */
+export const PRODUCT_FIGURES_PANEL = 'product_figures';
+/** Free workspaces by projects used: on the page only where the Free plan has a project limit. */
+export const FREE_PLAN_PANEL = 'free_plan_use';
+
 /** Asked for with the page, whatever is in view: the marks and the banners are on every screen. */
 export const PAGE_PANELS: readonly string[] = [TIMELINE_PANEL, COLLECTORS_PANEL, DATABASE_PANEL];
 
@@ -317,7 +335,9 @@ export interface PanelSpec {
     | 'certificates'
     | 'days'
     | 'deploys'
-    | 'incidents';
+    | 'incidents'
+    | 'steps'
+    | 'plan';
   /** Grid columns of 12. */
   span: PanelSpan;
   /** Plot height, for a chart. */
@@ -336,6 +356,11 @@ export interface PanelSpec {
   alwaysCompare?: boolean;
   /** Other panels it draws from, asked for with it. */
   needs?: readonly string[];
+  /**
+   * Counted once an hour from Apiome's own tables (OPS-1.16, #8189): it says how old its count is,
+   * and waits while PostgreSQL does not answer.
+   */
+  counted?: boolean;
   /**
    * It is always asked for over this range, ending now, whatever the page shows: a forecast needs
    * its 30 days of history in a one-hour view too, the backups are of the last 30 nights, and the
@@ -507,6 +532,82 @@ export const RECORD_PANELS: readonly PanelSpec[] = [
     room: 110,
     fixedRange: '30d',
     empty: NO_RECORD,
+  },
+];
+
+/** What a count says while the worker has never counted. */
+const NO_COUNT_YET = 'Nothing has been counted yet. The worker counts once an hour.';
+
+/**
+ * The Product use section (OPS-1.19, #8192): what people do with Apiome. Counts only: no workspace,
+ * project or person is named by any of these panels.
+ */
+export const PRODUCT_PANELS: readonly PanelSpec[] = [
+  {
+    id: 'projects_by_format',
+    title: 'Projects in the library, by format',
+    draw: 'chart',
+    span: 6,
+    height: 190,
+    room: 212,
+    counted: true,
+    tones: { other: 'neutral' },
+    empty: NO_COUNT_YET,
+  },
+  {
+    id: 'active_workspaces',
+    title: 'Workspaces that did something',
+    draw: 'chart',
+    span: 6,
+    height: 190,
+    room: 212,
+    counted: true,
+    tones: { hour: 'blue', day: 'emerald', week: 'violet' },
+    empty: NO_COUNT_YET,
+  },
+  {
+    id: 'quality_scores',
+    title: 'Quality score across all projects',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    min: 40,
+    max: 100,
+    counted: true,
+    tones: { median: 'blue', lowest_tenth: 'orange' },
+    empty: NO_COUNT_YET,
+  },
+  {
+    id: 'imports_by_outcome',
+    title: 'Imports per hour by outcome',
+    draw: 'chart',
+    span: 4,
+    room: 172,
+    tones: { imported: 'blue', imported_with_warnings: 'amber', failed: 'red' },
+  },
+  { id: 'mcp_questions', title: 'Questions answered over MCP, per minute', draw: 'chart', span: 4, room: 172 },
+  {
+    id: 'sign_up_steps',
+    title: 'From sign-up to first value, last 30 days',
+    draw: 'steps',
+    span: 6,
+    room: 150,
+    counted: true,
+    // The same in every view: the last good count. Its neighbour is on the page only once its
+    // answer says that the Free plan has a limit, so it is asked for from here.
+    fixedRange: '30d',
+    needs: [FREE_PLAN_PANEL],
+    empty: NO_COUNT_YET,
+  },
+  {
+    id: FREE_PLAN_PANEL,
+    title: 'Free workspaces, by projects used',
+    draw: 'plan',
+    span: 6,
+    room: 150,
+    counted: true,
+    fixedRange: '30d',
+    empty: NO_COUNT_YET,
   },
 ];
 
@@ -774,6 +875,13 @@ export const OPERATIONS_SECTIONS: readonly SectionSpec[] = [
     figures: TRACK_RECORD_PANEL,
     panels: RECORD_PANELS,
   },
+  {
+    id: 'product',
+    title: 'Product use',
+    about: 'what people do with Apiome',
+    figures: PRODUCT_FIGURES_PANEL,
+    panels: PRODUCT_PANELS,
+  },
   { id: 'jobs', title: 'Jobs', about: 'worker, scheduler and queue', panels: JOBS_PANELS },
   { id: 'database', title: 'Database', about: 'PostgreSQL', panels: DATABASE_PANELS },
   { id: 'machines', title: 'Machines and storage', about: 'each container against its limit', panels: MACHINES_PANELS },
@@ -807,6 +915,8 @@ export const ALWAYS_COMPARED: ReadonlySet<string> = new Set([
 const FIXED_RANGES: ReadonlyMap<string, RangeId> = new Map([
   // Asked for with the rest of the track record, so that they arrive together.
   [TRACK_RECORD_PANEL, '30d'] as const,
+  // The last good count, and the sessions open now: the same in every view.
+  [PRODUCT_FIGURES_PANEL, '30d'] as const,
   ...SECTION_PANELS.flatMap((panel) => (panel.fixedRange ? [[panel.id, panel.fixedRange] as const] : [])),
 ]);
 
@@ -1006,12 +1116,13 @@ export function kitUnit(unit: string | undefined): OpsUnit {
  *
  * @param spec The panel.
  * @param answer Its answer.
- * @returns The series, each with its colour.
+ * @returns The series, each with its colour. A count that covers too few workspaces to be shown
+ *   says so in its name: its line is a gap, and the legend must not leave the reader guessing why.
  */
 export function chartSeries(spec: PanelSpec, answer: PanelAnswer): TimeSeries[] {
   return (answer.series ?? []).map((series) => ({
     id: series.id,
-    name: series.name,
+    name: series.too_few ? `${series.name} (too few to say)` : series.name,
     values: series.values,
     previous: series.previous,
     tone: spec.tones?.[series.id],
@@ -1704,6 +1815,262 @@ export function incidentRows(answer: PanelAnswer, now: number): IncidentRow[] {
       changed: line(row, 'changed'),
     };
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Product use
+// ---------------------------------------------------------------------------------------------
+
+/** What stands for a number that covers too few workspaces, or people, to be shown. */
+export const TOO_FEW = 'Too few to say';
+
+/** What stands for a number the last count does not hold. Never a zero. */
+export const NO_COUNT = 'No count';
+
+/** The five figures of product use, in the design's order. */
+export const PRODUCT_FIGURES: readonly { id: string; label: string }[] = [
+  { id: 'workspaces', label: 'Workspaces' },
+  { id: 'projects', label: 'Projects in the library' },
+  { id: 'versions', label: 'Versions on record' },
+  { id: 'quality_score', label: 'Median quality score' },
+  { id: 'agents', label: 'Agents connected now' },
+];
+
+/** A count as it is printed: whole, with its thousands apart (`9,412`). */
+function wholeNumber(value: number): string {
+  return Math.round(value).toLocaleString('en-US');
+}
+
+/**
+ * The five tiles of product use.
+ *
+ * @param answer The `product_figures` panel's answer, or `undefined` before it arrives.
+ * @returns One tile per figure, always five. A number the count held back says {@link TOO_FEW}, and
+ *   one it does not hold says {@link NO_COUNT}: neither is ever a zero.
+ */
+export function productFigures(answer: PanelAnswer | undefined): KeyFigure[] {
+  const rows = new Map((answer?.rows ?? []).map((row) => [row.id, row]));
+  const projects = numberCell(rows.get('projects'), 'value');
+  return PRODUCT_FIGURES.map(({ id, label }) => {
+    if (!answer) return { id, label, value: LOADING, note: '' };
+    if (answer.status === 'unavailable') return { id, label, value: 'Unavailable', note: '' };
+    const row = rows.get(id);
+    if (row?.too_few) return { id, label, value: TOO_FEW, note: '' };
+    const value = numberCell(row, 'value');
+    // The sessions are read now, not counted: without them there is no reading.
+    if (value === null) return { id, label, value: id === 'agents' ? NO_READING : NO_COUNT, note: '' };
+    const told = typeof row?.cells.note === 'string' ? row.cells.note : '';
+    switch (id) {
+      case 'projects':
+        return { id, label, value: wholeNumber(value), note: 'one spec is one project' };
+      case 'versions':
+        return { id, label, value: wholeNumber(value), note: projects ? `${(value / projects).toFixed(1)} a project` : '' };
+      case 'quality_score':
+        return { id, label, value: String(Math.round(value)), note: 'of 100' };
+      default:
+        return { id, label, value: wholeNumber(value), note: told };
+    }
+  });
+}
+
+/** How old a count is. */
+export interface CountAge {
+  /** When the last good count was made, in epoch milliseconds. */
+  at: number;
+  /** How long ago that is, in seconds. */
+  seconds: number;
+  /** A run has failed since, or the next one is overdue: the page is waiting for a new count. */
+  old: boolean;
+}
+
+/**
+ * How old a product-use answer's count is.
+ *
+ * @param answer One of the product-use panels' answers, or `undefined` before it arrives.
+ * @param now The current time, in epoch milliseconds.
+ * @returns The age, or `null` when nothing has been counted.
+ */
+export function countAge(answer: PanelAnswer | undefined, now: number): CountAge | null {
+  const at = answer?.counted_at;
+  if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+  return { at, seconds: Math.max(0, (now - at) / 1000), old: answer?.old === true };
+}
+
+/** An age in words: `under a minute ago`, `23 min ago`, `3.2 h ago`. */
+function agoText(seconds: number): string {
+  return seconds < 60 ? 'under a minute ago' : `${OPS_FORMAT.s(seconds)} ago`;
+}
+
+/**
+ * A count's age, for the line beside a panel's title.
+ *
+ * @param answer The panel's answer.
+ * @param now The current time, in epoch milliseconds.
+ * @returns `"Counted 23 min ago"`, `"Counted 3.2 h ago, waiting for a new count"`; `''` when nothing
+ *   has been counted.
+ */
+export function countedWords(answer: PanelAnswer | undefined, now: number): string {
+  const age = countAge(answer, now);
+  if (!age) return '';
+  return `Counted ${agoText(age.seconds)}${age.old ? ', waiting for a new count' : ''}`;
+}
+
+/**
+ * The line under the five figures: how old the count is, and how many workspaces it leaves out.
+ *
+ * @param answer The `product_figures` panel's answer, or `undefined` before it arrives.
+ * @param now The current time, in epoch milliseconds.
+ * @param clock Writes a time of day.
+ * @returns `"Counted 23 min ago, at 11:37. 1 workspace is left out of every count."`; that the page
+ *   is waiting for a new count when the last is old; that nothing has been counted yet; `''` while
+ *   nobody can tell.
+ */
+export function productCountLine(answer: PanelAnswer | undefined, now: number, clock: (t: number) => string): string {
+  if (!answer || answer.status === 'unavailable') return '';
+  const age = countAge(answer, now);
+  if (!age) return NO_COUNT_YET;
+  const leftOut = numberCell(answer.rows?.find((row) => row.id === 'left_out'), 'value') ?? 0;
+  return [
+    `Counted ${agoText(age.seconds)}, at ${clock(age.at)}.`,
+    age.old
+      ? 'Waiting for a new count: a run failed since, or the next one is late. The numbers are still that count’s.'
+      : '',
+    leftOut >= 1 ? `${counted(Math.round(leftOut), 'workspace')} ${Math.round(leftOut) === 1 ? 'is' : 'are'} left out of every count.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * What the figures say while PostgreSQL does not answer: the counts wait for it.
+ *
+ * @param answer The `product_figures` panel's answer, or `undefined` before it arrives.
+ * @param clock Writes a time of day.
+ * @returns The design's words, and when the last count was made if there is one.
+ */
+export function productWaitingLine(answer: PanelAnswer | undefined, clock: (t: number) => string): string {
+  const at = answer?.counted_at;
+  return `Waiting for the database. These numbers are counted from Apiome’s own tables, which can’t be read right now.${
+    typeof at === 'number' && Number.isFinite(at) ? ` The last count was made at ${clock(at)}.` : ''
+  }`;
+}
+
+/** What a counted panel says while PostgreSQL does not answer, in the design's words. */
+export const WAITING_FOR_DATABASE =
+  'Waiting for the database. This is counted from Apiome’s own tables, which can’t be read right now.';
+
+/** One row of bars with a count: a sign-up step, or a number of projects used. */
+export interface CountBar {
+  id: string;
+  /** What is counted: `Imported a first spec`, `3 of 5`. */
+  name: string;
+  /** The count, or `null` when it is held back or missing. */
+  count: number | null;
+  /** The count covers too few to be shown. */
+  tooFew: boolean;
+  /** The bar's length, 0 to 100. Nothing without a count. */
+  share: number;
+  /** The count as text: `221 · 71%`, `34`, or the words for none. */
+  text: string;
+}
+
+/** A row's count: `null` when it is held back or missing. */
+function barCount(row: AnswerRow, column: string): Pick<CountBar, 'count' | 'tooFew'> {
+  const tooFew = row.too_few === true;
+  return { count: tooFew ? null : numberCell(row, column), tooFew };
+}
+
+/**
+ * The sign-up steps, in order: how many of the accounts of the last 30 days took each.
+ *
+ * @param answer The `sign_up_steps` panel's answer.
+ * @returns One row a step. Each bar is a share of the first step's people, and is named as that;
+ *   when the first step is held back, the bars compare the steps that are shown and name no share.
+ */
+export function signUpSteps(answer: PanelAnswer): CountBar[] {
+  const rows = (answer.rows ?? []).map((row) => ({ row, ...barCount(row, 'people') }));
+  const first = rows[0]?.count ?? null;
+  const whole = first ?? Math.max(0, ...rows.map((each) => each.count ?? 0));
+  return rows.map(({ row, count, tooFew }) => {
+    const name = String(row.cells.step ?? row.id);
+    if (count === null) return { id: row.id, name, count, tooFew, share: 0, text: tooFew ? TOO_FEW : NO_COUNT };
+    const share = whole > 0 ? Math.min(100, (count / whole) * 100) : 0;
+    const of = first !== null && first > 0 ? ` · ${Math.round((count / first) * 100)}%` : '';
+    return { id: row.id, name, count, tooFew, share, text: `${wholeNumber(count)}${of}` };
+  });
+}
+
+/**
+ * The line under the sign-up steps: where most people stop.
+ *
+ * Only two steps next to each other that are both shown are compared: what happened at a step that is
+ * held back is not worked out from its neighbours.
+ *
+ * @param steps The steps, as {@link signUpSteps} made them.
+ * @returns `"Most are lost between “Saw its quality score” and “Imported a second version”: 41% stop
+ *   there."`, or the words for why no step can be named.
+ */
+export function signUpLoss(steps: readonly CountBar[]): string {
+  if (steps.length === 0) return '';
+  if (steps[0].count === 0) return 'Nobody signed up in these 30 days.';
+  let worst: { from: string; to: string; loss: number } | null = null;
+  for (let i = 1; i < steps.length; i++) {
+    const [before, after] = [steps[i - 1].count, steps[i].count];
+    if (before === null || after === null || before <= 0) continue;
+    const loss = 1 - after / before;
+    if (!worst || loss > worst.loss) worst = { from: steps[i - 1].name, to: steps[i].name, loss };
+  }
+  const held = steps.some((step) => step.tooFew) ? ' A step too few people took is not compared.' : '';
+  if (!worst) return `No two steps next to each other are counted.${held}`;
+  if (Math.round(worst.loss * 100) <= 0) return `Nobody stopped between the steps that are counted.${held}`;
+  return `Most are lost between “${worst.from}” and “${worst.to}”: ${Math.round(worst.loss * 100)}% stop there.${held}`;
+}
+
+/** Free workspaces by projects used, as the panel draws them. */
+export interface FreePlanUse {
+  /** The Free plan's project limit. */
+  limit: number;
+  /** One row for each number of projects used, fewest first; the last is the limit. */
+  rows: (CountBar & { atLimit: boolean })[];
+  /** The line under the bars: how many have used every project the plan allows. */
+  note: string;
+}
+
+/**
+ * Free workspaces by projects used.
+ *
+ * @param answer The `free_plan_use` panel's answer, or `undefined` before it arrives.
+ * @returns The rows, or `null` where the Free plan has no project limit (the answer names none),
+ *   nothing has been counted, or nobody can tell: the panel is then not on the page at all.
+ */
+export function freePlanUse(answer: PanelAnswer | undefined): FreePlanUse | null {
+  const limit = answer?.status === 'ok' ? answer.limit?.value : undefined;
+  if (!answer || typeof limit !== 'number' || !(limit >= 1)) return null;
+  const counts = (answer.rows ?? []).map((row) => ({ row, ...barCount(row, 'workspaces') }));
+  const most = Math.max(0, ...counts.map((each) => each.count ?? 0));
+  const rows = counts.map(({ row, count, tooFew }) => ({
+    id: row.id,
+    name: String(row.cells.used ?? row.id),
+    count,
+    tooFew,
+    atLimit: row.id === String(limit),
+    share: count !== null && most > 0 ? (count / most) * 100 : 0,
+    text: count === null ? (tooFew ? TOO_FEW : NO_COUNT) : wholeNumber(count),
+  }));
+  const full = rows.find((row) => row.atLimit);
+  const every = limit === 1 ? 'the one project' : `all ${limit} projects`;
+  const note = !full
+    ? ''
+    : full.tooFew
+      ? `Too few free workspaces have used ${every} to say how many.`
+      : full.count === null
+        ? ''
+        : full.count === 0
+          ? `No free workspace has used ${every}.`
+          : full.count === 1
+            ? `1 free workspace has used ${every}. A paid plan is for it.`
+            : `${wholeNumber(full.count)} free workspaces have used ${every}. A paid plan is for them.`;
+  return { limit, rows, note };
 }
 
 // ---------------------------------------------------------------------------------------------

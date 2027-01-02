@@ -1,0 +1,31 @@
+---
+slug: operations-product-use
+title: "Apiome 1.1: what people do with Apiome, on the Operations dashboard"
+description: "The Operations dashboard has a Product use section: five figures, projects by format, active workspaces, quality scores, imports, questions over MCP, sign-up steps and free-plan use. Counts only."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The [Operations dashboard](/admin/operations-dashboard) now shows the
+[counts the worker makes once an hour](/release-notes/product-use-counts), in a section of its own. (#8192)
+
+{/* truncate */}
+
+### For operators
+
+- **[Product use](/admin/operations-dashboard#product-use), after Track record:** workspaces, projects, versions, the
+  median quality score and the agents connected now, as five figures.
+- **Seven panels:** projects by format, workspaces that did something, quality scores, imports by outcome, questions
+  answered over MCP, the sign-up steps, and free workspaces by projects used.
+- **The sign-up steps name the biggest loss:** *Most are lost between "Saw its quality score" and "Imported a second
+  version": 41% stop there.*
+- **Each count says how old it is:** *Counted 23 min ago*. When a run failed, the last good count stays and the page says
+  that it is waiting for a new one.
+- **Never a false zero.** While PostgreSQL cannot be read the section says *Waiting for the database*. A number that
+  covers too few workspaces says *Too few to say*.
+- **Counts only.** No workspace, project or person is named.
+- **The free-plan panel is there only where the Free plan has a project limit.**
+
+### Upgrade
+
+Nothing to run, and no new setting. The section needs the job `product_use` of the release before
+([Product use](/admin/operating-apiome#product-use)).

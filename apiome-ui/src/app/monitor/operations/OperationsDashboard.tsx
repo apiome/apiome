@@ -22,7 +22,11 @@
  * address as a probe on another machine finds it, the time to first byte by step, and page load and
  * the delay after a click in the visitors' browsers; and **Track record**: the last 90 days in six
  * figures, a bar a day, the deploys of each week and the incidents, whose lines are written in the
- * admin console and only shown here. A limit line is the value the
+ * admin console and only shown here. Then (OPS-1.19, #8192) **Product use**: what the worker counts
+ * once an hour, in five figures with the count's age; projects by format, workspaces that did
+ * something, quality scores, imports by outcome, questions answered over MCP, the sign-up steps and,
+ * where the Free plan has a project limit, free workspaces by projects used. Counts only, never a
+ * name; while PostgreSQL does not answer the counts wait for it. A limit line is the value the
  * monitor API answers with the panel, which reads it from the installation's own settings.
  *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
@@ -72,19 +76,24 @@ import {
   DATABASE_CHECK_MS,
   DATABASE_PANEL,
   DISK_ACT_BY,
+  FREE_PLAN_PANEL,
   KEY_FIGURES_PANEL,
   METRICS_PANELS,
   OPERATIONS_RANGES,
   OPERATIONS_SECTIONS,
   RECORD_DAYS_PANEL,
   TIMELINE_PANEL,
+  TRACK_RECORD_PANEL,
+  WAITING_FOR_DATABASE,
   alignedSeries,
   answerableZoom,
   axisStart,
   chartSeries,
+  countedWords,
   databaseState,
   diskToForecast,
   eventMarks,
+  freePlanUse,
   healthRows,
   keyFigures,
   kitUnit,
@@ -95,6 +104,9 @@ import {
   noWorkerSince,
   panelsToAsk,
   parseView,
+  productCountLine,
+  productFigures,
+  productWaitingLine,
   rangeMs,
   recordCoverage,
   recordFigures,
@@ -108,6 +120,7 @@ import {
   type PanelSpec,
   type RangeId,
 } from './operationsModel';
+import { FreeWorkspaces, SignUpSteps } from './ProductPanels';
 import { DaysOnTarget, DeploysPerWeek, Incidents } from './RecordPanels';
 import { BackupNights, CertificateDays } from './SafetyPanels';
 import { Containers, CostliestStatements, SlowestRoutes } from './TablePanels';
@@ -397,7 +410,7 @@ function Operations({
             </strong>{' '}
             These graphs come from the separate metrics database, so they keep working: the last hour is shown first,
             and the longer ranges still open. The panels PostgreSQL feeds stop at its last reading, and the
-            track record waits for it.
+            track record and the product-use counts wait for it.
           </p>
         ) : null}
         {!databaseDown && notCollected.length > 0 ? (
@@ -434,21 +447,34 @@ function Operations({
             </h2>
             {section.figures ? (
               <Slot id={section.figures} watch={watch} busy={stale.has(section.figures)} bare>
-                <RecordFigures answer={answers[section.figures]} days={answers[RECORD_DAYS_PANEL]} />
+                {section.figures === TRACK_RECORD_PANEL ? (
+                  <RecordFigures answer={answers[section.figures]} days={answers[RECORD_DAYS_PANEL]} />
+                ) : (
+                  <ProductFigures
+                    answer={answers[section.figures]}
+                    now={now}
+                    waiting={postgresDown}
+                    timeZone={timeZone}
+                  />
+                )}
               </Slot>
             ) : null}
             <div className="ops-grid">
-              {section.panels.map((spec) => (
-                <Slot
-                  key={spec.id}
-                  id={spec.id}
-                  watch={watch}
-                  busy={stale.has(spec.id)}
-                  className={SLOT_CLASS[spec.span]}
-                >
-                  <Panel spec={spec} answers={answers} clock={clock} now={now} />
-                </Slot>
-              ))}
+              {section.panels.map((spec) =>
+                // Where the Free plan has no project limit the panel is not on the page at all, and
+                // it is not there before its answer says that there is one.
+                spec.id === FREE_PLAN_PANEL && !freePlanUse(answers[spec.id]) ? null : (
+                  <Slot
+                    key={spec.id}
+                    id={spec.id}
+                    watch={watch}
+                    busy={stale.has(spec.id)}
+                    className={SLOT_CLASS[spec.span]}
+                  >
+                    <Panel spec={spec} answers={answers} clock={clock} now={now} waiting={postgresDown} />
+                  </Slot>
+                ),
+              )}
             </div>
           </section>
         ))}
@@ -503,7 +529,7 @@ function Slot({
 }
 
 /**
- * Figures as tiles: the seven above the charts, and the track record's six.
+ * Figures as tiles: the seven above the charts, the track record's six and product use's five.
  *
  * @param props.label What the figures are, for a reader who cannot see where they stand.
  * @param props.figures The figures.
@@ -546,12 +572,58 @@ function RecordFigures({ answer, days }: { answer: PanelAnswer | undefined; days
 }
 
 /**
+ * Product use's five figures, and under them how old the count is.
+ *
+ * While PostgreSQL does not answer there are no figures: the counts wait for it, and the line says
+ * so, with the time of the last count. A figure is never shown as zero for want of one.
+ *
+ * @param props.answer The `product_figures` panel's answer, or `undefined` before it arrives.
+ * @param props.now When the page last asked, in epoch milliseconds.
+ * @param props.waiting PostgreSQL does not answer.
+ * @param props.timeZone IANA zone the times are written in (default the reader's own).
+ * @returns The tiles and the line under them, or the line alone.
+ */
+function ProductFigures({
+  answer,
+  now,
+  waiting,
+  timeZone,
+}: {
+  answer: PanelAnswer | undefined;
+  now: number;
+  waiting: boolean;
+  timeZone?: string;
+}) {
+  // A count older than a day has its date beside its time.
+  const clock = (t: number) => formatTime(t, now - t, timeZone);
+  if (waiting) {
+    return (
+      <p className="ops-kpi__coverage" role="status" data-testid="monitor-product-waiting">
+        {productWaitingLine(answer, clock)}
+      </p>
+    );
+  }
+  const line = productCountLine(answer, now, clock);
+  return (
+    <>
+      <FigureTiles label="Product use figures" figures={productFigures(answer)} testId="monitor-product-figures" />
+      {line ? (
+        <p className="ops-kpi__coverage" data-testid="monitor-product-counted" data-old={answer?.old || undefined}>
+          {line}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
  * One panel of a section: its chart, or the words for why there is none.
  *
  * @param props.spec The panel.
  * @param props.answers Every answer the page holds (a panel may draw from another's).
  * @param props.clock Writes a time as the rest of the page does.
  * @param props.now When the page last asked, in epoch milliseconds.
+ * @param props.waiting PostgreSQL does not answer: what is counted from its tables waits for it.
  * @returns The panel.
  */
 function Panel({
@@ -559,11 +631,13 @@ function Panel({
   answers,
   clock,
   now,
+  waiting,
 }: {
   spec: PanelSpec;
   answers: Readonly<Record<string, PanelAnswer>>;
   clock: (t: number) => string;
   now: number;
+  waiting: boolean;
 }) {
   const answer = answers[spec.id];
   const testId = `monitor-panel-${spec.id}`;
@@ -583,6 +657,13 @@ function Panel({
     ];
   }, [spec.draw, answer?.times, errors, latency]);
 
+  if (spec.counted && waiting) {
+    return (
+      <PanelWords spec={spec} state="waiting" testId={testId}>
+        {WAITING_FOR_DATABASE}
+      </PanelWords>
+    );
+  }
   if (!answer) {
     return (
       <PanelWords spec={spec} state="loading" testId={testId}>
@@ -722,12 +803,25 @@ function Panel({
       );
     case 'certificates':
       return <CertificateDays title={spec.title} answer={answer} span={spec.span} testId={testId} />;
+    case 'steps':
+      return <SignUpSteps title={spec.title} answer={answer} now={now} span={spec.span} testId={testId} />;
+    case 'plan': {
+      const use = freePlanUse(answer);
+      return use ? (
+        <FreeWorkspaces title={spec.title} use={use} answer={answer} now={now} span={spec.span} testId={testId} />
+      ) : null;
+    }
     default: {
       const silentSince = spec.id === 'worker_slots_in_use' ? noWorkerSince(answer) : null;
+      const source = spec.counted
+        ? countedWords(answer, now) || undefined
+        : silentSince === null
+          ? undefined
+          : `No worker since ${clock(silentSince)}`;
       return (
         <TimeChart
           title={spec.title}
-          source={silentSince === null ? undefined : `No worker since ${clock(silentSince)}`}
+          source={source}
           kind={answer.chart === 'stack' ? 'stack' : 'line'}
           times={times}
           series={chartSeries(spec, answer)}
@@ -746,10 +840,11 @@ function Panel({
 }
 
 /**
- * A panel that has words instead of a chart: loading, no reading yet, nothing to count, or unavailable.
+ * A panel that has words instead of a chart: loading, no reading yet, nothing to count, waiting for
+ * PostgreSQL, or unavailable.
  *
  * @param props.spec The panel.
- * @param props.state Which of the four.
+ * @param props.state Which of the five.
  * @param props.testId `data-testid` of the panel.
  * @param props.children The words.
  * @returns The panel, as tall as its chart will be.
@@ -761,7 +856,7 @@ function PanelWords({
   children,
 }: {
   spec: PanelSpec;
-  state: 'loading' | 'no-data' | 'nothing' | 'unavailable';
+  state: 'loading' | 'no-data' | 'nothing' | 'waiting' | 'unavailable';
   testId: string;
   children: React.ReactNode;
 }) {
