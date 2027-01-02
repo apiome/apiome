@@ -29,6 +29,12 @@
  * name; while PostgreSQL does not answer the counts wait for it. A limit line is the value the
  * monitor API answers with the panel, which reads it from the installation's own settings.
  *
+ * **Every panel names its source** in its header (OPS-1.22, #8195), and the last section, **Cost of
+ * watching**, adds it up: the table of sources with the panels that draw from each and the numbers
+ * kept of it, the metrics database's own processor, memory and disk against their budgets, and the
+ * page timing itself. A panel is drawn only once it has been in view; the last figure says how many
+ * were, and how long that took.
+ *
  * - **Numbers** come from the monitor API through `GET /api/monitor/batch`, by panel name
  *   (`useMonitorPanels.ts`). Only the panels in view are asked for.
  * - **Charts** are the chart kit's (`components/ui/opsCharts`, #8178), under one
@@ -65,12 +71,15 @@ import {
   MatrixChart,
   OpsTimeProvider,
   OpsTimeToolbar,
+  PanelSource,
+  PanelSourceContext,
   SmallMultiples,
   TimeChart,
   formatReading,
   formatTime,
   useOpsTime,
   type OpsEvent,
+  type PanelSourceName,
   type ReadoutRow,
   type TimeSpan,
 } from '@/app/components/ui/opsCharts';
@@ -90,6 +99,7 @@ import {
   TIMELINE_PANEL,
   TRACK_RECORD_PANEL,
   WAITING_FOR_DATABASE,
+  WATCHING_COST_PANEL,
   alignedSeries,
   answerableZoom,
   axisStart,
@@ -118,6 +128,7 @@ import {
   recordFigures,
   refreshEvery,
   servicesNotCollected,
+  sourceOf,
   viewSearch,
   type Dashboard,
   type DatabaseState,
@@ -129,6 +140,8 @@ import {
 } from './operationsModel';
 import { ADOPTION } from '../adoption/adoptionModel';
 import { ActiveDid, RetentionCohorts } from '../adoption/AdoptionPanels';
+import { CostFigures, NumberSources } from './CostPanels';
+import { drawLog, type DrawLog } from './costModel';
 import { FreeWorkspaces, SignUpSteps } from './ProductPanels';
 import { DaysOnTarget, DeploysPerWeek, Incidents } from './RecordPanels';
 import { BackupNights, CertificateDays } from './SafetyPanels';
@@ -372,6 +385,11 @@ function Operations({
   const [inView, watch] = useInView();
   const bar = React.useRef<HTMLElement | null>(null);
   const names = React.useMemo(() => panelsToAsk(inView, of), [inView, of]);
+  // A panel is drawn once it has been in view, and stays drawn after: one that only another panel
+  // draws from is asked for, but not drawn before its own turn.
+  const [seen, setSeen] = React.useState<ReadonlySet<string>>(inView);
+  if ([...inView].some((id) => !seen.has(id))) setSeen(new Set([...seen, ...inView]));
+  const [log] = React.useState(drawLog);
   const { answers, stale, problem, answeredAt } = useMonitorPanels(view, names, beat, databaseBeat, of);
 
   // The address follows the view, without a history entry for every drag. The view is kept for
@@ -581,6 +599,13 @@ function Operations({
               <Slot id={section.figures} watch={watch} busy={stale.has(section.figures)} bare>
                 {section.figures === TRACK_RECORD_PANEL ? (
                   <RecordFigures answer={answers[section.figures]} days={answers[RECORD_DAYS_PANEL]} />
+                ) : section.figures === WATCHING_COST_PANEL ? (
+                  <CostFigures
+                    answer={answers[section.figures]}
+                    dashboards={DASHBOARDS}
+                    onPage={of.panels.filter((spec) => onPage(spec, answers[spec.id])).length}
+                    log={log}
+                  />
                 ) : (
                   <ProductFigures
                     answer={answers[section.figures]}
@@ -603,7 +628,15 @@ function Operations({
                     busy={stale.has(spec.id)}
                     className={SLOT_CLASS[spec.span]}
                   >
-                    <Panel spec={spec} answers={answers} clock={clock} now={now} waiting={postgresDown} />
+                    <Drawn
+                      spec={spec}
+                      answers={answers}
+                      inView={seen.has(spec.id)}
+                      clock={clock}
+                      now={now}
+                      waiting={postgresDown}
+                      log={log}
+                    />
                   </Slot>
                 ),
               )}
@@ -657,6 +690,92 @@ function Slot({
     >
       {children}
     </div>
+  );
+}
+
+/** When working out a panel's drawing started, and how long it took: written while it is drawn. */
+interface DrawClock {
+  from: number;
+  took: number;
+}
+
+/**
+ * Starts a panel's clock. Drawn just before the panel, and again whenever the panel's answer is
+ * another one.
+ *
+ * @param props.clock The panel's clock.
+ * @param props.of What the panel is drawn from: the mark is drawn again with it.
+ * @returns Nothing to see.
+ */
+function DrawStart({ clock }: { clock: DrawClock; of: unknown }) {
+  'use no memo';
+  clock.from = performance.now();
+  return null;
+}
+
+/**
+ * Stops a panel's clock. Drawn just after the panel: what passed since {@link DrawStart} is the
+ * time it took to work out the panel's drawing.
+ *
+ * @param props.clock The panel's clock.
+ * @param props.of What the panel is drawn from: the mark is drawn again with it.
+ * @returns Nothing to see.
+ */
+function DrawEnd({ clock }: { clock: DrawClock; of: unknown }) {
+  'use no memo';
+  clock.took = performance.now() - clock.from;
+  return null;
+}
+
+/**
+ * A panel with its source named, drawn once it has been in view, and timed (OPS-1.22, #8195).
+ *
+ * Out of view and never seen, the panel is its placeholder: nothing is drawn from an answer that
+ * arrived for another panel's sake. Each drawing from a new answer is timed and written to the
+ * page's record, which the last section's figure reads.
+ *
+ * @param props.spec The panel.
+ * @param props.answers Every answer the page holds.
+ * @param props.inView The panel's slot is, or has been, in view.
+ * @param props.clock Writes a time as the rest of the page does.
+ * @param props.now When the page last asked, in epoch milliseconds.
+ * @param props.waiting PostgreSQL does not answer.
+ * @param props.log The page's record of its own drawing.
+ * @returns The panel.
+ */
+function Drawn({
+  spec,
+  answers,
+  inView,
+  clock,
+  now,
+  waiting,
+  log,
+}: {
+  spec: PanelSpec;
+  answers: Readonly<Record<string, PanelAnswer>>;
+  inView: boolean;
+  clock: (t: number) => string;
+  now: number;
+  waiting: boolean;
+  log: DrawLog;
+}) {
+  const source = React.useMemo<PanelSourceName>(() => {
+    const { id, name, what } = sourceOf(spec.source);
+    return { id, name, note: what };
+  }, [spec.source]);
+  const shown = React.useMemo(() => (inView ? answers : {}), [inView, answers]);
+  const answer = shown[spec.id];
+  const [timer] = React.useState<DrawClock>(() => ({ from: 0, took: 0 }));
+  React.useLayoutEffect(() => {
+    if (answer) log.record(spec.id, timer.took);
+  }, [answer, log, spec.id, timer]);
+  return (
+    <PanelSourceContext.Provider value={source}>
+      <DrawStart clock={timer} of={answer} />
+      <Panel spec={spec} answers={shown} clock={clock} now={now} waiting={waiting} />
+      <DrawEnd clock={timer} of={answer} />
+    </PanelSourceContext.Provider>
   );
 }
 
@@ -802,6 +921,10 @@ function Panel({
         Loading…
       </PanelWords>
     );
+  }
+  // The table of sources is the page's own: without a count it still says what each source is.
+  if (spec.draw === 'sources') {
+    return <NumberSources title={spec.title} dashboards={DASHBOARDS} answer={answer} testId={testId} />;
   }
   if (answer.status === 'unavailable') {
     return (
@@ -1003,6 +1126,7 @@ function PanelWords({
         <h3 id={headingId} className="ops-panel__title">
           {spec.title}
         </h3>
+        <PanelSource />
       </header>
       <p
         className={cn('ops-state', `ops-state--${state}`)}

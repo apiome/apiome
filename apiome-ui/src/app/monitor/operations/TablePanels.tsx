@@ -9,7 +9,7 @@
 
 import * as React from 'react';
 import { cn } from '@lib/utils';
-import type { Reading } from '@/app/components/ui/opsCharts';
+import { PanelSource, type Reading } from '@/app/components/ui/opsCharts';
 import { chartSeriesStyle } from '@/app/components/ui/mcp/charts/chartTokens';
 import {
   containerRows,
@@ -57,6 +57,7 @@ export function TablePanel({
         <h3 id={headingId} className="ops-panel__title">
           {title}
         </h3>
+        <PanelSource />
       </header>
       <div className="ops-table-scroll ops-table-panel" tabIndex={0} role="region" aria-labelledby={headingId}>
         <table className="ops-table">{children}</table>

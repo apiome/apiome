@@ -647,6 +647,7 @@ def series(history: History) -> Iterator[bytes]:
             worker,
         )
     yield from infrastructure(h)
+    yield from watching(h)
     yield from outside_probe(h)
     yield from product_use(h)
 
@@ -762,6 +763,37 @@ def infrastructure(h: History) -> Iterator[bytes]:
     for hostname, left in CERTIFICATES.items():
         ends = [h.end + left * DAY] * n
         yield line("apiome_certificate_expiry_timestamp_seconds", "certificates", ends, hostname=hostname)
+
+
+#: The metrics database as it reads itself every 15 seconds (job ``victoria-metrics``, OPS-1.22 #8195): cores in
+#: use when calm and more in an incident, MiB of memory, MiB of history on disk at the end and what a day
+#: adds to it, and the readings it writes a second.
+WATCHING_JOB = {"job": "victoria-metrics", "instance": "self"}
+WATCHING_CORES = (0.006, 0.001)
+WATCHING_MEMORY_MIB = 140
+WATCHING_DISK_MIB, WATCHING_DISK_MIB_A_DAY = 410.0, 4.1
+#: The parts of its files, and the share of the disk each takes.
+WATCHING_DISK_PARTS = (("storage/big", 0.62), ("storage/small", 0.21), ("indexdb/file", 0.17))
+WATCHING_READINGS = 120.0
+
+
+def watching(h: History) -> Iterator[bytes]:
+    """What the metrics database reads of itself: its processor time, its memory, its files and what it writes."""
+    n = h.count
+    ago = [(n - 1 - i) * h.interval / DAY for i in range(n)]
+    calm, hot = WATCHING_CORES
+
+    def line(metric: str, values: Sequence[float], /, **more: str) -> bytes:
+        # While it was stopped it read nothing, itself included.
+        return h.line({"__name__": metric, **WATCHING_JOB, **more}, values, h.holes(WATCHING_JOB["job"]))
+
+    yield line("process_cpu_seconds_total", [round(a * calm + b * hot, 3) for a, b in zip(h.calm_total, h.incident_total)])
+    memory = [int((WATCHING_MEMORY_MIB + 6 * h.noise[3][i]) * 1024**2) for i in range(n)]
+    yield line("process_resident_memory_bytes", memory)
+    for part, share in WATCHING_DISK_PARTS:
+        size = [int(max(0.0, WATCHING_DISK_MIB - WATCHING_DISK_MIB_A_DAY * ago[i]) * share * 1024**2) for i in range(n)]
+        yield line("vm_data_size_bytes", size, type=part)
+    yield line("vm_rows_added_to_storage_total", [int(i * h.interval * WATCHING_READINGS) for i in range(n)])
 
 
 #: App -> page views reported a second at its busiest: 1 in 10 of its pages (OPS-1.15, #8188).

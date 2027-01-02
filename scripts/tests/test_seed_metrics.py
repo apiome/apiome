@@ -59,11 +59,26 @@ class SeedMetricsTest(unittest.TestCase):
 
     def test_every_metric_a_panel_reads_is_seeded(self) -> None:
         source = PANELS.read_text()
-        read = set(re.findall(r"\b(?:apiome|container|machine|node|caddy)_[a-z0-9_]+(?=[\[{])", source))
+        read = set(re.findall(r"\b(?:apiome|container|machine|node|caddy|process|vm)_[a-z0-9_]+(?=[\[{])", source))
         self.assertTrue(read)
         self.assertLessEqual(read, set(self.by_name), "a panel reads a metric the seed does not write")
         self.assertIn("up", self.by_name)
         self.assertEqual(set(self.one("pg_up")["values"]), {1}, "PostgreSQL answered all along")
+
+    def test_the_metrics_database_reads_itself_under_its_budgets(self) -> None:
+        own = {"job": "victoria-metrics", "instance": "self"}
+        memory = self.one("process_resident_memory_bytes", **own)["values"]
+        self.assertLess(max(memory), 256 * 1024**2)
+        parts = [line["values"] for line in self.by_name["vm_data_size_bytes"]]
+        on_disk = [sum(values) for values in zip(*parts)]
+        self.assertEqual(on_disk, sorted(on_disk), "the history only grows")
+        self.assertAlmostEqual(on_disk[-1] / 1024**2, seed_metrics.WATCHING_DISK_MIB, delta=1)
+        seconds = self.one("process_cpu_seconds_total", **own)["values"]
+        self.assertEqual(seconds, sorted(seconds))
+        # Of one core, over the whole history: under the budget of 2%.
+        self.assertLess(100 * (seconds[-1] - seconds[0]) / (len(seconds) * INTERVAL), 2.0)
+        written = self.one("vm_rows_added_to_storage_total", **own)["values"]
+        self.assertEqual(written[1] - written[0], INTERVAL * seed_metrics.WATCHING_READINGS)
 
     def test_every_service_of_the_scrape_config_is_seeded(self) -> None:
         scrape = (ROOT / "deploy" / "metrics" / "scrape.yml").read_text()

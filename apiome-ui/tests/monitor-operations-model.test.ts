@@ -648,10 +648,11 @@ describe('Machines and storage, and Safety net (OPS-1.10, #8181)', () => {
   const DAY = 86_400_000;
   const view = { range: '1h', zoom: null, compare: true } as const;
 
-  it('come last, in the design’s order', () => {
+  it('come last but for what watching costs, in the design’s order', () => {
     expect(OPERATIONS_SECTIONS.map((section) => [section.id, section.title, section.about]).slice(6)).toEqual([
       ['machines', 'Machines and storage', 'each container against its limit'],
       ['safety', 'Safety net', 'alerts, backups, certificates and the public edge'],
+      ['cost', 'Cost of watching', 'budgets for the metrics database, and this page timing itself'],
     ]);
     expect(MACHINES_PANELS.map((panel) => [panel.id, panel.draw, panel.span])).toEqual([
       ['container_cpu', 'multiples', 12],

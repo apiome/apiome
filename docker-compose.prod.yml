@@ -173,6 +173,12 @@ services:
       # Adoption dashboard (OPS-1.25, #8200): what hosting costs a month, in US dollars. The dashboard divides
       # it by the workspaces active in the last four weeks. 0: the panel is not shown.
       APIOME_HOSTING_BILL_MONTHLY_USD: ${APIOME_HOSTING_BILL_MONTHLY_USD:-0}
+      # Cost of watching (OPS-1.22, #8195): what the metrics database itself may use, as the Operations
+      # page draws it: percent of one core, MB of memory, MB of history on disk. They limit nothing (the
+      # container's limits are APIOME_METRICS_CPUS and APIOME_METRICS_MEMORY_LIMIT). 0: no budget.
+      APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT: ${APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT:-2}
+      APIOME_MONITOR_BUDGET_MEMORY_MB: ${APIOME_MONITOR_BUDGET_MEMORY_MB:-256}
+      APIOME_MONITOR_BUDGET_DISK_MB: ${APIOME_MONITOR_BUDGET_DISK_MB:-2048}
     # Schema is applied by the gated migrate step before bring-up, so REST only needs the DB up.
     depends_on: !override
       postgres:

@@ -1004,6 +1004,31 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Cost of watching (OPS-1.22, #8195): what the metrics database itself may use. Each is the line the
+    # Operations page draws on the reading, and what its last section compares the reading with. `0`: no
+    # line and no budget. Nothing is stopped or limited by them: the container's own limits are
+    # ``APIOME_METRICS_MEMORY_LIMIT`` and ``APIOME_METRICS_CPUS``.
+    #: The metrics database's processor budget, in percent of one core.
+    monitor_budget_processor_percent: float = Field(
+        default=2.0,
+        ge=0,
+        validation_alias=AliasChoices(
+            "APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT", "monitor_budget_processor_percent"
+        ),
+    )
+    #: The metrics database's memory budget, in MB.
+    monitor_budget_memory_mb: float = Field(
+        default=256.0,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_MONITOR_BUDGET_MEMORY_MB", "monitor_budget_memory_mb"),
+    )
+    #: The budget of the history on disk, in MB.
+    monitor_budget_disk_mb: float = Field(
+        default=2048.0,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_MONITOR_BUDGET_DISK_MB", "monitor_budget_disk_mb"),
+    )
+
     # The outside probe (OPS-1.14, #8187): a script on another machine asks each public address once a
     # minute and posts what happened to ``POST /v1/admin/probe-readings``, which writes it to the
     # metrics database.

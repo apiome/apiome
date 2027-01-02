@@ -1,0 +1,46 @@
+---
+slug: cost-of-watching
+title: "Apiome 1.1: every panel names its source, and the page shows what watching costs"
+description: "Each panel of the monitor site says where its numbers come from. A new last section of Operations adds up what collecting them costs, with the metrics database's own use against budgets you set."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** Every panel of the monitor site now names where its numbers come from, and the
+Operations page ends with **Cost of watching**: what it takes to collect all of it. (#8195)
+
+{/* truncate */}
+
+### For operators
+
+- **A source in every header.** Beside the title of each panel, on Operations and on Adoption: *App counters*,
+  *PostgreSQL views*, *pg_stat_statements*, *cgroup files*, *Host files*, *Caddy*, *Outside probe*, *Hourly count*,
+  *Browser beacon*, *Metrics database* or *Stored history*. Point at it to read what it is.
+- **A table of the sources.** For each: how many panels draw from it, how many numbers are kept of it, how often it
+  is read, and what reading it adds to the machine. The panels are counted from the page itself and the numbers by
+  the metrics database, so the table stays true when a panel is added.
+- **What the metrics database itself uses.** Its processor, its memory and the history on disk, as charts and as
+  figures, each against a budget. They are real readings: the metrics database reads itself every 15 seconds.
+- **The page times itself.** *This page* says how many panels your browser drew and how long that took. A panel is
+  asked for and drawn only once it is in view: opening the page costs the first screen, not all of it.
+- How to read the section: [Cost of watching](/admin/operations-dashboard#cost-of-watching).
+
+### Three new settings
+
+**The budgets.** `APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT` (`2`, percent of one core),
+`APIOME_MONITOR_BUDGET_MEMORY_MB` (`256`) and `APIOME_MONITOR_BUDGET_DISK_MB` (`2048`), in the environment of
+apiome-rest. A budget is a line on the chart and a sentence under the figure. It limits nothing, and `0` is none.
+Nothing to set to keep the defaults, and no migration.
+
+**An installation that keeps many numbers passes the default disk budget.** At 10,000 numbers, 60 days of history
+take about 3.8 GB. Raise `APIOME_MONITOR_BUDGET_DISK_MB` to what you accept.
+
+### For people building on the API
+
+OpenAPI 1.820.0, apiome-rest 1.1008.0, apiome-ui 0.818.0. Five new panels in the
+[monitor API](/admin/operating-apiome#the-panels), in the new section `cost`: `watching_cost`, `number_sources`,
+`metrics_database_processor`, `metrics_database_memory` and `history_on_disk`. One new unit, `mb`.
+
+### For people testing a change
+
+`scripts/test-stack.sh up --with metrics` has the section at the end of `http://localhost:3000/monitor`, with real
+readings of the stack's own metrics database ([Test a change](/admin/test-a-change#the-metrics-database)).

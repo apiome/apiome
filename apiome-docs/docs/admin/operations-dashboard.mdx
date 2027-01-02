@@ -1,6 +1,6 @@
 ---
 title: Read the Operations dashboard
-description: Service health, Traffic, the track record, product use, Jobs, Database, machines and safety net.
+description: Service health, Traffic, Jobs, Database, machines, the safety net and what watching costs.
 sidebar_position: 3.6
 tags: [admin, operations]
 ---
@@ -31,7 +31,11 @@ of the two keeps its own range: this page is on the range you left it with when 
 browser tab.
 
 **To go to a section, click its name in the bar**: **Traffic**, **Seen from outside**, **Track record**,
-**Product use**, **Jobs**, **Database**, **Machines and storage** or **Safety net**. The range and the zoom stay as they are.
+**Product use**, **Jobs**, **Database**, **Machines and storage**, **Safety net** or **Cost of watching**. The range and the zoom stay as they are.
+
+**Every panel names its source**, in small type beside its title: *App counters*, *PostgreSQL views*,
+*cgroup files* and so on. Point at the name to read what that source is. The last section,
+[Cost of watching](#cost-of-watching), lists every source and adds up what collecting it costs.
 
 ## The time range, zoom and compare
 
@@ -449,11 +453,100 @@ is failing. Check the proxy's log for that hostname.
 
 *Ended* means that the certificate has expired: browsers refuse that hostname now.
 
+## Cost of watching
+
+What it costs to collect all of this: where every number comes from, and what the metrics database
+itself uses, against the budgets you set. The design's rule is that watching must stay cheap. This
+section is where you check that it does.
+
+<Screenshot id="monitor-operations-cost" alt="The Cost of watching section of the Operations page: seven figures with 1,840 numbers kept, 60 days of history, 410 MB on disk against a budget of 2 GB, and This page: 67 of 67 panels; a table with a row for each of eleven sources, giving its panels, the numbers kept of it, how often it is read and what it adds to the machine; and charts of the metrics database's processor, memory and history on disk" />
+
+### The seven figures
+
+| Figure | What it is |
+| --- | --- |
+| **Numbers kept over time** | How many series the metrics database is keeping now, for all the panels of both dashboards. Every one takes about 190 KB of disk a month |
+| **Readings a minute** | How many readings the metrics database wrote a minute, over the last five minutes |
+| **History kept for** | `APIOME_METRICS_RETENTION`, in days. Comparing 30 days with the 30 before needs 60 |
+| **History on disk** | The size of the metrics database's files now, with its budget under it |
+| **Metrics database processor** | Its processor use over the last five minutes, in percent of one core, with its budget |
+| **Metrics database memory** | Its memory now, with its budget |
+| **This page** | How many of this page's panels your browser has drawn, and how long working out their drawings took |
+
+A figure over its budget says *over its budget of …* under the number. The three readings are the
+metrics database's own: it reads itself every 15 seconds, like any other service.
+
+**This page** is about your browser, now. The page asks for a panel, and draws it, only once it has
+scrolled into view: opening the page costs the panels of the first screen. *11 of 66 panels, the rest
+wait off screen* means that 55 panels were never asked for. A panel that was drawn stays drawn when
+it leaves the screen, and is asked for again when it comes back.
+
+### Where every number comes from
+
+A row for each source, in the order of the design.
+
+| Column | What it is |
+| --- | --- |
+| **Source** | The name the panels carry in their header |
+| **What it is** | Where the numbers are read from |
+| **Panels** | How many panels draw from it, on both dashboards. Counted from the page's own panels: a panel that is on both dashboards counts twice |
+| **Numbers kept** | How many series of that source the metrics database is keeping now. *none* for **Stored history**, which collects nothing. The rows add up to **Numbers kept over time** |
+| **Read every** | The time between two reads |
+| **What it adds to the machine** | What reading it costs |
+
+| Source | Its panels |
+| --- | --- |
+| **App counters** | What each service counts in memory and publishes on a private page: requests, jobs, sign-ins, event loops |
+| **PostgreSQL views** | Connections, locks, cache, transactions, the write-ahead log and the tables |
+| **pg_stat_statements** | Time spent by statement, and the costliest statements. The one source that is not free: PostgreSQL times every statement |
+| **cgroup files** | Processor, memory and network of each container, and the table of containers |
+| **Host files** | The disks and the time work stood waiting, for the whole machine |
+| **Caddy** | What the proxy refused, and the days left of its certificates |
+| **Outside probe** | Whether each public address answers, and the time to first byte, from another machine |
+| **Hourly count** | Product use and everything on the Adoption dashboard but its track record |
+| **Browser beacon** | Page load and the delay after a click, as visitors' browsers measured them |
+| **Metrics database** | The three charts of this section |
+| **Stored history** | Worked out from what is already kept, or read from Apiome's own record: the error budget, the alert rules, the track record, deploys, incidents, backups and the cost to run |
+
+A number counts as kept when it was read in the last five minutes, and an hourly count when it was
+written in the last two hours. A service that is stopped keeps its history, and is not in the count.
+
+**The metrics database keeps about a thousand numbers of itself**: more than of any other source on
+a small installation. They are its own counters, read with no request to anything else.
+
+### The three charts
+
+| Panel | How to read it |
+| --- | --- |
+| **Metrics database processor, % of one core** | What the metrics database uses. The dashed line is its budget |
+| **Metrics database memory** | Its memory. It rises with the numbers kept and with the ranges people ask for |
+| **History on disk** | Its files. They grow until the oldest history is as old as `APIOME_METRICS_RETENTION`, then stay level |
+
+### Set the budgets
+
+A budget is a line on the chart and a sentence under the figure. It limits nothing: the container's
+own limits are `APIOME_METRICS_CPUS` and `APIOME_METRICS_MEMORY_LIMIT`.
+
+1. **Set the budget** in the environment of apiome-rest (the root `.env` in production):
+
+   | Setting | Default | What it is |
+   | --- | --- | --- |
+   | `APIOME_MONITOR_BUDGET_PROCESSOR_PERCENT` | `2` | Percent of one core |
+   | `APIOME_MONITOR_BUDGET_MEMORY_MB` | `256` | MB of memory |
+   | `APIOME_MONITOR_BUDGET_DISK_MB` | `2048` | MB of history on disk |
+
+2. **Restart REST.** The line moves at the next refresh. `0` is no budget: no line, and the figure
+   says *no budget set*.
+
+When a reading stays over its budget, keep less history (`APIOME_METRICS_RETENTION`, 60 days or
+more), or raise the budget to what you accept. The production runbook,
+`docs/runbooks/PRODUCTION_DEPLOY.md` §4.10, has what was measured.
+
 ## Limit lines
 
 A dashed line with a name is a limit. In Jobs and Database it is the value your installation is set
 to, read with the panel: change the setting and the line moves. A setting of `0` turns an alert off,
-and its line with it.
+and its line with it. In Cost of watching it is a [budget](#set-the-budgets).
 
 A line is drawn once the readings come near it, at about a third of the limit. Until then it is
 left off, so that it does not flatten the chart. **Data** on the panel always names its value.
@@ -522,6 +615,8 @@ again.
 
 ## What is not on the page yet
 
+The table of sources counts the numbers kept of each source, not of each panel.
+
 A job type does not link to its jobs yet.
 
 ## Try it on the test stack
@@ -538,6 +633,9 @@ the track record covers about 35 of its 90 days and shows both. Their lines are 
 It also writes 30 nights of backups with one night missed 12 nights ago and a restore practised 19 days
 ago ([Test a change](./test-a-change.mdx#the-backups)). The history holds a disk at 71% that gains 0.42
 points a day, and a certificate for `docs.customer.example` with 18 days left.
+**Cost of watching** is real from the first minute: the metrics database of the stack reads itself.
+The 35 days before are seeded at 0.2% of one core, 140 MB of memory and 410 MB on disk. For the first five
+minutes the processor and the readings a minute are high: they hold the writing of that history.
 **Product use** shows the seeded counts of an installation with 1,120 workspaces at first. About a minute after the
 start the stack counts its own: 5 workspaces, 3 projects and 5 versions
 ([Test a change](./test-a-change.mdx#product-use-counts), which also says how to make a count fail).
