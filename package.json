@@ -49,6 +49,6 @@
     "eslint-plugin-react-hooks": "7.0.1"
   },
   "devDependencies": {
-    "turbo": "^2.11.17"
+    "turbo": "^2.11.18"
   }
 }
