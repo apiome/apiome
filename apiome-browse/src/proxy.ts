@@ -14,11 +14,15 @@
  * and mock origins, which are known when the server runs; the headers in `next.config.ts` are fixed when
  * the site is built.
  *
+ * It also gets the share of page views that report their timings (OPS-1.15, #8188;
+ * `lib/browserTimings/report.ts`), in a `Server-Timing` header: cached pages cannot know the setting.
+ *
  * Static assets are not matched — they need no database. Nor are the probes `/livez` and `/readyz` (RCB-44,
  * #7623): a `503` from here would restart a healthy container.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
+import { sampleRate, serverTimingHeader } from '../lib/browserTimings/report';
 import { shedReason } from '../lib/db/availability';
 import { RETRY_AFTER_SECONDS } from '../lib/db/errors';
 import { searchPageLimiter, tooManyRequestsHeaders } from '../lib/http/visitorLimit';
@@ -45,13 +49,14 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 /**
- * Let the request through, and send the report-only policy with its answer.
+ * Let the request through, and send the report-only policy and the sampling rate with its answer.
  *
  * @returns The response Next continues with.
  */
 function letThrough(): NextResponse {
   const { key, value } = reportOnlyPolicyHeader(process.env);
-  return NextResponse.next({ headers: { [key]: value } });
+  const timings = serverTimingHeader(sampleRate(process.env));
+  return NextResponse.next({ headers: { [key]: value, ...(timings && { 'Server-Timing': timings }) } });
 }
 
 /**

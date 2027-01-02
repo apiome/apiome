@@ -188,8 +188,9 @@ def settings_browse_reads() -> set[str]:
     """Every operator setting named in Browse's source, tests left out."""
     found = set()
     sources = [source for folder in ("lib", "src") for source in (ROOT / "apiome-browse" / folder).rglob("*.ts*")]
-    # Browse re-exports the request metrics from apiome-ui, so their settings are Browse's too.
+    # Browse re-exports the request metrics and the browser timings from apiome-ui: their settings are Browse's too.
     sources.append(ROOT / "apiome-ui" / "lib" / "metrics" / "http-metrics.ts")
+    sources.append(ROOT / "apiome-ui" / "lib" / "browser-timings" / "report.ts")
     for source in sources:
         if "__tests__" in source.parts:
             continue

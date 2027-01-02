@@ -103,7 +103,8 @@ The admin console's own settings — `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` an
 sign-up limits. The monitor site's — `MONITOR_PASSWORD` and `MONITOR_SESSION_SECRET` — are on
 [The monitor site](./monitor-site.mdx), and the settings of the API behind it under
 [The monitor API](#the-monitor-api). The outside probe's, `APIOME_PROBE_TOKEN` and
-`APIOME_PROBE_SLOW_SECONDS`, are under [The outside probe](#the-outside-probe).
+`APIOME_PROBE_SLOW_SECONDS`, are under [The outside probe](#the-outside-probe). How many page views
+report their timings, `APIOME_BROWSER_TIMINGS_SAMPLE_RATE`, is under [Browser timings](#browser-timings).
 
 ### Database connections
 
@@ -1839,6 +1840,61 @@ of its own clock, and counts it as `refused` in its answer.
 
 What it adds: at most 30 series, and six requests a minute that any visitor could make.
 
+### Browser timings
+
+How fast REST answers is not what a visitor feels. For 1 page view in 10, the web app and Browse have the
+visitor's own browser report two timings:
+
+- **Page load:** how long until the largest part of the page was shown (*largest contentful paint*, LCP).
+  Good is 2.5 seconds or less.
+- **Delay after a click:** how long a click, a tap or a key took to change the page, for about the slowest one
+  of the page view (*interaction to next paint*, INP). Good is 200 milliseconds or less.
+
+The browser sends one report, when the page is first hidden: the tab is closed, left or put in the background.
+
+**What the report holds, and nothing else:**
+
+```json
+{"route": "/ade/dashboard/projects/[projectId]/consumers", "page_load_ms": 1240, "click_delay_ms": 88}
+```
+
+- **The page's template, never its address.** What stands between brackets is not filled in, and no query is sent.
+  A page that is not in the app's list of templates reports nothing.
+- **No user, no workspace, no cookie, no address.** The app's server uses the visitor's IP address for the rate
+  limit, as for any request, and neither passes it on nor stores it with the timings.
+- **Only to Apiome.** It goes to the app it is about (`POST /api/browser-timings` of the web app or of Browse).
+  That server checks it and passes it to REST over the private network (`POST /v1/internal/browser-timings`, which the
+  public proxy answers `404` for). No third party is involved.
+
+Each app accepts a report from its own pages only, 60 a minute from one address, and refuses any field but those
+three. A timing longer than a minute counts as a minute. The monitor site reports nothing.
+
+| Metric | Labels | What it is |
+| --- | --- | --- |
+| `apiome_browser_page_load_seconds` | `app` (`ui`, `browse`) | Page load, a histogram |
+| `apiome_browser_click_delay_seconds` | `app` | Delay after a click, a histogram |
+| `apiome_browser_route_page_load_seconds` | `app`, `route` | Page load by page template: how many reports (`_count`) and their sum (`_sum`), to find the slow page |
+| `apiome_browser_route_click_delay_seconds` | `app`, `route` | The same for the delay after a click |
+
+REST publishes them with its other metrics, because every installation collects REST.
+
+| Setting | On | Default | What it does |
+| --- | --- | --- | --- |
+| `APIOME_BROWSER_TIMINGS_SAMPLE_RATE` | The web app, Browse | `0.1` | The share of page views that report, from `0` to `1`. **`0` turns it off: the browser measures and sends nothing.** So does a value that is not a number from 0 to 1. Read when the app starts: restart it after a change |
+| `APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE` | REST | `600` | Reports one app server may pass on a minute. Raise it if 1 in 10 of your page views is more than that |
+
+**Each app's server must reach REST at a private address**: `REST_API_BASE_URL` on the web app,
+`APIOME_REST_INTERNAL_BASE_URL` on Browse. `docker-compose.prod.yml` sets both. An app hosted on its own that has
+only the public address gets a `404` from the proxy, answers the browser `503`, and its timings are not counted. No
+secret is involved.
+
+**When there are no readings:** nobody visited, the setting is `0`, the app does not reach REST at a private address,
+or the page is not served over HTTPS. The apps tell
+the browser the share in a `Server-Timing` header, which browsers show to a page over HTTPS or on `localhost` only.
+Firefox and Safari report what they can measure; an older one may leave a timing out.
+
+What it adds: about 80 series on each REST replica, and up to 4 for each page template that has reported.
+
 ### How much disk it takes
 
 Each series takes about 190 KB of disk a month (measured: 1.11 bytes a sample). With only the database
@@ -2007,6 +2063,8 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 | `alerts_firing` | series | Each [alert rule](#the-alert-rules): `0` quiet, `1` warning (its limit is crossed), `2` firing; `null` when it could not be read. Each time shows the worst since the one before |
 | `outside_reachable` | series | For `app`, `browse`, `api`, `mcp`, `mock` and `docs`, as [the outside probe](#the-outside-probe) found them: `0` answered in time, `1` answered slowly, `2` failed; `null` when the probe reported nothing in the two minutes before. Each time shows the worst since the one before |
 | `outside_first_byte_steps` | series | The time to the first byte from outside, in milliseconds, as a stack of its steps: name lookup, connect, secure handshake and waiting for Apiome. The average over the addresses that answered |
+| `browser_page_load` | series | [Page load](#browser-timings) as visitors' browsers measured it, p75, in milliseconds, for the web app and Browse. Good is under 2,500 ms. Each time covers the 15 minutes before it, or the step when that is longer; `null` when nobody reported |
+| `browser_click_delay` | series | The delay after a click as visitors' browsers measured it, p75, in milliseconds, the same way. Good is under 200 ms |
 | `track_record` | table | Of the last 90 days: time on target in percent, incidents, the median time until one was noticed and until things were back to normal, deploys, and deploys that needed a fix |
 | `days_on_target` | table | Today and the 89 days before it (UTC), one row a day: `state` is `on_target`, `off_target` or `none` (nothing read), with the minutes off target, the incidents and the longest one's minutes |
 | `deploys_per_week` | table | This week and the 12 before it, from Monday (UTC): deploys, and how many needed a fix |
@@ -2014,7 +2072,8 @@ Every number is one the services already publish ([Metrics history](#metrics-his
 
 A panel whose series are not fixed (jobs by kind, slots by pool, questions by tool, statements, tables with dead rows,
 disks) returns the eight with the highest peaks; the container panels return every container. The dashboard does not draw
-`imports_by_outcome`, `mcp_questions`, `outside_reachable`, `outside_first_byte_steps`, `track_record`,
+`imports_by_outcome`, `mcp_questions`, `outside_reachable`, `outside_first_byte_steps`, `browser_page_load`,
+`browser_click_delay`, `track_record`,
 `days_on_target`, `deploys_per_week` and `incidents` yet: the API answers them.
 
 The last four are always about the last 90 days, whatever range is asked for, and come from PostgreSQL:

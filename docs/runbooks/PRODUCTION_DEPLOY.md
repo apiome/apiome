@@ -454,6 +454,7 @@ path. "Profile" says what the Compose service does; on its own, Browse gets them
 | `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS`, `BROWSE_CACHE_TTL_SECONDS` | No | Connections (`10`), a statement's limit (`30000`), seconds the home page's lists are reused (`120`). | From `.env` |
 | `MCP_REGISTRY_SEARCH_URL` | No | The registry MCP search also asks. Empty turns it off. | From `.env` |
 | `APIOME_METRICS_PORT` | No | A port of its own for request metrics, which nothing publishes or proxies (§4.10). Unset: they are not served. | `9464` |
+| `APIOME_BROWSER_TIMINGS_SAMPLE_RATE` | No | The share of page views whose browser reports page load and click delay (`0.1`); `0` turns it off. Counted only when `APIOME_REST_INTERNAL_BASE_URL` is a private address (§4.10). | From `.env` |
 | `NEXT_PUBLIC_BASE_PATH` | Never on the container | A sub-path such as `/browse` is fixed when the image is built (`--build-arg`). The published image and the profile serve the root. | Not set |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Leave out | The parts of `DATABASE_URL`, for development. Remove the owner's from Browse's environment, and `PGUSER` / `PGPASSWORD` too. | Not set |
 
@@ -642,6 +643,11 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
   (`APIOME_MCP_METRICS_PORT`, `APIOME_MOCK_METRICS_PORT`, `APIOME_METRICS_PORT`), which is never published and no
   proxy routes to. `browse` without its profile is `up` 0. What each metric means: `operating-apiome.mdx`,
   *What REST, the worker and the scheduler publish* and *What MCP, the mock, Studio and Browse publish*.
+- **What visitors' browsers measured** (OPS-1.15, #8188). The web app and Browse pass it to REST at
+  `/v1/internal/browser-timings`, which the proxy answers `404` for, so each must reach REST at a private address:
+  `REST_API_BASE_URL` on a separately hosted apiome-ui, `APIOME_REST_INTERNAL_BASE_URL` on Browse when it runs on its
+  own. Set `APIOME_BROWSER_TIMINGS_SAMPLE_RATE` (default `0.1`, `0` is off) in the environment of each. What is sent and
+  what is not: `operating-apiome.mdx`, *Browser timings*.
 - **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
 - **Who reads it.** REST, for the monitor site only (OPS-1.6, #8177): `APIOME_METRICS_URL` in `docker-compose.prod.yml`
   names it, and `/v1/monitor` answers the dashboard's named panels from it for a monitor session (§3.5). The browser

@@ -372,12 +372,14 @@ _COLLECTED = {
 }
 #: What REST writes for the outside probe (#8187).
 _REPORTED = {"apiome_outside_probe_level", "apiome_outside_probe_step_seconds"}
+#: What REST counts of the browsers' reports (#8188).
+_BROWSER = {"apiome_browser_page_load_seconds_bucket", "apiome_browser_click_delay_seconds_bucket"}
 
 
 def test_every_query_reads_only_metrics_the_services_publish():
     for expr in _held_queries():
         names = set(re.findall(r"\b[a-z][a-z0-9_]*(?=[\[{])", expr))
-        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED, expr
+        assert names and names <= _PUBLISHED | _COLLECTED | _REPORTED | _BROWSER, expr
         # A zero filled in by the query would hide a gap.
         assert "vector(" not in expr and " default " not in expr, expr
 
@@ -1435,7 +1437,12 @@ def test_every_panel_of_database_and_machines_is_there():
     assert sections["product"] == {"imports_by_outcome", "mcp_questions"}
     assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins", "alerts_firing"}
     assert sections["record"] == {"track_record", "days_on_target", "deploys_per_week", "incidents"}
-    assert sections["outside"] == {"outside_reachable", "outside_first_byte_steps"}
+    assert sections["outside"] == {
+        "outside_reachable",
+        "outside_first_byte_steps",
+        "browser_page_load",
+        "browser_click_delay",
+    }
 
 
 def test_connections_are_told_by_service_against_the_configured_limit():
@@ -2187,3 +2194,45 @@ def test_the_time_to_first_byte_is_a_stack_of_the_four_steps():
     assert set(series["handshake"]["values"]) == {0.0}
     assert series["wait"]["values"][4:9] == [40.0, 0.0, 0.0, 0.0, 40.0]
     assert "1000 * avg by (step)" in fake.asked[0]
+
+
+# ---------------------------------------------------------------------------------------------
+# What visitors' browsers measured (OPS-1.15, #8188)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_rest_publishes_the_timings_the_browser_panels_read():
+    from app.browser_timings import BrowserMetrics
+
+    metrics = BrowserMetrics()
+    published = {sample.name for family in metrics.collectors() for m in family.collect() for sample in m.samples}
+    assert _BROWSER <= published
+
+
+@pytest.mark.parametrize(
+    "panel, metric, good",
+    [
+        ("browser_page_load", "apiome_browser_page_load_seconds_bucket", 2500.0),
+        ("browser_click_delay", "apiome_browser_click_delay_seconds_bucket", 200.0),
+    ],
+)
+def test_the_browser_panels_are_the_p75_of_each_app_against_the_good_line(panel, metric, good):
+    fake = FakeStore()
+    fake.data[metric] = _both(_flat({"app": "ui"}, 145.0, skip=range(5, 8)))
+    answer = _answer(fake, panel)
+    assert (answer["status"], answer["unit"]) == ("ok", "ms")
+    assert answer["limit"] == {"value": good, "label": "Good under"}
+    assert [(series["id"], series["name"]) for series in answer["series"]] == [("ui", "Web app"), ("browse", "Browse")]
+    series = _series_of(answer)
+    # A quarter of an hour without a report is a gap, and never a fast page.
+    assert series["ui"]["values"][4:9] == [145.0, None, None, None, 145.0]
+    assert set(series["browse"]["values"]) == {None}
+    assert "1000 * histogram_quantile(0.75, sum by (app, le)" in fake.asked[0]
+
+
+def test_a_percentile_of_few_reports_is_taken_over_a_quarter_of_an_hour():
+    fake = FakeStore()
+    _answer(fake, "browser_page_load", _window(3600, 15))
+    _answer(fake, "browser_page_load", _window(30 * 86400, 7200))
+    assert "_bucket[900s]" in fake.asked[0]
+    assert "_bucket[7200s]" in fake.asked[1]

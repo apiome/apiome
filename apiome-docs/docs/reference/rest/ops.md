@@ -1,6 +1,6 @@
 ---
 title: "Ops"
-description: "REST endpoints tagged ops: 23 operations."
+description: "REST endpoints tagged ops: 24 operations."
 sidebar_position: 72
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.815.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.816.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `ops` · 23 operations
+Tag: `ops` · 24 operations
 
 ## `GET /health` {#health-check-health-get}
 
@@ -215,6 +215,31 @@ Request body for report what the outside probe saw.
 | 403 | Invalid probe token | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 | 503 | APIOME_PROBE_TOKEN is not set, or the metrics database did not take the readings | — |
+
+## `POST /v1/internal/browser-timings` {#post-browser-timings-v1-internal-browser-timings-post}
+
+**Count the timings a browser measured**
+
+Count the page load and the delay after a click of one page view.
+
+For the servers of the web app and of Browse, over the private network: the public proxy answers `404`.
+The timings are kept as counts by app and page template, and nothing else about the page view is.
+
+Operation id: `post_browser_timings_v1_internal_browser_timings_post`
+
+**Request body** (required)
+
+Request body for count the timings a browser measured.
+
+- `application/json` — [`BrowserTimingsReport`](#schema-browsertimingsreport)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 204 | Successful response for count the timings a browser measured. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+| 429 | Too many reports from this server | — |
 
 ## `GET /v1/ops/backups` {#ops-backups-v1-ops-backups-get}
 
@@ -646,6 +671,17 @@ Operation id: `ops_toolchain_v1_ops_toolchain_get`
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}
+
+### `BrowserTimingsReport` {#schema-browsertimingsreport}
+
+The timings of one page view. Nothing in it names a person, a workspace or an address.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `app` | enum `"ui"`, `"browse"` | yes | Which app the page is of: `ui` is the web app. |
+| `route` | string | yes | The page's route template, such as `/tenant/[tenantSlug]`. Never the path visited. |
+| `page_load_ms` | number or null | no | Largest contentful paint, in milliseconds; absent when the browser did not measure it. |
+| `click_delay_ms` | number or null | no | Interaction to next paint, in milliseconds; absent when nobody clicked or typed. |
 
 ### `DocumentMigrationRequest` {#schema-documentmigrationrequest}
 

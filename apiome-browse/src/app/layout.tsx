@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { BrowserTimings } from "./components/BrowserTimings";
 import { ClientLayout } from "./components/ClientLayout";
 import { getDirectoryStats } from "../../lib/db/helper";
 import { configuredPublicUrl } from "../../lib/publicUrl";
@@ -36,6 +37,8 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
+        {/* Page load and click delay of 1 page view in 10 (OPS-1.15, #8188). Draws nothing. */}
+        <BrowserTimings />
         {/* One render time for relative labels, so server HTML and hydration agree (#7593). */}
         <NowProvider now={renderNow()}>
           <ClientLayout stats={stats}>{children}</ClientLayout>

@@ -76,6 +76,11 @@ NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:8000/v1
 # from the server, e.g. APIOME_REST_INTERNAL_BASE_URL=http://rest:8000/v1 in a container network.
 APIOME_REST_INTERNAL_BASE_URL=
 
+# The share of page views whose browser reports how long the page took to load and to react to a click, from
+# 0 (off: the browser sends nothing) to 1 (optional; default 0.1). REST counts them, on a path its public
+# address answers 404 for: in production they need APIOME_REST_INTERNAL_BASE_URL.
+APIOME_BROWSER_TIMINGS_SAMPLE_RATE=
+
 # Base path for sub-path hosting (optional)
 # Example: NEXT_PUBLIC_BASE_PATH=/browse
 NEXT_PUBLIC_BASE_PATH=

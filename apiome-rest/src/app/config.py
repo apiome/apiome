@@ -1021,6 +1021,19 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_PROBE_SLOW_SECONDS", "probe_slow_seconds"),
     )
 
+    # Browser timings (OPS-1.15, #8188): the web app's and Browse's servers pass on what 1 page view in 10
+    # measured to ``POST /v1/internal/browser-timings``. How many are sampled is each app's own setting
+    # (``APIOME_BROWSER_TIMINGS_SAMPLE_RATE``).
+    #: Reports one server may pass on per ``rate_limit_window_seconds``.
+    browser_timings_rate_limit_per_minute: int = Field(
+        default=600,
+        ge=1,
+        validation_alias=AliasChoices(
+            "APIOME_BROWSER_TIMINGS_RATE_LIMIT_PER_MINUTE",
+            "browser_timings_rate_limit_per_minute",
+        ),
+    )
+
     # Internal service-to-service token gating the resolved auth-provider read path (OLO-8.5,
     # #4971). The DB-over-env merge resolver in apiome-ui reads decrypted provider config from
     # ``GET /v1/internal/auth-providers/resolved`` while building NextAuth providers *during a

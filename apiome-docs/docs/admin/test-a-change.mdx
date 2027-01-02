@@ -88,7 +88,7 @@ scripts/test-stack.sh up --with metrics
 ```
 
 It runs the VictoriaMetrics that production runs, on `http://127.0.0.1:8428`, and writes **35 days of
-history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,340
+history** into it (`scripts/test-stack/seed_metrics.py`): a reading every 15 seconds for about 1,420
 series, under the names the services and the collectors publish. That takes about half a minute and, while it writes,
 2 to 3 GB of memory. The stack's REST API, its app and its PostgreSQL are then collected every 15 seconds, so
 their newest numbers are real. So are those of Browse, the mock and the MCP server when
@@ -101,7 +101,7 @@ The history is the same each time, and has things to look at:
 
 | When, before `up` | What |
 | --- | --- |
-| 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing. From outside, the app and the API are slow, then failed |
+| 2 h 40 min | An incident of 44 minutes: REST slow and failing, exports queueing. From outside, the app and the API are slow, then failed. In the browser, the web app's pages load slowly |
 | 2 h | The worker killed for memory, and started again. It had started again by itself once more, 3 days before |
 | 14 hours | The mock stopped for 3 hours, and failed from outside for as long |
 | 6 days | Browse failed from outside for four minutes |
@@ -271,6 +271,40 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H 
 
 `deploy/tests/test_outside_probe.py` runs the same things without a stack: stub addresses behind the
 stand-in proxy, and a real metrics database when `victoria-metrics-prod` is there.
+
+## Browser timings
+
+For 1 page view in 10, the visitor's browser reports how long the page took to load and to react to a click
+([Browser timings](./operating-apiome.mdx#browser-timings)). To see your own page views, have all of them report:
+
+```bash
+APIOME_BROWSER_TIMINGS_SAMPLE_RATE=1 scripts/test-stack.sh up --with metrics,browse
+```
+
+1. Open `http://localhost:3000/login`, click in the **Email Address** field, and open another tab: the report goes when the
+   page is hidden. In the browser's developer tools, with the network log kept, it is one `POST` to
+   `/api/browser-timings`, answered `204`, whose body is the page's template and the two timings.
+2. Sign in to the monitor site ([The metrics database](#the-metrics-database)) and ask for the p75 of each:
+
+   ```bash
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/series/browser_page_load?range=1h'
+   curl -s -b /tmp/monitor.txt 'http://localhost:8000/v1/monitor/series/browser_click_delay?range=1h'
+   ```
+
+To see **a slowed page move the line** without a browser, send the reports of twenty slow page views:
+
+```bash
+for i in $(seq 20); do
+  curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+    -d '{"route":"/login","page_load_ms":8000,"click_delay_ms":900}' http://localhost:3000/api/browser-timings
+done
+```
+
+Each prints `204`. Within a minute the last values of `ui` rise, above the good lines of 2,500 and 200 ms: a time
+covers the 15 minutes before it, so they stay up for as long.
+The seeded reports stop 15 minutes before `up`, so yours are not lost among them.
+
+With `APIOME_BROWSER_TIMINGS_SAMPLE_RATE=0` the browser sends nothing, and the same `curl` prints `404`.
 
 ## Two at once
 

@@ -71,6 +71,8 @@ COPY apiome-ui/lib/tryit/ /app/apiome-ui/lib/tryit/
 COPY apiome-ui/lib/contracts-check-payload.ts apiome-ui/lib/contracts-check-report.ts /app/apiome-ui/lib/
 # The request metrics shared with apiome-ui, re-exported by lib/metrics/ (OPS-1.3, #8174)
 COPY apiome-ui/lib/metrics/http-metrics.ts /app/apiome-ui/lib/metrics/
+# The browser timings shared with apiome-ui, re-exported by lib/browserTimings/ (OPS-1.15, #8188)
+COPY apiome-ui/lib/browser-timings/ /app/apiome-ui/lib/browser-timings/
 
 # Set environment variables for build
 ENV NEXT_TELEMETRY_DISABLED=1

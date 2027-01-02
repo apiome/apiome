@@ -269,6 +269,7 @@ from .signup_policy_routes import router as signup_policy_router
 from .monitor_routes import MonitorReadOnlyMiddleware, router as monitor_router
 from .monitor_panel_routes import router as monitor_panel_router
 from .monitor_session import validate_monitor_settings
+from .browser_timings_routes import router as browser_timings_router
 from .probe_routes import router as probe_router, validate_probe_settings
 from .slate_agent_outputs_routes import router as slate_agent_outputs_router
 from .slate_cache_routes import router as slate_cache_router
@@ -340,7 +341,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.815.0",
+    version="1.816.0",
 )
 
 
@@ -942,6 +943,9 @@ app.include_router(internal_auth_event_router)
 # Metrics in the Prometheus format for the private metrics database (OPS-1.2, #8173):
 # GET /v1/internal/metrics, which the public proxy answers 404 for.
 app.include_router(internal_metrics_router)
+# What visitors' browsers measured (OPS-1.15, #8188): POST /v1/internal/browser-timings, from the servers of
+# the web app and Browse. Counted in REST's own metrics, not in PostgreSQL.
+app.include_router(browser_timings_router)
 # Super-admin installation sign-up policy (SGN-1.4, #5653): GET/PUT /v1/admin/signup-policy —
 # open / invite_only / closed + allowed email domains, DB-first with AUTH_SIGNUP_DISABLED fallback.
 app.include_router(signup_policy_router)

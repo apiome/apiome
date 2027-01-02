@@ -13,6 +13,8 @@ What each process publishes:
   method and status class, so the replicas' buckets add up to one correct percentile; requests in
   flight; 5xx answers; SQL statements per request, and their sum by route; requests by client; and
   request threads busy, of the most there can be (OPS-1.12, #8185).
+* **Browser timings** (REST only, :mod:`app.browser_timings`): page load and the delay after a click, as
+  visitors' browsers measured them (OPS-1.15, #8188).
 * **Version** (every process): the release it runs, as ``apiome_build_info`` (OPS-1.13, #8186).
 * **Database pool** (every process): connections in use, the most allowed, and connections refused
   because the most were in use.
@@ -49,6 +51,7 @@ from prometheus_client import CollectorRegistry, Counter, Histogram, disable_cre
 from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metric
 from prometheus_client.exposition import CONTENT_TYPE_LATEST, generate_latest
 
+from .browser_timings import BrowserMetrics, browser_metrics
 from .logging_config import get_logger
 from .outcome_metrics import CLIENTS, client_label, imports, job_leases_expired, webhook_deliveries
 
@@ -649,20 +652,24 @@ def _run_time_values(entry: Mapping[str, Any]) -> Dict[str, Optional[float]]:
 
 
 def build_registry(
-    *, http: Optional[HttpMetrics] = None, service: Optional[ServiceCollector] = None
+    *,
+    http: Optional[HttpMetrics] = None,
+    service: Optional[ServiceCollector] = None,
+    browser: Optional[BrowserMetrics] = None,
 ) -> CollectorRegistry:
     """A registry with the request metrics (when given) and the every-process metrics.
 
     Args:
         http: The request metrics; REST passes them, the worker and scheduler do not.
         service: The every-process collector; a default :class:`ServiceCollector` when ``None``.
+        browser: The browsers' timings; REST passes them, the worker and scheduler do not.
 
     Returns:
         A registry for :func:`render`.
     """
     registry = CollectorRegistry(auto_describe=False)
-    if http is not None:
-        for collector in http.collectors():
+    for metrics in (http, browser):
+        for collector in metrics.collectors() if metrics is not None else ():
             registry.register(collector)
     registry.register(service or ServiceCollector())
     return registry
@@ -677,7 +684,7 @@ def render(registry: CollectorRegistry) -> bytes:
 http_metrics = HttpMetrics()
 
 #: What REST serves on ``/v1/internal/metrics``.
-rest_registry = build_registry(http=http_metrics)
+rest_registry = build_registry(http=http_metrics, browser=browser_metrics)
 
 #: What the worker and the scheduler serve on ``/metrics`` of their health port.
 role_registry = build_registry()

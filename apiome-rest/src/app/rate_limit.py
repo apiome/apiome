@@ -52,9 +52,10 @@ from starlette.responses import JSONResponse, Response
 from .config import settings
 
 # Paths never rate limited: liveness/readiness/health probes, the root banner, and the
-# interactive API docs / schema.
+# interactive API docs / schema. The browser timings have a limit of their own, so that they do not use up
+# what the app servers that pass them on share (app.browser_timings_routes, #8188).
 _EXEMPT_PATHS = frozenset(
-    {"/", "/health", "/livez", "/readyz", "/docs", "/redoc", "/openapi.json"}
+    {"/", "/health", "/livez", "/readyz", "/docs", "/redoc", "/openapi.json", "/v1/internal/browser-timings"}
 )
 
 # Top-level ``/v1`` areas whose second path segment is NOT a tenant slug, so we

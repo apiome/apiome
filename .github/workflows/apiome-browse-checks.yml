@@ -25,6 +25,8 @@ on:
       - 'apiome-ui/lib/contracts-check-report.ts'
       # And the request metrics lib/metrics re-exports (OPS-1.3, #8174).
       - 'apiome-ui/lib/metrics/http-metrics.ts'
+      # And the browser timings lib/browserTimings re-exports (OPS-1.15, #8188).
+      - 'apiome-ui/lib/browser-timings/**'
       # Browse installs from the root lockfile (RCB-41).
       - 'package.json'
       - 'yarn.lock'

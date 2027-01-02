@@ -154,6 +154,29 @@ class SeedMetricsTest(unittest.TestCase):
             self.assertFalse(failed & set(line["timestamps"]), line["metric"])
             self.assertTrue(all(0 < value < 5 for value in line["values"]), "seconds, not milliseconds")
 
+    def test_the_browsers_timings_are_histograms_with_rests_own_bounds(self) -> None:
+        source = (ROOT / "apiome-rest" / "src" / "app" / "browser_timings.py").read_text()
+        for name, constant in (
+            ("apiome_browser_page_load_seconds_bucket", "PAGE_LOAD_BUCKETS"),
+            ("apiome_browser_click_delay_seconds_bucket", "CLICK_DELAY_BUCKETS"),
+        ):
+            bounds = re.search(rf"^{constant}:.*? = \((.*?)\)", source, re.M | re.S)
+            assert bounds
+            # As REST writes them: a bound spelled another way would be another series.
+            written = [str(float(bound)) for bound in bounds.group(1).split(",") if bound.strip()] + ["+Inf"]
+            for app in ("ui", "browse"):
+                lines = [line for line in self.by_name[name] if line["metric"]["app"] == app]
+                self.assertEqual([line["metric"]["le"] for line in lines], written)
+                last = [line["values"][-1] for line in lines]
+                self.assertEqual(last, sorted(last))
+
+    def test_no_browser_reported_in_the_last_quarter_of_an_hour(self) -> None:
+        quarter = 900 // INTERVAL
+        for line in self.by_name["apiome_browser_page_load_seconds_bucket"]:
+            if line["metric"]["le"] == "+Inf":
+                self.assertEqual(len(set(line["values"][-1 - quarter :])), 1, "a tester's own reports show at once")
+                self.assertGreater(line["values"][-1 - quarter], line["values"][-1 - 3 * quarter])
+
     def test_the_last_incident_is_slow_and_failing(self) -> None:
         history = seed_metrics.History(END, 12.0, INTERVAL)
         worst = max(range(history.count), key=lambda i: history.incident[i])

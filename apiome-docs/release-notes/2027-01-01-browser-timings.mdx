@@ -1,0 +1,42 @@
+---
+slug: browser-timings
+title: "Apiome 1.1: page load and delay after a click, as visitors feel them"
+description: "For 1 page view in 10, the web app and Browse report how long the page took to load and to react to a click. To Apiome only, and with nothing about the visitor."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** How fast the server answers is not what a visitor feels. The web app and Browse now have
+the browser report how long a page took to show, and how long a click took to change it. (#8188)
+
+{/* truncate */}
+
+### For operators
+
+- **Two timings, for 1 page view in 10:** page load (largest contentful paint, good under 2.5 seconds) and the delay
+  after a click (interaction to next paint, good under 200 milliseconds).
+- **The p75 of each,** for the web app and for Browse, in the monitor API.
+- **Nothing about the visitor.** The report holds the page's template, such as `/tenant/[tenantSlug]`, and the two
+  timings. No user, workspace, address or full URL, and no cookie. It goes to the app itself, never to a third party.
+- **One setting,** `APIOME_BROWSER_TIMINGS_SAMPLE_RATE`: `0.1` by default. At `0` the browser sends nothing.
+- **To find the slow page:** REST's metrics have the number of reports and their sum for each page template.
+- What is sent and what each setting does: [Operating Apiome](/admin/operating-apiome#browser-timings).
+
+The Operations dashboard does not draw these yet. The monitor API answers them.
+
+### Upgrade
+
+No migration. It is on after the upgrade: to turn it off, set `APIOME_BROWSER_TIMINGS_SAMPLE_RATE=0` for the web app
+and for Browse. An app hosted outside the Compose network must reach REST at a private address
+(`REST_API_BASE_URL` on the web app, `APIOME_REST_INTERNAL_BASE_URL` on Browse), or its timings are not counted: the
+production runbook, `docs/runbooks/PRODUCTION_DEPLOY.md` §4.10.
+
+### For people building on the API
+
+OpenAPI 1.816.0, apiome-rest 1.1004.0. New: `POST /v1/internal/browser-timings`, for the two apps' servers; the
+public address answers `404`. New panels in the [monitor API](/admin/operating-apiome#the-panels):
+`browser_page_load` and `browser_click_delay`.
+
+### For people testing a change
+
+`APIOME_BROWSER_TIMINGS_SAMPLE_RATE=1 scripts/test-stack.sh up --with metrics,browse` has every page view report
+([Test a change](/admin/test-a-change#browser-timings)).
