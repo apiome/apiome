@@ -39,14 +39,14 @@ interface TableProps {
  * @param props.children The table's head and body.
  * @returns The panel.
  */
-function TablePanel({
+export function TablePanel({
   title,
   testId,
   note,
   children,
 }: {
   title: string;
-  testId: string;
+  testId?: string;
   note?: string;
   children: React.ReactNode;
 }) {

@@ -1,0 +1,26 @@
+---
+slug: operations-outside-and-track-record
+title: "Apiome 1.1: seen from outside, and a track record of 90 days"
+description: "The Operations dashboard shows whether each address can be reached from another network, how fast pages feel, and the last 90 days with every incident, its cause and what changed."
+authors: [apiome]
+---
+
+**Apiome 1.1, *Watch it*.** The [Operations dashboard](/admin/operations-dashboard) now shows Apiome as its visitors reach
+it, and how well it did over the last 90 days. (#8191)
+
+{/* truncate */}
+
+### For operators
+
+- **[Seen from outside](/admin/operations-dashboard#seen-from-outside):** whether each public address answered in time,
+  slowly or not at all, the time to first byte by step, and page load and the delay after a click in the browser.
+- **[Track record](/admin/operations-dashboard#track-record), 90 days:** time on target, incidents, how soon they were
+  noticed and over, deploys, and deploys that needed a fix. One bar a day, with the days of an incident standing out.
+- **With less history it says so:** *Covers 36 of the 90 days*.
+- **The table of incidents** shows what people saw, the cause and what changed. You write those lines in the
+  [admin console](/admin/incidents); the monitor site only shows them.
+
+### Upgrade
+
+Nothing to run, and no new setting. The first section needs [the outside probe](/admin/operating-apiome#the-outside-probe)
+for its first two panels. The record is there from the first day the metrics history was kept.

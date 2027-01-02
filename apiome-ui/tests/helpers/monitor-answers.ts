@@ -1,7 +1,8 @@
 /**
  * Answers of the monitor API (`GET /v1/monitor/batch`) for the Operations page's tests
  * (OPS-1.8, #8179): one hour of a calm service with one slow stretch, on one grid. The disk
- * forecast and the backups (OPS-1.10, #8181) are of 30 days, as the page asks for them.
+ * forecast and the backups (OPS-1.10, #8181) are of 30 days, as the page asks for them, and the
+ * track record (OPS-1.18, #8191) of 90.
  */
 import type { PanelAnswer } from '../../src/app/monitor/operations/operationsModel';
 
@@ -473,6 +474,113 @@ function safetyAnswers(): PanelAnswer[] {
   ];
 }
 
+/** Seen from outside (#8191): the app and the API slow, then failed; the web app's pages load slowly. */
+function outsideAnswers(): PanelAnswer[] {
+  const addresses: [id: string, worst: number][] = [
+    ['app', 1],
+    ['browse', 0],
+    ['api', 2],
+    ['mcp', 1],
+    ['mock', 0],
+    ['docs', 0],
+  ];
+  return [
+    series('outside_reachable', 'level', addresses.map(([id, worst]) => [id, id, levels(worst)]), { chart: 'strip' }),
+    series(
+      'outside_first_byte_steps',
+      'ms',
+      [
+        ['lookup', 'Name lookup', wave(11, 11)],
+        ['connect', 'Connect', wave(17, 18)],
+        ['handshake', 'Secure handshake', wave(29, 31)],
+        ['wait', 'Waiting for Apiome', wave(38, 90)],
+      ],
+      { chart: 'stack' },
+    ),
+    series(
+      'browser_page_load',
+      'ms',
+      [
+        ['ui', 'Web app', wave(1450, 2700)],
+        ['browse', 'Browse', wave(1080, 1190)],
+      ],
+      { limit: { value: 2500, label: 'Good under' } },
+    ),
+    series(
+      'browser_click_delay',
+      'ms',
+      [
+        ['ui', 'Web app', wave(112, 230)],
+        ['browse', 'Browse', wave(68, 70)],
+      ],
+      { limit: { value: 200, label: 'Good under' } },
+    ),
+  ];
+}
+
+/** The day of {@link ANSWERS_END} and the 89 before it, oldest first. */
+export const RECORD_DAYS = Array.from({ length: 90 }, (_, i) => new Date(ANSWERS_END - (89 - i) * DAY).toISOString().slice(0, 10));
+
+/** The design's three incidents: days ago, minutes until back to normal and until noticed, and the three lines. */
+const INCIDENTS: [ago: number, back: number, noticed: number, saw: string, cause: string, changed: string][] = [
+  [0, 44, 8, 'Exports queued and REST slow', 'Export pool too small for one bulk export', 'Pool raised from 2 to 4'],
+  [23, 18, 3, 'Sign-in failed for some people', 'A deploy carried a wrong setting', 'Rolled back; the setting is now checked at start'],
+  [61, 71, 12, 'Browse could not be reached', 'A certificate renewal failed', 'Alert added at 30 days left'],
+];
+
+/** The track record (#8191): 90 days with three incidents, and 13 weeks of deploys of which two needed a fix. */
+function recordAnswers(): PanelAnswer[] {
+  const MONDAY = Date.UTC(2026, 11, 21);
+  const deploys = [3, 2, 5, 4, 3, 4, 2, 5, 3, 4, 2, 5, 3];
+  const figures: [id: string, value: number, note: string | null][] = [
+    ['time_on_target', 99.8969, '133 minutes off'],
+    ['incidents', 3, null],
+    ['noticed_after', 480, 'median'],
+    ['back_after', 2640, 'median'],
+    ['deploys', 45, '3.5 a week'],
+    ['deploys_needing_fix', 2, '4% of them'],
+  ];
+  return [
+    { ...head('track_record', 'table'), columns: [], rows: figures.map(([id, value, note]) => ({ id, cells: { value, note } })) },
+    {
+      ...head('days_on_target', 'table'),
+      columns: [],
+      rows: RECORD_DAYS.map((day, i) => {
+        const back = INCIDENTS.find(([ago]) => ago === 89 - i)?.[1] ?? 0;
+        const cells = { day, state: back ? 'off_target' : 'on_target', minutes_off: back, incidents: back ? 1 : 0, longest: back };
+        return { id: day, cells };
+      }),
+    },
+    {
+      ...head('deploys_per_week', 'table'),
+      columns: [],
+      rows: deploys.map((count, i) => {
+        const week = new Date(MONDAY - (12 - i) * 7 * DAY).toISOString().slice(0, 10);
+        return { id: week, cells: { week, deploys: count, needed_fix: i === 4 || i === 9 ? 1 : 0 } };
+      }),
+    },
+    {
+      ...head('incidents', 'table'),
+      columns: [],
+      rows: INCIDENTS.map(([ago, back, noticed, saw, cause, changed]) => {
+        const started = ANSWERS_END - ago * DAY - 90 * MIN;
+        return {
+          id: `incident-${ago}`,
+          cells: {
+            started: new Date(started).toISOString(),
+            ended: new Date(started + back * MIN).toISOString(),
+            noticed_after: noticed * 60,
+            back_after: back * 60,
+            saw,
+            cause,
+            changed,
+          },
+        };
+      }),
+    },
+  ];
+}
+
 /**
  * Every panel the page asks for, answered.
  *
@@ -605,6 +713,8 @@ export function monitorAnswers(drawn: AnswerShape = 'square'): Record<string, Pa
           : []),
       ].sort((a, b) => b.cells.p99 - a.cells.p99),
     },
+    ...outsideAnswers(),
+    ...recordAnswers(),
     ...jobsAnswers(),
     ...databaseAnswers(),
     ...machinesAnswers(),
@@ -634,14 +744,21 @@ const POSTGRES_PANELS = [
   'rows_read',
 ];
 
+/** The track record's panels: `source="postgres"` in `apiome-rest/src/app/monitor_panels.py`. */
+export const RECORD_PANELS = ['track_record', 'days_on_target', 'deploys_per_week', 'incidents'];
+
 /**
- * Stop PostgreSQL: what it feeds has no reading after `last`, and the `database` panel says so.
+ * Stop PostgreSQL: what it feeds has no reading after `last`, the track record, which is read from
+ * it, is unavailable, and the `database` panel says so.
  *
  * @param answers The answers to change (as {@link monitorAnswers} made them).
  * @param last Its last reading, in epoch milliseconds.
  */
 export function stopPostgres(answers: Record<string, PanelAnswer>, last: number): void {
   Object.assign(answers.database, databaseRow('unreachable', last));
+  for (const panel of RECORD_PANELS) {
+    answers[panel] = { panel, kind: 'table', status: 'unavailable', detail: 'PostgreSQL did not answer.' };
+  }
   for (const name of POSTGRES_PANELS) {
     const answer = answers[name];
     answer.stopped_at = last;

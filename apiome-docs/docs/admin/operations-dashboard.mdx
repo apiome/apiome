@@ -1,6 +1,6 @@
 ---
 title: Read the Operations dashboard
-description: Service health, Traffic, Jobs, Database, machines and the safety net on the monitor site.
+description: Service health, Traffic, the track record, Jobs, Database, machines and the safety net.
 sidebar_position: 3.6
 tags: [admin, operations]
 ---
@@ -25,8 +25,8 @@ that history is collected.
 The bar stays at the top while you scroll. Beside the range it says which span is on screen and when
 the page last read it.
 
-**To go to a section, click its name in the bar**: **Traffic**, **Jobs**, **Database**, **Machines and
-storage** or **Safety net**. The range and the zoom stay as they are.
+**To go to a section, click its name in the bar**: **Traffic**, **Seen from outside**, **Track record**,
+**Jobs**, **Database**, **Machines and storage** or **Safety net**. The range and the zoom stay as they are.
 
 ## The time range, zoom and compare
 
@@ -61,8 +61,8 @@ is ready:
   moment in the past you are reading.
 - **While the tab is hidden** it asks nothing. It reads again at once when you come back.
 - **Panels out of view are not asked for.** A panel is first read when you scroll near it.
-- **Two panels do not follow the range**: the disk forecast and the backups always show the last 30
-  days.
+- **Some panels do not follow the range**: the disk forecast and the backups always show the last 30
+  days, and the whole [Track record](#track-record) the last 90.
 
 ## The seven key figures
 
@@ -136,6 +136,61 @@ The columns of **Slowest routes**:
 
 A route that turns slow reaches the heatmap and this table within a minute on the 1-hour and 6-hour
 ranges: the services are collected every 15 seconds and the page reads again every 15 or 30.
+
+## Seen from outside
+
+What the numbers above cannot see: whether Apiome can be reached from another network, and how fast a page feels to
+the person who opened it.
+
+<Screenshot id="monitor-operations-outside" alt="The Seen from outside section of the Operations page: a strip with a row for each of six addresses, where the API failed for a few minutes; the time to first byte stacked by step; page load and the delay after a click for the web app and Browse, each crossing its Good under line in the slow stretch" />
+
+| Panel | How to read it |
+| --- | --- |
+| **Reachable from outside, by address** | A row for each public address, as [the outside probe](./operating-apiome.mdx#the-outside-probe) finds it once a minute from another machine. See the blocks below |
+| **Time to first byte from outside, by step** | What the probe's requests waited for, on average over the addresses, stacked: name lookup, connect, secure handshake, and waiting for Apiome. Only the last one is Apiome's own work |
+| **Page load in the browser, p75** | How long a page took to show, in the web app and in Browse: three in four page views were at least this fast. Good is under 2.5 seconds |
+| **Delay after a click in the browser, p75** | The same for how long a click took to change the page. Good is under 200 milliseconds |
+
+| Block | Meaning |
+| --- | --- |
+| Full | Answered in time |
+| Thin | Answered slowly |
+| Tall | Failed: no answer, or an error |
+| Outline | No reading: the probe did not report then |
+
+- **An outline on every row** means that the probe stopped, or that its report could not reach REST. When the proxy
+  itself was down the probe sends the missed minutes afterwards, and they turn into tall blocks.
+- **The two browser panels** come from 1 page view in 10 ([Browser timings](./operating-apiome.mdx#browser-timings)).
+  With few visitors the lines jump, and have gaps when nobody opened a page.
+
+## Track record
+
+The last 90 days, whatever range is on screen. It does not zoom. Days and weeks are in UTC.
+
+<Screenshot id="monitor-operations-record" alt="The Track record section of the Operations page: six figures with 99.89% time on target and 3 incidents; a bar for each of 90 days with three tall ones; deploys per week with a warning sign over the two weeks where one needed a fix; and the table of incidents with what people saw, the cause and what changed" />
+
+| Figure | What it is |
+| --- | --- |
+| **Time on target** | The share of the time without an incident, rounded down, and the minutes off target |
+| **Incidents** | How many [incidents](./incidents.mdx#what-counts-as-an-incident) there were |
+| **Noticed after** | The median time from the start of an incident until a rule fired |
+| **Back to normal after** | The median time from the start until every rule was back. *Not yet* while the only one goes on |
+| **Deploys** | Releases that went out in the last 13 weeks, and how many that is a week |
+| **Deploys that needed a fix** | Those followed by an incident within an hour, or by a return to an older version |
+
+**With under 90 days of history** the line under the figures says how many days they cover: *Covers 36 of the 90 days,
+from 19 Nov: nothing was read on the others.* Time on target is worked out over the time that was read. The metrics
+history starts when its database is set up, so the record fills up day by day.
+
+| Panel | How to read it |
+| --- | --- |
+| **On target, day by day** | One bar a day. A short bar is a day without an incident. A tall bar is a day with one: red when it ran over 30 minutes, yellow when not. An outline is a day nothing was read. Point at a bar for its minutes off target; **Data** has every day in words |
+| **Deploys per week** | One bar a week, from Monday. The red part with **⚠** over it is the deploys that needed a fix |
+| **Incidents** | The newest first: the day it started, what people saw, the two times, the cause and what changed |
+
+**The lines of an incident are written in the admin console**, on its [Incidents](./incidents.mdx) page, and only
+shown here. *Not written yet* is a line nobody has written. A line you save there is in the table the next time the page
+reads.
 
 ## Jobs
 
@@ -367,7 +422,8 @@ stay signed in, and a new sign-in works too.
 - **The panels PostgreSQL feeds stop at its last reading.** What comes after is shaded, with *No
   readings* on it. It is never drawn as zero. These are the charts of the Database section and,
   of Jobs, the waiting jobs, the run time, the scheduler lag and the jobs whose lease ran out.
-- **Everything else carries on**: the key figures, Traffic, Machines and storage, and what the worker itself counts. The
+- **The track record waits for it.** It is kept in PostgreSQL, so its figures and panels say *Unavailable* until then.
+- **Everything else carries on**: the key figures, Traffic, Seen from outside, Machines and storage, and what the worker itself counts. The
   table of statements shows what was read in the range before the stop.
 - **Deploys and changes** known before stay marked. A page opened while PostgreSQL is down has none, and says so.
 
@@ -387,6 +443,9 @@ out, and then nobody can tell.
 | --- | --- | --- |
 | *Loading…* in a panel | Its first answer has not arrived | Wait |
 | *No readings in this range yet.* | The metrics database answers and holds nothing for this panel in the range | On a new installation, wait for the first collections. Otherwise check that the service publishes ([Metrics history](./operating-apiome.mdx#metrics-history)) |
+| *No reading of the outside probe in this range.* | The probe is not set up, or has stopped | Set it up, or look at its last runs ([The outside probe](./operating-apiome.mdx#the-outside-probe)) |
+| *No page view was timed in this range.* | Nobody opened a page, or the timings are turned off | Check `APIOME_BROWSER_TIMINGS_SAMPLE_RATE` ([Browser timings](./operating-apiome.mdx#browser-timings)) |
+| *Nothing is recorded yet.* in the track record | The alert rules have not been worked out yet | Wait a few minutes. The worker does it once a minute, from the metrics history |
 | *No disk has been read in the last 30 days.* | The machine's collector has sent no disk reading | Check the `node` collector ([Metrics history](./operating-apiome.mdx#metrics-history)) |
 | *No forecast yet: … days of readings, and it takes 7* | The disk has under a week of history | Wait. The forecast appears by itself |
 | *Unavailable. No backup directory is set for this installation.* | `APIOME_BACKUP_DIR` is not set for apiome-rest | Set it to the directory the backup tooling writes to |
@@ -405,10 +464,7 @@ again.
 
 ## What is not on the page yet
 
-The incidents are recorded, and the monitor API answers them, so the history is there when the page draws
-it. Until then, read them in the [admin console](./incidents.mdx).
-
-Later releases of 1.1 add a track record of 90 days (time on target, incidents, deploys per week). A job type does not link to its jobs yet.
+Later parts of 1.1 add what people do with Apiome. A job type does not link to its jobs yet.
 
 ## Try it on the test stack
 
@@ -418,7 +474,9 @@ scripts/test-stack.sh up --with metrics
 
 Open `http://localhost:3000/monitor` and sign in with `apiome-monitor-dev`. The stack writes 35 days
 of history with a slow stretch 2 hours 40 minutes before now, so every panel has something to show.
-The alert rules find two [incidents](./incidents.mdx) in that history, within a minute of the start.
+The alert rules find two [incidents](./incidents.mdx) in that history, within a minute of the start, so
+the track record covers about 35 of its 90 days and shows both. Their lines are empty: write one in the admin console
+(`http://localhost:3000/admin`, password `apiome-admin-dev`) and see it arrive in the table.
 It also writes 30 nights of backups with one night missed 12 nights ago and a restore practised 19 days
 ago ([Test a change](./test-a-change.mdx#the-backups)). The history holds a disk at 71% that gains 0.42
 points a day, and a certificate for `docs.customer.example` with 18 days left.

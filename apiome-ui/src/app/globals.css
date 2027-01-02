@@ -53361,6 +53361,13 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   color: var(--fg-muted);
 }
 
+/* A legend entry that is not a button: there is nothing to hide. */
+.ops-legend__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .ops-legend__item:hover .ops-legend__name {
   color: var(--fg);
 }
@@ -53893,6 +53900,15 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   font-size: var(--fs-sm);
 }
 
+/* How many days the track record covers, while that is not all of them. */
+.ops-kpi__coverage {
+  margin: 0 0 2px;
+  padding: 8px 14px;
+  background: var(--bg-surface);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
 /* A panel's place in the grid. The slot is the grid item, so it can be watched
    for coming into view whatever it holds; the panel inside fills it. */
 .ops-slot {
@@ -53948,6 +53964,17 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   margin-top: var(--space-1);
 }
 
+/* A line somebody wrote: it wraps, where the numbers beside it do not. */
+.ops-table .ops-table__line { text-align: left; }
+
+.ops-table td.ops-table__line {
+  min-width: 190px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ops-table td.ops-table__line--empty { color: var(--fg-muted); }
+
 /* A share as a bar, with its number beside it. */
 .ops-table .ops-table__share { text-align: left; }
 
@@ -53986,6 +54013,16 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Track record (OPS-1.18, #8191): the deploys of each week. */
+.ops-deploys__bar {
+  fill: currentColor;
+}
+
+.ops-deploys__mark {
+  fill: var(--danger-fg);
+  font-size: var(--fs-xs);
 }
 
 /* Safety net (OPS-1.10, #8181): the backups' bars, and the certificates' rows. */
