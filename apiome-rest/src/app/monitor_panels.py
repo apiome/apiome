@@ -51,6 +51,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from . import adoption
 from .browser_timings import APPS as BROWSER_APPS
 from .config import settings
 from .logging_config import get_logger
@@ -735,6 +736,23 @@ Q_USE_LAST_VERSION_COUNT = "max(last_over_time(apiome_product_use_all_versions[1
 Q_USE_LAST_LEFT_OUT = "max(last_over_time(apiome_product_use_workspaces_left_out[1s]))"
 Q_USE_AGENTS = "sum(last_over_time(apiome_mcp_sessions_open[1m]))"
 
+#: The Adoption counts of the same job (OPS-1.24, #8199). A share is two counts: how many, and out of how many.
+Q_ADOPT_LAST_ACTIVE = "max by (when) (last_over_time(apiome_product_use_adoption_workspaces_last_active[$count]))"
+Q_ADOPT_CHANGED = "max by (how) (last_over_time(apiome_product_use_adoption_workspaces_changed[$count]))"
+Q_ADOPT_IMPORTED = "max by (order) (last_over_time(apiome_product_use_adoption_versions_imported[$count]))"
+Q_ADOPT_PER_PROJECT = "max by (part) (last_over_time(apiome_product_use_adoption_versions_per_project[$count]))"
+Q_ADOPT_QUESTIONS = "max by (part) (last_over_time(apiome_product_use_adoption_mcp_questions[$count]))"
+Q_ADOPT_ASKERS = "max(last_over_time(apiome_product_use_adoption_mcp_askers[$count]))"
+Q_ADOPT_SIGN_UPS = "max(last_over_time(apiome_product_use_adoption_sign_ups[$count]))"
+Q_ADOPT_SECONDS_TO = "max by (step) (last_over_time(apiome_product_use_adoption_seconds_to[$count]))"
+Q_ADOPT_COHORT = "max by (cohort) (last_over_time(apiome_product_use_adoption_cohort[$count]))"
+Q_ADOPT_COHORT_ACTIVE = (
+    "max by (cohort, week) (last_over_time(apiome_product_use_adoption_cohort_active[$count]))"
+)
+Q_ADOPT_DID = "max by (action) (last_over_time(apiome_product_use_adoption_did[$count]))"
+#: How many workspaces there were 30 days before the moment asked for.
+Q_USE_WORKSPACES_MONTH_AGO = 'max(last_over_time(apiome_product_use_workspaces{plan="all"}[1d] offset 30d))'
+
 #: Whether PostgreSQL answers, as the two that read it on a schedule last found it: the scheduler
 #: (``apiome_job_queue_read_ok``) and PostgreSQL's collector (``pg_up``). 1 when one of them reached it. A
 #: collector that never had a reading (it has no password yet) is not believed when it says 0.
@@ -1350,12 +1368,15 @@ def _build_counted_series(
         return data, has_data
     metric = re.search(r"apiome_product_use_(\w+)\[", query.expr)
     numbers = _last_numbers(ctx, last, query.expr.replace("$count", "1s"), query.by or "")
+    if not query.by:
+        # One series, without a label: the run's number is its own.
+        numbers = {query.id: numbers[""]} if "" in numbers else {}
     shown = {entry["id"] for entry in data["series"]}
     if query.expr == Q_USE_PROJECTS and FORMAT_OTHER in shown:
         # Formats past the most a stack draws are in `Other`, here as in the lines.
         numbers[FORMAT_OTHER] = sum(number for key, number in numbers.items() if key not in shown - {FORMAT_OTHER})
     for entry in data["series"]:
-        if metric and (metric.group(1), entry["id"]) in last.too_few:
+        if metric and (metric.group(1), entry["id"] if query.by else "") in last.too_few:
             entry["too_few"] = True
         else:
             entry["latest"] = _tidy(numbers.get(entry["id"]))
@@ -1469,6 +1490,207 @@ def _build_product_figures(
     if agents:
         add("agents", "Agents connected now", agents[0].value, note="over MCP")
     return {"columns": _columns(panel, compare), "rows": rows, **(last.head() if last else {})}, bool(rows)
+
+
+# ----- adoption: who comes back, and how deeply they use Apiome (OPS-1.24, #8199) ----------------
+
+#: How many weeks of first imports the retention table shows: weeks 0 to 7, each with every week after it.
+COHORT_ROWS = 8
+
+
+def _share(count: Optional[float], of: Optional[float]) -> Optional[float]:
+    """``count`` out of ``of`` in percent; ``None`` without both, or of nobody."""
+    if count is None or not of:
+        return None
+    return 100.0 * count / of
+
+
+def _cohort_numbers(ctx: PanelContext, last: _LastCount) -> Tuple[Dict[str, float], Dict[Tuple[str, str], float]]:
+    """The last good count's groups by week of first import, and how many of each were active in each week after."""
+    groups = _last_numbers(ctx, last, Q_ADOPT_COHORT.replace("$count", "1s"), "cohort")
+    found = ctx.written_at(Q_ADOPT_COHORT_ACTIVE.replace("$count", "1s"), last.at)
+    return groups, {(s.labels.get("cohort", ""), s.labels.get("week", "")): s.value for s in found}
+
+
+def _retention_lines(ctx: PanelContext, panel: Panel, window: TimeWindow) -> List[Line]:
+    """The share still active 1, 4 and 8 weeks after a first import, at every time of the window.
+
+    At each time it is of the workspaces that first imported that many weeks before. A time without both
+    counts, or with a group of nobody, is a gap.
+    """
+    groups = _by_label(ctx.range(Q_ADOPT_COHORT, window), window, "cohort")
+    active = {
+        s.labels.get("cohort"): _grid(window, s.points)
+        for s in ctx.range(Q_ADOPT_COHORT_ACTIVE, window)
+        if s.labels.get("cohort") == s.labels.get("week")
+    }
+    empty: Values = [None] * window.count
+    lines = []
+    for key, name in panel.legend:
+        pairs = zip(active.get(key, empty), groups.get(key, empty))
+        lines.append((key, name, [_share(count, of) for count, of in pairs]))
+    return lines
+
+
+def _build_retention(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The retention lines, and for each the last good count: the share with both its counts, or ``too_few``."""
+    data, has_data = _build_series(ctx, panel, window, compare)
+    last = _last_count(ctx)
+    if last is None:
+        return data, has_data
+    groups, active = _cohort_numbers(ctx, last)
+    for entry in data["series"]:
+        key = entry["id"]
+        if ("adoption_cohort", key) in last.too_few:
+            entry["too_few"] = True
+            continue
+        entry["latest"] = _tidy(_share(active.get((key, key)), groups.get(key)))
+        entry["count"] = _tidy(active.get((key, key)))
+        entry["of"] = _tidy(groups.get(key))
+    return {**data, **last.head()}, True
+
+
+def _build_cohorts(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """Still active, by weeks since a first import: the oldest week first, as the design reads it.
+
+    Each row is the workspaces that first imported in one week. ``cells`` has the share still active in each
+    week after, in percent, and ``counts`` how many that is of ``workspaces``. A week that has not come yet
+    has no cell. A group too small to tell says ``too_few`` and has no number at all.
+    """
+    last = _last_count(ctx)
+    if last is None:
+        return {"columns": _columns(panel, compare), "rows": []}, False
+    groups, active = _cohort_numbers(ctx, last)
+    # Week 0 ended at the last midnight before the count.
+    midnight = last.at - last.at % 86400
+    rows = []
+    for cohort in reversed(range(COHORT_ROWS)):
+        key = str(cohort)
+        cells: Dict[str, Any] = {"week_of": (midnight - 7 * 86400 * (cohort + 1)) * 1000}
+        held = ("adoption_cohort", key) in last.too_few
+        row: Dict[str, Any] = {"id": key, "cells": cells}
+        if held:
+            row["too_few"] = True
+            cells["workspaces"] = None
+        else:
+            cells["workspaces"] = _tidy(groups.get(key))
+            counts = {}
+            for after in range(cohort + 1):
+                count = active.get((key, str(after)))
+                counts[f"week_{after}"] = _tidy(count)
+                cells[f"week_{after}"] = _tidy(_share(count, groups.get(key)))
+            row["counts"] = counts
+        rows.append(row)
+    return {"columns": _columns(panel, compare), "rows": rows, **last.head()}, True
+
+
+def _build_active_did(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """What the workspaces active this week did in it: for each thing, how many did it and their share."""
+    last = _last_count(ctx)
+    if last is None:
+        return {"columns": _columns(panel, compare), "rows": []}, False
+    did = _last_numbers(ctx, last, Q_ADOPT_DID.replace("$count", "1s"), "action")
+    active = _last_numbers(ctx, last, Q_ADOPT_LAST_ACTIVE.replace("$count", "1s"), "when").get("week")
+    rows = []
+    for action, name in adoption.ACTIONS:
+        held = ("adoption_did", action) in last.too_few
+        row = _count_row(action, {"action": name}, "workspaces", did.get(action), held)
+        row["cells"]["share"] = None if held else _tidy(_share(did.get(action), active))
+        rows.append(row)
+    held = ("adoption_workspaces_last_active", "week") in last.too_few
+    data = {"columns": _columns(panel, compare), "rows": rows, "of": None if held else _tidy(active)}
+    return {**data, **last.head()}, True
+
+
+def _build_adoption_figures(
+    ctx: PanelContext, panel: Panel, window: TimeWindow, compare: bool
+) -> Tuple[Dict[str, Any], bool]:
+    """The figures above the Adoption dashboard, by the last good count. Each row has its ``unit``."""
+    last = _last_count(ctx)
+    if last is None:
+        return {"columns": _columns(panel, compare), "rows": []}, False
+    rows: List[Dict[str, Any]] = []
+
+    def add(
+        key: str, name: str, value: Optional[float], held: bool = False, note: Optional[str] = None, unit: str = "n"
+    ) -> None:
+        row = _count_row(key, {"figure": name, "note": None if held else note}, "value", value, held)
+        rows.append({**row, "unit": unit})
+
+    def held(metric: str, of: str = "") -> bool:
+        return (metric, of) in last.too_few
+
+    plans = _last_numbers(ctx, last, Q_USE_LAST_WORKSPACES, "plan")
+    everyone = plans.get("all")
+    before = ctx.written_at(Q_USE_WORKSPACES_MONTH_AGO, last.at)
+    note = None
+    if everyone is not None and before:
+        change = everyone - before[0].value
+        note = f"{abs(change):,.0f} {'more' if change > 0 else 'fewer'} than 30 days ago"
+        if not change:
+            note = "as many as 30 days ago"
+    add("workspaces", "Workspaces", everyone, held("workspaces", "all"), note)
+
+    active = _last_numbers(ctx, last, Q_ADOPT_LAST_ACTIVE.replace("$count", "1s"), "when").get("week")
+    share = _share(active, everyone)
+    add(
+        "active",
+        "Active this week",
+        active,
+        held("adoption_workspaces_last_active", "week"),
+        None if share is None else f"{share:.0f}% of all workspaces",
+    )
+
+    groups, still = _cohort_numbers(ctx, last)
+    group, stayed = groups.get("4"), still.get(("4", "4"))
+    add(
+        "retained_4_weeks",
+        "Still active after 4 weeks",
+        _share(stayed, group),
+        held("adoption_cohort", "4"),
+        # Without a group there is no share to show: the page says why.
+        "no workspace first imported 4 weeks ago"
+        if not group
+        else f"{stayed or 0:,.0f} of the {group:,.0f} workspaces that first imported 4 weeks ago",
+        unit="pct",
+    )
+
+    per_project = _last_numbers(ctx, last, Q_ADOPT_PER_PROJECT.replace("$count", "1s"), "part")
+    median = per_project.get("median")
+    add(
+        "versions_per_project",
+        "Versions per project",
+        per_project.get("mean"),
+        held("adoption_versions_per_project", "mean"),
+        None if median is None else f"half have {median:,.0f} or more",
+    )
+
+    questions = _last_numbers(ctx, last, Q_ADOPT_QUESTIONS.replace("$count", "1s"), "part")
+    askers = _last_numbers(ctx, last, Q_ADOPT_ASKERS.replace("$count", "1s")).get("")
+    add(
+        "mcp_questions",
+        "Questions over MCP",
+        questions.get("median"),
+        held("adoption_mcp_questions", "median"),
+        "a week, per workspace that asks"
+        if not askers
+        else f"a week, in each of the {askers:,.0f} workspaces that ask",
+    )
+
+    paid = plans.get("paid")
+    share = _share(paid, everyone)
+    note = None if share is None else f"{share:.0f}% of workspaces"
+    add("paid", "On a paid plan", paid, held("workspaces", "paid"), note)
+
+    left_out = _last_numbers(ctx, last, Q_USE_LAST_LEFT_OUT).get("")
+    add("left_out", "Workspaces left out", left_out, note="the owner's own, in no count")
+    return {"columns": _columns(panel, compare), "rows": rows, **last.head()}, True
 
 
 # ----- heatmap ------------------------------------------------------------------------------
@@ -2338,6 +2560,120 @@ _PANELS: Tuple[Panel, ...] = (
         section="product",
         build=_build_free_plan_use,
         columns=(("used", "Projects used", "text"), ("workspaces", "Workspaces", "n")),
+    ),
+    # Adoption: counted once an hour with the product-use counts (OPS-1.24, #8199)
+    Panel(
+        id="adoption_figures",
+        kind="table",
+        title="Adoption, in numbers",
+        section="adoption",
+        build=_build_adoption_figures,
+        columns=(("figure", "Figure", "text"), ("value", "Now", "n"), ("note", "Note", "text")),
+    ),
+    # Retention: who comes back
+    Panel(
+        id="retention_by_first_import",
+        kind="table",
+        title="Still active, by weeks since a first import",
+        section="retention",
+        unit="pct",
+        build=_build_cohorts,
+        columns=(
+            ("week_of", "First import in the week of", "date"),
+            ("workspaces", "Workspaces", "n"),
+            *((f"week_{after}", f"Week {after}", "pct") for after in range(COHORT_ROWS)),
+        ),
+    ),
+    Panel(
+        id="retention_after_first_import",
+        kind="series",
+        title="Still active after a first import",
+        section="retention",
+        unit="pct",
+        legend=tuple(
+            (str(after), f"{after} week{'s' if after > 1 else ''} later") for after in adoption.RETAINED_AFTER
+        ),
+        lines=_retention_lines,
+        build=_build_retention,
+    ),
+    Panel(
+        id="workspaces_by_last_active",
+        kind="series",
+        title="Workspaces, by when they were last active",
+        section="retention",
+        chart="stack",
+        legend=adoption.LAST_ACTIVE,
+        queries=(SeriesQuery(Q_ADOPT_LAST_ACTIVE, by="when"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="workspaces_gained_and_quiet",
+        kind="series",
+        title="Workspaces gained and gone quiet, per week",
+        section="retention",
+        legend=adoption.CHANGES,
+        queries=(SeriesQuery(Q_ADOPT_CHANGED, by="how"),),
+        build=_build_counted_series,
+    ),
+    # Depth of use: how much of Apiome a workspace uses
+    Panel(
+        id="versions_imported_per_week",
+        kind="series",
+        title="Versions imported per week",
+        section="depth",
+        chart="stack",
+        legend=adoption.IMPORT_ORDER,
+        queries=(SeriesQuery(Q_ADOPT_IMPORTED, by="order"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="versions_per_project",
+        kind="series",
+        title="Versions per project",
+        section="depth",
+        legend=adoption.PER_PROJECT,
+        queries=(SeriesQuery(Q_ADOPT_PER_PROJECT, by="part"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="active_workspaces_did",
+        kind="table",
+        title="What active workspaces did in a week",
+        section="depth",
+        build=_build_active_did,
+        columns=(
+            ("action", "What", "text"),
+            ("share", "Share of the active", "pct"),
+            ("workspaces", "Workspaces", "n"),
+        ),
+    ),
+    Panel(
+        id="mcp_questions_per_workspace",
+        kind="series",
+        title="Questions over MCP in a week, per workspace that asks",
+        section="depth",
+        legend=adoption.QUESTIONS,
+        queries=(SeriesQuery(Q_ADOPT_QUESTIONS, by="part"),),
+        build=_build_counted_series,
+    ),
+    # Growth: the people coming in
+    Panel(
+        id="sign_ups_per_week",
+        kind="series",
+        title="Sign-ups per week",
+        section="growth",
+        queries=(SeriesQuery(Q_ADOPT_SIGN_UPS, id="signed_up", name="Signed up"),),
+        build=_build_counted_series,
+    ),
+    Panel(
+        id="time_to_first_value",
+        kind="series",
+        title="From sign-up to first value, median",
+        section="growth",
+        unit="s",
+        legend=adoption.FIRST_VALUE,
+        queries=(SeriesQuery(Q_ADOPT_SECONDS_TO, by="step"),),
+        build=_build_counted_series,
     ),
     # Jobs: worker, scheduler and queue
     Panel(

@@ -100,6 +100,7 @@ from .spectral_import import (
     fetch_spectral_ruleset,
     import_spectral_ruleset,
 )
+from .workspace_activity import record as record_activity
 
 router = APIRouter(prefix="/v1/versions", tags=["lint"])
 decisions_router = APIRouter(prefix="/v1/lint/decisions", tags=["lint-decisions"])
@@ -480,6 +481,7 @@ async def lint_revision(
     version, base_version = await _resolve_lint_revisions(
         project_id, version_record_id, base_revision_id, tenant_id
     )
+    record_activity(auth_data, "quality_score")
     return await read_or_submit_lint_report(
         tenant_slug=tenant_slug,
         tenant_id=tenant_id,

@@ -24,6 +24,7 @@ describe("listSeedFiles", () => {
       "010_test_stack.sql",
       "011_mcp_api_key.sql",
       "012_ops_events.sql",
+      "013_workspace_activity.sql",
     ]);
   });
 });

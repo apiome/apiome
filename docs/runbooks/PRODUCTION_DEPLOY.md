@@ -657,6 +657,12 @@ with `dc up -d`, like the rest of the stack. Why VictoriaMetrics: [`../decisions
   role than the one that migrates, run as the database's administrator:
   `GRANT apiome_product_use TO <the role in the worker's DATABASE_URL>;`. Until then the job `product_use` fails each
   hour; nothing else changes. What each count is: `operating-apiome.mdx`, *Product use*.
+- **Who comes back** (OPS-1.24, #8199). The same hourly job counts retention, depth of use and sign-ups. Migration
+  V526 creates the table `apiome.workspace_activity_day`, where REST and MCP write how many times each workspace opened
+  a quality report, listed the library or asked over MCP on each day; it lets `apiome_mcp` write it and
+  `apiome_product_use` read it. Apply it before the new REST and MCP start. Until then each logs a warning every 15
+  seconds and keeps its counts in memory; nothing else changes. Nothing to set. What each count is:
+  `operating-apiome.mdx`, *Adoption*.
 - **Who can reach it.** Only the services on the Compose network: it publishes no port, and Caddy has no route to it.
 - **Who reads it.** REST, for the monitor site only (OPS-1.6, #8177): `APIOME_METRICS_URL` in `docker-compose.prod.yml`
   names it, and `/v1/monitor` answers the dashboard's named panels from it for a monitor session (§3.5). The browser

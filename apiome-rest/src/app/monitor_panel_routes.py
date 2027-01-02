@@ -116,7 +116,7 @@ class MonitorColumn(BaseModel):
 
     id: str
     name: str
-    unit: str = Field(..., description="`text`, `bytes`, or the unit of its numbers.")
+    unit: str = Field(..., description="`text`, `bytes`, `date` (epoch milliseconds), or the unit of its numbers.")
 
 
 class MonitorPanelInfo(BaseModel):
@@ -173,6 +173,10 @@ class MonitorSeries(BaseModel):
     too_few: Optional[bool] = Field(
         None, description="A product-use count: the last one covers too few workspaces to say."
     )
+    count: Optional[float] = Field(
+        None, description="A share (`retention_after_first_import`): how many workspaces `latest` is, out of `of`."
+    )
+    of: Optional[float] = Field(None, description="A share: how many workspaces it is a share of.")
 
 
 class MonitorRow(BaseModel):
@@ -190,6 +194,13 @@ class MonitorRow(BaseModel):
     )
     too_few: Optional[bool] = Field(
         None, description="A product-use count: it covers too few workspaces, or people, to say. Its cell is `null`."
+    )
+    counts: Optional[Dict[str, Optional[float]]] = Field(
+        None,
+        description=(
+            "`retention_by_first_import`: behind each share in `cells`, by column id, how many workspaces it is, "
+            "out of the row's `workspaces`."
+        ),
     )
 
 
@@ -251,6 +262,13 @@ class MonitorPanelAnswer(BaseModel):
         description=(
             "Product use: a run has failed since the last good count, or the next one is overdue. The numbers are "
             "still that count's."
+        ),
+    )
+    of: Optional[float] = Field(
+        None,
+        description=(
+            "`active_workspaces_did`: how many workspaces were active, which each row's share is of. Absent when "
+            "that is too few to say."
         ),
     )
     times: Optional[List[int]] = Field(None, description="`series`, `heatmap`: the times, in epoch milliseconds.")

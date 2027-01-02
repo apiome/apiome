@@ -183,6 +183,28 @@ class SeedMetricsTest(unittest.TestCase):
         people = [last("sign_ups", step=step) for step in ("signed_up", "first_import", "quality_score", "second_version")]
         self.assertEqual(people, sorted(people, reverse=True))
 
+    def test_the_adoption_counts_add_up_and_no_share_is_over_its_group(self) -> None:
+        def values(name: str, **labels: str) -> list:
+            return self.one(f"apiome_product_use_{name}", **labels)["values"]
+
+        everyone = values("workspaces", plan="all")
+        by_last = [values("adoption_workspaces_last_active", when=when) for when in ("week", "four_weeks", "longer")]
+        # Every workspace is in one of the three, at each count but for rounding.
+        for total, parts in zip(everyone, zip(*by_last)):
+            self.assertLessEqual(abs(total - sum(parts)), 2)
+        self.assertEqual(everyone[-1], sum(parts[-1] for parts in by_last))
+        for line in self.by_name["apiome_product_use_adoption_did"]:
+            self.assertTrue(all(did <= active for did, active in zip(line["values"], by_last[0])), line["metric"])
+        cohorts = {line["metric"]["cohort"]: line["values"] for line in self.by_name["apiome_product_use_adoption_cohort"]}
+        self.assertEqual(sorted(cohorts), [str(week) for week in range(9)])
+        cells = self.by_name["apiome_product_use_adoption_cohort_active"]
+        self.assertEqual(len(cells), sum(range(1, 10)))
+        for line in cells:
+            self.assertLessEqual(int(line["metric"]["week"]), int(line["metric"]["cohort"]))
+            group = cohorts[line["metric"]["cohort"]]
+            self.assertTrue(all(still <= of for still, of in zip(line["values"], group)), line["metric"])
+        self.assertEqual(values("adoption_versions_per_project", part="mean")[-1], 4.7)
+
     def test_the_browsers_timings_are_histograms_with_rests_own_bounds(self) -> None:
         source = (ROOT / "apiome-rest" / "src" / "app" / "browser_timings.py").read_text()
         for name, constant in (

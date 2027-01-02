@@ -31,6 +31,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import monitor_panel_routes, monitor_panels, monitor_session, ops_rules
+from app.adoption import ACTIONS
 from app.config import settings
 from app.main import app
 from app.monitor_metrics import (
@@ -392,6 +393,18 @@ _COUNTED = {
         "quality_score",
         "versions_imported",
         "sign_ups",
+        # The Adoption counts (#8199).
+        "adoption_workspaces_last_active",
+        "adoption_workspaces_changed",
+        "adoption_versions_imported",
+        "adoption_versions_per_project",
+        "adoption_mcp_questions",
+        "adoption_mcp_askers",
+        "adoption_sign_ups",
+        "adoption_seconds_to",
+        "adoption_cohort",
+        "adoption_cohort_active",
+        "adoption_did",
     )
 }
 
@@ -1465,6 +1478,20 @@ def test_every_panel_of_database_and_machines_is_there():
         "sign_up_steps",
         "free_plan_use",
     }
+    assert sections["adoption"] == {"adoption_figures"}
+    assert sections["retention"] == {
+        "retention_by_first_import",
+        "retention_after_first_import",
+        "workspaces_by_last_active",
+        "workspaces_gained_and_quiet",
+    }
+    assert sections["depth"] == {
+        "versions_imported_per_week",
+        "versions_per_project",
+        "active_workspaces_did",
+        "mcp_questions_per_workspace",
+    }
+    assert sections["growth"] == {"sign_ups_per_week", "time_to_first_value"}
     assert sections["safety"] == {"certificates", "backups", "proxy_refusals", "sign_ins", "alerts_firing"}
     assert sections["record"] == {"track_record", "days_on_target", "deploys_per_week", "incidents"}
     assert sections["outside"] == {
@@ -2301,15 +2328,27 @@ _PRODUCT_COUNTS = [
     "versions_imported",
     "sign_up_steps",
     "free_plan_use",
+    # The Adoption dashboard's (#8199).
+    "adoption_figures",
+    "retention_by_first_import",
+    "retention_after_first_import",
+    "workspaces_by_last_active",
+    "workspaces_gained_and_quiet",
+    "versions_imported_per_week",
+    "versions_per_project",
+    "active_workspaces_did",
+    "mcp_questions_per_workspace",
+    "sign_ups_per_week",
+    "time_to_first_value",
 ]
 
 
 def test_the_job_writes_every_metric_these_panels_read():
     import inspect
 
-    from app import product_use
+    from app import adoption, product_use
 
-    source = inspect.getsource(product_use)
+    source = inspect.getsource(product_use) + inspect.getsource(adoption)
     for name in _COUNTED:
         assert f'"{name.removeprefix(product_use.PREFIX)}"' in source, name
 
@@ -2472,3 +2511,207 @@ def test_the_route_answers_with_the_age_of_the_count(store):
     assert body["rows"][4]["too_few"] is True and "too_few" not in body["rows"][0]
     body = client.get(f"{MONITOR_PREFIX}/table/key_figures", headers=_session()).json()
     assert "counted_at" not in body and "old" not in body
+
+
+# ---------------------------------------------------------------------------------------------
+# The Adoption counts of the same job (OPS-1.24, #8199)
+# ---------------------------------------------------------------------------------------------
+
+
+def _active_later(**numbers: float) -> List[Sample]:
+    """How many of a week's workspaces were active a number of weeks later: ``w4_1=6`` is week 4, a week later."""
+    out = []
+    for key, value in numbers.items():
+        cohort, week = key[1:].split("_")
+        out.append(Sample({"cohort": cohort, "week": week}, value))
+    return out
+
+
+def test_the_retention_table_has_every_share_with_its_count_oldest_week_first():
+    fake = FakeStore()
+    at = _count(
+        fake,
+        adoption_cohort=_by("cohort", **{"0": 0, "1": 40, "2": 20}),
+        adoption_cohort_active=_active_later(w1_0=30, w1_1=10, w2_0=20, w2_1=5, w2_2=1),
+        too_few=_held("adoption_cohort/3", "adoption_cohort_active/3:0"),
+    )
+    answer = _answer(fake, "retention_by_first_import")
+    assert [column["id"] for column in answer["columns"]] == ["week_of", "workspaces", *(f"week_{n}" for n in range(8))]
+    rows = {row["id"]: row for row in answer["rows"]}
+    assert list(rows) == ["7", "6", "5", "4", "3", "2", "1", "0"]
+    assert rows["2"]["cells"] == {
+        "week_of": rows["2"]["cells"]["week_of"],
+        "workspaces": 20.0,
+        "week_0": 100.0,
+        "week_1": 25.0,
+        "week_2": 5.0,
+    }
+    assert rows["2"]["counts"] == {"week_0": 20.0, "week_1": 5.0, "week_2": 1.0}
+    assert (rows["1"]["cells"]["week_0"], rows["1"]["cells"]["week_1"]) == (75.0, 25.0)
+    # Each week starts seven days before the next, at a midnight, and the newest ended before the count.
+    starts = [rows[str(week)]["cells"]["week_of"] for week in range(8)]
+    assert {a - b for a, b in zip(starts, starts[1:])} == {7 * 86400 * 1000}
+    assert starts[0] % 86_400_000 == 0 and 7 * 86_400_000 <= at - starts[0] < 8 * 86_400_000
+    # Too few to tell: no number at all. Nobody: no share. A week the run did not tell: nothing.
+    assert rows["3"]["too_few"] is True and rows["3"]["cells"]["workspaces"] is None and "counts" not in rows["3"]
+    assert rows["0"]["cells"]["workspaces"] == 0.0 and rows["0"]["cells"]["week_0"] is None
+    assert rows["5"]["cells"]["workspaces"] is None
+
+
+def test_the_retention_lines_are_the_shares_over_time_with_the_last_counts():
+    fake = FakeStore()
+    _count(
+        fake,
+        adoption_cohort=_by("cohort", **{"1": 40, "4": 20}),
+        adoption_cohort_active=_active_later(w1_1=10, w4_4=5, w4_1=19),
+        too_few=_held("adoption_cohort/8"),
+    )
+    fake.data["apiome_product_use_adoption_cohort["] = _both(
+        _flat({"cohort": "1"}, 40.0), _flat({"cohort": "4"}, 0.0), _flat({"cohort": "8"}, 10.0, skip=range(0, 30))
+    )
+    fake.data["apiome_product_use_adoption_cohort_active["] = _both(
+        _flat({"cohort": "1", "week": "1"}, 10.0),
+        _flat({"cohort": "1", "week": "0"}, 40.0),
+        _flat({"cohort": "4", "week": "4"}, 0.0),
+        _flat({"cohort": "8", "week": "8"}, 4.0, skip=range(0, 30)),
+    )
+    answer = _answer(fake, "retention_after_first_import")
+    assert (answer["status"], answer["unit"]) == ("ok", "pct")
+    series = _series_of(answer)
+    assert [(key, entry["name"]) for key, entry in series.items()] == [
+        ("1", "1 week later"),
+        ("4", "4 weeks later"),
+        ("8", "8 weeks later"),
+    ]
+    assert set(series["1"]["values"]) == {25.0}
+    assert set(series["4"]["values"]) == {None}, "a share of nobody is a gap, never 0%"
+    assert series["8"]["values"][29:31] == [None, 40.0]
+    assert (series["1"]["latest"], series["1"]["count"], series["1"]["of"]) == (25.0, 10.0, 40.0)
+    assert (series["4"]["latest"], series["4"]["count"], series["4"]["of"]) == (25.0, 5.0, 20.0)
+    assert series["8"]["too_few"] is True and "latest" not in series["8"]
+
+
+def test_what_the_active_did_is_a_share_of_them_with_its_count():
+    fake = FakeStore()
+    _count(
+        fake,
+        adoption_workspaces_last_active=_by("when", week=50, four_weeks=20, longer=30),
+        adoption_did=_by("action", library=40, mcp_question=19, export=0, **{"import": 42}),
+    )
+    answer = _answer(fake, "active_workspaces_did")
+    assert answer["of"] == 50.0
+    rows = {row["id"]: row["cells"] for row in answer["rows"]}
+    assert list(rows)[:4] == ["import", "quality_score", "library", "mcp_question"]
+    assert rows["import"] == {"action": "Imported a version", "workspaces": 42.0, "share": 84.0}
+    assert rows["mcp_question"]["share"] == 38.0
+    assert rows["export"]["share"] == 0.0
+
+    fake = FakeStore()
+    held = ["adoption_workspaces_last_active/week", *(f"adoption_did/{action}" for action, _ in ACTIONS)]
+    _count(fake, too_few=_held(*held))
+    answer = _answer(fake, "active_workspaces_did")
+    assert answer["of"] is None
+    assert all(row["too_few"] and row["cells"]["share"] is None for row in answer["rows"])
+
+
+def test_the_counted_adoption_lines_have_their_last_count():
+    fake = FakeStore()
+    _count(
+        fake,
+        adoption_workspaces_changed=_by("how", new=8, came_back=3),
+        adoption_sign_ups=[Sample({}, 74.0)],
+        adoption_versions_per_project=_by("part", mean=6.8, median=4, top_tenth=19),
+        too_few=_held("adoption_workspaces_changed/went_quiet"),
+    )
+    series = _series_of(_answer(fake, "workspaces_gained_and_quiet"))
+    assert (series["new"]["latest"], series["came_back"]["latest"]) == (8.0, 3.0)
+    assert series["went_quiet"]["too_few"] is True
+    (signed_up,) = _answer(fake, "sign_ups_per_week")["series"]
+    assert (signed_up["id"], signed_up["name"], signed_up["latest"]) == ("signed_up", "Signed up", 74.0)
+    assert list(_series_of(_answer(fake, "versions_per_project"))) == ["median", "top_tenth"]
+
+    fake = FakeStore()
+    _count(fake, too_few=_held("adoption_sign_ups/"))
+    (signed_up,) = _answer(fake, "sign_ups_per_week")["series"]
+    assert signed_up["too_few"] is True and "latest" not in signed_up
+
+
+def test_the_adoption_figures_are_the_last_counts_each_with_what_it_is_of():
+    fake = FakeStore()
+    _count(
+        fake,
+        workspaces=_by("plan", all=214, free=179, paid=35),
+        workspaces_left_out=[Sample({}, 2.0)],
+        adoption_workspaces_last_active=_by("when", week=151, four_weeks=38, longer=25),
+        adoption_cohort=_by("cohort", **{"4": 39}),
+        adoption_cohort_active=_active_later(w4_4=16),
+        adoption_versions_per_project=_by("part", mean=6.8, median=4, top_tenth=19),
+        adoption_mcp_questions=_by("part", median=23, top_tenth=140),
+        adoption_mcp_askers=[Sample({}, 57.0)],
+    )
+    fake.samples["offset 30d"] = [Sample({}, 183.0)]
+    answer = _answer(fake, "adoption_figures")
+    rows = {row["id"]: row for row in answer["rows"]}
+    assert list(rows) == [
+        "workspaces",
+        "active",
+        "retained_4_weeks",
+        "versions_per_project",
+        "mcp_questions",
+        "paid",
+        "left_out",
+    ]
+    cells = {key: (row["cells"]["value"], row["cells"]["note"], row["unit"]) for key, row in rows.items()}
+    assert cells["workspaces"] == (214.0, "31 more than 30 days ago", "n")
+    assert cells["active"] == (151.0, "71% of all workspaces", "n")
+    value, note, unit = cells["retained_4_weeks"]
+    assert (round(value, 1), note, unit) == (41.0, "16 of the 39 workspaces that first imported 4 weeks ago", "pct")
+    assert cells["versions_per_project"] == (6.8, "half have 4 or more", "n")
+    assert cells["mcp_questions"] == (23.0, "a week, in each of the 57 workspaces that ask", "n")
+    assert cells["paid"] == (35.0, "16% of workspaces", "n")
+    assert cells["left_out"] == (2.0, "the owner's own, in no count", "n")
+
+
+def test_without_four_weeks_of_first_imports_the_figure_says_so_and_has_no_number():
+    fake = FakeStore()
+    _count(fake, workspaces=_by("plan", all=12), adoption_cohort=_by("cohort", **{"0": 3, "4": 0}))
+    rows = {row["id"]: row for row in _answer(fake, "adoption_figures")["rows"]}
+    assert rows["retained_4_weeks"]["cells"] == {
+        "figure": "Still active after 4 weeks",
+        "value": None,
+        "note": "no workspace first imported 4 weeks ago",
+    }
+    # Too few first imported then: no number, and nothing that gives one away.
+    fake = FakeStore()
+    _count(fake, too_few=_held("adoption_cohort/4", "adoption_cohort_active/4:4"))
+    row = {row["id"]: row for row in _answer(fake, "adoption_figures")["rows"]}["retained_4_weeks"]
+    assert row["too_few"] is True and row["cells"]["value"] is None and row["cells"]["note"] is None
+
+
+def test_the_routes_answer_with_the_counts_behind_every_share(store):
+    _count(
+        store,
+        adoption_cohort=_by("cohort", **{"1": 40}),
+        adoption_cohort_active=_active_later(w1_0=30, w1_1=10),
+        adoption_workspaces_last_active=_by("when", week=50),
+        adoption_did=_by("action", library=40),
+        workspaces=_by("plan", all=80),
+    )
+    body = client.get(f"{MONITOR_PREFIX}/table/retention_by_first_import", headers=_session()).json()
+    row = {row["id"]: row for row in body["rows"]}["1"]
+    assert (row["cells"]["week_1"], row["counts"]["week_1"], row["cells"]["workspaces"]) == (25.0, 10.0, 40.0)
+    body = client.get(f"{MONITOR_PREFIX}/series/retention_after_first_import", headers=_session()).json()
+    later = {series["id"]: series for series in body["series"]}["1"]
+    assert (later["latest"], later["count"], later["of"]) == (25.0, 10.0, 40.0)
+    body = client.get(f"{MONITOR_PREFIX}/table/active_workspaces_did", headers=_session()).json()
+    assert body["of"] == 50.0
+    assert body["rows"][2]["cells"] == {"action": "Browsed the library", "workspaces": 40.0, "share": 80.0}
+    body = client.get(f"{MONITOR_PREFIX}/table/adoption_figures", headers=_session()).json()
+    rows = {row["id"]: row for row in body["rows"]}
+    assert (rows["retained_4_weeks"]["unit"], rows["active"]["unit"]) == ("pct", "n")
+    listed = {panel["id"]: panel for panel in client.get(f"{MONITOR_PREFIX}/panels", headers=_session()).json()["panels"]}
+    assert listed["retention_by_first_import"]["columns"][0] == {
+        "id": "week_of",
+        "name": "First import in the week of",
+        "unit": "date",
+    }

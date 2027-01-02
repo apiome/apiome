@@ -31,6 +31,7 @@ from .analysis_telemetry import (
 )
 from .api_identity_service import build_related_artifact_refs
 from .auth import get_authenticated_user_id, validate_authentication
+from .workspace_activity import record as record_activity
 from .catalog_categories import (
     CatalogCategoryError,
     CatalogFacetFilters,
@@ -388,6 +389,7 @@ def list_catalog_items(
         HTTPException: 400 for a malformed cursor.
     """
     tenant_id = auth_data["tenant_id"]
+    record_activity(auth_data, "library")
     page, tags_by_item = _catalog_page(
         tenant_id,
         include_deleted=include_deleted,
@@ -758,6 +760,7 @@ async def lint_catalog_item(
             status_code=404,
             detail=f"No revision to lint for library item: {item_id}",
         )
+    record_activity(auth_data, "quality_score")
 
     version = await run_in_threadpool(db.get_version_by_id, revision_id, tenant_id)
     if not version:

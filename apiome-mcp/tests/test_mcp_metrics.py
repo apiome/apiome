@@ -172,7 +172,7 @@ def test_an_answered_question_is_counted_by_tool_and_a_made_up_tool_adds_no_seri
 def test_the_api_library_counts_its_answers_outside_every_gate() -> None:
     from apiome_mcp.server import mcp
 
-    # The last one added runs first: a call a gate refuses raises through it, and is not counted.
+    # The last one added runs innermost: a call a gate refuses never reaches it, and is not counted.
     assert isinstance(mcp.middleware[-1], QuestionMiddleware)
     text = generate_latest(mcp_metrics.registry).decode()
     assert _sample(text, "apiome_mcp_questions_total", tool="spec.search") is not None

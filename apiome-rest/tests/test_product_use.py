@@ -52,6 +52,19 @@ ANSWERS: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
+#: What the Adoption statements answer (``tests/test_adoption.py`` counts them): nobody did anything.
+ANSWERS.update(
+    {
+        product_use.Q_ADOPTION["workspaces"]: [{"workspace": f"ws-{i}", "first_import": None} for i in range(40)],
+        product_use.Q_ADOPTION["weeks"]: [],
+        product_use.Q_ADOPTION["imports"]: [],
+        product_use.Q_ADOPTION["per_project"]: [{"mean": None, "median": None, "top_tenth": None, "workspaces": 0}],
+        product_use.Q_ADOPTION["sign_ups"]: [{"n": 0}],
+        product_use.Q_ADOPTION["first_value"]: [{"imported": 0, "to_import": None, "scored": 0, "to_score": None}],
+    }
+)
+
+
 class FakeDb:
     """Answers each statement from ``answers``; ``broken`` raises instead."""
 
@@ -230,7 +243,7 @@ def test_a_score_of_few_workspaces_is_withheld_and_none_at_all_is_absent():
     assert not [name for name in few if name.startswith("quality_score")]
     assert 'too_few{count="quality_score",of="median"}' in few
     none = _run(Q_QUALITY=[{"median": None, "lowest_tenth": None, "workspaces": 0}])
-    assert not [name for name in none if "quality_score" in name and "sign_ups" not in name]
+    assert not [name for name in none if name.startswith("quality_score")]
 
 
 def test_a_workspace_over_the_limit_counts_as_at_it():
@@ -284,7 +297,9 @@ def test_nothing_written_names_a_workspace():
     for line in store.lines:
         assert "ws-" not in line
         labels = set(re.findall(r"(\w+)=", line))
-        assert labels <= {"plan", "projects", "within", "format", "part", "order", "step", "count", "of"}, line
+        own = {"plan", "projects", "within", "format", "part", "order", "step", "count", "of"}
+        adoption = {"when", "how", "cohort", "week", "action"}
+        assert labels <= own | adoption, line
 
 
 # ----- a run that fails -----------------------------------------------------------------------
