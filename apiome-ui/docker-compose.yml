@@ -16,6 +16,8 @@ services:
       # at runtime. In a container localhost is this container — point it at the REST service on
       # the shared network (e.g. http://rest:8000/v1). Unset ⇒ falls back to the value above.
       - REST_API_BASE_URL=${REST_API_BASE_URL:-}
+      # The share of page views whose browser reports its timings, 0 (off) to 1; empty = 0.1
+      - APIOME_BROWSER_TIMINGS_SAMPLE_RATE=${APIOME_BROWSER_TIMINGS_SAMPLE_RATE:-}
       # Public mock runtime URL (published-versions dashboard mock links)
       - APIOME_MOCK_PUBLIC_BASE_URL=${APIOME_MOCK_PUBLIC_BASE_URL:-http://localhost:8775}
       # Public API browser (apiome-browse)
